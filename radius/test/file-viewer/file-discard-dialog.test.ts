@@ -59,6 +59,8 @@ function createHarness() {
     '@shared/dialogs/contracts': contracts,
     '@shared/dialogs/failure-response': failureResponse,
     '@main/windows/window-close-stall': { forgetWindowUnloadPrompts: () => {}, noteWindowUnloadPrompt: () => () => {} },
+    // No Quit or update restart decided: unload prompts are shown as usual.
+    '@main/windows/unload-prompt-waiver': { unloadPromptsWaived: () => false, trackOpenUnloadPrompt: () => () => {} },
     '@shared/files/contracts': { FILE_VIEWER_DISCARD_CONFIRMATION_MESSAGE },
     '@main/features/native-shell/native-browser-shell': {
       getNativeBrowserShellDialogPresentation: () => undefined,

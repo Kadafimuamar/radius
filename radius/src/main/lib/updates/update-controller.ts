@@ -136,6 +136,11 @@ function cancelPreparedBrowserShellUpdate(): void {
   }
 }
 
+/** A Restart to Update is saving, closing windows or handing off to the installer. */
+export function isBrowserShellUpdateRestartPending(): boolean {
+  return updateRestartPrepared || disarmUpdateRestartWindowCloseGuard !== null || updateInstallInFlight !== null
+}
+
 /** Settle a native close/unload veto without discarding the downloaded update. */
 export function cancelBrowserShellUpdateRestart(): void {
   if (!updateRestartPrepared && !disarmUpdateRestartWindowCloseGuard) return

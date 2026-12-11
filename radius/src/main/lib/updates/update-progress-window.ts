@@ -12,13 +12,6 @@ const UPDATE_PROGRESS_WINDOW_HEIGHT = 132
 let progressWindow: BrowserWindow | null = null
 let progressWindowReady = false
 let pendingState: BrowserShellUpdateState | null = null
-let suppressed = false
-const progressWindows = new WeakSet<BrowserWindow>()
-export const isUpdateProgressWindow = (window: BrowserWindow): boolean => progressWindows.has(window)
-export function setUpdateProgressWindowSuppressed(value: boolean): void {
-  suppressed = value
-  if (value) closeProgressWindow()
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
@@ -165,7 +158,6 @@ function createProgressWindow(parent: BrowserWindow): BrowserWindow {
   })
 
   progressWindow = window
-  progressWindows.add(window)
   progressWindowReady = false
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.once('closed', () => {
@@ -204,7 +196,6 @@ export function syncUpdateProgressWindow(
   state: BrowserShellUpdateState,
   options: { showProgress: boolean } = { showProgress: false },
 ): void {
-  if (suppressed) return
   const shouldShow = options.showProgress && (state.status === 'downloading' || state.status === 'installing')
   if (!shouldShow) {
     closeProgressWindow()

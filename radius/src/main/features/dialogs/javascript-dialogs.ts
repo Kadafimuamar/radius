@@ -9,6 +9,7 @@ import {
 import { appQuitPresentation } from '@main/windows/app-quit-presentation'
 import { javaScriptDialogFailureResponse } from '@shared/dialogs/failure-response'
 import { forgetWindowUnloadPrompts, noteWindowUnloadPrompt } from '@main/windows/window-close-stall'
+import { trackOpenUnloadPrompt, unloadPromptsWaived } from '@main/windows/unload-prompt-waiver'
 import { presentProfileSpaceClosePrompt, profileSpaceHost } from '../profiles/window-manager/profile-space-presentation'
 
 import {
@@ -351,6 +352,9 @@ async function showTrackedJavaScriptDialog(parent: BrowserWindow, request: Brows
     else bridge.hideWorktreeDeleteDialog(promptId)
   })
   const cancel = () => pending.finish({ action: 'closed' })
+  // A question already open when Quit or a restart is decided is answered then.
+  const untrackUnloadPrompt = request.kind === 'beforeunload'
+    ? trackOpenUnloadPrompt(() => pending.finish({ action: 'accept' })) : () => {}
   const onDebuggerMessage = (_event: unknown, method: string) => {
     if (method === 'Page.javascriptDialogClosed') cancel()
   }
@@ -362,6 +366,7 @@ async function showTrackedJavaScriptDialog(parent: BrowserWindow, request: Brows
   void showJavaScriptDialog(parent, { ...request, dialogId: rendererDialogId }, abort.signal)
     .then((response) => pending.finish(response), () => pending.finish(fallbackResponseForDialogFailure(request)))
   try { return await pending.result } finally {
+    untrackUnloadPrompt()
     target.removeListener('destroyed', cancel)
     target.removeListener('render-process-gone', cancel)
     target.removeListener('did-navigate', cancel)
@@ -404,6 +409,10 @@ export function registerJavaScriptDialogHandlers(): void {
       const sourceWindow = BrowserWindow.fromWebContents(event.sender)
       if (!sourceWindow || sourceWindow.isDestroyed()) {
         return javaScriptDialogFailureResponse(request.kind)
+      }
+      if (request.kind === 'beforeunload' && unloadPromptsWaived()) {
+        traceUnloadPrompt('waived', sourceWindow, request, { pending: false, accepted: true })
+        return { action: 'accept' }
       }
       traceUnloadPrompt('requested', sourceWindow, request, { pending: true })
       const finishClosePrompt = request.kind === 'beforeunload'
