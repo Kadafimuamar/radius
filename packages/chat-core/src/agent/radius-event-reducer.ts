@@ -115,6 +115,13 @@ export function createRadiusAgentEventReducerState(): RadiusAgentEventReducerSta
 export class RadiusAgentEventReducer {
   private readonly eventsById = new Map<string, CanonicalRadiusAgentEvent>()
   private orderedEvents: CanonicalRadiusAgentEvent[] = []
+  private indexedEvents = 0
+  private readonly runMetadata = new Map<string, {
+    turnIds: Set<string>
+    revision: number
+    eventCount: number
+    parentTurnIndex?: number
+  }>()
   private agentEvents: AgentEvent[] = []
   private readonly processor = new IncrementalAgentProcessor()
   private readonly assistantSegmentOrder: string[] = []
@@ -142,6 +149,43 @@ export class RadiusAgentEventReducer {
   private readonly interleavedToolGroupingByRunId = new Map<string, InterleavedToolGrouping>()
   private state = createRadiusAgentEventReducerState()
   private readonly retractionEvents: CanonicalRadiusAgentEvent[] = []
+
+  // Host and page both decorate runs with journal coordinates. Index the
+  // ordered log lazily so reducers used only for text never pay for this.
+  // Resolve turn indexes at read time because hints can arrive after events.
+  getRunMetadata(runId: string, turnIndexByTurnId: ReadonlyMap<string, number>) {
+    while (this.indexedEvents < this.orderedEvents.length) {
+      const event = this.orderedEvents[this.indexedEvents++]
+      let entry = this.runMetadata.get(event.runId)
+      if (!entry) {
+        entry = { turnIds: new Set(), revision: 0, eventCount: 0 }
+        this.runMetadata.set(event.runId, entry)
+      }
+      entry.turnIds.add(event.turnId)
+      entry.revision = Math.max(entry.revision, event.seq)
+      entry.eventCount++
+      if (event.kind === 'turn.started' && event.payload.origin === 'agent') {
+        const parent = event.payload.parentTurnIndex
+        if (typeof parent === 'number' && Number.isFinite(parent)) {
+          entry.parentTurnIndex = Math.max(0, Math.floor(parent))
+        }
+      }
+    }
+    const entry = this.runMetadata.get(runId)
+    if (!entry) return undefined
+    let turnIndex: number | undefined
+    for (const id of entry.turnIds) {
+      turnIndex = turnIndexByTurnId.get(id)
+      if (turnIndex !== undefined) break
+    }
+    return {
+      turnId: entry.turnIds.values().next().value,
+      turnIndex,
+      parentTurnIndex: entry.parentTurnIndex,
+      revision: entry.revision,
+      eventCount: entry.eventCount,
+    }
+  }
 
   getState(): RadiusAgentEventReducerState {
     return {
@@ -281,6 +325,8 @@ export class RadiusAgentEventReducer {
   }
 
   private resetReducedState(): void {
+    this.runMetadata.clear()
+    this.indexedEvents = 0
     this.assistantSegmentOrder.length = 0
     this.assistantSeenSegments.clear()
     this.assistantDeltaTextBySegment.clear()

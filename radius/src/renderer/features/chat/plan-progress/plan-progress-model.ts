@@ -1,9 +1,9 @@
 import type {
-  AgentEventItem,
   AgentRunEntry,
   RadiusReducedPlanProgress,
   ToolItem,
 } from '@inspector/chat-core'
+import { projectTranscriptTools } from '../lib/project-transcript-tools'
 
 export type PlanProgressStatus = 'completed' | 'pending' | 'in_progress' | 'cancelled'
 
@@ -117,36 +117,6 @@ export function planProgressFromToolItem(item: ToolItem): ActivePlanProgress | n
   }
 }
 
-function isPlanProgressToolItem(
-  item: ToolItem,
-  contributingToolIds: ReadonlySet<string>,
-): boolean {
-  if (planProgressFromToolItem(item) !== null) return true
-  return contributingToolIds.has(item.callId)
-}
-
-function filterPlanProgressItem(
-  item: AgentEventItem,
-  contributingToolIds: ReadonlySet<string>,
-): AgentEventItem | null {
-  if (item.kind === 'tool') {
-    return isPlanProgressToolItem(item, contributingToolIds) ? null : item
-  }
-  if (item.kind === 'explore') {
-    const items = item.items.filter((nested) =>
-      !isPlanProgressToolItem(nested, contributingToolIds))
-    if (items.length === 0) return null
-    return items.length === item.items.length ? item : { ...item, items }
-  }
-  if (item.kind === 'interleaved-explore') {
-    const items = item.items.filter((nested) =>
-      nested.kind !== 'tool' || !isPlanProgressToolItem(nested, contributingToolIds))
-    if (items.length === 0) return null
-    return items.length === item.items.length ? item : { ...item, items }
-  }
-  return item
-}
-
 function activePlanFromReducedState(
   plans: RadiusReducedPlanProgress[],
   activeTurnId: string | null,
@@ -198,23 +168,11 @@ export function derivePlanProgressState(
   activeTurnId: string | null = null,
   reducedPlans: RadiusReducedPlanProgress[] = [],
 ): PlanProgressState {
-  let changed = false
-  const reducedPlanByTurnId = new Map(reducedPlans.map((plan) => [plan.turnId, plan]))
-  const transcriptAgentRuns = agentRuns.map((run) => {
-    const contributingToolIds = new Set(
-      run.turnId
-        ? reducedPlanByTurnId.get(run.turnId)?.contributingToolIds ?? []
-        : [],
-    )
-    const items = run.items.flatMap<AgentEventItem>((item) => {
-      const filtered = filterPlanProgressItem(item, contributingToolIds)
-      return filtered ? [filtered] : []
-    })
-    const runChanged = items.length !== run.items.length
-      || items.some((item, index) => item !== run.items[index])
-    if (runChanged) changed = true
-    return runChanged ? { ...run, items } : run
-  })
+  const toolIdsByTurn = new Map(reducedPlans.map(plan => [plan.turnId, new Set(plan.contributingToolIds)]))
+  const transcriptAgentRuns = projectTranscriptTools(agentRuns, (tool, run) => {
+    if (run.turnId && toolIdsByTurn.get(run.turnId)?.has(tool.callId)) return null
+    return planProgressFromToolItem(tool) ? null : tool
+  }, { includeThinking: false })
 
   const reducedActivePlan = activePlanFromReducedState(reducedPlans, activeTurnId)
 
@@ -222,6 +180,6 @@ export function derivePlanProgressState(
     activePlan: reducedActivePlan ?? (activeTurnIndex === null
       ? null
       : latestPlanForActiveTurn(agentRuns, activeTurnIndex, activeTurnId)),
-    transcriptAgentRuns: changed ? transcriptAgentRuns : agentRuns,
+    transcriptAgentRuns,
   }
 }

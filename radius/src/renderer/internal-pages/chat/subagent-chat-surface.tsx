@@ -140,7 +140,7 @@ export function SubagentChatSurface({ conversationId, detail, send }: {
             providerOptions={[]} modelOptions={[]} enableEditing={false} visualStyle="inline-start" /> : null}
           renderAgentItem={(item, isLast) => <AgentItemRenderer item={item} isStreaming={isLast && running} />}
           isStreaming={running} isAwaitingAgentEvent={running && detail.runs.every(run => !run.items.length)}
-          visualStyle="inline-start" stickyUserMessage={false} suppressEmptyState
+          visualStyle="inline-start" suppressEmptyState
           scrollToBottomOnMount containOffscreenTurnGroups={false} /></ChatLinkNavigationBoundary>}
         errorBanner={error ? <div role="alert" className="px-3 py-2 text-sm">{error}</div> : null}
         inputContent={<ChatComposerCore controller={controller} />} />

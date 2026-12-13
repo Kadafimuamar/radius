@@ -22,6 +22,16 @@ class ResizeObserverMock {
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
 
+function mockEditorRange() {
+  const createRange = document.createRange.bind(document)
+  vi.spyOn(document, 'createRange').mockImplementation(() => {
+    const range = createRange()
+    range.getClientRects = () => [] as unknown as DOMRectList
+    range.getBoundingClientRect = () => new DOMRect()
+    return range
+  })
+}
+
 describe('UserMessage copy button', () => {
   const writeText = vi.fn()
   let container: HTMLDivElement
@@ -63,13 +73,7 @@ describe('UserMessage copy button', () => {
 
   it('restores the original prompt in the editor when a refusal requests editing', async () => {
     const acknowledged: number[] = []
-    const createRange = document.createRange.bind(document)
-    vi.spyOn(document, 'createRange').mockImplementation(() => {
-      const range = createRange()
-      range.getClientRects = () => [] as unknown as DOMRectList
-      range.getBoundingClientRect = () => new DOMRect()
-      return range
-    })
+    mockEditorRange()
     await act(async () => {
       root.render(
         <ChatMessageEditingContext.Provider value={{
@@ -84,6 +88,66 @@ describe('UserMessage copy button', () => {
     })
     expect(container.querySelector('[contenteditable="true"]')?.textContent).toContain('Original refused question')
     expect(acknowledged).toEqual([1])
+  })
+
+  it('names the icon-only buttons in the edit toolbar', async () => {
+    mockEditorRange()
+    const onRequestElementSelector = vi.fn()
+    const onRequestScreenshotSelector = vi.fn()
+    await act(async () => {
+      root.render(
+        <ChatMessageEditingContext.Provider value={{
+          editingKey: null, editingIndex: null, setEditingState() {},
+          requestedEdit: { key: 'user-toolbar', nonce: 1 },
+          acknowledgeEditRequest() {},
+        }}>
+          <UserMessage text="Fix the header" messageKey="user-toolbar" messageIndex={0}
+            enableEditing providerOptions={[]} modelOptions={[]} turnIndex={0}
+            onRequestElementSelector={onRequestElementSelector}
+            onRequestScreenshotSelector={onRequestScreenshotSelector}
+            consoleLogs={{ entries: ['log'] }} />
+        </ChatMessageEditingContext.Provider>,
+      )
+    })
+
+    const button = (name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+    for (const name of ['Select element', 'Attach console logs', 'Take screenshot', 'Resubmit message']) {
+      expect(button(name), name).not.toBeNull()
+      expect(button(name)?.title).toBe(name)
+    }
+
+    await act(async () => {
+      button('Select element')?.click()
+      button('Take screenshot')?.click()
+    })
+    expect(onRequestElementSelector).toHaveBeenCalledTimes(1)
+    expect(onRequestScreenshotSelector).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps editing when Esc cancels an input method composition', async () => {
+    mockEditorRange()
+    await act(async () => {
+      root.render(
+        <ChatMessageEditingContext.Provider value={{
+          editingKey: null, editingIndex: null, setEditingState() {},
+          requestedEdit: { key: 'user-ime', nonce: 1 },
+          acknowledgeEditRequest() {},
+        }}>
+          <UserMessage text="にほん" messageKey="user-ime" messageIndex={0}
+            enableEditing providerOptions={[]} modelOptions={[]} turnIndex={0} />
+        </ChatMessageEditingContext.Provider>,
+      )
+    })
+    const isEditing = () => container.querySelector('[contenteditable="true"]') !== null
+    expect(isEditing()).toBe(true)
+
+    const pressEscape = (isComposing: boolean) => act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing, bubbles: true }))
+    })
+    await pressEscape(true)
+    expect(isEditing()).toBe(true)
+    await pressEscape(false)
+    expect(isEditing()).toBe(false)
   })
 
   it('copies the host-provided full turn text instead of only the user bubble text', async () => {
@@ -111,11 +175,93 @@ describe('UserMessage copy button', () => {
     )
   })
 
-  it('collapses long sent messages at 20 lines and toggles expansion', async () => {
+  it.each(['Original prompt', '<p>Original prompt</p>'])('copies and edits %s without a resting editor', async (text) => {
+    mockEditorRange()
     await act(async () => {
       root.render(
         <UserMessage
-          text="Long user prompt"
+          text={text}
+          contentAsHTML={text.startsWith('<')}
+          visualStyle="inline-start"
+          enableEditing
+          providerOptions={[]}
+          modelOptions={[]}
+          turnIndex={0}
+        />,
+      )
+    })
+    const plain = () => container.querySelector('[data-chat-plain-message]')?.textContent
+    expect(plain()).toBe('Original prompt')
+    expect(container.querySelector('.ProseMirror')).toBeNull()
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Copy message"]')!.click()
+    })
+    expect(writeText).toHaveBeenCalledWith('Original prompt')
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Edit message"]')!.click()
+    })
+    const editor = container.querySelector('[contenteditable="true"]')
+    expect(editor?.textContent).toBe('Original prompt')
+    expect(document.activeElement).toBe(editor)
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(container.querySelector('.ProseMirror')).toBeNull()
+    expect(plain()).toBe('Original prompt')
+  })
+
+  it.each([
+    ['<p>1 &amp; 2</p>', '1 & 2'],
+    ['<p>See <a href="https://example.org">this page</a></p>', 'See this page'],
+    ['<p>Multiple</p><p>paragraphs</p>', 'Multipleparagraphs'],
+    ['<p>Keep  spacing</p>', 'Keep spacing'],
+  ])('preserves editor parsing of %s', async (text, expected) => {
+    await act(async () => {
+      root.render(
+        <UserMessage text={text} contentAsHTML visualStyle="inline-start"
+          providerOptions={[]} modelOptions={[]} turnIndex={0} />,
+      )
+    })
+    expect(container.querySelector('.ProseMirror')?.textContent).toBe(expected)
+  })
+
+  it('keeps an active edit through a history update and restores the latest rich message on Escape', async () => {
+    mockEditorRange()
+    const show = async (text: string) => {
+      await act(async () => {
+        root.render(
+          <UserMessage text={text} contentAsHTML visualStyle="inline-start"
+            providerOptions={[]} modelOptions={[]} turnIndex={0} />,
+        )
+      })
+      await act(async () => { vi.runOnlyPendingTimers() })
+    }
+    await show('<p>Original</p>')
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Edit message"]')!.click()
+    })
+    await show('<p>New <a href="https://example.org">answer</a></p>')
+    expect(container.querySelector('[contenteditable="true"]')?.textContent).toBe('Original')
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await act(async () => { vi.runOnlyPendingTimers() })
+    expect(container.querySelector('.ProseMirror a')?.textContent).toBe('answer')
+    await show('<p>Updated <a href="https://example.com">again</a></p>')
+    expect(container.querySelector('.ProseMirror a')?.textContent).toBe('again')
+    await show('<p>Back to plain</p>')
+    expect(container.querySelector('[data-chat-plain-message]')?.textContent).toBe('Back to plain')
+  })
+
+  it.each([
+    ['Long user prompt', '[data-chat-plain-message]'],
+    ['<p>Long <a href="https://example.org">user</a> prompt</p>', '.ProseMirror'],
+  ])('collapses %s at 20 lines and toggles expansion', async (text, selector) => {
+    await act(async () => {
+      root.render(
+        <UserMessage
+          text={text}
+          contentAsHTML={text.startsWith('<')}
           visualStyle="inline-start"
           providerOptions={[]}
           modelOptions={[]}
@@ -130,7 +276,7 @@ describe('UserMessage copy button', () => {
       await Promise.resolve()
     })
 
-    const editorEl = container.querySelector<HTMLElement>('.ProseMirror')
+    const editorEl = container.querySelector<HTMLElement>(selector)
     expect(editorEl).not.toBeNull()
     expect(editorEl?.style.maxHeight).toBe('480px')
 
@@ -140,8 +286,7 @@ describe('UserMessage copy button', () => {
       value: 600,
     })
 
-    // The editor owns overflow measurement and reports it through a ResizeObserver;
-    // simulate a size change by invoking the observer callbacks it registered.
+    // Simulate a size change on the mounted message.
     await act(async () => {
       resizeObserverCallbacks.forEach((callback) => callback())
       await Promise.resolve()

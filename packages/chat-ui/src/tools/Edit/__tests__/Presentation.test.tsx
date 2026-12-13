@@ -13,7 +13,7 @@ import { EditToolPresentation } from '../Presentation'
 async function waitFor(predicate: () => boolean, label: string): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     if (predicate()) return
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
   }
   throw new Error(`Timed out waiting for ${label}`)
 }
@@ -87,6 +87,7 @@ describe('EditToolPresentation', () => {
       )
     })
 
+    await waitFor(() => !!container.querySelector('diffs-container'), 'lazy diff preview')
     const diffHost = container.querySelector<HTMLElement>('diffs-container')
 
     expect(diffHost).not.toBeNull()
@@ -157,6 +158,7 @@ describe('EditToolPresentation', () => {
       )
     })
 
+    await waitFor(() => !!container.querySelector('diffs-container'), 'lazy diff preview')
     const diffHost = container.querySelector<HTMLElement>('diffs-container')
     expect(diffHost).not.toBeNull()
     expect(diffHost?.style.getPropertyValue('--diffs-bg-addition-override')).toContain(
@@ -220,6 +222,7 @@ describe('EditToolPresentation', () => {
       )
     })
 
+    await waitFor(() => !!container.querySelector('diffs-container'), 'lazy diff preview')
     const diffHost = container.querySelector<HTMLElement>('diffs-container')
     expect(diffHost).not.toBeNull()
 

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const chatSurfacePath = join(
   import.meta.dirname,
-  '../../src/renderer/features/chat/components/chat-surface.tsx',
+  '../../src/renderer/internal-pages/chat/use-chat-attachments.tsx',
 )
 const newtabPagePath = join(
   import.meta.dirname,
@@ -63,7 +63,9 @@ test('createBrowserShellChatInputExtensions defaults to the desktop ghost-text p
 test('extension newtab keeps @ mention nodes and mention contexts in seeded chats', async () => {
   const source = await readFile(newtabPagePath, 'utf8')
 
-  assert.match(source, /mentionNodeView: BrowserShellMentionNode/)
+  assert.match(source, /const editorExtensions = React\.useMemo\(\(\) => createBrowserShellChatInputExtensions\(/)
+  assert.match(source, /extensions=\{editorExtensions\}/)
+  assert.match(await readFile(extensionsPath, 'utf8'), /mentionNodeView: BrowserShellMentionNode/)
   assert.match(source, /extractMentionContextsFromJSON\(editor\.getJSON\(\)\)/)
   assert.match(source, /sendNewtabStartChat\(post,[\s\S]*mentionContexts/)
 })

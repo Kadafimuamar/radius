@@ -1,3 +1,4 @@
+import { readChatPageSource } from '../helpers/chat-page-source.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -81,10 +82,7 @@ test('focus composer shortcut reaches the chat page from any focus state', async
     resolve(repoRoot, 'src/renderer/features/tabs/context/tabs-context.tsx'),
     'utf8',
   )
-  const chatPageSource = readFileSync(
-    resolve(repoRoot, 'src/renderer/internal-pages/chat/main.tsx'),
-    'utf8',
-  )
+  const chatPageSource = readChatPageSource('use-chat-focus.ts', 'use-chat-composer.tsx')
   const capabilities = JSON.parse(readFileSync(
     resolve(repoRoot, 'src/shared/radius-core-surfaces/capabilities.json'),
     'utf8',

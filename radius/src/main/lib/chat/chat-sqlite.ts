@@ -163,6 +163,7 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
       error TEXT
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_chat_turns_request_id ON turns(request_id);
+    CREATE INDEX IF NOT EXISTS idx_agent_chat_turns_chronological ON turns(conversation_id, created_at DESC, id DESC);
 
     CREATE TABLE IF NOT EXISTS events (
       turn_id TEXT NOT NULL,
@@ -302,6 +303,9 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_agent_chat_turn_file_changes_project ON turn_file_changes(project_path, turn_id);
   `)
   ensureSubagentThreadIndex(db)
+  if (!hasColumn(db, 'turns', 'reported_run_id')) {
+    db.exec('ALTER TABLE turns ADD COLUMN reported_run_id TEXT')
+  }
   if (!hasColumn(db, 'turns', 'active_turn_index')) {
     db.exec('ALTER TABLE turns ADD COLUMN active_turn_index INTEGER')
   }

@@ -64,6 +64,7 @@
     "test:macos-e2e": "node scripts/run-macos-e2e.mjs",
     "test:file-viewer": "tsx --tsconfig tsconfig.test.json --test test/file-viewer/*.test.ts test/file-viewer/*.test.tsx",
     "test:oss": "tsx --tsconfig tsconfig.test.json --test test/oss/default-off.test.ts",
+    "benchmark:chat-render": "pnpm build:internal-pages && electron test/chat-streaming/browser/chat-delivery-benchmark.mjs --use-mock-keychain",
     "test:chat-surface": "vitest run --config test/chat-surface/vitest.config.mjs",
     "test:electron-fork": "tsx --tsconfig tsconfig.test.json --test test/contentview/contentview-link-target-preview-contract.test.ts test/contentview/contentview-native-device-chooser-contract.test.ts test/shell/page-topbar-tint-contract.test.ts test/terminal/project-terminal-dock-contract.test.ts test/dev/electron-prompt-api-contract.test.ts test/dev/electron-webcontents-handle-performance-contract.test.ts test/tabs/electron-source-root.test.ts",
     "test:dev-launch": "node --test test/dev/ci-shards.test.mjs test/dev/electron-start-runner.test.cjs test/dev/predev-task-cache.test.mjs test/dev/native-build-cache.test.mjs test/dev/startup-work.test.mjs test/dev/default-browser-url-handoff.test.mjs && tsx --tsconfig tsconfig.test.json --test test/dev/development-keychain.test.ts test/dev/external-link-startup.test.ts test/dev/ensure-electron.test.ts && node --test test/dev/development-keychain-electron.test.mjs test/dev/external-link-startup-electron.test.mjs",

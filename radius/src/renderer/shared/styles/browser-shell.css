@@ -2221,18 +2221,9 @@ html, body, #app {
 
 .internal-chat-surface {
   --chat-project-strip-inset: 22px;
-  --internal-chat-start-input-top: calc(50vh + 34px);
-  --internal-chat-start-logo-gap: 32px;
-  --internal-chat-start-logo-height: clamp(50px, calc(7vw * 405 / 450), 70px);
   /* The greeting fades on submit while the composer stays docked. */
   --internal-chat-start-motion-duration: var(--interaction-duration, 80ms);
   --internal-chat-start-motion-easing: cubic-bezier(0.33, 0, 0.2, 1);
-  --internal-chat-start-input-translate-y: calc(
-    var(--internal-chat-start-input-top)
-    - 100vh
-    + var(--chat-bottom-dock-height, 0px)
-    + var(--chat-input-frame-half-height, 58px)
-  );
 }
 
 [data-browser-shell-chat-presentation='fullscreen'] [data-chat-input-frame] {
@@ -2264,15 +2255,6 @@ html, body, #app {
   [data-chat-input-frame]:has(.chat-input-project-strip)
   [data-chat-input-backing] {
   display: none;
-}
-
-:root[data-internal-chat-start-transition='true']
-  [data-browser-shell-chat-presentation='fullscreen']
-  [data-chat-input-frame] {
-  transition:
-    bottom var(--chat-composer-bottom-motion-duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--internal-chat-start-motion-duration)
-      var(--internal-chat-start-motion-easing, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 /* Root-scoped because the project picker renders through a document.body portal. */
@@ -2579,34 +2561,6 @@ html, body, #app {
   to { opacity: 0; }
 }
 
-@keyframes internalChatStartLogoEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, 150px, 0) scale(0.97);
-  }
-
-  55% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
-  }
-}
-
-@keyframes internalChatStartLogoExit {
-  0% {
-    opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, -18px, 0) scale(0.985);
-  }
-}
-
 .browser-shell-chat-input-drop-outline {
   border-color: rgb(96 165 250) !important;
   box-shadow: var(--chat-input-shadow) !important;
@@ -2684,9 +2638,7 @@ html, body, #app {
 
 @media (prefers-reduced-motion: reduce) {
   .internal-chat-start-screen--exiting,
-  .internal-chat-start-screen--exiting .internal-chat-start-greeting,
-  .internal-chat-start-screen:not(.internal-chat-start-screen--exiting) .internal-chat-start-logo,
-  .internal-chat-start-screen--exiting .internal-chat-start-logo {
+  .internal-chat-start-screen--exiting .internal-chat-start-greeting {
     animation: none;
   }
 

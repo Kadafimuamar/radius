@@ -58,6 +58,9 @@ export interface ChatTurnEventVisitRecord extends ChatTurnRecord {
 
 export interface ChatTurnEventVisitResult {
   turn: ChatTurnEventVisitRecord
+  /** Retry on a later viewport request instead of caching a missing projection. */
+  pendingWrites?: true
+  lastEventSeq: number
   eventCount: number
   payloadBytes: number
   admitted: boolean
@@ -139,7 +142,7 @@ export function summarizeFileChange(
 
 export interface ChatTurnJournal {
   createTurn(record: ChatTurnRecord): void
-  completeTurn(turnId: string, status: ChatTurnStatus, error?: string, completedAt?: number): void
+  completeTurn(turnId: string, status: ChatTurnStatus, error?: string, completedAt?: number, reportedRunId?: string): void
   appendEvents(events: CanonicalRadiusAgentEvent[]): void
   flushTurn(turnId: string): void
   flushAll(): void
@@ -166,31 +169,19 @@ export interface ChatTurnJournal {
     conversationId: string,
     options?: ChatTurnHydrationOptions,
   ): ChatTurnHydrationRecord[]
+  getTurnForRequest(conversationId: string, requestId: string): ChatTurnHydrationRecord | null
   /** Bounded page with migration metadata for lazy historical hydration. */
   getConversationTurnsPage(
     conversationId: string,
     options?: ChatTurnHydrationOptions,
   ): ChatTurnHydrationPage
-  /**
-   * Visit one exact turn without materializing its raw event array. This is the
-   * historical viewport path: main reduces each parsed row immediately and the
-   * renderer receives only the bounded rich projection.
-   */
-  visitConversationTurnEvents(
+  /** Admit a complete turn before reading payloads. Yield between bounded
+   * batches and discard the projection if the visit reports a failure. */
+  visitConversationTurnEventBatches(
     conversationId: string,
     turnIndex: number,
     options: Pick<ChatTurnHydrationOptions, 'maxEventCount' | 'maxPayloadBytes'>,
-    visitor: (event: CanonicalRadiusAgentEvent, payloadBytes: number) => void,
-  ): ChatTurnEventVisitResult | null
-  /**
-   * Cooperative variant for large historical turns. It yields between bounded
-   * row batches so projection work cannot monopolize Electron's main thread.
-   */
-  visitConversationTurnEventsAsync(
-    conversationId: string,
-    turnIndex: number,
-    options: Pick<ChatTurnHydrationOptions, 'maxEventCount' | 'maxPayloadBytes'>,
-    visitor: (event: CanonicalRadiusAgentEvent, payloadBytes: number) => void,
+    visitor: (batch: CanonicalRadiusAgentEvent[]) => void,
   ): Promise<ChatTurnEventVisitResult | null>
   /** Read a versioned derived projection without touching the canonical event rows. */
   getStoredViewportProjection(
@@ -199,7 +190,12 @@ export interface ChatTurnJournal {
     schemaVersion: number,
   ): ChatTurnStoredViewportProjection | null
   /** Persist disposable derived data; canonical turns/events remain authoritative. */
-  storeViewportProjection(turnId: string, schemaVersion: number, projectionJson: string): void
+  storeViewportProjection(
+    turnId: string,
+    schemaVersion: number,
+    projectionJson: string,
+    expected?: Pick<ChatTurnEventVisitResult, 'eventCount' | 'lastEventSeq'>,
+  ): void
   /** Total turn count for a conversation (for "N earlier turns" affordances). */
   countConversationTurns(conversationId: string): number
   /** Highest active_turn_index issued in a conversation (user or agent turns), or null. */
@@ -224,6 +220,7 @@ export interface ChatTurnJournal {
 
 const JOURNAL_FLUSH_DELAY_MS = 8
 const JOURNAL_MAX_BATCH_SIZE = 64
+const JOURNAL_RETRY_DELAY_MS = 500
 const JOURNAL_MAX_DEPTH = 12
 const JOURNAL_MAX_OBJECT_KEYS = 200
 const JOURNAL_MAX_ARRAY_ITEMS = 500
@@ -628,6 +625,59 @@ function fileChangeRecordFromRow(record: FileChangeRow): ChatTurnFileChangeRecor
   }
 }
 
+interface TurnEndRow {
+  reported_run_id: string | null
+  status: ChatTurnStatus
+  created_at: number
+  completed_at: number | null
+  error: string | null
+}
+
+interface TurnRow extends TurnEndRow {
+  id: string
+  conversation_id: string
+  request_id: string
+  model: string
+  active_turn_index: number | null
+}
+
+function turnEnd(row?: TurnEndRow): BrowserShellChatEndPayload | undefined {
+  if (!row || row.status === 'running') return undefined
+  const durationMs = row.status === 'cancelled' && row.created_at !== null && row.created_at !== undefined
+    && row.completed_at !== null && row.completed_at !== undefined
+    ? Math.max(0, row.completed_at - row.created_at)
+    : undefined
+  return {
+    ok: row.status === 'completed',
+    reason: row.status === 'completed'
+      ? 'completed'
+      : row.status === 'cancelled'
+        ? 'aborted'
+        : 'error',
+    message: row.error ?? undefined,
+    ...(row.status === 'failed' && row.reported_run_id ? { reportedRunId: row.reported_run_id } : {}),
+    ...(durationMs !== undefined ? { durationMs } : {}),
+  }
+}
+
+function turnRecord(row: TurnRow): ChatTurnRecord {
+  return {
+    id: row.id, conversationId: row.conversation_id, requestId: row.request_id,
+    status: row.status, model: row.model, activeTurnIndex: row.active_turn_index ?? 0,
+    createdAt: row.created_at,
+    ...(row.completed_at !== null ? { completedAt: row.completed_at } : {}),
+    ...(row.error !== null ? { error: row.error } : {}),
+  }
+}
+
+function hydratedTurn(row: TurnRow): ChatTurnEventVisitRecord {
+  const end = turnEnd(row)
+  return {
+    ...turnRecord(row), completedAt: row.completed_at ?? undefined, error: row.error ?? undefined,
+    ...(end ? { end } : {}),
+  }
+}
+
 export class SqliteChatTurnJournal implements ChatTurnJournal {
   private readonly visualizations: ChatVisualizationStore
   private readonly db: AgentChatDatabase
@@ -641,15 +691,21 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
   private readonly deleteNonTurnFileChangesForCompleteSnapshot: StatementLike
   private readonly selectEventsAfter: StatementLike
   private readonly selectEventsAfterBounded: StatementLike
-  private readonly selectTurnsByConversation: StatementLike
-  private readonly selectTurnByConversationAndIndex: StatementLike
+  private readonly selectTurnPage: StatementLike
+  private readonly selectEarlierPage: StatementLike
+  private readonly selectExactPage: StatementLike
+  private readonly selectTurnCount: StatementLike
+  private readonly selectTurnForRequest: StatementLike
+  private readonly selectReplacedTurns: StatementLike
   private readonly selectMaxTurnIndexByConversation: StatementLike
   private readonly selectMaxUserTurnIndexByConversation: StatementLike
   private readonly selectUserTurnIndexCountByConversation: StatementLike
   private readonly selectFileChangeEventsForTurn: StatementLike
   private readonly selectSubagentIdsForTurn: StatementLike
+  private readonly selectTurnPayloadSize: StatementLike
+  private readonly selectTurnPayloads: StatementLike
   private readonly selectEventHydrationMetadataForTurn: StatementLike
-  private readonly selectEventPayloadForTurnSeq: StatementLike
+  private readonly selectViewportEventBatch: StatementLike
   private readonly selectViewportProjectionByTurn: StatementLike
   private readonly selectEventIdentityForTurn: StatementLike
   private readonly upsertViewportProjection: StatementLike
@@ -672,6 +728,8 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
   private readonly rebuildFileChangesTransaction: (turnId: string, events: CanonicalRadiusAgentEvent[]) => void
   private readonly backfilledFileChangesTurnIds = new Set<string>()
   private readonly pendingEvents: CanonicalRadiusAgentEvent[] = []
+  private readonly pendingEnds = new Map<string, Omit<TurnEndRow, 'created_at'>>()
+  private writeFailed = false
   private flushTimer: NodeJS.Timeout | null = null
   private readonly blobStore: ChatBlobStore
   private readonly commandOutputStore: CodexCommandOutputStore
@@ -692,7 +750,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     `)
     this.completeTurnStmt = this.db.prepare(`
       UPDATE turns
-      SET status = ?, completed_at = ?, error = ?
+      SET status = ?, completed_at = ?, error = ?, reported_run_id = ?
       WHERE id = ?
     `)
     this.insertEvent = this.db.prepare(`
@@ -762,11 +820,17 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       ORDER BY seq ASC
       LIMIT ?
     `)
-    this.selectTurnsByConversation = this.db.prepare(`
-      SELECT id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error
-      FROM turns
-      WHERE conversation_id = ?
-      ORDER BY created_at ASC, id ASC
+    const turns = `SELECT id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error, reported_run_id
+      FROM turns WHERE conversation_id = ?`
+    const newest = 'ORDER BY created_at DESC, id DESC LIMIT ?'
+    this.selectTurnPage = this.db.prepare(`${turns} ${newest}`)
+    this.selectEarlierPage = this.db.prepare(`${turns} AND active_turn_index < ? ${newest}`)
+    this.selectExactPage = this.db.prepare(`${turns} AND active_turn_index = ? ${newest}`)
+    this.selectTurnCount = this.db.prepare('SELECT COUNT(*) AS count FROM turns WHERE conversation_id = ?')
+    this.selectTurnForRequest = this.db.prepare(`${turns} AND request_id = ?`)
+    this.selectReplacedTurns = this.db.prepare(`
+      SELECT id, request_id FROM turns WHERE conversation_id = ?
+      AND (active_turn_index IS NULL OR active_turn_index >= ?)
     `)
     this.selectMaxTurnIndexByConversation = this.db.prepare(`
       SELECT MAX(active_turn_index) AS max_index FROM turns WHERE conversation_id = ?
@@ -778,13 +842,6 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     this.selectUserTurnIndexCountByConversation = this.db.prepare(`
       SELECT COUNT(DISTINCT active_turn_index) AS turn_count FROM turns
       WHERE conversation_id = ? AND request_id NOT LIKE 'agent-init-%'
-    `)
-    this.selectTurnByConversationAndIndex = this.db.prepare(`
-      SELECT id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error
-      FROM turns
-      WHERE conversation_id = ? AND active_turn_index = ?
-      ORDER BY created_at DESC, id DESC
-      LIMIT 1
     `)
     // Only these kinds can produce or retract file-change rows (see
     // extractJournalFileChanges/fileChangeSnapshotScope); skip every other payload.
@@ -804,15 +861,22 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     // aggregate event and byte budgets, so excluded history never enters a JS
     // string or JSON.parse in main. octet_length() is answered from the record
     // header; length(CAST(... AS BLOB)) would read every payload page.
+    this.selectTurnPayloadSize = this.db.prepare(`
+      SELECT COUNT(*) AS event_count, COALESCE(SUM(octet_length(payload_json)), 0) AS payload_bytes
+      FROM events WHERE turn_id = ?
+    `)
+    this.selectTurnPayloads = this.db.prepare(`
+      SELECT payload_json FROM events WHERE turn_id = ? ORDER BY seq ASC
+    `)
     this.selectEventHydrationMetadataForTurn = this.db.prepare(`
       SELECT seq, octet_length(payload_json) AS payload_bytes
       FROM events
       WHERE turn_id = ?
       ORDER BY seq ASC
     `)
-    this.selectEventPayloadForTurnSeq = this.db.prepare(`
-      SELECT payload_json FROM events
-      WHERE turn_id = ? AND seq = ?
+    this.selectViewportEventBatch = this.db.prepare(`
+      SELECT seq, payload_json FROM events
+      WHERE turn_id = ? AND seq BETWEEN ? AND ? ORDER BY seq ASC LIMIT ?
     `)
     this.selectViewportProjectionByTurn = this.db.prepare(`
       SELECT schema_version, event_count, last_event_seq, projection_json
@@ -841,7 +905,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       'DELETE FROM turn_viewport_projections WHERE turn_id = ?',
     )
     this.selectTurn = this.db.prepare(`
-      SELECT status, error, created_at, completed_at FROM turns WHERE id = ?
+      SELECT status, error, created_at, completed_at, reported_run_id FROM turns WHERE id = ?
     `)
     this.selectTurnConversation = this.db.prepare(`
       SELECT conversation_id FROM turns WHERE id = ?
@@ -922,9 +986,33 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     )
   }
 
-  completeTurn(turnId: string, status: ChatTurnStatus, error?: string, completedAt = Date.now()): void {
-    this.flushTurn(turnId)
-    this.completeTurnStmt.run(status, completedAt, error ?? null, turnId)
+  completeTurn(turnId: string, status: ChatTurnStatus, error?: string, completedAt = Date.now(), reportedRunId?: string): void {
+    this.tryFlush(turnId)
+    // Status must still be attempted if only the events table failed.
+    const end = { status, completed_at: completedAt, error: error ?? null,
+      reported_run_id: status === 'failed' ? reportedRunId ?? null : null }
+    try {
+      this.writeEnd(turnId, end)
+    } catch (cause) {
+      this.noteFailure(cause)
+      this.pendingEnds.set(turnId, end)
+      if (this.pendingEnds.size > JOURNAL_MAX_BATCH_SIZE) {
+        const oldest = this.pendingEnds.keys().next().value
+        if (oldest !== undefined) this.pendingEnds.delete(oldest)
+        console.warn('[chat-turn-journal] terminal state retry limit reached')
+      }
+      this.scheduleFlush()
+    }
+  }
+
+  private writeEnd(turnId: string, end: Omit<TurnEndRow, 'created_at'>): void {
+    this.completeTurnStmt.run(end.status, end.completed_at, end.error, end.reported_run_id, turnId)
+    this.pendingEnds.delete(turnId)
+  }
+
+  private withPendingEnd(row: TurnRow): TurnRow {
+    const end = this.pendingEnds.get(row.id)
+    return end ? { ...row, ...end } : row
   }
 
   appendEvents(events: CanonicalRadiusAgentEvent[]): void {
@@ -933,13 +1021,13 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       if (event.kind === 'message.completed' && typeof event.payload.text === 'string') {
         this.visualizations.captureMessage(event.conversationId, event.runId, event.payload.text, event.turnId)
       }
+      // During a sustained failure keep only the latest batch for replay.
+      // Retrying on each delta would repeatedly block the main thread.
+      if (this.pendingEvents.length === JOURNAL_MAX_BATCH_SIZE) this.pendingEvents.shift()
+      this.pendingEvents.push(event)
+      if (!this.writeFailed && this.pendingEvents.length === JOURNAL_MAX_BATCH_SIZE) this.tryFlush()
     }
-    this.pendingEvents.push(...events)
-    if (this.pendingEvents.length >= JOURNAL_MAX_BATCH_SIZE) {
-      this.flushAll()
-      return
-    }
-    this.scheduleFlush()
+    if (this.pendingEvents.length) this.scheduleFlush()
   }
 
   flushTurn(turnId: string): void {
@@ -950,33 +1038,40 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       if (event.turnId === turnId) matching.push(event)
       else remaining.push(event)
     }
+    if (!matching.length) return
+    this.writeBatch(matching)
     this.pendingEvents.length = 0
     this.pendingEvents.push(...remaining)
-    this.writeBatch(matching)
-    if (this.pendingEvents.length === 0) this.clearFlushTimer()
+    if (!this.pendingEvents.length && !this.pendingEnds.size) this.clearFlushTimer()
   }
 
   flushAll(): void {
-    if (this.pendingEvents.length === 0) return
-    const batch = this.pendingEvents.splice(0, this.pendingEvents.length)
+    for (const [id, end] of this.pendingEnds) this.writeEnd(id, end)
+    // Leave the queue intact if SQLite rolls back the transaction.
+    this.writeBatch(this.pendingEvents)
+    this.pendingEvents.length = 0
+    this.writeFailed = false
     this.clearFlushTimer()
-    this.writeBatch(batch)
   }
 
   getEventsAfter(turnId: string, afterSeq: number): CanonicalRadiusAgentEvent[] {
     const persisted = this.selectEventsAfter
       .all(turnId, afterSeq)
       .map((row) => JSON.parse(String((row as { payload_json: string }).payload_json)) as CanonicalRadiusAgentEvent)
-    const persistedIds = new Set(persisted.map((event) => event.eventId))
-    const pending = this.pendingEvents
-      .filter((event) => event.turnId === turnId && event.seq > afterSeq && !persistedIds.has(event.eventId))
-    const merged = new Map<string, CanonicalRadiusAgentEvent>()
-    for (const event of [...persisted, ...pending].sort((a, b) => a.seq - b.seq)) {
-      const key = `${event.seq}:${event.eventId}`
-      if (!merged.has(key)) merged.set(key, event)
+    // SQLite guarantees unique ids and sequences in order. Most reads
+    // follow completion, with no in-memory tail to merge.
+    if (!this.pendingEvents.length) return persisted
+    const pending = this.pendingEvents.filter(event => event.turnId === turnId && event.seq > afterSeq)
+    if (!pending.length) return persisted
+    const ids = new Set(persisted.map(event => event.eventId))
+    for (const event of pending) {
+      if (ids.has(event.eventId)) continue
+      ids.add(event.eventId)
+      persisted.push(event)
     }
-    return [...merged.values()]
+    return persisted.sort((a, b) => a.seq - b.seq)
   }
+
   readEventsAfter(
     turnId: string,
     afterSeq: number,
@@ -994,11 +1089,10 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       persistedIds.add(event.eventId)
       candidates.push({ event, bytes: Buffer.byteLength(payload) })
     }
-    // Events not written yet are newer than every stored row of the turn; they
-    // only belong on this page when the stored rows did not fill it.
-    if (rows.length <= limit) {
+    if (rows.length <= limit && this.pendingEvents.length) {
       for (const event of this.pendingEvents) {
         if (event.turnId !== turnId || event.seq <= afterSeq || persistedIds.has(event.eventId)) continue
+        persistedIds.add(event.eventId)
         candidates.push({ event, bytes: Buffer.byteLength(JSON.stringify(event)) })
       }
       candidates.sort((a, b) => a.event.seq - b.event.seq)
@@ -1016,21 +1110,18 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
 
   /** Highest active_turn_index issued in a conversation (user or agent turns), or null. */
   maxActiveTurnIndex(conversationId: string): number | null {
-    this.flushAll()
     const row = this.selectMaxTurnIndexByConversation.get(conversationId) as { max_index?: unknown } | undefined
     const value = row?.max_index
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
   maxUserActiveTurnIndex(conversationId: string): number | null {
-    this.flushAll()
     const row = this.selectMaxUserTurnIndexByConversation.get(conversationId) as { max_index?: unknown } | undefined
     const value = row?.max_index
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
   countUserTurnIndexes(conversationId: string): number {
-    this.flushAll()
     const row = this.selectUserTurnIndexCountByConversation.get(conversationId) as { turn_count?: unknown } | undefined
     const value = row?.turn_count
     return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -1038,37 +1129,17 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
 
 
   countConversationTurns(conversationId: string): number {
-    this.flushAll()
-    const row = this.db
-      .prepare('SELECT COUNT(*) AS count FROM turns WHERE conversation_id = ?')
-      .get(conversationId) as { count?: number } | undefined
-    return typeof row?.count === 'number' ? row.count : 0
+    return (this.selectTurnCount.get(conversationId) as { count: number }).count
   }
 
   listConversationTurns(conversationId: string): ChatTurnRecord[] {
-    this.flushAll()
-    const rows = this.selectTurnsByConversation.all(conversationId) as Array<{
-      id: string
-      conversation_id: string
-      request_id: string
-      status: ChatTurnStatus
-      model: string
-      active_turn_index?: number | null
-      created_at: number
-      completed_at?: number | null
-      error?: string | null
-    }>
-    return rows.map((row) => ({
-      id: row.id,
-      conversationId: row.conversation_id,
-      requestId: row.request_id,
-      status: row.status,
-      model: row.model,
-      activeTurnIndex: typeof row.active_turn_index === 'number' ? row.active_turn_index : 0,
-      createdAt: row.created_at,
-      ...(typeof row.completed_at === 'number' ? { completedAt: row.completed_at } : {}),
-      ...(row.error ? { error: row.error } : {}),
-    }))
+    return (this.selectTurnPage.all(conversationId, -1) as TurnRow[]).reverse().map(row => turnRecord(this.withPendingEnd(row)))
+  }
+
+  getTurnForRequest(conversationId: string, requestId: string): ChatTurnHydrationRecord | null {
+    const row = this.selectTurnForRequest.get(conversationId, requestId) as TurnRow | undefined
+    if (!row) return null
+    return { ...hydratedTurn(this.withPendingEnd(row)), events: this.getEventsAfter(row.id, -1) }
   }
 
   getConversationTurns(
@@ -1082,28 +1153,34 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     conversationId: string,
     options: ChatTurnHydrationOptions = {},
   ): ChatTurnHydrationPage {
-    this.flushAll()
-    const allRows = this.selectTurnsByConversation.all(conversationId)
-    let rows = allRows
-    const exactTurnIndex = options.turnIndex
-    if (typeof exactTurnIndex === 'number' && Number.isFinite(exactTurnIndex)) {
-      rows = rows.filter((row) => (
-        (row as { active_turn_index?: unknown }).active_turn_index === exactTurnIndex
-      ))
-    } else if (typeof options.beforeTurnIndex === 'number' && Number.isFinite(options.beforeTurnIndex)) {
-      const beforeTurnIndex = options.beforeTurnIndex
-      rows = rows.filter((row) => {
-        const turnIndex = (row as { active_turn_index?: unknown }).active_turn_index
-        return typeof turnIndex === 'number' && turnIndex < beforeTurnIndex
-      })
+    const pendingTurnIds = this.tryFlush() ? undefined : new Set(this.pendingEvents.map(event => event.turnId))
+    // Keep admission and payload reads on the same SQLite snapshot. A writer
+    // appending a delta between them must not push the page over its budget.
+    // A read savepoint also works inside a caller's existing transaction.
+    this.db.exec('SAVEPOINT chat_hydration')
+    try {
+      return this.readConversationTurnsPage(conversationId, options, pendingTurnIds)
+    } finally {
+      this.db.exec('RELEASE chat_hydration')
     }
-    const eligibleTurnCount = rows.length
-    const recentTurnLimit = options.recentTurnLimit
-    // Rows are ordered oldest-first; keep only the most-recent N so we don't
-    // load (and the renderer doesn't retain) every historical turn's events.
-    if (typeof recentTurnLimit === 'number' && recentTurnLimit > 0 && rows.length > recentTurnLimit) {
-      rows = rows.slice(rows.length - recentTurnLimit)
-    }
+  }
+
+  private readConversationTurnsPage(
+    conversationId: string,
+    options: ChatTurnHydrationOptions,
+    pendingTurnIds?: ReadonlySet<string>,
+  ): ChatTurnHydrationPage {
+    // Fetch one extra row for the cursor. Exact indexes may have multiple
+    // requests, so the page honors the same ordering as the full history.
+    const exact = typeof options.turnIndex === 'number' && Number.isFinite(options.turnIndex)
+    const older = typeof options.beforeTurnIndex === 'number' && Number.isFinite(options.beforeTurnIndex)
+    const limit = options.recentTurnLimit && Number.isFinite(options.recentTurnLimit) && options.recentTurnLimit > 0
+      ? Math.ceil(options.recentTurnLimit) : Infinity
+    const fetchCount = Number.isSafeInteger(limit + 1) ? limit + 1 : -1
+    const rows = (exact ? this.selectExactPage.all(conversationId, options.turnIndex, fetchCount)
+      : older ? this.selectEarlierPage.all(conversationId, options.beforeTurnIndex, fetchCount)
+        : this.selectTurnPage.all(conversationId, fetchCount)) as TurnRow[]
+    const totalTurns = exact || older || rows.length > limit ? this.countConversationTurns(conversationId) : rows.length
     const maxEventCount = typeof options.maxEventCount === 'number' && Number.isFinite(options.maxEventCount)
       ? Math.max(0, Math.floor(options.maxEventCount))
       : Number.POSITIVE_INFINITY
@@ -1115,7 +1192,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     let hydratedEventCount = 0
     let hydratedPayloadBytes = 0
     let omittedEventCount = 0
-    let hasEarlierTurns = exactTurnIndex === undefined && rows.length < eligibleTurnCount
+    let hasEarlierTurns = !exact && rows.length > limit
     const turns: ChatTurnHydrationRecord[] = []
 
     // Admit newest COMPLETE turns first so a fixed memory page always
@@ -1127,36 +1204,18 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     // fits a fresh page but not the remaining page budget becomes the next
     // page's boundary. Payload JSON is selected only after the whole turn is
     // admitted.
-    for (let rowIndex = rows.length - 1; rowIndex >= 0; rowIndex -= 1) {
+    for (let rowIndex = 0; rowIndex < Math.min(limit, rows.length); rowIndex++) {
       if (remainingEvents <= 0 || remainingBytes <= 0) {
         hasEarlierTurns = true
         break
       }
-      const record = rows[rowIndex] as {
-        id: string
-        conversation_id: string
-        request_id: string
-        status: ChatTurnStatus
-        model: string
-        active_turn_index?: number | null
-        created_at: number
-        completed_at?: number | null
-        error?: string | null
-      }
-      const metadata = this.selectEventHydrationMetadataForTurn.all(record.id) as Array<{
-        seq: number
-        payload_bytes?: number | null
-      }>
-      const admitted = metadata.map((eventRow) => ({
-        seq: eventRow.seq,
-        payloadBytes: typeof eventRow.payload_bytes === 'number'
-          ? Math.max(0, eventRow.payload_bytes)
-          : Number.POSITIVE_INFINITY,
-      }))
-      const turnEventCount = admitted.length
-      const turnPayloadBytes = admitted.reduce((total, eventRow) => total + eventRow.payloadBytes, 0)
+      const record = this.withPendingEnd(rows[rowIndex])
+      const { event_count: turnEventCount, payload_bytes: turnPayloadBytes } =
+        this.selectTurnPayloadSize.get(record.id) as { event_count: number; payload_bytes: number }
+      // A terminal status can reach SQLite before its last event batch. The
+      // page treats every returned turn as complete, even an empty one.
       const exceedsWholePageBudget = turnEventCount > maxEventCount || turnPayloadBytes > maxPayloadBytes
-      if (exceedsWholePageBudget) {
+      if (pendingTurnIds?.has(record.id) || exceedsWholePageBudget) {
         omittedEventCount += turnEventCount
         continue
       }
@@ -1164,61 +1223,36 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
         hasEarlierTurns = true
         break
       }
-      remainingEvents -= turnEventCount
-      remainingBytes -= turnPayloadBytes
 
+      const payloads = this.selectTurnPayloads.all(record.id) as Array<{ payload_json: string }>
       const events: CanonicalRadiusAgentEvent[] = []
-      let parseFailed = false
-      for (const admittedRow of admitted) {
-        const eventRow = this.selectEventPayloadForTurnSeq.get(record.id, admittedRow.seq) as
-          | { payload_json?: string }
-          | undefined
-        if (typeof eventRow?.payload_json !== 'string') {
-          parseFailed = true
-          continue
-        }
+      for (const row of payloads) {
         try {
-          events.push(JSON.parse(eventRow.payload_json) as CanonicalRadiusAgentEvent)
+          events.push(JSON.parse(row.payload_json) as CanonicalRadiusAgentEvent)
         } catch {
-          parseFailed = true
+          break
         }
       }
-      // Invalid/missing JSON makes this turn incomplete. Do not let a damaged
-      // record replace the durable finalized-message projection in the UI.
-      if (parseFailed || events.length !== metadata.length) {
-        omittedEventCount += metadata.length
-        remainingEvents += turnEventCount
-        remainingBytes += turnPayloadBytes
+      // A corrupt turn falls back to durable text and leaves the page budget
+      // available for older complete turns.
+      if (events.length !== turnEventCount) {
+        omittedEventCount += turnEventCount
         continue
       }
+      remainingEvents -= turnEventCount
+      remainingBytes -= turnPayloadBytes
       hydratedEventCount += turnEventCount
       hydratedPayloadBytes += turnPayloadBytes
 
-      const base: ChatTurnHydrationRecord = {
-        id: record.id,
-        conversationId: record.conversation_id,
-        requestId: record.request_id,
-        status: record.status,
-        model: record.model,
-        activeTurnIndex: record.active_turn_index ?? 0,
-        createdAt: record.created_at,
-        completedAt: record.completed_at ?? undefined,
-        error: record.error ?? undefined,
-        events,
-      }
-      if (typeof record.active_turn_index === 'number') {
-        base.activeTurnIndex = record.active_turn_index
-      }
-      const end = this.getEndPayload(record.id)
-      turns.unshift(end ? { ...base, end } : base)
+      turns.push({ ...hydratedTurn(record), events })
     }
 
     const oldestHydratedTurnIndex = turns.reduce<number | undefined>((oldest, turn) => (
       oldest === undefined || turn.activeTurnIndex < oldest ? turn.activeTurnIndex : oldest
     ), undefined)
     return {
-      turns,
-      totalTurns: allRows.length,
+      turns: turns.reverse(),
+      totalTurns,
       hydratedEventCount,
       hydratedPayloadBytes,
       hasEarlierTurns,
@@ -1227,184 +1261,64 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     }
   }
 
-  visitConversationTurnEvents(
+  async visitConversationTurnEventBatches(
     conversationId: string,
     turnIndex: number,
     options: Pick<ChatTurnHydrationOptions, 'maxEventCount' | 'maxPayloadBytes'>,
-    visitor: (event: CanonicalRadiusAgentEvent, payloadBytes: number) => void,
-  ): ChatTurnEventVisitResult | null {
-    this.flushAll()
-    const normalizedTurnIndex = Math.max(0, Math.floor(turnIndex))
-    const row = this.selectTurnByConversationAndIndex.get(
-      conversationId,
-      normalizedTurnIndex,
-    ) as {
-      id: string
-      conversation_id: string
-      request_id: string
-      status: ChatTurnStatus
-      model: string
-      active_turn_index?: number | null
-      created_at: number
-      completed_at?: number | null
-      error?: string | null
-    } | undefined
+    visitor: (batch: CanonicalRadiusAgentEvent[]) => void,
+  ): Promise<ChatTurnEventVisitResult | null> {
+    const row = this.selectExactPage.get(conversationId, Math.max(0, Math.floor(turnIndex)), 1) as TurnRow | undefined
     if (!row) return null
 
-    // Keep only integer sequence numbers and byte counts resident. Payload
-    // strings are fetched and parsed one row at a time after aggregate
-    // admission, so a 40+ MB turn never becomes a 40+ MB JS array in main.
+    if (!this.tryFlush(row.id)) {
+      return {
+        turn: hydratedTurn(row), pendingWrites: true, admitted: false, parseFailed: false,
+        lastEventSeq: 0, eventCount: 0, payloadBytes: 0,
+      }
+    }
     const metadata = this.selectEventHydrationMetadataForTurn.all(row.id) as Array<{
       seq: number
-      payload_bytes?: number | null
+      payload_bytes: number
     }>
     const eventCount = metadata.length
-    const payloadBytes = metadata.reduce((total, eventRow) => (
-      total + (typeof eventRow.payload_bytes === 'number'
-        ? Math.max(0, eventRow.payload_bytes)
-        : Number.POSITIVE_INFINITY)
-    ), 0)
+    const lastEventSeq = metadata.at(-1)?.seq ?? 0
+    const payloadBytes = metadata.reduce((total, event) => total + event.payload_bytes, 0)
     const maxEventCount = typeof options.maxEventCount === 'number' && Number.isFinite(options.maxEventCount)
       ? Math.max(0, Math.floor(options.maxEventCount))
       : Number.POSITIVE_INFINITY
     const maxPayloadBytes = typeof options.maxPayloadBytes === 'number' && Number.isFinite(options.maxPayloadBytes)
       ? Math.max(0, Math.floor(options.maxPayloadBytes))
       : Number.POSITIVE_INFINITY
-    const end = this.getEndPayload(row.id)
-    const turn: ChatTurnEventVisitRecord = {
-      id: row.id,
-      conversationId: row.conversation_id,
-      requestId: row.request_id,
-      status: row.status,
-      model: row.model,
-      activeTurnIndex: row.active_turn_index ?? normalizedTurnIndex,
-      createdAt: row.created_at,
-      completedAt: row.completed_at ?? undefined,
-      error: row.error ?? undefined,
-      ...(end ? { end } : {}),
-    }
-    if (eventCount > maxEventCount || payloadBytes > maxPayloadBytes) {
-      return { turn, eventCount, payloadBytes, admitted: false, parseFailed: false }
-    }
-
-    let parseFailed = false
-    let visitedCount = 0
-    for (const eventMetadata of metadata) {
-      const eventRow = this.selectEventPayloadForTurnSeq.get(row.id, eventMetadata.seq) as
-        | { payload_json?: string }
-        | undefined
-      if (typeof eventRow?.payload_json !== 'string') {
-        parseFailed = true
-        continue
+    const turn = hydratedTurn(row)
+    const admitted = eventCount <= maxEventCount && payloadBytes <= maxPayloadBytes
+    const result = { turn, eventCount, lastEventSeq, payloadBytes, admitted, parseFailed: false }
+    if (!admitted) return result
+    // Use the admitted sequence numbers, including gaps. A single large
+    // event gets its own batch. Never hold a SQLite cursor across a yield.
+    for (let start = 0; start < eventCount;) {
+      let stop = start + 1
+      let bytes = metadata[start].payload_bytes
+      while (stop < eventCount && stop - start < VIEWPORT_EVENT_VISIT_YIELD_MAX_EVENTS) {
+        const nextBytes = metadata[stop].payload_bytes
+        if (bytes + nextBytes > VIEWPORT_EVENT_VISIT_YIELD_MAX_BYTES) break
+        bytes += nextBytes
+        stop++
+      }
+      const rows = this.selectViewportEventBatch.all(
+        row.id, metadata[start].seq, metadata[stop - 1].seq, stop - start,
+      ) as Array<{ seq: number; payload_json: string }>
+      if (rows.length !== stop - start || rows.some((event, i) => event.seq !== metadata[start + i].seq)) {
+        return { ...result, parseFailed: true }
       }
       try {
-        visitor(
-          JSON.parse(eventRow.payload_json) as CanonicalRadiusAgentEvent,
-          typeof eventMetadata.payload_bytes === 'number'
-            ? Math.max(0, eventMetadata.payload_bytes)
-            : eventRow.payload_json.length,
-        )
-        visitedCount += 1
+        visitor(rows.map(event => JSON.parse(event.payload_json) as CanonicalRadiusAgentEvent))
       } catch {
-        parseFailed = true
+        return { ...result, parseFailed: true }
       }
+      start = stop
+      if (start < eventCount) await new Promise<void>((resolve) => setImmediate(resolve))
     }
-    if (visitedCount !== eventCount) parseFailed = true
-    return { turn, eventCount, payloadBytes, admitted: true, parseFailed }
-  }
-
-  async visitConversationTurnEventsAsync(
-    conversationId: string,
-    turnIndex: number,
-    options: Pick<ChatTurnHydrationOptions, 'maxEventCount' | 'maxPayloadBytes'>,
-    visitor: (event: CanonicalRadiusAgentEvent, payloadBytes: number) => void,
-  ): Promise<ChatTurnEventVisitResult | null> {
-    this.flushAll()
-    const normalizedTurnIndex = Math.max(0, Math.floor(turnIndex))
-    const row = this.selectTurnByConversationAndIndex.get(
-      conversationId,
-      normalizedTurnIndex,
-    ) as {
-      id: string
-      conversation_id: string
-      request_id: string
-      status: ChatTurnStatus
-      model: string
-      active_turn_index?: number | null
-      created_at: number
-      completed_at?: number | null
-      error?: string | null
-    } | undefined
-    if (!row) return null
-
-    const metadata = this.selectEventHydrationMetadataForTurn.all(row.id) as Array<{
-      seq: number
-      payload_bytes?: number | null
-    }>
-    const eventCount = metadata.length
-    const payloadBytes = metadata.reduce((total, eventRow) => (
-      total + (typeof eventRow.payload_bytes === 'number'
-        ? Math.max(0, eventRow.payload_bytes)
-        : Number.POSITIVE_INFINITY)
-    ), 0)
-    const maxEventCount = typeof options.maxEventCount === 'number' && Number.isFinite(options.maxEventCount)
-      ? Math.max(0, Math.floor(options.maxEventCount))
-      : Number.POSITIVE_INFINITY
-    const maxPayloadBytes = typeof options.maxPayloadBytes === 'number' && Number.isFinite(options.maxPayloadBytes)
-      ? Math.max(0, Math.floor(options.maxPayloadBytes))
-      : Number.POSITIVE_INFINITY
-    const end = this.getEndPayload(row.id)
-    const turn: ChatTurnEventVisitRecord = {
-      id: row.id,
-      conversationId: row.conversation_id,
-      requestId: row.request_id,
-      status: row.status,
-      model: row.model,
-      activeTurnIndex: row.active_turn_index ?? normalizedTurnIndex,
-      createdAt: row.created_at,
-      completedAt: row.completed_at ?? undefined,
-      error: row.error ?? undefined,
-      ...(end ? { end } : {}),
-    }
-    if (eventCount > maxEventCount || payloadBytes > maxPayloadBytes) {
-      return { turn, eventCount, payloadBytes, admitted: false, parseFailed: false }
-    }
-
-    let parseFailed = false
-    let visitedCount = 0
-    let eventsSinceYield = 0
-    let bytesSinceYield = 0
-    for (const eventMetadata of metadata) {
-      const eventRow = this.selectEventPayloadForTurnSeq.get(row.id, eventMetadata.seq) as
-        | { payload_json?: string }
-        | undefined
-      if (typeof eventRow?.payload_json !== 'string') {
-        parseFailed = true
-      } else {
-        try {
-          const eventPayloadBytes = typeof eventMetadata.payload_bytes === 'number'
-            ? Math.max(0, eventMetadata.payload_bytes)
-            : eventRow.payload_json.length
-          visitor(JSON.parse(eventRow.payload_json) as CanonicalRadiusAgentEvent, eventPayloadBytes)
-          visitedCount += 1
-          eventsSinceYield += 1
-          bytesSinceYield += eventPayloadBytes
-        } catch {
-          parseFailed = true
-        }
-      }
-
-      if (
-        eventsSinceYield >= VIEWPORT_EVENT_VISIT_YIELD_MAX_EVENTS
-        || bytesSinceYield >= VIEWPORT_EVENT_VISIT_YIELD_MAX_BYTES
-      ) {
-        eventsSinceYield = 0
-        bytesSinceYield = 0
-        await new Promise<void>((resolve) => setImmediate(resolve))
-      }
-    }
-    if (visitedCount !== eventCount) parseFailed = true
-    return { turn, eventCount, payloadBytes, admitted: true, parseFailed }
+    return result
   }
 
   getTurnConversationId(turnId: string): string | null {
@@ -1418,23 +1332,9 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     turnIndex: number,
     schemaVersion: number,
   ): ChatTurnStoredViewportProjection | null {
-    this.flushAll()
-    const normalizedTurnIndex = Math.max(0, Math.floor(turnIndex))
-    const row = this.selectTurnByConversationAndIndex.get(
-      conversationId,
-      normalizedTurnIndex,
-    ) as {
-      id: string
-      conversation_id: string
-      request_id: string
-      status: ChatTurnStatus
-      model: string
-      active_turn_index?: number | null
-      created_at: number
-      completed_at?: number | null
-      error?: string | null
-    } | undefined
+    const row = this.selectExactPage.get(conversationId, Math.max(0, Math.floor(turnIndex)), 1) as TurnRow | undefined
     if (!row || row.status === 'running') return null
+    if (!this.tryFlush(row.id)) return null
     const projection = this.selectViewportProjectionByTurn.get(row.id, schemaVersion) as {
       schema_version?: number
       event_count?: number
@@ -1451,32 +1351,29 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       || projection.event_count !== eventIdentity?.event_count
       || projection.last_event_seq !== eventIdentity?.last_event_seq
     ) return null
-    const end = this.getEndPayload(row.id)
     return {
-      turn: {
-        id: row.id,
-        conversationId: row.conversation_id,
-        requestId: row.request_id,
-        status: row.status,
-        model: row.model,
-        activeTurnIndex: row.active_turn_index ?? normalizedTurnIndex,
-        createdAt: row.created_at,
-        completedAt: row.completed_at ?? undefined,
-        error: row.error ?? undefined,
-        ...(end ? { end } : {}),
-      },
+      turn: hydratedTurn(row),
       schemaVersion,
       projectionJson: projection.projection_json,
     }
   }
 
-  storeViewportProjection(turnId: string, schemaVersion: number, projectionJson: string): void {
+  storeViewportProjection(
+    turnId: string,
+    schemaVersion: number,
+    projectionJson: string,
+    expected?: Pick<ChatTurnEventVisitResult, 'eventCount' | 'lastEventSeq'>,
+  ): void {
     if (!turnId || !Number.isFinite(schemaVersion) || !projectionJson) return
-    this.flushTurn(turnId)
+    if (!this.tryFlush(turnId)) return
     const eventIdentity = this.selectEventIdentityForTurn.get(turnId) as {
       event_count?: number
       last_event_seq?: number
     } | undefined
+    // A late event can arrive during a batch yield or before deferred
+    // persistence. Never label the old projection with that newer revision.
+    if (expected && (expected.eventCount !== eventIdentity?.event_count ||
+      expected.lastEventSeq !== eventIdentity.last_event_seq)) return
     this.upsertViewportProjection.run(
       turnId,
       Math.max(1, Math.floor(schemaVersion)),
@@ -1489,27 +1386,9 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
   }
 
   getEndPayload(turnId: string): BrowserShellChatEndPayload | undefined {
-    const row = this.selectTurn.get(turnId) as {
-      status?: ChatTurnStatus
-      error?: string | null
-      created_at?: number | null
-      completed_at?: number | null
-    } | undefined
-    if (!row || row.status === 'running') return undefined
-    const durationMs = row.status === 'cancelled' && row.created_at !== null && row.created_at !== undefined
-      && row.completed_at !== null && row.completed_at !== undefined
-      ? Math.max(0, row.completed_at - row.created_at)
-      : undefined
-    return {
-      ok: row.status === 'completed',
-      reason: row.status === 'completed'
-        ? 'completed'
-        : row.status === 'cancelled'
-          ? 'aborted'
-          : 'error',
-      message: row.error ?? undefined,
-      ...(durationMs !== undefined ? { durationMs } : {}),
-    }
+    const row = this.selectTurn.get(turnId) as TurnEndRow | undefined
+    const pending = this.pendingEnds.get(turnId)
+    return turnEnd(row && pending ? { ...row, ...pending } : row)
   }
 
   getFileChangesForTurn(turnId: string, projectPath?: string | null): ChatTurnFileChangeRecord[] {
@@ -1553,8 +1432,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     selectForTurn: StatementLike,
     selectForTurnAndProject: StatementLike,
   ): unknown[] {
-    this.flushAll()
-    this.backfillFileChangesForTurn(turnId)
+    if (this.tryFlush(turnId)) this.backfillFileChangesForTurn(turnId)
     const normalizedProjectPath = normalizeProjectPathForFileChange(projectPath)
     const candidateRows = normalizedProjectPath
       ? selectForTurnAndProject.all(turnId, normalizedProjectPath)
@@ -1605,18 +1483,20 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       journalEvent = minimalJournalEvent(event, error instanceof Error ? error.message : String(error))
     }
     const payloadJson = stringifyEventForJournal(journalEvent, event)
+    // A canonical write failure must roll the transaction back. The
+    // derived file-change index can be rebuilt from a committed event.
+    this.insertEvent.run(
+      journalEvent.turnId,
+      journalEvent.seq,
+      journalEvent.eventId,
+      journalEvent.kind,
+      journalEvent.createdAt,
+      payloadJson,
+    )
     try {
-      this.insertEvent.run(
-        journalEvent.turnId,
-        journalEvent.seq,
-        journalEvent.eventId,
-        journalEvent.kind,
-        journalEvent.createdAt,
-        payloadJson,
-      )
       this.insertFileChangeEvent(event)
     } catch (error) {
-      console.warn('[chat-turn-journal] failed to persist chat event:', error instanceof Error ? error.message : String(error), {
+      console.warn('[chat-turn-journal] failed to index file changes:', error instanceof Error ? error.message : String(error), {
         turnId: journalEvent.turnId,
         seq: journalEvent.seq,
         eventId: journalEvent.eventId,
@@ -1728,12 +1608,34 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     this.backfilledFileChangesTurnIds.add(turnId)
   }
 
+  private noteFailure(cause: unknown): void {
+    if (!this.writeFailed) {
+      console.warn('[chat-turn-journal] write failed, retaining at most one batch for retry:',
+        cause instanceof Error ? cause.message : String(cause))
+    }
+    this.writeFailed = true
+  }
+
+  // Explicit flushes (including a destructive replacement) still surface
+  // failures. Live delivery and read-only history can proceed without one.
+  private tryFlush(turnId?: string): boolean {
+    try {
+      if (turnId === undefined) this.flushAll()
+      else this.flushTurn(turnId)
+      return true
+    } catch (error) {
+      this.noteFailure(error)
+      return false
+    }
+  }
+
   private scheduleFlush(): void {
     if (this.flushTimer) return
+    const retry = this.writeFailed
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null
-      this.flushAll()
-    }, JOURNAL_FLUSH_DELAY_MS)
+      if (!this.tryFlush() && !retry) this.scheduleFlush()
+    }, retry ? JOURNAL_RETRY_DELAY_MS : JOURNAL_FLUSH_DELAY_MS)
     this.flushTimer.unref?.()
   }
 
@@ -1759,13 +1661,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
 
   private pruneConversationFromTurnIndex(conversationId: string, replaceFromTurnIndex: number): void {
     this.flushAll()
-    const rows = this.selectTurnsByConversation.all(conversationId) as Array<{
-      id: string
-      request_id: string
-      active_turn_index?: number | null
-    }>
-    const removed = rows.filter(row => typeof row.active_turn_index !== 'number'
-      || !Number.isFinite(row.active_turn_index) || row.active_turn_index >= replaceFromTurnIndex)
+    const removed = this.selectReplacedTurns.all(conversationId, replaceFromTurnIndex) as Array<{ id: string; request_id: string }>
     const deletedChildren = new Set<string>()
     for (const row of removed) {
       for (const threadId of this.subagentThreadIdsForTurn(row.id)) deletedChildren.add(threadId)

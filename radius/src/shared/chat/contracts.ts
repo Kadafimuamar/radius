@@ -628,6 +628,7 @@ export type BrowserShellPickFilesResponse =
   | { success: false; paths: [] }
 
 export interface BrowserShellChatEndPayload {
+  reportedRunId?: string
   ok: boolean
   reason?: 'completed' | 'aborted' | 'error' | 'unsupported-runtime'
   message?: string

@@ -11,6 +11,8 @@ export default {
       rootDir: `${root}/radius`, packagesDir: `${root}/packages`,
       stubsDir: `${root}/radius/src/renderer/shared/inspector-stubs`,
       prependAliases: [
+        // Resolve the icon module identically in Radius tests and shared UI.
+        { find: '@lobehub/icons', replacement: `${root}/packages/chat-ui/node_modules/@lobehub/icons` },
         { find: '@main', replacement: `${root}/radius/src/main` },
         // The hook needs only QuestionPrompt; avoid loading unrelated optional tools.
         { find: '@inspector/chat-ui/tools', replacement: `${root}/packages/chat-ui/src/tools/QuestionPrompt.tsx` },
@@ -39,6 +41,7 @@ export default {
     'radius/test/chat-surface/worktree-setup-status.test.tsx',
     'radius/test/chat-surface/project-git-branch-sync-debug.test.ts',
     'packages/chat-ui/src/composer/__tests__/TipTapEditor*.test.tsx',
+    'packages/chat-ui/src/tools/Edit/__tests__/Presentation.test.tsx',
     'radius/test/terminal/terminal-tabs-header.test.tsx',
     'packages/chat-ui/src/components/__tests__/SystemNoticeView.test.tsx',
     'packages/chat-ui/src/UserMessage/__tests__/UserMessage.copy.test.tsx',
@@ -58,9 +61,15 @@ export default {
     'packages/chat-ui/src/tools/__tests__/codex-command-output.test.tsx',
     'packages/chat-ui/src/agent-items/__tests__/SharedInterleavedExploreView.test.tsx',
     'radius/test/chat-surface/async-question-flow.test.tsx',
+    'radius/test/chat-surface/chat-history-streaming.test.tsx',
+    'packages/chat-ui/src/hooks/__tests__/useStreamingDrain*.test.tsx',
+    'packages/chat-ui/src/__tests__/streamingDrainController.test.ts',
+    'packages/chat-ui/src/markdown/__tests__/MarkdownMessage.streaming.test.tsx',
     'radius/test/chat-surface/claude-question-ui.test.tsx',
+    'radius/test/chat-surface/claude-file-streaming.test.tsx',
     'radius/test/chat-surface/question-steer-race.test.tsx',
     'radius/test/chat-surface/queued-steer-presentation.test.tsx',
+    'radius/test/chat-surface/chat-page-queue.test.tsx',
     'radius/test/chat-surface/first-chat-submit-editor.test.tsx',
     'packages/chat-ui/src/tools/__tests__/QuestionPrompt.test.tsx',
     'packages/chat-ui/src/tools/__tests__/PermissionApproval.test.tsx',
