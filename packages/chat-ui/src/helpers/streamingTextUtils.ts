@@ -40,28 +40,6 @@ export function formatDurationShort(ms: number): string {
   ].filter(Boolean).join(' ')
 }
 
-const SUB_SECOND_THOUGHT_TITLES = [
-  'Thought for a teensie lil bit',
-  'Thought for a sec',
-  'Thought for a blip',
-  'Thought for a wink',
-] as const
-
-function hashSeed(seed: string): number {
-  let hash = 0
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = ((hash << 5) - hash) + seed.charCodeAt(index)
-    hash |= 0
-  }
-  return Math.abs(hash)
-}
-
-export function getThoughtTitle(durationMs?: number, seed = ''): string {
-  if (durationMs === undefined || durationMs >= 1000) return 'Thought'
-  if (!seed) return SUB_SECOND_THOUGHT_TITLES[Math.floor(durationMs) % SUB_SECOND_THOUGHT_TITLES.length]
-  return SUB_SECOND_THOUGHT_TITLES[hashSeed(seed) % SUB_SECOND_THOUGHT_TITLES.length]
-}
-
 function separateInlineBoldFromFollowingText(text: string): string {
   return text
     .split('\n')

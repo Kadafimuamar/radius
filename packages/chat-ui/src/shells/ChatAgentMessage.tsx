@@ -137,11 +137,11 @@ function hasRenderableAgentItemSurface(item: AgentEventItem): boolean {
     case 'assistant':
       return Boolean(item.asyncQuestions?.length) || item.text.trim().length > 0
     case 'thinking':
-      return item.text.trim().length > 0 || Boolean(item.children?.some(hasRenderableAgentItemSurface))
+      return !item.isComplete || item.text.trim().length > 0 || Boolean(item.children?.some(hasRenderableAgentItemSurface))
     case 'interleaved-explore':
       return item.items.some((interleavedItem) => {
         if (interleavedItem.kind === 'thinking-segment') {
-          return interleavedItem.text.trim().length > 0
+          return (item.isActive && !interleavedItem.isComplete) || interleavedItem.text.trim().length > 0
         }
         return hasRenderableAgentItemSurface(interleavedItem)
       })

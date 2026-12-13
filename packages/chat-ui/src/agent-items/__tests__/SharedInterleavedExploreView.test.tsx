@@ -91,6 +91,28 @@ function liveEditTool(linesAdded: number, linesRemoved: number, status: ToolItem
 }
 
 describe('SharedInterleavedExploreView', () => {
+  it('keeps the remaining live call in the header when parallel tools finish out of order', async () => {
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    const slow = commandTool()
+    const fast = commandTool({ key: 'tool-2', callId: 'call-2', status: 'completed', payload: { args: { command: 'pwd' } } })
+    try {
+      const item = { ...activeExploreItem(slow), items: [slow, fast] }
+      await act(async () => root.render(<SharedInterleavedExploreView item={item} isStreaming />))
+      const header = container.querySelector('[data-streaming-style-part="interleaved-header"]')
+      expect(header?.textContent).toContain('Running printf hello')
+      expect(header?.getAttribute('style')).toBeTruthy()
+      await act(async () => root.render(<SharedInterleavedExploreView
+        item={{ ...item, items: [{ ...slow, status: 'cancelled' }, fast] }}
+        isStreaming
+      />))
+      expect(header?.textContent).not.toContain('Running')
+      expect(header?.getAttribute('style')).toBeFalsy()
+    } finally {
+      await act(async () => root.unmount())
+    }
+  })
+
   it.each(['Write', 'Edit'])('hides an older pathless %s start until its filename arrives', async toolName => {
     const container = document.createElement('div')
     const root = createRoot(container)

@@ -30,7 +30,7 @@ export const CLAUDE_CODE_MESSAGE_COVERAGE = {
   'system/task_progress': 'normalized: live task activity',
   'system/task_notification': 'normalized: task completion and turn hold release',
   'system/background_tasks_changed': 'normalized: active membership reconciliation, ambient filtering, neutral row settlement and hold recovery',
-  'system/thinking_tokens': 'not-rendered: token-count heartbeat',
+  'system/thinking_tokens': 'normalized: starts thinking activity without rendering token counts',
   'system/session_state_changed': 'unsupported: remote session attention state',
   'system/session_writes_lost': 'not-rendered: native persistence warning emitted at process exit after the last result; retained in CLI stderr',
   'system/worker_shutting_down': 'unsupported: remote worker lifecycle',

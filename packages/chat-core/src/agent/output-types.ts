@@ -132,6 +132,8 @@ export type ThinkingSegment = {
   kind: 'thinking-segment'
   key: string
   text: string
+  /** Some providers end reasoning explicitly before the next visible tool. */
+  isComplete?: boolean
 }
 
 /**

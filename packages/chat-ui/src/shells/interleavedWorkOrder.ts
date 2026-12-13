@@ -1,7 +1,6 @@
 import type {
   AgentEventItem,
   InterleavedExploreItem,
-  ThinkingSegment,
   ToolItem,
 } from '@inspector/chat-core'
 
@@ -10,52 +9,6 @@ function isValidInterleavedChild(child: InterleavedExploreItem['items'][number])
     child.kind === 'tool'
     || (child.kind === 'thinking-segment' && typeof child.text === 'string')
   ))
-}
-
-function getLastRenderableInterleavedIndex(item: InterleavedExploreItem): number {
-  for (let idx = item.items.length - 1; idx >= 0; idx -= 1) {
-    const interleavedItem = item.items[idx]
-    if (interleavedItem.kind === 'tool') return idx
-    if (interleavedItem.text.trim()) return idx
-  }
-
-  return -1
-}
-
-function createInterleavedThinkingItem(
-  parent: InterleavedExploreItem,
-  segment: ThinkingSegment,
-  isActive: boolean,
-): AgentEventItem {
-  return {
-    kind: 'thinking',
-    key: `${parent.key}-${segment.key}-thinking`,
-    runId: parent.runId,
-    text: segment.text.trim(),
-    isComplete: !isActive,
-    startedAtMs: parent.startedAtMs,
-    completedAtMs: isActive ? undefined : parent.completedAtMs,
-  }
-}
-
-function createInterleavedToolGroupItem(
-  parent: InterleavedExploreItem,
-  tools: ToolItem[],
-  groupStartIndex: number,
-  groupEndIndex: number,
-  lastRenderableIndex: number,
-): AgentEventItem {
-  const isActive = parent.isActive && groupEndIndex === lastRenderableIndex
-
-  return {
-    kind: 'interleaved-explore',
-    key: `${parent.key}-tools-${groupStartIndex}`,
-    runId: parent.runId,
-    items: tools,
-    isActive,
-    startedAtMs: parent.startedAtMs,
-    completedAtMs: isActive ? undefined : parent.completedAtMs,
-  }
 }
 
 /**
@@ -72,56 +25,33 @@ export function expandInterleavedWorkInArrivalOrder(item: AgentEventItem): Agent
     item = { ...item, items: item.items.filter(isValidInterleavedChild) }
   }
 
-  const lastRenderableIndex = getLastRenderableInterleavedIndex(item)
-  const hasTool = item.items.some((interleavedItem) => interleavedItem.kind === 'tool')
-  const hasVisibleThinking = item.items.some((interleavedItem, idx) => (
-    interleavedItem.kind === 'thinking-segment' &&
-    interleavedItem.text.trim().length > 0 &&
-    item.isActive &&
-    idx === lastRenderableIndex
-  ))
+  // A live start is enough. Providers can omit reasoning text entirely.
+  // Once a tool or assistant reply follows, keep the original group intact.
+  const tail = item.items.at(-1)
+  if (!item.isActive || tail?.kind !== 'thinking-segment' || tail.isComplete) return [item]
 
-  // Completed reasoning is deliberately not rendered. Keep its surrounding
-  // tools in the original group so the hidden segment cannot leave a phantom
-  // gap. A live trailing reasoning segment still renders as "Thinking" and
-  // therefore remains an ordering boundary.
-  if (!hasTool || !hasVisibleThinking) return [item]
+  const tools = item.items.filter((child): child is ToolItem => child.kind === 'tool')
+  if (!tools.length) return [item]
+  // A status-only marker yields to a live tool. An actual text segment
+  // still owns its position when a background call outlives it.
+  const text = tail.text.trim()
+  if (!text && tools.some(tool => tool.status === 'started' || tool.status === 'streaming')) return [item]
 
-  const expanded: AgentEventItem[] = []
-  let toolGroup: ToolItem[] = []
-  let toolGroupStartIndex = -1
-
-  const flushToolGroup = (groupEndIndex: number) => {
-    if (toolGroup.length === 0) return
-    expanded.push(createInterleavedToolGroupItem(
-      item,
-      toolGroup,
-      toolGroupStartIndex,
-      groupEndIndex,
-      lastRenderableIndex,
-    ))
-    toolGroup = []
-    toolGroupStartIndex = -1
-  }
-
-  for (let idx = 0; idx < item.items.length; idx += 1) {
-    const interleavedItem = item.items[idx]
-    if (interleavedItem.kind === 'tool') {
-      if (toolGroup.length === 0) toolGroupStartIndex = idx
-      toolGroup.push(interleavedItem)
-      continue
-    }
-
-    const isVisibleThinking =
-      interleavedItem.text.trim().length > 0 &&
-      item.isActive &&
-      idx === lastRenderableIndex
-    if (!isVisibleThinking) continue
-
-    flushToolGroup(idx - 1)
-    expanded.push(createInterleavedThinkingItem(item, interleavedItem, true))
-  }
-
-  flushToolGroup(item.items.length - 1)
-  return expanded.length > 0 ? expanded : [item]
+  return [
+    {
+      // Preserve the disclosure (including its open state) across handoffs.
+      ...item,
+      items: tools,
+      isActive: false,
+    },
+    {
+      kind: 'thinking',
+      key: `${item.key}-${tail.key}-thinking`,
+      runId: item.runId,
+      text,
+      isComplete: false,
+      startedAtMs: item.startedAtMs,
+      completedAtMs: undefined,
+    },
+  ]
 }

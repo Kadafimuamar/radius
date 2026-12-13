@@ -21,7 +21,6 @@ export {
 } from './markdownHelpers'
 export {
   formatDurationShort,
-  getThoughtTitle,
   mergeStreamingText,
   preprocessThinkingText,
 } from './streamingTextUtils'

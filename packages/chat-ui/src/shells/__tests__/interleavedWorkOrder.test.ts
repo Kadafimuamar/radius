@@ -68,6 +68,17 @@ describe('expandInterleavedWorkInArrivalOrder', () => {
     assert.deepEqual(expandInterleavedWorkInArrivalOrder(item), [item])
   })
 
+  it('keeps a live tool ahead of an empty thinking signal until the tool settles', () => {
+    const active = { ...tool('slow'), status: 'streaming' as const }
+    const tail = { kind: 'thinking-segment' as const, key: 'silent', text: '' }
+    const item = interleaved([active, tool('fast'), tail], true)
+    assert.deepEqual(expandInterleavedWorkInArrivalOrder(item), [item])
+    const settled = interleaved([tool('slow'), tool('fast'), tail], true)
+    assert.deepEqual(expandInterleavedWorkInArrivalOrder(settled).map(i => i.kind), ['interleaved-explore', 'thinking'])
+    const history = interleaved(settled.items, false)
+    assert.deepEqual(expandInterleavedWorkInArrivalOrder(history), [history])
+  })
+
   it('preserves a live trailing Thinking row after completed tools', () => {
     const before = tool('before')
     const item = interleaved([
@@ -78,7 +89,7 @@ describe('expandInterleavedWorkInArrivalOrder', () => {
     assert.deepEqual(expandInterleavedWorkInArrivalOrder(item), [
       {
         kind: 'interleaved-explore',
-        key: 'work-1-tools-0',
+        key: item.key,
         runId: 'run-1',
         items: [before],
         isActive: false,

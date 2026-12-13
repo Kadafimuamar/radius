@@ -35,7 +35,6 @@ import type {
   AssistantItem,
   ToolItem,
   InterleavedBatch,
-  ThinkingSegment,
   SystemItem,
   ErrorItem,
   LogItem,
@@ -522,30 +521,19 @@ export class IncrementalAgentProcessor {
       const batch = this.getCurrentInterleavedBatch(runId, evt.timestampMs)
       this.markInterleavedBatchActivity(batch, evt.timestampMs)
       
-      // When a new thinking block starts, create a new segment
-      // This ensures subsequent deltas go into the new segment, not the previous one
-      if (evt.subtype === 'started') {
-        // Create a new empty segment - deltas will append to it
-        const key = this.nextKey('thinking-segment')
+      // A start can be the entire signal. An explicit end settles just that
+      // segment, leaving surrounding tools together in the same group.
+      const last = batch.items.at(-1)
+      if (evt.subtype !== 'started' && last?.kind === 'thinking-segment' && !last.isComplete) {
+        if (evt.text) last.text += evt.text
+        if (evt.subtype === 'completed') last.isComplete = true
+      } else if (evt.subtype === 'started' || evt.text) {
         batch.items.push({
           kind: 'thinking-segment',
-          key,
-          text: '',
+          key: this.nextKey('thinking-segment'),
+          text: evt.subtype === 'started' ? '' : evt.text,
+          ...(evt.subtype === 'completed' && { isComplete: true }),
         })
-      } else if (evt.text && (evt.subtype === 'delta' || evt.subtype === 'completed')) {
-        // Check if last item is a thinking segment - if so, append to it
-        const lastItem = batch.items[batch.items.length - 1]
-        if (lastItem && lastItem.kind === 'thinking-segment') {
-          ;(lastItem as ThinkingSegment).text += evt.text
-        } else {
-          // Create new thinking segment
-          const key = this.nextKey('thinking-segment')
-          batch.items.push({
-            kind: 'thinking-segment',
-            key,
-            text: evt.text,
-          })
-        }
       }
       return
     }
@@ -1197,6 +1185,9 @@ export class IncrementalAgentProcessor {
 
   private errorItems: ErrorItem[] = []
   private applyErrorEvent(evt: AgentErrorEvent, runId: string): void {
+    this.closeCurrentInterleavedBatch(runId, evt.timestampMs)
+    this.completeActiveThinking(runId, evt.timestampMs)
+
     // Get source from event's __adapter field or from processor's adapterId
     const evtWithAdapter = evt as AgentErrorEvent & { __adapter?: string }
     const source = evtWithAdapter.__adapter || this.adapterId

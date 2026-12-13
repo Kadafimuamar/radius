@@ -42,7 +42,6 @@ import { getSearchDetailLabel } from './exploreEventModel'
 import { describeFileChange } from './fileChangeModel'
 import { RollingDiffStats } from '../components/RollingDiffStats'
 import { shimmerTextStyles } from '../styles/shimmerStyles'
-import { formatDurationShort, getThoughtTitle } from '../helpers/streamingTextUtils'
 import { commandOutputToString, fileContentFromToolContent, getFileName, mergeToolResultDetails, toolContentToString } from '../helpers/toolViewUtils'
 import { isMemoryFilePath, isMemoryReadShellCommand } from '../helpers/memoryDisplay'
 import { useToolHostContext } from '../tools/ToolHostContext'
@@ -61,8 +60,8 @@ function isToolVisible(tool: ToolItem): boolean {
     const toolName = tool.toolName?.toLowerCase() ?? ''
     if (tool.tool?.protocol === 'mcp' || isMcpTool(tool.toolName)) return true
     if (getBrowserHarnessPresentationToolName(tool)) return true
-    // Older Claude streams can include a start event before the path arrives.
-    if (tool.toolName === 'Write' || tool.toolName === 'Edit') return Boolean(pathFromTool(tool))
+    // A Claude file operation has a displayable target as soon as its path arrives.
+    if (tool.toolName === 'Read' || tool.toolName === 'Write' || tool.toolName === 'Edit') return Boolean(pathFromTool(tool))
     if (tool.tool?.kind === 'edit' || tool.tool?.kind === 'write' || /(?:edit|write|patch|filechange)/.test(toolName)) return true
     const payload = tool.payload as Record<string, unknown> | undefined
     const args = payload?.args as Record<string, unknown> | undefined
@@ -818,11 +817,6 @@ function hasOnlyRedundantSingleDetail(model: WorkModel, title: string, active: b
   return normalizeDisplayText(detailTitle(detail, active)) === normalizeDisplayText(title)
 }
 
-function isDetailActive(detail: WorkDetail, isActiveBatch: boolean, isLatestDetail: boolean): boolean {
-  if (isFileChangeDetail(detail)) return detail.isRunning === true
-  return detail.isRunning === true || (isActiveBatch && isLatestDetail)
-}
-
 function isDisclosureKey(event: React.KeyboardEvent): boolean {
   return event.key === 'Enter' || event.key === ' '
 }
@@ -1020,17 +1014,6 @@ function getDirectFileChangeDetail(model: WorkModel): (WorkDetail & { fileName: 
   if (model.details.length !== 1) return null
   const detail = model.details[0]
   return detail && shouldRenderFileChangeDisclosure(detail) ? detail : null
-}
-
-function shouldAutoShowInterleavedContent(_options: {
-  isActive: boolean
-  compactActiveFileChange: boolean
-  hasDirectCommandShellDetail: boolean
-}): boolean {
-  // Codex-style default: tool/explore activity collapses to a header
-  // ("Reading memory", "Ran …") and the sub-event detail stays hidden until the
-  // user expands it — rather than auto-streaming the detail open while active.
-  return false
 }
 
 function FileChangePanel({
@@ -1538,23 +1521,12 @@ export function SharedInterleavedExploreView({
   isStreaming,
   renderTool,
 }: SharedInterleavedExploreViewProps) {
-  const { items, isActive: itemIsActive, startedAtMs, completedAtMs } = item
+  const { items, isActive: itemIsActive } = item
   const isActive = itemIsActive && isStreaming
-  const [userOpenOverride, setUserOpenOverride] = React.useState<boolean | null>(null)
+  const [expanded, setExpanded] = React.useState(false)
   const { openInEditor, workspacePath: hostWorkspacePath, preloadBrowserActivityIcons } = useToolHostContext()
   const virtualRowGeometry = React.useContext(ChatVirtualRowGeometryContext)
 
-  const prevActiveRef = React.useRef(false)
-  React.useEffect(() => {
-    if (isActive && !prevActiveRef.current) setUserOpenOverride(null)
-    prevActiveRef.current = isActive
-  }, [isActive])
-
-  const hasTools = React.useMemo(() => items.some((i) => i.kind === 'tool'), [items])
-  const hasNonEmptyThinking = React.useMemo(
-    () => items.some((i) => i.kind === 'thinking-segment' && i.text && i.text.trim() !== ''),
-    [items],
-  )
   const workModel = React.useMemo(() => buildWorkModel(items), [items])
   React.useEffect(() => {
     if (!preloadBrowserActivityIcons) return
@@ -1568,44 +1540,28 @@ export function SharedInterleavedExploreView({
   const taskDescription = React.useMemo(() => extractTaskDescription(items), [items])
   const toolSummary = React.useMemo(() => generateWorkSummary(workModel), [workModel])
 
-  const summary = React.useMemo(() => {
-    return toolSummary || taskDescription || ''
-  }, [taskDescription, toolSummary])
-  const latestDetail = workModel.details.length > 0
-    ? fileChangeSummaryDetail(workModel.details[workModel.details.length - 1])
-    : undefined
+  const summary = toolSummary || taskDescription || ''
+  // Parallel calls can finish out of order. An open group alone says nothing
+  // about whether the last call is still running.
+  const runningDetail = isActive ? workModel.details.findLast(detail => detail.isRunning) : undefined
+  const currentDetail = runningDetail ?? workModel.details.at(-1)
+  const latestDetail = currentDetail && fileChangeSummaryDetail(currentDetail)
   const workspacePath = latestDetail?.workspacePath ?? hostWorkspacePath
   const singleFileChangeDetail = workModel.details.length === 1 && isFileChangeDetail(latestDetail)
     ? latestDetail
     : null
   const fallbackSummaryFilePath = singleFileChangeDetail?.filePath?.trim()
 
-  const durationText = React.useMemo(() => {
-    if (hasTools || isActive) return null
-    if (startedAtMs && completedAtMs) {
-      const durationMs = completedAtMs - startedAtMs
-      if (durationMs < 1000) return null
-      return `for ${formatDurationShort(durationMs)}`
-    }
-    return null
-  }, [hasTools, isActive, startedAtMs, completedAtMs])
-
   const titlePrefix = React.useMemo(() => {
-    if (hasTools && singleFileChangeDetail) {
-      return detailTitle(
-        singleFileChangeDetail,
-        isDetailActive(singleFileChangeDetail, isActive, true),
-      )
+    if (singleFileChangeDetail) {
+      return detailTitle(singleFileChangeDetail, singleFileChangeDetail.isRunning === true)
     }
-    if (hasTools && isActive && latestDetail) {
+    if (isActive && latestDetail) {
       if (latestDetail.verb === 'created') return summary
-      return detailTitle(latestDetail, isDetailActive(latestDetail, isActive, true))
+      return detailTitle(latestDetail, latestDetail.isRunning === true)
     }
-    if (hasTools) return summary
-    if (isActive) return 'Thinking'
-    if (startedAtMs && completedAtMs) return getThoughtTitle(completedAtMs - startedAtMs, summary)
-    return 'Thought'
-  }, [hasTools, singleFileChangeDetail, isActive, latestDetail, startedAtMs, completedAtMs, summary])
+    return summary
+  }, [singleFileChangeDetail, isActive, latestDetail, summary])
 
   const compactActiveFileChange = isActive && isFileChangeDetail(latestDetail)
   const ActivityIcon = activityIconForWorkModel(workModel, latestDetail, isActive)
@@ -1618,18 +1574,13 @@ export function SharedInterleavedExploreView({
   const hasDetailRows = workModel.details.length > 0
   const directCommandShellDetail = getDirectCommandShellDetail(workModel)
   const directFileChangeDetail = getDirectFileChangeDetail(workModel)
-  const isExpandable = hasDetailRows && !hasOnlyRedundantSingleDetail(workModel, titlePrefix, isActive)
-  const defaultShowContent = shouldAutoShowInterleavedContent({
-    isActive,
-    compactActiveFileChange,
-    hasDirectCommandShellDetail: Boolean(directCommandShellDetail),
-  })
-  const showContent = isExpandable && (userOpenOverride ?? defaultShowContent)
+  const isExpandable = hasDetailRows && !hasOnlyRedundantSingleDetail(workModel, titlePrefix, latestDetail?.isRunning === true)
+  const showContent = isExpandable && expanded
   const toggleSummary = React.useCallback(() => {
     if (!isExpandable) return
     virtualRowGeometry?.beginDisclosureTransition()
-    setUserOpenOverride((currentOverride) => !(currentOverride ?? defaultShowContent))
-  }, [defaultShowContent, isExpandable, virtualRowGeometry])
+    setExpanded(open => !open)
+  }, [isExpandable, virtualRowGeometry])
   const handleSummaryClick = React.useCallback((event: React.MouseEvent) => {
     const filePath = filePathFromEventTarget(event.target) || (!isExpandable ? fallbackSummaryFilePath : null)
     if (filePath && openInEditor) {
@@ -1646,8 +1597,6 @@ export function SharedInterleavedExploreView({
     event.preventDefault()
     toggleSummary()
   }, [toggleSummary])
-
-  if (!items.length || (!hasTools && !hasNonEmptyThinking)) return null
 
   // Reasoning is surfaced ONLY as a generic "Thinking" shimmer while active;
   // the actual reasoning text is never rendered, and the line vanishes once
@@ -1669,13 +1618,9 @@ export function SharedInterleavedExploreView({
   // header pops in the moment classification lands; live reasoning in the
   // same group keeps the Thinking shimmer up so the transcript isn't blank
   // while work is happening.
-  if (hasTools && !titlePrefix.trim() && !hasDetailRows) {
-    return isActive && hasNonEmptyThinking ? thinkingShimmer : null
-  }
-
-  if (!hasTools && hasNonEmptyThinking) {
-    if (!isActive) return null
-    return thinkingShimmer
+  if (!titlePrefix.trim() && !hasDetailRows) {
+    const thinking = isActive && items.findLast(i => i.kind === 'thinking-segment')
+    return thinking && !thinking.isComplete ? thinkingShimmer : null
   }
 
   const inlineFileChangeTitle = singleFileChangeDetail && !directFileChangeDetail
@@ -1694,10 +1639,7 @@ export function SharedInterleavedExploreView({
       ? 'cursor-pointer cursor-interaction hover:text-neutral-700 dark:hover:text-neutral-200'
       : 'cursor-default',
   )
-  const fileChangeTitleIsRunning = fileChangeTitleDetail
-    ? isDetailActive(fileChangeTitleDetail, isActive, true)
-    : false
-  const displayedTitlePrefix = titlePrefix
+  const fileChangeTitleIsRunning = fileChangeTitleDetail?.isRunning === true
   const summaryTitleContent = isFileChangeDetail(fileChangeTitleDetail) ? (
     <>
       <span className="shrink-0 text-current">{detailPrefix(fileChangeTitleDetail, fileChangeTitleIsRunning)}</span>
@@ -1710,7 +1652,7 @@ export function SharedInterleavedExploreView({
       ) : null}
     </>
   ) : (
-    <span data-streaming-style-part="interleaved-title" className="min-w-0 truncate font-normal text-current">{displayedTitlePrefix}</span>
+    <span data-streaming-style-part="interleaved-title" className="min-w-0 truncate font-normal text-current">{titlePrefix}</span>
   )
   const summaryContent = (
     <>
@@ -1722,11 +1664,10 @@ export function SharedInterleavedExploreView({
       <span
         data-streaming-style-part="interleaved-header"
         className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm leading-5"
-        style={isActive && (!fileChangeTitleDetail || fileChangeTitleIsRunning) ? shimmerTextStyles : undefined}
-        title={[displayedTitlePrefix, durationText].filter(Boolean).join(' ')}
+        style={runningDetail ? shimmerTextStyles : undefined}
+        title={titlePrefix}
       >
         {summaryTitleContent}
-        {durationText && <span data-streaming-style-part="interleaved-duration" className="ml-1.5 font-normal text-current">{durationText}</span>}
       </span>
       {isExpandable ? (
         <ChevronRight data-streaming-style-part="interleaved-chevron" className={`size-3.5 shrink-0 text-current opacity-0 transition group-hover/summary:opacity-100 ${showContent ? 'rotate-90 opacity-60' : ''}`} strokeWidth={1.8} />
@@ -1807,5 +1748,4 @@ export const __sharedInterleavedExploreViewTest = {
   memoryReadContentFromTool,
   shouldRenderFileChangeDisclosure,
   shouldRenderCommandShellDisclosure,
-  shouldAutoShowInterleavedContent,
 }

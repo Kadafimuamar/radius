@@ -5,10 +5,94 @@ import { expect, it, vi } from 'vitest'
 vi.mock('@lobehub/icons', () => ({ Claude: () => null }))
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { createCanonicalRadiusAgentEvent, RadiusAgentEventReducer } from '@inspector/chat-core'
-import { SharedInterleavedExploreView } from '@inspector/chat-ui/agent-items'
+import { SharedInterleavedExploreView, SharedStreamingAgentItemRenderer } from '@inspector/chat-ui/agent-items'
+import { expandInterleavedWorkInArrivalOrder } from '../../../packages/chat-ui/src/shells/interleavedWorkOrder'
 import { ClaudeCodeCanonicalEventNormalizer } from '../../src/main/lib/claude-code/claude-code-canonical-events'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+it.each(['reasoning.completed', 'turn.completed', 'turn.error'] as const)('clears silent thinking at %s before the stream disconnects', async end => {
+  const reducer = new RadiusAgentEventReducer()
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    for (const kind of ['reasoning.started', end] as const) {
+      const seq = kind === 'reasoning.started' ? 1 : 2
+      const state = reducer.apply([createCanonicalRadiusAgentEvent({
+        kind, source: 'claude-code', conversationId: 'chat', turnId: 'turn', runId: 'run', seq, createdAt: seq, payload: {},
+        ...(kind === 'turn.completed' && { status: 'cancelled' as const }),
+      })], { isStreaming: true })
+      const item = state.agentRuns[0].items[0]
+      await act(async () => root.render(<SharedStreamingAgentItemRenderer item={item} isStreaming renderTool={() => null} />))
+      expect(container.textContent).toBe(seq === 1 ? 'Thinking' : '')
+    }
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
+
+it('hands a completed read off to silent thinking, then to the preview filename and reply', async () => {
+  const adapter = new ClaudeCodeCanonicalEventNormalizer('run', true, '/project')
+  const reducer = new RadiusAgentEventReducer()
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  let seq = 0
+  const render = async (message: unknown, isStreaming = true) => {
+    const events = adapter.normalize(message as SDKMessage)
+    const state = reducer.apply(events.map(event => createCanonicalRadiusAgentEvent({
+      ...event, conversationId: 'chat', turnId: 'turn', runId: 'run', seq: ++seq, createdAt: seq,
+    })), { isStreaming })
+    const items = state.agentRuns.flatMap(run => run.items.flatMap(expandInterleavedWorkInArrivalOrder))
+    await act(async () => root.render(items.map(item => (
+      <SharedStreamingAgentItemRenderer key={item.key} item={item} isStreaming={isStreaming} renderTool={() => null} />
+    ))))
+  }
+  const stream = (event: object) => render({ type: 'stream_event', event })
+  const thinking = { type: 'content_block_start', index: 0, content_block: { type: 'thinking' } }
+  const header = () => container.querySelector('[data-streaming-style-part="interleaved-header"]')
+  const shimmers = () => container.querySelectorAll('[data-streaming-style-part="thinking-shimmer"]')
+  try {
+    await stream(thinking)
+    expect(container.textContent).toBe('Thinking')
+    await render({ type: 'assistant', message: { content: [
+      { type: 'tool_use', name: 'Read', id: 'r', input: { file_path: '/project/photo.png' } },
+    ] } })
+    expect(header()?.textContent).toBe('Reading photo.png')
+    expect(shimmers()).toHaveLength(0)
+    await render({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'r', content: 'done' }] } })
+    expect(header()?.textContent).toBe('Read photo.png')
+    expect(header()?.getAttribute('style')).toBeFalsy()
+    await stream(thinking)
+    await stream({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } })
+    await stream({ type: 'content_block_stop', index: 0 })
+    await stream({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', id: 'w' } })
+    const fragment = (partial_json: string) => stream({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json } })
+    await fragment('{"file_path":"/project/rep')
+    expect(shimmers()).toHaveLength(1)
+    expect(header()?.textContent).not.toMatch(/Reading|Preparing/)
+    const history = container.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+    await act(async () => history.click())
+    expect(history.getAttribute('aria-expanded')).toBe('true')
+    expect(container.textContent).toContain('photo.png')
+    await fragment('ort.md","content":"')
+    expect(container.querySelector('button[aria-expanded]')).toBe(history)
+    expect(history.getAttribute('aria-expanded')).toBe('true')
+    expect(shimmers()).toHaveLength(0)
+    expect(header()?.textContent).toContain('Writing')
+    expect(header()?.textContent).toContain('report.md')
+    await render({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w', content: 'done' }] } })
+    await stream(thinking)
+    expect(shimmers()).toHaveLength(1)
+    await stream({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Done' } })
+    expect(shimmers()).toHaveLength(0)
+    await stream(thinking)
+    expect(shimmers()).toHaveLength(1)
+    await render({ type: 'result' }, false)
+    expect(shimmers()).toHaveLength(0)
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
 
 it.each(['Write', 'Edit'])('updates a single Claude %s row before the body finishes', async (name) => {
   const adapter = new ClaudeCodeCanonicalEventNormalizer('run', true, '/project')

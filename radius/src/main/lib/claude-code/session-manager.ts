@@ -2345,8 +2345,7 @@ export class ClaudeCodeSessionManager {
         // model the pinned runtime does not know: use Radius's default there.
         ...(!args.sdkModel && remote ? { model: claudeCodeSdkModelFromRuntimeModel(null) } : {}),
         permissionMode: args.sdkPermissionMode,
-        // Emit fine-grained stream_event messages so assistant text and reasoning
-        // render token-by-token instead of one completed block at a time.
+        // Stream reply text, activity changes and file paths before block completion.
         includePartialMessages: true,
         forwardSubagentText: true,
         mcpServers: {
