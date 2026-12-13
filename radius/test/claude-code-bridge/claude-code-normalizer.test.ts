@@ -786,7 +786,7 @@ test('informational banners surface as notices except transcript-only info', () 
   assert.equal(notice[0].payload.message, 'Stop hook prevented continuation')
 })
 
-test('notifications and compaction status surface; per-request status stays silent', () => {
+test('request activity yields to compaction and resumes on the next request', () => {
   const normalizer = new ClaudeCodeCanonicalEventNormalizer('run-1')
   const notification = normalizer.normalize(systemMessage({
     subtype: 'notification', key: 'k', text: 'Session will compact soon', priority: 'high',
@@ -794,8 +794,9 @@ test('notifications and compaction status surface; per-request status stays sile
   assert.equal(notification.length, 1)
   assert.equal(notification[0].payload.level, 'warning')
 
-  const requesting = normalizer.normalize(systemMessage({ subtype: 'status', status: 'requesting' }))
-  assert.deepEqual(requesting, [])
+  const requesting = systemMessage({ subtype: 'status', status: 'requesting', uuid: 'request-1' })
+  assert.deepEqual(normalizer.normalize(requesting).map(e => e.kind), ['reasoning.started'])
+  assert.deepEqual(normalizer.normalize(requesting), [])
   const compacting = normalizer.normalize(systemMessage({ subtype: 'status', status: 'compacting' }))
   assert.equal(compacting.length, 1)
   assert.equal(compacting[0].kind, 'tool.started')
@@ -806,6 +807,9 @@ test('notifications and compaction status surface; per-request status stays sile
   assert.equal(compactFailed.length, 1)
   assert.equal(compactFailed[0].kind, 'tool.completed')
   assert.equal(compactFailed[0].status, 'failed')
+  assert.deepEqual(normalizer.normalize(systemMessage({
+    subtype: 'status', status: 'requesting', uuid: 'request-2',
+  })).map(e => e.kind), ['reasoning.started'])
 })
 
 test('the background hold row names the tasks holding the turn open', () => {

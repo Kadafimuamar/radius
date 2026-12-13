@@ -43,7 +43,7 @@ export const CLAUDE_CODE_MESSAGE_COVERAGE = {
   'system/mirror_error': 'unsupported: remote mirror failure',
   'system/informational': 'normalized: visible banners; transcript-only info suppressed',
   'system/compact_boundary': 'normalized: compaction completion',
-  'system/status': 'partial: compaction; session permission mode remains manager-owned',
+  'system/status': 'partial: request activity and compaction; session permission mode remains manager-owned',
 } satisfies Record<MessageKey, string>
 
 /** Emitted by the live 2.1.286 CLI but absent from its exported SDKMessage union. */

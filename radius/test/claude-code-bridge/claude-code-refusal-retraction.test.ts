@@ -65,6 +65,29 @@ test('thinking-only partials retain their wire UUID association even when aggreg
   assert.deepEqual(events[0].payload?.targets, [{ kind: 'reasoning', id: 'thinking-message' }])
 })
 
+test('a request before message_start owns one retractable marker independent of the previous message', () => {
+  const normalizer = new ClaudeCodeCanonicalEventNormalizer('run', true)
+  const send = (message: Record<string, unknown>) => normalizer.normalize(message as unknown as SDKMessage)
+  const request = { type: 'system', subtype: 'status', status: 'requesting', uuid: 'request' }
+  send({ type: 'stream_event', event: { type: 'message_start', message: { id: 'prior' } } })
+  assert.deepEqual(send({ ...request, parent_tool_use_id: 'nested' }), [])
+  const events = send(request)
+  assert.equal(events.length, 1)
+  assert.equal(events[0].kind, 'reasoning.started')
+  assert.equal(events[0].raw, undefined)
+  const id = events[0].payload?.itemId
+  assert.ok(id && id !== 'prior')
+  assert.deepEqual(send({ type: 'stream_event', event: { type: 'message_start', message: { id: 'new' } } }), [])
+  assert.deepEqual(send({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'thinking' } } }), [])
+  assert.deepEqual(send({ type: 'system', subtype: 'thinking_tokens', estimated_tokens_delta: 4 }), [])
+  send({ type: 'assistant', uuid: 'partial', message: { id: 'new', content: [{ type: 'thinking' }] } })
+  const fallback = send({ type: 'system', subtype: 'model_refusal_fallback', content: 'Retrying', retracted_message_uuids: ['partial'] })
+  assert.deepEqual(fallback[0].payload?.targets, [{ kind: 'reasoning', id }])
+  const retry = send({ ...request, uuid: 'retry' })
+  assert.equal(retry[0].kind, 'reasoning.started')
+  assert.notEqual(retry[0].payload?.itemId, id)
+})
+
 test('replacement frames retract superseded messages immediately and the final audit is idempotent', () => {
   const normalizer = new ClaudeCodeCanonicalEventNormalizer('run', false)
   const send = (message: Record<string, unknown>) => normalizer.normalize(message as unknown as SDKMessage)
