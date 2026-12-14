@@ -293,18 +293,18 @@ public func radiusNativeTabsSetPaneColorCaptureAllowed(_ pointer: UnsafeMutableR
   }
 }
 
-@_cdecl("RadiusNativeTabsUpdate")
+@_cdecl("RadiusNativeTabsUpdateV2")
 public func radiusNativeTabsUpdate(
   _ controllerPointer: UnsafeMutableRawPointer?,
   _ stateJSON: UnsafePointer<CChar>?
 ) -> Bool {
-  guard let controllerPointer, let state = decodeState(stateJSON) else { return false }
+  guard let controllerPointer, let stateJSON,
+    let data = String(cString: stateJSON).data(using: .utf8) else { return false }
   return onMain {
     let controller = Unmanaged<RadiusNativeBrowserShellController>
       .fromOpaque(controllerPointer)
       .takeUnretainedValue()
-    controller.update(state: state)
-    return true
+    return controller.update(wireData: data)
   }
 }
 

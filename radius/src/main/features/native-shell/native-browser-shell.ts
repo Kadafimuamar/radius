@@ -1044,7 +1044,7 @@ export function registerNativeBrowserShellHandlers(options: {
       owner.state = state
       traceNativeShell('update', traceStateSummary(state))
       const bounds = windowContentBounds(owner.sourceWindow)
-      if (owner.mainRendererGeometry.applyState(state, bounds) !== 'applied' || !bridge.update(state.shellId, state)) {
+      if (owner.mainRendererGeometry.applyState(state, bounds) !== 'applied' || !bridge.update(state.shellId, state, previousState)) {
         owner.state = previousState
         owner.mainRendererGeometry.applyState(previousState, bounds)
         return false

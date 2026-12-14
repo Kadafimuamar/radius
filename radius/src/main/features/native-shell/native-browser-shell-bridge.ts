@@ -1,5 +1,6 @@
 import type { NativeBrowserShellPinnedFaviconDiagnostics } from '@shared/native-shell/contracts'
 import { loadNativeModule } from '@main/lib/native/load-native-module'
+import { writeNativeShellState } from './native-shell-state-update'
 import type { NativeSidebarUpdatePresentation } from '@shared/updates/native-update-presentation'
 import { parseContextMenuResponse } from './native-context-menu-response'
 import type { AddProjectDialogRequest } from '@shared/workspaces/add-project'
@@ -127,6 +128,7 @@ interface NativeBrowserShellModule {
     onGeometry: (geometryJson: string) => void,
   ) => boolean
   updateNativeBrowserShell: (shellId: string, payloadJson: string) => boolean
+  updateNativeBrowserShellStateV2: (shellId: string, payloadJson: string) => boolean
   focusNativeBrowserShellAgentControls?: (shellId: string, tabId: number) => boolean
   updateNativeBrowserShellAppUpdate?: (shellId: string, payloadJson: string) => boolean
   updateNativeBrowserShellTearOutTarget?: (
@@ -304,7 +306,7 @@ export interface NativeBrowserShellBridge {
     onPanePreview?: (operationId: string, tabId: number) => void,
     modelWindowHandle?: Buffer,
   ) => boolean
-  update: (shellId: string, state: NativeBrowserShellState) => boolean
+  update: (shellId: string, state: NativeBrowserShellState, previous?: NativeBrowserShellState) => boolean
   updatePanePreview?: (shellId: string, operationId: string, dataURI: string | null) => boolean
   updateAppUpdate: (shellId: string, presentation: NativeSidebarUpdatePresentation) => boolean
   updateTearOutTarget: (
@@ -694,9 +696,11 @@ export function getNativeBrowserShellBridge(): NativeBrowserShellBridge {
         returnFromRect ? JSON.stringify(returnFromRect) : undefined)
       return json ? JSON.parse(json) as NativeTabTearOutSource : null
     },
-    isAvailable: () => typeof moduleRef?.showNativeBrowserShellWithModelOwner === 'function',
+    isAvailable: () => typeof moduleRef?.showNativeBrowserShellWithModelOwner === 'function'
+      && typeof moduleRef.updateNativeBrowserShellStateV2 === 'function',
     show: (shellId, sourceWindowHandle, state, onIntent, onGeometry, onPanePreview, modelWindowHandle = sourceWindowHandle) => {
-      if (typeof moduleRef?.showNativeBrowserShellWithModelOwner !== 'function') return false
+      if (typeof moduleRef?.showNativeBrowserShellWithModelOwner !== 'function'
+        || typeof moduleRef.updateNativeBrowserShellStateV2 !== 'function') return false
       return moduleRef.showNativeBrowserShellWithModelOwner(
         shellId,
         sourceWindowHandle,
@@ -727,8 +731,9 @@ export function getNativeBrowserShellBridge(): NativeBrowserShellBridge {
         },
       )
     },
-    update: (shellId, state) => {
-      return moduleRef?.updateNativeBrowserShell(shellId, JSON.stringify(state)) ?? false
+    update: (shellId, state, previous) => {
+      if (!moduleRef) return false
+      return writeNativeShellState(payload => moduleRef.updateNativeBrowserShellStateV2(shellId, payload), state, previous)
     },
     updatePanePreview: (shellId, operationId, dataURI) =>
       moduleRef?.updateNativeBrowserShellPanePreview?.(shellId, operationId, dataURI ?? '') ?? false,

@@ -58,6 +58,8 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
   const hostHandle = Buffer.alloc(8, 7)
   const timers = new Set<() => void>()
   const published: contracts.NativeBrowserShellState[] = []
+  const updateBases: Array<contracts.NativeBrowserShellState | undefined> = []
+  let updateAccepted = true
   const updatePresentations: updatePresentation.NativeSidebarUpdatePresentation[] = []
   const updateActions: string[] = []
   const acknowledged: contracts.NativeBrowserShellCommandResult[] = []
@@ -103,7 +105,9 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
       onGeometry: typeof geometryListener, _preview: unknown, modelHandle?: Buffer) => {
       handles.push(_handle); modelHandles.push(modelHandle); published.push(state); intentListener = onIntent; geometryListener = onGeometry; return showSucceeds
     },
-    update: (_id: string, state: contracts.NativeBrowserShellState) => { published.push(state); return true },
+    update: (_id: string, state: contracts.NativeBrowserShellState, previous?: contracts.NativeBrowserShellState) => {
+      updateBases.push(previous); published.push(state); return updateAccepted
+    },
     updateAppUpdate: (_id: string, presentation: updatePresentation.NativeSidebarUpdatePresentation) => { updatePresentations.push(presentation); return true },
     acknowledgeCommand: (_id: string, result: contracts.NativeBrowserShellCommandResult) => { acknowledged.push(result); return true },
     hide: (shellId: string) => { hidden.push(shellId); return true },
@@ -203,7 +207,8 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
     shortcutScopes, shortcutScopeRefreshes: () => shortcutScopeRefreshes,
     rehost: () => { retained = false; return exports.rehostNativeBrowserShell(sender as unknown as Electron.WebContents) },
     updatePresentations, updateActions, acknowledged, forwarded,
-    panePreviewUpdates,
+    panePreviewUpdates, updateBases,
+    setUpdateAccepted: (accepted: boolean) => { updateAccepted = accepted },
     paneColorPolicies,
     blockPreviews: () => { previewsBlocked = true; previewPolicyListener?.() },
     hasPreviewPolicyListener: () => previewPolicyListener !== undefined,
@@ -230,6 +235,22 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
     destroy: () => { destroyed = true; sender.emit('destroyed') },
   }
 }
+
+test('delta cursor is the last accepted owned state, including after a failed update', () => {
+  const fixture = setup()
+  assert.equal(fixture.show(), true)
+  const initial = fixture.published[0]
+  assert.equal(fixture.updateState({ revision: 1, profileName: 'first' }), true)
+  assert.equal(fixture.updateBases[0], initial)
+  const accepted = fixture.published.at(-1)
+  fixture.setUpdateAccepted(false)
+  assert.equal(fixture.updateState({ revision: 2, profileName: 'refused' }), false)
+  assert.equal(fixture.updateBases[1], accepted)
+  fixture.setUpdateAccepted(true)
+  assert.equal(fixture.updateState({ revision: 3, profileName: 'recovered' }), true)
+  assert.equal(fixture.updateBases[2], accepted, 'Refused state must not become the next delta base')
+  fixture.destroy()
+})
 
 test('main-owned tab presses use the window session selection path, not the legacy highlighted setter', () => {
   const fixture = setup(), intents: contracts.NativeBrowserShellIntent[] = []

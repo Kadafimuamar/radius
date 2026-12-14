@@ -25,7 +25,7 @@ void* RadiusNativeTabsCreateWithModelOwner(void* source_view,
   void* callback_context,
   RadiusNativeTabsGeometryCallback geometry_callback,
   void* geometry_callback_context);
-bool RadiusNativeTabsUpdate(void* controller, const char* state_json);
+bool RadiusNativeTabsUpdateV2(void* controller, const char* state_json);
 bool RadiusNativeTabsIsLowGraphicsMode();
 bool RadiusNativeTabsUpdatePanePreview(void* controller, const char* operation, const char* data_uri);
 bool RadiusNativeTabsSetPaneColorCaptureAllowed(void* controller, bool allowed);
@@ -724,7 +724,7 @@ napi_value UpdateNativeBrowserShell(napi_env env, napi_callback_info info) {
   // scope keep using the threadsafe queue. Never enter JS during Swift layout.
   shell->capture_update_geometry = shell->geometry_env == env && [NSThread isMainThread];
   shell->update_geometry.clear();
-  const bool updated = RadiusNativeTabsUpdate(shell->swift_controller, payload_json.c_str());
+  const bool updated = RadiusNativeTabsUpdateV2(shell->swift_controller, payload_json.c_str());
   shell->capture_update_geometry = false;
   auto geometry = std::move(shell->update_geometry);
   napi_value callback;
@@ -2055,6 +2055,8 @@ napi_value Init(napi_env env, napi_value exports) {
     {"showNativeBrowserShellWithModelOwner", nullptr, ShowNativeBrowserShellWithModelOwner,
       nullptr, nullptr, nullptr, napi_default, nullptr},
     {"updateNativeBrowserShell", nullptr, UpdateNativeBrowserShell, nullptr,
+      nullptr, nullptr, napi_default, nullptr},
+    {"updateNativeBrowserShellStateV2", nullptr, UpdateNativeBrowserShell, nullptr,
       nullptr, nullptr, napi_default, nullptr},
     {"updateNativeBrowserShellAppUpdate", nullptr, UpdateNativeBrowserShellAppUpdate, nullptr,
       nullptr, nullptr, napi_default, nullptr},

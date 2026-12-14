@@ -4374,6 +4374,14 @@ final class RadiusNativeBrowserShellController: NSObject {
     return true
   }
 
+  func update(wireData: Data) -> Bool {
+    guard isAttached,
+      let next = try? RadiusNativeShellStateUpdate.decode(wireData, previous: state)
+    else { return false }
+    update(state: next)
+    return true
+  }
+
   func update(state: RadiusNativeBrowserShellState, animated: Bool = true) {
     guard isAttached else { return }
     if state.activeTabId != self.state.activeTabId || state.shellId != self.state.shellId {
