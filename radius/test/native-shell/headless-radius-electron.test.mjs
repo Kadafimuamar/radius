@@ -951,7 +951,7 @@ target = "new-tab"
         const address=JSON.parse(probe.run(p.getNativeWindowHandle(),'inspect','radius.toolbar.address'));
         const capture=process.mainModule.require('node:child_process').spawn(${JSON.stringify(join(dir, 'capture'))},
           [String(process.pid),process.env.CODEX_VIRTUAL_DISPLAY_ID,frames,String(address.windowNumber)],
-          {stdio:['pipe','ignore','pipe'],env:{...process.env,RADIUS_CAPTURE_INCLUDE_CHILD_WINDOWS:'1',RADIUS_CAPTURE_STATIC_FRAME:'1'}});
+          {stdio:['pipe','ignore','pipe'],env:{...process.env,RADIUS_CAPTURE_INCLUDE_CHILD_WINDOWS:'1',RADIUS_CAPTURE_STATIC_FRAME:'1',RADIUS_CAPTURE_UNTIL_GREEN:'1'}});
         let captureError='';capture.stderr.on('data',chunk=>{captureError+=chunk;});
         const stopped=new Promise((resolve,reject)=>{capture.once('exit',code=>code===0?resolve():reject(Error(captureError)));capture.once('error',reject);});
         try {
@@ -963,6 +963,7 @@ target = "new-tab"
           requestAnimationFrame(sample);
         },{once:true});\`);
         const before=w.getBrowserTabModelSnapshot().ids;
+        const inputStartedAt=Date.now();
         probe.run(p.getNativeWindowHandle(),'click','radius.native-shell.new-tab');
         await wait(()=>JSON.parse(probe.run(p.getNativeWindowHandle(),'inspect','radius.omnibar.suggestion.window:action:new-chat')).present);
         probe.run(p.getNativeWindowHandle(),'click','radius.omnibar.suggestion.window:action:new-chat');
@@ -984,10 +985,17 @@ target = "new-tab"
         if(visible.some(frame=>!frame.text.includes(seed.runtime.modelLabel)
           ||seed.runtime.showIntelligence&&!frame.text.includes(seed.runtime.intelligenceLabel)))
           throw Error('Visible warm controls disagreed with the main presentation seed');
-        return {id:${warmId},seed,budget,frames,visible,oneNativePromotion:true,naturalFocus:true,typed:true,hostBlocked:true};
+        // DOM visibility/input can precede WindowServer presentation. Retain
+        // post-roll and require the known green outgoing page to disappear in
+        // actual captured pixels; do not accept a capture of only the old page.
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        return {id:${warmId},seed,budget,frames,visible,inputStartedAt,oneNativePromotion:true,naturalFocus:true,typed:true,hostBlocked:true};
         } finally {
           capture.stdin.end('\\n');await stopped;
-          if(!JSON.parse(fs.readFileSync(path.join(frames,'frames.json'),'utf8')).length)throw Error('Warm promotion had no captured frame');
+          const captured=JSON.parse(fs.readFileSync(path.join(frames,'frames.json'),'utf8'));
+          if(!captured.length||captured[0].contentPixels<5000)throw Error('Warm promotion had no known outgoing frame');
+          if(captured.at(-1).contentPixels>captured[0].contentPixels*0.1)
+            throw Error('Warm promotion never replaced the retained outgoing page in captured pixels');
         }
       })()`)
       const replacementId = await until(ready, 'warm replacement after quiet period')
