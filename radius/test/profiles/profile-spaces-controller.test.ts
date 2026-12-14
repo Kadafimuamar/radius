@@ -460,6 +460,18 @@ function collectionFixture(prewarm = false, beginOperation?: BeginSpaceOperation
 
 const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve))
 
+test('mixed cancellation and deferred shell readiness preserve cancellation unless a real failure occurred', async () => {
+  for (const failure of [false, true]) {
+    const outcomes: string[] = []
+    const f = collectionFixture(false, () => ({ finish: outcome => outcomes.push(outcome) }))
+    f.waits.set('a', Promise.reject(new ProfileSpaceReadinessDeferredError()))
+    f.waits.set('b', Promise.reject(new ProfileSpaceSwitchCancelledError()))
+    if (failure) f.waits.set('c', Promise.reject(new Error('viewport failure')))
+    await assert.rejects(f.controller.prepareAllSpaces(f.windows[0]), failure ? AggregateError : ProfileSpaceSwitchCancelledError)
+    assert.deepEqual(outcomes, [failure ? 'failed' : 'cancelled'])
+  }
+})
+
 test('a page that has not started its browser shell defers the collection instead of failing it', async () => {
   const outcomes: string[] = []
   const beginOperation: BeginSpaceOperation = operation => ({

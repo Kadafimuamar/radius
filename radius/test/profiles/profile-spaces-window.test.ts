@@ -52,19 +52,22 @@ class NativeShellNotRequestedError extends Error {}
 class NativeShellAttachTimeoutError extends Error {
   constructor(readonly attachRequests: number, readonly lastRefusal?: string) { super('The Space sidebar did not finish opening. Try again.') }
 }
+class ProfileSpaceSwitchCancelledError extends Error {
+  constructor(options?: ErrorOptions) { super('Cancelled', options) }
+}
 class ProfileSpaceReadinessDeferredError extends Error {
   constructor(options?: ErrorOptions) { super('The Space page has not started yet.', options) }
 }
 
 function adapter() {
   const exports = {} as {
-    createProfileSpaces: (deps: { beginOperation: BeginSpaceOperation; ready(window: Window): Promise<void>; documentIndependent?(window: Window): boolean }) => { ready(window: Window): Promise<void> }
+    createProfileSpaces: (deps: { beginOperation: BeginSpaceOperation; ready(window: Window): Promise<void>; isClosing?(window: Window): boolean; documentIndependent?(window: Window): boolean }) => { ready(window: Window): Promise<void> }
     waitForSpaceWindow: (window: Window) => Promise<void>
     presentSpaceWindow: (source: Window, target: Window, prepare?: (source: Window, target: Window) => void) => Promise<void>
   }
   vm.runInNewContext(executable, { exports, setTimeout, clearTimeout, console,
     require: (name: string) => {
-      if (name === './profile-spaces-controller') return { ProfileSpaceReadinessDeferredError,
+      if (name === './profile-spaces-controller') return { ProfileSpaceReadinessDeferredError, ProfileSpaceSwitchCancelledError,
         ProfileSpacesController: class { constructor(host: object) { return host } } }
       if (name.endsWith('/native-shell-readiness')) return { NativeShellAttachTimeoutError, NativeShellNotRequestedError }
       if (name.endsWith('/agent-window-mode')) return {
@@ -240,6 +243,28 @@ test('a page that never asked for its sidebar defers runtime readiness instead o
     ready: async () => { closing.closed = true; throw notRequested } })
   await assert.rejects(closed.ready(closing), error => error === notRequested)
   assert.deepEqual(events.at(-1), { outcome: 'cancelled', stage: 'native-shell' })
+})
+
+test('Space teardown can precede BrowserWindow destruction while readiness is pending', async () => {
+  for (const phase of ['closing', 'contents-destroyed']) {
+    const window = new Window()
+    let closing = false
+    const outcomes: string[] = []
+    const failure = new Error('sidebar went away')
+    const host = adapter().createProfileSpaces({
+      beginOperation: () => ({ finish: outcome => outcomes.push(outcome) }),
+      isClosing: () => closing,
+      ready: async () => {
+        if (phase === 'closing') closing = true
+        else window.webContents.isDestroyed = () => true
+        throw failure
+      },
+    })
+    await assert.rejects(host.ready(window), error =>
+      error instanceof ProfileSpaceSwitchCancelledError && error.cause === failure)
+    assert.deepEqual(outcomes, ['cancelled'])
+    assert.equal(window.isDestroyed(), false)
+  }
 })
 
 test('a sidebar attach that never completed reports how often it was asked and the last refusal', async () => {

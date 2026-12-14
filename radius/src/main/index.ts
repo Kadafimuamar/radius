@@ -1778,6 +1778,7 @@ const profileSpaces = createProfileSpaces({
   } } : {}),
   spaceId: window => spaceForWindow(window)?.id ?? null,
   hasSpace: id => Boolean(spaceRegistry.get(id)),
+  isClosing: window => appQuitRequested || profileSpaceIsClosing(window),
   ready: window => waitForNativeBrowserSpace(window.webContents),
   documentIndependent: window => Boolean(browserWindowRuntimes.get(window.id)?.adapter),
   prepareTransition: (source, target) => {

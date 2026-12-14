@@ -181,8 +181,10 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
           for (const id of failed.keys()) if (!ids.includes(id)) failed.delete(id)
           if (failed.size) {
             const errors = [...failed.values()]
-            if (errors.every(error => error instanceof ProfileSpaceReadinessDeferredError)
-              || errors.every(error => error instanceof ProfileSpaceSwitchCancelledError)) throw errors[0]
+            if (errors.every(error => error instanceof ProfileSpaceReadinessDeferredError
+              || error instanceof ProfileSpaceSwitchCancelledError)) {
+              throw errors.find(error => error instanceof ProfileSpaceSwitchCancelledError) ?? errors[0]
+            }
             throw new AggregateError(errors, `Could not prepare Spaces: ${[...failed.keys()].join(', ')}`)
           }
           this.host.diagnostic?.('space-catalog:ready', source)
