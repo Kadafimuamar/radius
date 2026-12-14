@@ -23,7 +23,20 @@ type smoke pass. Exact fork source `c8b1208c` built for both Mac architectures.
 Its hash-verified ARM64 Preview passed 28 native tests and the real Radius
 store/session/AppKit-projection consumer in a 2-CPU/4-GiB Tart VM. Twenty warm
 selections each delivered two changed records; unchanged echoes caused no reads.
-See `fork-owned-tab-store-qualification.json`. Broader native testing is running.
+See `fork-owned-tab-store-qualification.json`. The broader run passed 246 native
+tests plus real Radius consumers and the native shell bridge; see
+`fork-owned-tab-store-broad-qualification.json`.
+
+The subsequent Space-focus update requires `focusActiveBrowserTabViewport()`.
+Radius no longer fetches active identity and metadata to resolve a native focus
+target. Four delegation/error tests pass; the configured broad native-shell
+suite passes 1,654 tests with one skipped. A first invocation omitted the test
+tsconfig and failed path-alias resolution; the corrected run uses
+`tsx --tsconfig tsconfig.test.json`. Node checking retains the same 107 top-level
+TypeScript errors as the preceding store-source check (the only text difference
+is union-member ordering), with none added in this change. The new native
+primitive still needs rebuilt-runtime qualification. The earlier c8b1208c binary
+and app-build receipt do not qualify this newer source.
 
 The preceding favicon work is also retained: native journal upserts limit page
 reconciliation to changed records, and the owned read-only image facade supplies

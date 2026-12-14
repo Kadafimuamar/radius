@@ -1,0 +1,1120 @@
+{
+  "sourceCommit": "c8b1208c4b7de464bba3492d82f16e2da10a5646",
+  "candidateId": "candidate_2XpVz-PUQqN94TJgQ_GgRs60",
+  "radiusCommit": "e9f75f4a3ad6f22c8c5777be2225548828ce193a",
+  "hardware": "VirtualMac2,1",
+  "cpus": 2,
+  "memoryBytes": 4294967296,
+  "startedAt": "2026-12-14T06:48:27.198Z",
+  "finishedAt": "2026-12-14T06:56:58.441Z",
+  "evidenceSha256": "69d7c9372d2c7f7481fe9cd04016ba29b058792f75b0b9d169bd1375135b6eab",
+  "hashes": {
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "benchmark.cjs": "bccdaeb55a11a2b6f0cd52adfa499d10f689dc1845ed500481094724bc6ac128",
+    "operations.cjs": "982067ae55b59af1d183553a28376a81227bd749db35743cc28de8068d931d4a",
+    "Electron.app/Contents/MacOS/Electron": "f8abc01e33b06f259c5aa4b825db6984cced27b9a288c3896d6603ebefb9edac",
+    "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework": "3b6b25847cef8b8a96499bbc7f1fb971118796bf85079a24ea0546b6ce2c1f11",
+    "radius-consumer.cjs": "2b1a42638d7f83c52ea5b313396ca87f7bda4c27173957d71012025d1c1c92d3",
+    "radius-thumbnails.js": "ef692d5804b77ebc891aefd74d3b658f1a85348a02b229ff27edf8667cb0c730",
+    "switch-consumer.cjs": "e2965048af836643ea1546f121cc025efa2efc56f0d0fa369152c62104a069ed",
+    "switch-runtime.cjs": "7c69f7d0a3aacc778e3ea2fdbc4121ae92472635b0eb91e93e372227596adc0b",
+    "electron/spec/api-native-tab-performance.spec.ts": "4d14bf4d598a24ccbe64c90f77d601f28ba0d9cffe3ab22221adae3228da91a0",
+    "electron/spec/api-browser-window-model.spec.ts": "e6c604437904e39e0e64e5261ed379a13563cee68c7789c5f8664697006e9327",
+    "electron/spec/api-browser-window-creation.spec.ts": "298b6289b8d7bf5dafdb54f17ba59cf59c0a2b01ec4bc9b37741b52ab0a050e5",
+    "electron/spec/api-browser-window-selection.spec.ts": "140d79d716826660b9ccf7458ad10c7177545a527a3dc3a9aafdf7195906218d",
+    "electron/spec/api-browser-window-transfer-command.spec.ts": "3c06b6cd0dedb32cd201c84420e30af10fd1ca89251cb4ef5d8827f464ccfabb",
+    "electron/spec/api-browser-window-surfaces.spec.ts": "9f4578a93b89ec70fbe039f6921a411809ca1e65e50dbc925bd0f77042b1f8db",
+    "electron/spec/api-browser-tab-split-membership.spec.ts": "e8f4e1d3be6eafa558d0769fc6e8863c6ceec5502c56c4f1fb57275125820308",
+    "electron/spec/api-browser-window-split-command.spec.ts": "d6e87c6dd39bc1d801840d809fb30d451499048d01a95f22f7f1ce3899bc828e",
+    "electron/spec/api-viewport-rebind-retained-frame.spec.ts": "ac717abfb53f5203a605eeda149df330e2dfd426049561e8f7427f0c926ea4a9",
+    "electron/spec/api-text-paint-gate.spec.ts": "60a1cc2f96dded55f7e1435957bb1757c28e696730f80faedffb1c37c5951d76",
+    "electron/spec/api-retained-page-freezing.spec.ts": "cefff7c08dde810c1698f0de168826d6317581a6f8ea81d0e9e0bb29a2711b8b",
+    "electron/spec/api-auto-picture-in-picture.spec.ts": "191c28d960dc78f442338503eb46a6b5e502b740153017905058f10119a01bb2",
+    "electron/spec/lib/native-tab-trace.ts": "8883fcb7e12b194e58e6db14c1cc1db2e201d0d661cee9e45ee9adf7f6cc1df0",
+    "shell-addon/native_browser_shell_bridge.node": "4027681f61ee7a0d5949990fdc54c974b6e96859aa6e081204de4d85ead13e77",
+    "shell-addon/libRadiusNativeTabs.dylib": "606e8f2e63e4707622ec601f5f145813b30a64c11e2c6408ec652b4bdcb23fdf",
+    "shell-delta-runtime.cjs": "0547e7a86d4bebfbeb954df44d2f94fa20655d8d39688cef8b793d0af82cf072",
+    "shell-delta-electron.cjs": "635c455e9fc5fba529030149bc503724a0ccfcc98a5341c6c2351a8c3bce596a"
+  },
+  "passed": true,
+  "nativeTests": 246,
+  "suites": [
+    {
+      "id": "shell-delta",
+      "status": 0
+    },
+    {
+      "id": "benchmark",
+      "status": 0
+    },
+    {
+      "id": "operations",
+      "status": 0
+    },
+    {
+      "id": "radius-consumer",
+      "status": 0
+    },
+    {
+      "id": "switch-consumer",
+      "status": 0
+    },
+    {
+      "id": "native-performance",
+      "status": 0,
+      "tests": [
+        {
+          "title": "native tab performance contracts enumerates and captures 1 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 10 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 30 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 40 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 50 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 70 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 200 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 500 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts observation tokens cover same-revision metadata and cannot alias another window",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts fork-owned stores preserve lazy tabs and fold native changes without application reconciliation",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts fork-owned stores recover expired cursors and structural changes and release on close",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts store creation rejects invalid options and closed windows",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts cached layout reads follow native grouping, pinning, selection and removal",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts narrow reads exclude foreign and closed tabs and preserve native details",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts journals metadata without serializing unrelated tab records and supports independent readers",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts avoids unused legacy payloads while preserving layout revisions and late renderer subscriptions",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts journals warm selection using only old and new selected identities",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts observation history recovers foreign cursors, bounded overflow and structural changes",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts warm ownership validation follows transfers, hosted surfaces and destruction",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts late listeners see changes and reentrant window destruction stops the batch",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts validates single and batch commands without accepting foreign or closed IDs",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts serializes created-tab results and events from the committed native model in every batch result mode",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts keeps surface-hosted ownership separate from normal tab commands",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts rejects parked live-restore tabs until their native membership is restored",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts group-only reads preserve lazy state, native order, and preserved empty groups",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts restores reversed group placements around pinned tabs with empty groups preserved",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts keeps adopted metadata deltas and later aggregate baselines consistent",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts captures final thumbnail pixels from a painted holder",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "window-model",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned native window model publishes favicon pixels before a stalled page finishes (attached: false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model reads Chromium favicon pixels without fetching or requiring the host (attached: false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model publishes favicon pixels before a stalled page finishes (attached: true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model reads Chromium favicon pixels without fetching or requiring the host (attached: true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model promotes a popup exactly once from main with the host absent",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model promotes a popup exactly once from main with the host attached",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model keeps native authority across host replacement and crash without transferring document capabilities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model reads and commits without loading the host document; rejects foreign owners and stale fences",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model publishes layout-only transactions to main subscribers",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model publishes loading and title observations to main subscribers (renderer adopted=false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model publishes loading and title observations to main subscribers (renderer adopted=true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model respects before-unload cancellation without a host renderer",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model resizes a native split without renderer layout reconstruction (restored=false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model resizes a native split without renderer layout reconstruction (restored=true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model never drops malformed or out-of-int32 native transaction revision fences",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model captures navigation history and opaque metadata without loading the host",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model restores cross-window native openers with the parent window first",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model restores cross-window native openers with the child window first",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model does not resolve durable opener identities across profiles",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model rejects duplicate and self-referential durable opener identities before mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model retains more than eight favicon candidates through native capture, disk and lazy restore",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model deferred session history keeps unvisited entries URL-only across capture and a second restore",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model deferred session history recovers legacy uncommitted PageState but refuses to downgrade POST history",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model preserves native PageState and POST history through lazy restore and rejects corrupt state atomically",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model excludes submitted passwords from captured PageState",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model rejects a capture overtaken by a native mutation or window destruction",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model returns the committed group from its content profile with an absent host (persist:main-group-content)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model returns the committed group from its content profile with an absent host (main-group-private)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication copies the full independent back/forward stack with active=false, separateProfile=false",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication copies the full independent back/forward stack with active=true, separateProfile=false",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication copies the full independent back/forward stack with active=false, separateProfile=true",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication copies the full independent back/forward stack with active=true, separateProfile=true",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication duplicates a lazy restored grouped muted tab without materializing its source",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication duplicates a lazy restored pinned muted tab without materializing its source",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process native duplication rejects foreign tab identities and partition overrides without mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo deletes a complete native group and restores one opaque grouped history without a host",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo atomically edits preserved groups in an empty main-owned window",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo captures an explicitly empty native owner in persist:empty-native-owner before creating any tabs",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo captures an explicitly empty native owner in empty-native-owner-private before creating any tabs",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo moves owned preserved groups without a tab anchor and persists their native boundary",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rolls back preserved group positions when a later native operation fails",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo moves populated groups through their owning window without a renderer anchor",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo deletes an owned preserved empty group without requiring a tab anchor or recording history",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo group undo preserves an unrelated native split (identity collision=false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo group undo preserves an unrelated native split (identity collision=true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo group undo retains intra-group native opener relationships",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo keeps a partially closed native group and returns only individual accepted captures",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo never dissolves a member added to a native group during beforeunload",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects incomplete or foreign native group close requests before mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo plans cell closes from native layout without a host and rejects mismatched identities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo fences a cell close against layout-only changes before dispatch",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo fences a cell close against layout-only changes during its prompt",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo does not claim auxiliary surface page closes as browser-tab commands",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo allows a main page-close listener to synchronously destroy its window",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo plans close-all natively while retaining pins and application-excluded groups",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects close-all group metadata changed before dispatch without relying on a model fence",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo retains close-all targets when group metadata changes during an accepted beforeunload prompt",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo plans group peers from native membership without changing selection or closing pins",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo offers page closes to main before the absent renderer client",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo offers page closes to main before the attached renderer client",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo plans native context closes without a host, protecting pinned tabs and selection",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects foreign or invalid context anchors and stale close plans without mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo keeps native context attempt order and selection on cancellation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects a context plan immediately after native move, before notification delivery",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects a context plan immediately after native group, before notification delivery",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects a context plan immediately after native activate, before notification delivery",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects a context plan immediately after native open, before notification delivery",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo retains an unselected split partner when planning context closes",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo plans context closes from restored native order before host adoption",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo validates a complete native batch before mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo keeps the accepted batch prefix, stops on veto and restores exactly the captured prefix",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rejects overlap and rechecks the target after a native batch prompt",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo completes a batch without a host, excludes capture and does not close newly opened tabs",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo reports a batch target pin during the prompt without undo capture",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo reports a batch target destroy during the prompt without undo capture",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo never captures private content in a requested batch undo",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo keeps beforeunload cancellable across repeated live close and restore without firing unload",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo captures only the accepted tab and restores its live DOM and history",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo undo at a saved index inside a tab group returns a live tab to its original slot in its own group",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo undo at a saved index inside a tab group returns a serialized tab to its original slot in its own group",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo undo at a saved index inside a tab group places an ungrouped tab after a group that formed around its saved index",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo bounds live undo at 64 entries and restores evicted history",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo restores saved history when the live token is absent",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo rechecks close authorization after the prompt and rejects foreign ids",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo never captures or stashes a private close",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo does not stash or capture application-excluded tabs",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo survives owner destruction inside close authorization without capturing or following another window",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo preserves native undo payloads in the existing profile ledger",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo captures a lazy grouped tab without loading it and restores into its original native group",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process close and undo captures a lazy grouped tab without loading it and restores into another window",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore restores history, metadata and pinning without a renderer",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rejects invalid saved data without partial mutation ({invalid:8)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rejects invalid saved data without partial mutation ({\"schemaVersion\":1,\"wind:101)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rejects invalid saved data without partial mutation ({\"schemaVersion\":1,\"wind:99)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rejects invalid saved data without partial mutation ({\"schemaVersion\":1,\"wind:142)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rejects revoked authorization, concurrent mutations and destruction",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore rechecks ownership after a reentrant authorization callback",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore pins restored tabs to the native content profile (persist:main-restore-isolated)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model main-process session restore pins restored tabs to the native content profile (main-restore-private)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model fences metadata-only edits with shared host/content profiles",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model fences metadata-only edits with separate host/content profiles",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model captures lazy restored history, pinning and groups without materializing the host or background tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model marks private browser content even when its UI host uses a persistent partition",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model keeps all 1 preceding restored tabs lazy until actual activation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model keeps all 2 preceding restored tabs lazy until actual activation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model keeps all 9 preceding restored tabs lazy until actual activation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model materializes and thaws an owned background tab without selecting it or loading the host",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model can destroy a window from its materialized guest loading continuation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned native window model captures the native owner after an unrelated host replacement without granting renderer access",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "window-creation",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned semantic tab creation requires explicit semantic placement on the feature-detectable entry point",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a new group with its first tab and metadata in one publication (active=false)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a new group with its first tab and metadata in one publication (active=true)",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a new group in an empty native window without a renderer or anchor tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects invalid new-group options and stale fences before publishing tabs or groups",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation commits peer annotations and new-group placement in the same publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a left sized split with anchor selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a left sized split with created selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a right sized split with anchor selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a right sized split with created selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a up sized split with anchor selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a up sized split with created selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a down sized split with anchor selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a down sized split with created selection in one publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects malformed split size or conflicting selection before creating a guest",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates the first tab in an empty preserved group with persistent=false without an anchor or host document",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates the first tab in an empty preserved group with persistent=true without an anchor or host document",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects foreign groups, partitions and stale fences for an empty preserved group without staging guests",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation discards staging when its empty preserved group disappears during guest construction",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation places after a captured tab without a host document and without inheriting its group",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates at the native group end atomically and never publishes an ungrouped intermediate tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation places an ungrouped tab after the complete anchor collection",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation splits the first member of a multi-tab group with active=false",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation splits the first member of a multi-tab group with active=true",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a native left split from the current native topology",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a native right split from the current native topology",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a native up split from the current native topology",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates a native down split from the current native topology",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation extends a split recursively while retaining the original leaves and unrelated slots",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates an inactive split without changing the unrelated selection",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation creates an inactive split without changing the anchor selection",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation inherits native pinned state for a split and rejects a conflicting override without mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects missing fence before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects stale fence before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects fractional fence before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects unknown anchor before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects unknown group before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects mixed placement before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects invalid direction before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects invalid placement before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects foreign profile before publishing or partially creating a tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects cross-window anchors even within the same browsing profile",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rolls back a staged guest if an application callback changes the native revision",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab creation rejects creation safely when a staging callback destroys its window",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "window-selection",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned semantic tab selection selects and repeats an owned tab with one canonical selection publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab selection traverses split slots and remembers the selected pane without a renderer",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab selection skips collapsed groups for adjacent traversal, not explicit selection",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab selection rejects foreign and stale cell identities before any mutation or publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab selection selects restored lazy tabs and traverses slots with the host blocked",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic tab selection rejects an empty native window without creating state or a host document",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "window-transfer",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned semantic window transfers transfers into an empty native window without loading either host, preserving cell identity",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers keeps recursive split topology when moving a complete block and leaves other target tabs intact",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers extracts one pane without moving its sibling or copying a caller layout",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers preserves a complete native group and opaque annotations",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers rejects foreign sessions before mutating either owner",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers preserves pinned partition placement even when the caller asks for the end",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers uses native ownership after both host documents are replaced",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic window transfers rejects malformed, stale, reordered and wrong-owner commands without changing either model",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "window-surfaces",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned detached browser surfaces loads hidden and audio-suppressed without publishing a tab or requiring a host document",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces promotes once and refuses to destroy the now-authoritative native tab",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces fences host-to-page messages by owner and native document identity",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces rejects foreign profiles and malformed configuration without model changes",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces retires a hidden surface safely from its own navigation callback",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces keeps a detached surface in its native window even when another window shares the profile",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned detached browser surfaces disables main message delivery after handoff without changing native tab ownership",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "split-membership",
+      "status": 0,
+      "tests": [
+        {
+          "title": "BrowserWindow split membership after partial tab mutations keeps a healthy split stable (control)",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations restores native membership after one pane of a larger split closes",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations keeps panes in place immediately after a close, before reconciliation runs",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations restores native membership after a pinned split is grouped",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations does not coerce group state when one pane leaves its group",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations does not coerce pin state when one pane is pinned individually",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations keeps panes in place after an edge pane is reordered past an outside tab",
+          "state": "passed"
+        },
+        {
+          "title": "BrowserWindow split membership after partial tab mutations keeps panes in place after an outside tab is moved between panes",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "split-command",
+      "status": 0,
+      "tests": [
+        {
+          "title": "main-owned semantic split commands splits existing left panes natively with one revision and stable cell identities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands splits existing right panes natively with one revision and stable cell identities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands splits existing up panes natively with one revision and stable cell identities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands splits existing down panes natively with one revision and stable cell identities",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits left size and anchor focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits left size and target focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits right size and anchor focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits right size and target focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits up size and anchor focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits up size and target focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits down size and anchor focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands commits down size and target focus in one native split publication",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands joins the anchor native group without losing its other members or the target identity",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands separates existing panes with wholeSplit=false without closing them",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands separates existing panes with wholeSplit=true without closing them",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands moves one existing pane between split groups without moving its former sibling",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands moves adjacent panes inside recursive geometry without flattening it",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands rejects malformed, stale, self, foreign and incompatible pinned targets without partial mutation",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands rejects movement beyond a split edge and separation of an ordinary tab without mutations",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands restores and repeatedly mutates a native split with pinned=false without a host document",
+          "state": "passed"
+        },
+        {
+          "title": "main-owned semantic split commands restores and repeatedly mutates a native split with pinned=true without a host document",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "retained-frame",
+      "status": 0,
+      "tests": [
+        {
+          "title": "viewport rebind retained frame retains a warm page while moving from 280 to 580 pixels",
+          "state": "passed"
+        },
+        {
+          "title": "viewport rebind retained frame retains a warm page while moving from 580 to 280 pixels",
+          "state": "passed"
+        },
+        {
+          "title": "viewport rebind retained frame retains a warm page while moving from 280 to 280 pixels",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "preview-privacy",
+      "status": 0,
+      "tests": [
+        {
+          "title": "native text paint gate can activate on the initial empty document before starting navigation",
+          "state": "passed"
+        },
+        {
+          "title": "native text paint gate discards pre-policy view-transition snapshots without reloading the document",
+          "state": "passed"
+        },
+        {
+          "title": "native text paint gate reads unloaded restored-tab previews without materializing their preferences",
+          "state": "passed"
+        },
+        {
+          "title": "native text paint gate retains enabled policy for wrapped lazy tabs without materializing them",
+          "state": "passed"
+        },
+        {
+          "title": "native text paint gate retains disabled policy for wrapped lazy tabs without materializing them",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "retained-freezing",
+      "status": 0,
+      "tests": [
+        {
+          "title": "retained page freezing freezes the renderer workload and resumes the same document after thaw",
+          "state": "passed"
+        },
+        {
+          "title": "retained page freezing keeps internal pages responsive and reports hidden rather than frozen",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "pip-lifecycle",
+      "status": 0,
+      "tests": [
+        {
+          "title": "automatic video Picture in Picture preserves established video PiP through pause, seek and media-session updates, then exits on owner return",
+          "state": "passed"
+        },
+        {
+          "title": "automatic video Picture in Picture does not initiate automatic PiP for already paused video",
+          "state": "passed"
+        },
+        {
+          "title": "automatic video Picture in Picture closes paused automatic PiP when its owner navigates",
+          "state": "passed"
+        },
+        {
+          "title": "automatic video Picture in Picture closes paused automatic PiP when its owner closes",
+          "state": "passed"
+        },
+        {
+          "title": "automatic video Picture in Picture destroys browser tabs and unregisters embedder maps when shell webContents is destroyed",
+          "state": "passed"
+        }
+      ]
+    }
+  ],
+  "scope": "Functional qualification: 246 native tests, Radius consumers and real Node/Objective-C++/Swift bridge. Not full-product frame/typing/RSS acceptance. Host ASan initialization deadlock overlapped early work; benchmark timings are not a clean paired comparison. Dialog cleanup addon missing warning retained; no native-dialog qualification claim."
+}
