@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "7567ffa02e3f7ba8fe7d348da13915e3ec0e9fdc",
+  "specCommit": "141fa1e1f2802098e19206cda2a5518bcb3d2275",
+  "radiusCommit": "3e41157ab898b6fb07484d4d81980aefe6891c84",
+  "candidateId": "candidate_HrkkCJUHLSfOl_AZY_Z2NiNA",
+  "run": "candidate-tart-fDFGUK",
+  "startedAt": "2026-12-14T08:08:01.716Z",
+  "finishedAt": "2026-12-14T08:15:24.033Z",
+  "resources": {
+    "cpus": 2,
+    "memoryBytes": 4294967296
+  },
+  "versions": {
+    "node": "24.23.0",
+    "acorn": "8.19.0",
+    "ada": "4.0.0",
+    "amaro": "1.1.11",
+    "ares": "1.34.9",
+    "brotli": "1.2.0",
+    "cldr": "48.0",
+    "icu": "78.2",
+    "llhttp": "9.4.4",
+    "merve": "1.2.2",
+    "modules": "150",
+    "napi": "10",
+    "nbytes": "0.1.4",
+    "ncrypto": "0.0.1",
+    "nghttp2": "1.71.0",
+    "nghttp3": "",
+    "ngtcp2": "",
+    "openssl": "0.0.0",
+    "simdjson": "5.1.1",
+    "simdutf": "7.7.0",
+    "sqlite": "3.54.1",
+    "tz": "2026e",
+    "undici": "7.30.2",
+    "unicode": "17.0",
+    "uv": "1.52.1",
+    "uvwasi": "0.0.23",
+    "v8": "15.6.75.95-electron.18c05e8c3054c304",
+    "zlib": "1.3.2.1-motley",
+    "zstd": "1.6.0",
+    "electron": "45.7.0-sandbox.2.0.62",
+    "chrome": "156.0.8078.129"
+  },
+  "inputHashes": {
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "benchmark.cjs": "bccdaeb55a11a2b6f0cd52adfa499d10f689dc1845ed500481094724bc6ac128",
+    "operations.cjs": "e97222198bacaf7ca46cd941621c9ea5e8f16675837248285b76c1d0ea24ee2b",
+    "Electron.app/Contents/MacOS/Electron": "f8abc01e33b06f259c5aa4b825db6984cced27b9a288c3896d6603ebefb9edac",
+    "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework": "760b0830b17c13762354ec6c4c5983e0b8a33cf84162bbb02b7c4994cfc8240d",
+    "radius-consumer.cjs": "2b1a42638d7f83c52ea5b313396ca87f7bda4c27173957d71012025d1c1c92d3",
+    "radius-thumbnails.js": "ef692d5804b77ebc891aefd74d3b658f1a85348a02b229ff27edf8667cb0c730",
+    "switch-consumer.cjs": "d6f6f57c47f9f7dc371ba39722bd8725bf89e73a577b519d850d163ea26c46ea",
+    "switch-runtime.cjs": "7c69f7d0a3aacc778e3ea2fdbc4121ae92472635b0eb91e93e372227596adc0b",
+    "electron/spec/api-native-tab-performance.spec.ts": "10de59c54b0a3db185ac5406b8b618dce0f14819392ec5bfe54fadabf7abebc1",
+    "electron/spec/api-browser-window-model.spec.ts": "e6c604437904e39e0e64e5261ed379a13563cee68c7789c5f8664697006e9327",
+    "electron/spec/api-browser-window-creation.spec.ts": "298b6289b8d7bf5dafdb54f17ba59cf59c0a2b01ec4bc9b37741b52ab0a050e5",
+    "electron/spec/api-browser-window-selection.spec.ts": "140d79d716826660b9ccf7458ad10c7177545a527a3dc3a9aafdf7195906218d",
+    "electron/spec/api-browser-window-transfer-command.spec.ts": "3c06b6cd0dedb32cd201c84420e30af10fd1ca89251cb4ef5d8827f464ccfabb",
+    "electron/spec/api-browser-window-surfaces.spec.ts": "9f4578a93b89ec70fbe039f6921a411809ca1e65e50dbc925bd0f77042b1f8db",
+    "electron/spec/api-browser-tab-split-membership.spec.ts": "e8f4e1d3be6eafa558d0769fc6e8863c6ceec5502c56c4f1fb57275125820308",
+    "electron/spec/api-browser-window-split-command.spec.ts": "d6e87c6dd39bc1d801840d809fb30d451499048d01a95f22f7f1ce3899bc828e",
+    "electron/spec/api-viewport-rebind-retained-frame.spec.ts": "ac717abfb53f5203a605eeda149df330e2dfd426049561e8f7427f0c926ea4a9",
+    "electron/spec/api-text-paint-gate.spec.ts": "60a1cc2f96dded55f7e1435957bb1757c28e696730f80faedffb1c37c5951d76",
+    "electron/spec/api-retained-page-freezing.spec.ts": "cefff7c08dde810c1698f0de168826d6317581a6f8ea81d0e9e0bb29a2711b8b",
+    "electron/spec/api-auto-picture-in-picture.spec.ts": "191c28d960dc78f442338503eb46a6b5e502b740153017905058f10119a01bb2",
+    "electron/spec/lib/native-tab-trace.ts": "8883fcb7e12b194e58e6db14c1cc1db2e201d0d661cee9e45ee9adf7f6cc1df0",
+    "shell-addon/native_browser_shell_bridge.node": "4027681f61ee7a0d5949990fdc54c974b6e96859aa6e081204de4d85ead13e77",
+    "shell-addon/libRadiusNativeTabs.dylib": "606e8f2e63e4707622ec601f5f145813b30a64c11e2c6408ec652b4bdcb23fdf",
+    "shell-delta-runtime.cjs": "0547e7a86d4bebfbeb954df44d2f94fa20655d8d39688cef8b793d0af82cf072",
+    "shell-delta-electron.cjs": "635c455e9fc5fba529030149bc503724a0ccfcc98a5341c6c2351a8c3bce596a"
+  },
+  "complete": true,
+  "passed": true,
+  "evidenceSha256": "9244d773209c19d0971c0da24e8f94ec8a73828e2e5d94011bac0636fc4f7677",
+  "nativeTests": 248,
+  "suites": [
+    {
+      "id": "shell-delta",
+      "status": 0
+    },
+    {
+      "id": "radius-consumer",
+      "status": 0
+    },
+    {
+      "id": "switch-consumer",
+      "status": 0
+    },
+    {
+      "id": "native-performance",
+      "status": 0,
+      "tests": 30,
+      "failures": []
+    },
+    {
+      "id": "window-model",
+      "status": 0,
+      "tests": 109,
+      "failures": []
+    },
+    {
+      "id": "window-creation",
+      "status": 0,
+      "tests": 44,
+      "failures": []
+    },
+    {
+      "id": "window-selection",
+      "status": 0,
+      "tests": 6,
+      "failures": []
+    },
+    {
+      "id": "window-transfer",
+      "status": 0,
+      "tests": 8,
+      "failures": []
+    },
+    {
+      "id": "window-surfaces",
+      "status": 0,
+      "tests": 7,
+      "failures": []
+    },
+    {
+      "id": "split-membership",
+      "status": 0,
+      "tests": 8,
+      "failures": []
+    },
+    {
+      "id": "split-command",
+      "status": 0,
+      "tests": 21,
+      "failures": []
+    },
+    {
+      "id": "retained-frame",
+      "status": 0,
+      "tests": 3,
+      "failures": []
+    },
+    {
+      "id": "preview-privacy",
+      "status": 0,
+      "tests": 5,
+      "failures": []
+    },
+    {
+      "id": "retained-freezing",
+      "status": 0,
+      "tests": 2,
+      "failures": []
+    },
+    {
+      "id": "pip-lifecycle",
+      "status": 0,
+      "tests": 5,
+      "failures": []
+    }
+  ],
+  "scope": "Native regressions, real Radius consumers and Node/Objective-C++/Swift bridge only; not full-product frame/typing/RSS or visual acceptance. Native dialog cleanup addon unavailable."
+}

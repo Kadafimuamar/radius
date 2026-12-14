@@ -12,6 +12,12 @@ passes the extended consumer and 33 native tests in the 2-CPU/4-GiB VM. See
 frame/typing/RSS qualification. Earlier receipts below remain scoped to their
 recorded input and artifact hashes.
 
+The same structural binary subsequently passed 248 native regressions, both
+Radius consumers and the real Node/Objective-C++/Swift shell bridge in the
+constrained VM. See `native-structural-observation-broad-qualification.json`.
+This does not qualify full-product latency or native dialog cleanup (the
+optional test addon was unavailable).
+
 ## Current checkpoint: consume the fork-owned store
 
 Supersedes the earlier application-journal ownership described below. Electron
