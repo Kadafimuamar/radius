@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-selected-native-runtime-regressions",
+  "date": "2026-12-14",
+  "electronSourceCommit": "bdcf9af4e60960ed527e238276848a4cf84ecac8",
+  "candidateId": "candidate_z_EdhnfgusgKTexz8rETrTSI",
+  "version": "45.7.0-sandbox.2.0.62",
+  "archiveSha256": "322f56d16f4ead8f7235b387ea9a8b5597c8acee0db0bef94f82ab15a8b5461e",
+  "environment": { "architecture": "arm64", "cpus": 2, "memoryBytes": 4294967296 },
+  "startedAt": "2026-12-14T15:35:27.196Z",
+  "finishedAt": "2026-12-14T15:36:03.746Z",
+  "nativeTests": { "tabContext": 5, "nativePerformance": 31, "failed": 0, "skipped": 0 },
+  "integration": { "appKitDelta": "passed", "radiusConsumer": "passed", "observationJournalConsumer": "passed" },
+  "resultSha256": "c9394a0ef0d1ee628b489cb14b8ae098ed9b04898e18e2e7cec220705108b3cf",
+  "evidenceRelativeToElectronCheckout": ".performance-test/candidate-tart-4B8BP2/evidence/",
+  "cleanup": { "verifiedAbsent": true, "synchronizedBeforeVMStop": true },
+  "limitations": [
+    "Exact-source Preview, not the released package with the same version string.",
+    "Selected native regressions and existing consumer fixtures, not the complete packaged Radius application or full native suite.",
+    "No accepted input-to-frame latency, p95/p99, bounded visited-Space memory or release-readiness claim."
+  ]
+}

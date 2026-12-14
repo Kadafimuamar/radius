@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-controlled-packaged-close-regression",
+  "date": "2026-12-14",
+  "radiusSourceBase": "44f7a5d116348c5c0053f9f9566aa5e22f68681a",
+  "scenario": "20 native-main-queued Cmd+T/local-URL/Enter sequences, then 20 separate zero-gap native-main-queued Cmd+W callbacks; 2 CPU / 4 GiB Tart; disposable identity and synthetic pages.",
+  "before": {
+    "run": "DtZyFp",
+    "navigations": 20,
+    "acceptedCloseInputs": 20,
+    "nativeCloseRequests": 20,
+    "closed": 10,
+    "staleDuplicateTargets": 10,
+    "remainingTabs": 11,
+    "initialTabs": 1,
+    "asarSha256": "bac0bf7bd60a0b84655503e08b0bd6b9ed459777f3c20550d83478c1cfa8cff2",
+    "video": { "durationSeconds": 27.488333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 15, 20, 24, 27], "uploaded": false }
+  },
+  "incompleteFix": {
+    "run": "eW76bq",
+    "change": "Prepare undo policy and remove per-close await; shortcut still captures the delayed UI snapshot.",
+    "navigations": 20,
+    "acceptedCloseInputs": 20,
+    "closed": 10,
+    "staleDuplicateTargets": 10,
+    "passed": false,
+    "lesson": "Unit tests of the loader alone do not prove the end-to-end shortcut. Native active identity must also be read at dispatch."
+  },
+  "implementation": [
+    "Ordinary close reads the fork's current active identity and one owned tab; no full model projection, pinned set or all-tab scan.",
+    "Only Radius's pinned-tab shortcut policy synchronizes the full native model. Neighbor selection carries its native revision fence.",
+    "Prepare the undo policy before browser input readiness and call the prepared native close synchronously. Receipt encoding and ledger writes may finish later.",
+    "No client selection simulation, stale-target replay, debounce or animation timing change. Authorization, beforeunload, private/profile policy and disposal remain fenced."
+  ],
+  "validation": {
+    "focusedPassed": 99,
+    "newRegressionCases": 16,
+    "nativeShellAndNavigationPassed": 1905,
+    "nativeShellAndNavigationSkipped": 1,
+    "types": { "baseline": 140, "candidate": 140, "added": 0 },
+    "productionBuild": "passed",
+    "targetedEslint": "passed",
+    "ordinaryCloseWorkCount": { "startingTabs": [1, 30, 40, 70, 200, 500], "targetReadsPerCommand": 1, "fullModelReadsPerCommand": 0 }
+  },
+  "controlledCandidate": {
+    "run": "iYd2Xv",
+    "sourceBase": "82ef71abe2b825b831b66651f75666995603def7",
+    "electronSource": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+    "asarSha256": "48872996e3e1cf2f895834e1e2c3b2a9bc2e5fa83717029b80126690e2f7abe4",
+    "mainSha256": "dc5972d75d769917d2b0ed486149993470edbdc5912c21da1e6d8a10fed72b64",
+    "sourcePatchSha256": "b41c750d4db091ffe6909ec7f38e5657569e79f959cb13d9cf5838d834b21f5c",
+    "unchangedNonMainArchiveLeaves": 19785,
+    "result": "passed",
+    "startedAt": "2026-12-14T15:40:16.087Z",
+    "finishedAt": "2026-12-14T15:41:01.364Z",
+    "resultSha256": "92b9b75a5def0d72a26ef26ad7fed438db61c229b0ee0d92b80b25cd8049083f",
+    "navigations": 20,
+    "acceptedCloseInputs": 20,
+    "closed": 20,
+    "staleDuplicateTargets": 0,
+    "allCloseTargetsMatchNativeActiveIdentity": true,
+    "remainingTabs": 1,
+    "remainingIdentityMatchesInitial": true,
+    "cleanup": { "verifiedAbsent": true, "synchronizedBeforeVMStop": true },
+    "video": { "durationSeconds": 21.688333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 14, 16, 18, 21], "uploaded": false }
+  },
+  "limitations": [
+    "Native-queued stress is not physical keyboard-to-frame latency. Observer and attribution instrumentation are not neutral latency probes.",
+    "Controlled package preserves the older fork, preload, renderer and dependencies and changes only main source. Latest integrated build qualification is separate.",
+    "Earlier direct-debugger shortcut attempts were adversarial reentrancy diagnostics, not normal user-input reproduction.",
+    "Full fresh/restored latency, resource-pressure and bounded visited-Space gates remain open."
+  ]
+}

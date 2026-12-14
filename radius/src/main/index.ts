@@ -1044,7 +1044,7 @@ import { nativeAgentTabOwnership, registerNativeAgentTabsWindow } from '@main/fe
 import { registerNativePopupWindowRouting } from '@main/browser-runtime/native-popup-routing'
 import { registerNativePictureInPictureRouting } from '@main/browser-runtime/native-picture-in-picture-routing'
 import { onWindowClosed } from '@main/browser-runtime/window-lifetime'
-import { resolvePinnedTabCloseShortcutTarget } from '@shared/tabs/pinned-tab-close-shortcut'
+import { resolveNativeCloseShortcut } from '@main/browser-runtime/close-tab-shortcut'
 import { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut } from '@shared/actions/window-command-ids'
 import { registerAgentTabsProjectionIpc } from '@main/features/browser-harness/agent-tabs/agent-tabs-projection-ipc'
 import {
@@ -1069,6 +1069,7 @@ import {
 import { createBrowserShellWindowOpenHandler } from '@main/windows/browser-shell-window-open-policy'
 import { createBrowserWindow, isBrowserWindowHostDocument } from '@main/windows/create-browser-window'
 import { RadiusWindowRuntime } from '@main/browser-runtime/radius-window-runtime'
+import { createNativeUndoServiceLoader } from '@main/features/tabs/native-undo-service-loader'
 import { WindowTransferService, requireNativeTransferWindow, type WindowTransferOwner } from '@main/browser-runtime/window-transfers'
 import { registerWindowSessionIpc } from '@main/browser-runtime/window-session-ipc'
 import { createPresentationWindow } from '@main/windows/create-presentation-window'
@@ -5025,8 +5026,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
     })
     return !createdWindow.isDestroyed() && result.response === 1
   }
-  let undo: Promise<import('./features/tabs/native-recently-closed-service').NativeRecentlyClosedService> | undefined
-  const loadUndo = () => undo ??= import('./features/tabs/native-recently-closed-service').then(({ NativeRecentlyClosedService, requireNativeUndoWindow }) =>
+  const undo = createNativeUndoServiceLoader(() => import('./features/tabs/native-recently-closed-service').then(({ NativeRecentlyClosedService, requireNativeUndoWindow }) =>
     new NativeRecentlyClosedService({
       window: requireNativeUndoWindow(createdWindow),
       policy: () => {
@@ -5045,7 +5045,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
         webPreferences: radiusContentWebPreferencesForNewTab(createdWindow) }),
       confirmBeforeUnload, restoreWindow: entry => Boolean(restoreRecentlyClosedWindowEntry(currentProfile().id, entry)),
       changed: refreshApplicationMenu, report: error => console.error('[native-undo]', error),
-    }))
+    })))
   const newTabOptions: import('./browser-runtime/electron-window-driver').WindowSessionPolicy['newTabOptions'] = (requestedUrl, placement, model) => {
       const profile = currentProfile()
       const url = requestedUrl ?? withNewtabPresentationSeed(
@@ -5139,9 +5139,9 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
     initializeEmptyWindow: chromeStyle === 'browser' && !hasPendingTabTearOut(createdWindow.id),
     initialUrl: initialUrl ? resolveInternalPageAlias(initialUrl) : undefined,
     lastTabDisposition: chromeStyle === 'page-popup' ? 'close-window' : 'none',
-    readyCapabilities: chromeStyle === 'browser' ? ['omnibox'] : [],
+    readyCapabilities: chromeStyle === 'browser' ? ['omnibox', 'recently-closed'] : [],
     capabilities: [{ descriptor: { id: 'recently-closed', title: 'Recently closed',
-      commands: [{ id: 'restore', title: 'Reopen closed tab or window' }] }, load: loadUndo },
+      commands: [{ id: 'restore', title: 'Reopen closed tab or window' }] }, load: undo.load },
       { descriptor: { id: 'omnibox', title: 'Navigation', commands: [
         { id: 'new-tab', title: 'New tab' }, { id: 'focus-address', title: 'Edit address' },
         { id: 'focus-split', title: 'Choose split destination' },
@@ -5505,8 +5505,8 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
           },
         })
       } }],
-    closeTab: async (tabId, authorized, recordRecentlyClosed) => (await loadUndo()).close(tabId, authorized, recordRecentlyClosed),
-    closeTabs: async (tabIds, authorized, expectedRevision, expectedModelRevision, expectedLayoutRevision, expectedGroupMetadata, closeGroupId) => (await loadUndo()).closeTabs(tabIds, authorized, expectedRevision, expectedModelRevision, expectedLayoutRevision, expectedGroupMetadata, closeGroupId),
+    closeTab: undo.close,
+    closeTabs: undo.closeTabs,
     authorize: async () => {
       const session = await getWorkOSAuthSession({ rejectIfUnavailable: true })
       return session.authenticated === true || session.authDisabled === true
@@ -5549,7 +5549,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
     },
   })
   browserWindowRuntimes.set(createdWindow.id, runtime)
-  onWindowClosed(createdWindow, () => { void undo?.then(service => service.dispose(), () => {}) })
+  onWindowClosed(createdWindow, undo.dispose)
   const agents = new NativeAgentTabsService({
     read: () => (nativeWindow as import('./browser-runtime/electron-window-driver').NativeSessionWindow).getBrowserTabModelSnapshot(), execute: command => runtime.session.execute(command),
     transaction: plan => nativeWindow.applyBrowserTabModelTransaction(plan),
@@ -9476,13 +9476,8 @@ app.whenReady().then(async () => {
         if (!window) return
         const runtime = browserWindowRuntimes.get(window.id)
         if (runtime && !isBrowserTabShortcutTerminalFocused(window.id)) {
-          const model = runtime.session.getSnapshot().model, tabId = model.activeTabId
-          if (tabId === null) return
-          const pinned = new Set(model.states.filter(tab => tab.pinned).map(tab => tab.id))
-          const target = resolvePinnedTabCloseShortcutTarget({ tabId, pinned: pinned.has(tabId) },
-            model.ids.map(tabId => ({ tabId, pinned: pinned.has(tabId) })), model.layout)
-          if (target !== null) void runtime.executeWhenReady(target === undefined
-            ? { type: 'close', tabId } : { type: 'activate', tabId: target }).catch(error => console.error('[native-close]', error))
+          const command = resolveNativeCloseShortcut(window, () => runtime.session.synchronize().model)
+          if (command) void runtime.executeWhenReady(command).catch(error => console.error('[native-close]', error))
           return
         }
         if (

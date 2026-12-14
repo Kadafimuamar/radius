@@ -5,6 +5,7 @@
 
 static NSDictionary* LastMenuReceipt = nil;
 static NSDictionary* LastQueuedInputReceipt = nil;
+static NSDictionary* LastQueuedShortcutReceipt = nil;
 static NSView* DragSource = nil;
 static NSPoint DragPoint;
 static __weak NSView* PlannedDragTarget = nil;
@@ -481,6 +482,62 @@ static napi_value Run(napi_env env, napi_callback_info info) {
       timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil
       characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
     [window sendEvent:event];
+  } else if (!strcmp(operation, "queue-new-tab-url") || !strcmp(operation, "queue-close-burst")) {
+    // Inspector evaluation can interrupt an existing JS model read. Enqueue
+    // native work rather than dispatching a menu command inside that read.
+    // Each close has its own native callback, with no delay or focus polling.
+    const bool create = !strcmp(operation, "queue-new-tab-url");
+    char* end = nullptr;
+    const long commands = create ? 1 : strtol(value, &end, 10);
+    if (commands < 1 || commands > 70 || (!create && (!*value || *end))) {
+      napi_throw_error(env, nullptr, "Shortcut count must be an integer from 1 to 70"); return nullptr;
+    }
+    if (LastQueuedShortcutReceipt && ![LastQueuedShortcutReceipt[@"delivered"] boolValue] &&
+        !LastQueuedShortcutReceipt[@"failure"]) {
+      napi_throw_error(env, nullptr, "A native shortcut batch is already queued"); return nullptr;
+    }
+    NSString* text = create ? [NSString stringWithUTF8String:value] : @"";
+    __weak NSWindow* target = window;
+    NSMutableArray* events = [NSMutableArray array];
+    NSMutableDictionary* trace = [@{ @"delivered": @NO, @"requested": @(commands),
+      @"shortcutDispatches": events, @"queue": @"native-main" } mutableCopy];
+    LastQueuedShortcutReceipt = trace;
+    for (long index = 0; index < commands; ++index) dispatch_async(dispatch_get_main_queue(), ^{
+      if (trace[@"failure"]) return;
+      NSWindow* owner = target;
+      if (!owner || [owner.screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue] != displayID ||
+          !NSContainsRect(owner.screen.frame, owner.frame)) {
+        trace[@"failure"] = @"Owned window left its display before shortcut delivery"; return;
+      }
+      [owner makeKeyWindow];
+      NSString* character = create ? @"t" : @"w";
+      NSEvent* command = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:owner.windowNumber context:nil characters:character charactersIgnoringModifiers:character
+        isARepeat:NO keyCode:create ? 17 : 13];
+      const uint64_t dispatchedAt = mach_absolute_time();
+      const BOOL accepted = [NSApp.mainMenu performKeyEquivalent:command];
+      NSString* responder = NSStringFromClass(owner.firstResponder.class) ?: @"none";
+      if (create && accepted) {
+        NSString* submitted = [text stringByAppendingString:@"\r"];
+        for (NSUInteger offset = 0; offset < submitted.length; ++offset) {
+          NSString* key = [submitted substringWithRange:NSMakeRange(offset, 1)];
+          for (NSNumber* type in @[@(NSEventTypeKeyDown), @(NSEventTypeKeyUp)]) {
+            NSEvent* event = [NSEvent keyEventWithType:(NSEventType)type.unsignedIntegerValue
+              location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+              windowNumber:owner.windowNumber context:nil characters:key charactersIgnoringModifiers:key
+              isARepeat:NO keyCode:offset == text.length ? 36 : 0];
+            [owner sendEvent:event];
+          }
+        }
+      }
+      [events addObject:@{ @"index": @(index), @"key": character, @"menuAccepted": @(accepted),
+        @"responderAfterCommand": responder, @"inputClock": @"mach_absolute_time",
+        @"inputDispatchMachTicks": [NSString stringWithFormat:@"%llu", (unsigned long long)dispatchedAt],
+        @"inputReturnMachTicks": [NSString stringWithFormat:@"%llu", (unsigned long long)mach_absolute_time()] }];
+      if (!accepted) trace[@"failure"] = @"Native shortcut was not accepted";
+      else if (events.count == (NSUInteger)commands) trace[@"delivered"] = @YES;
+    });
   } else if (!strcmp(operation, "queue-key-text")) {
     // Deliver real app-local key events on the next main-queue turn. Do not
     // poll focus, insertText directly, activate the app or repair its responder.
@@ -559,6 +616,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
   }
   if (!strcmp(operation, "menu-result")) receipt[@"menu"] = LastMenuReceipt ?: NSNull.null;
   if (!strcmp(operation, "queued-input-result")) receipt[@"input"] = LastQueuedInputReceipt ?: NSNull.null;
+  if (!strcmp(operation, "queued-shortcut-result")) receipt[@"input"] = LastQueuedShortcutReceipt ?: NSNull.null;
   if (!strcmp(operation, "drag-preview")) {
     bool visible = false;
     for (NSWindow* candidate in NSApp.windows) if (candidate.visible &&

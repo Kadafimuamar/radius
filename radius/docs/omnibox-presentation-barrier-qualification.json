@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "source-tested-controlled-runtime-pending",
+  "status": "source-tested-native-queued-navigation-passed-close-regression-separate",
   "date": "2026-12-14",
   "sourceBase": "01ffd148021a11e6896730be56af6442eea4e665",
   "reproduction": {
@@ -20,7 +20,8 @@
       "presentedLayoutRevision": 9,
       "result": "Strict native omnibox target gate rejects the request; matching AppKit update follows the rejected launch."
     },
-    "inputScope": "App-local native menu and key events; no global input, focus repair, timing acceptance, real credentials or model calls."
+    "inputScope": "Direct app-local native menu and key events invoked from debugger evaluation; no global input, focus repair, timing acceptance, real credentials or model calls.",
+    "importantQualification": "Debugger evaluation can interrupt an existing JavaScript model read. These runs demonstrate an adversarial reentrancy hazard, NOT yet a normal-keyboard reproduction. The corrected harness schedules input on the native main queue before claiming user-input behavior."
   },
   "implementation": [
     "Synchronize the authoritative session and its AppKit projection before opening revision-fenced input surfaces.",
@@ -36,24 +37,34 @@
     "extraNativeWrites": 0,
     "extraProjectionReads": 0,
     "broadBeforeFinalModelIdentityFastPath": { "nativeShellAndNavigationPassed": 1889, "skipped": 1, "auxiliaryPassed": 17, "auxiliarySkipped": 2 },
-    "typesBeforeFinalModelIdentityFastPath": { "baseline": 140, "candidate": 140, "added": 0 },
+    "typesFinal": { "baseline": 140, "candidate": 140, "added": 0 },
     "targetedEslint": "pass",
     "nativeInputProbeSyntax": "pass",
     "controlledMainBuild": "pass",
     "controlledPackageStaticVerification": "pass; CLI/Sharp execution deferred to isolated runtime"
   },
   "runtimeQualification": {
-    "candidateRun": "7d5FqN",
-    "result": "invalid-before-app-launch",
-    "reason": "Guest filesystem ran out of space during payload extraction; owned temporary directory cleanup completed.",
+    "nativeQueuedRuns": [
+      { "id": "Tt66Vf", "variant": "baseline", "completedNavigations": 20, "acceptedCloses": 20, "closedTabs": 9 },
+      { "id": "jow1IQ", "variant": "barrier-candidate", "completedNavigations": 20, "acceptedCloses": 20, "closedTabs": 10 },
+      { "id": "DtZyFp", "variant": "barrier-candidate-with-close-attribution", "completedNavigations": 20, "acceptedCloses": 20, "closedTabs": 10 }
+    ],
+    "nativeQueuedConclusion": "Both versions pass all 20 navigation sequences. No normal-keyboard omnibox improvement is proven. Separate rapid-close failure is tracked in prepared-native-close-qualification.json.",
+    "candidateRun": "3cDCgj",
+    "result": "failed-direct-debugger-input",
+    "completedNavigations": 2,
+    "reason": "Direct debugger input reentered an active native observation read and hit the existing Cannot synchronize during a native observation read guard. Do not remove the guard to make an invalid input injection pass.",
+    "invalidPrecedingRun": { "id": "7d5FqN", "reason": "Guest ENOSPC during extraction, before application launch." },
+    "candidateAsarSha256": "bac0bf7bd60a0b84655503e08b0bd6b9ed459777f3c20550d83478c1cfa8cff2",
+    "candidateMainSha256": "2ba83543cb5ae3c6afcd8a8b8f451d62be983a7337c0bf34fb945ce169568228",
     "afterFixRuntimePassed": false,
     "latestIntegratedRuntimePassed": false,
     "performanceAcceptance": false
   },
   "limitations": [
-    "The newest exact Electron Preview compiled but artifact upload remains pending.",
+    "The newest exact Electron Preview is downloaded and passes selected native tests; see native-tab-context-runtime-qualification.json. These older controlled recordings do not qualify it.",
     "Controlled package changes only baseline main-process source; it does not qualify all latest Radius/fork changes.",
     "The complete fresh/restored cardinality and calibrated input-to-correct-frame matrix remains open.",
-    "Captured before video is valid, but not yet fully visually reviewed or attached as new PR evidence."
+    "Six samples of the valid 19.741667-second before recording were reviewed; it has not been attached as new PR evidence and its input-injection limitation must accompany any future use."
   ]
 }
