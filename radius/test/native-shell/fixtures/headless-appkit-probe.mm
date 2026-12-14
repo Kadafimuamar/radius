@@ -6,6 +6,7 @@
 static NSDictionary* LastMenuReceipt = nil;
 static NSDictionary* LastQueuedInputReceipt = nil;
 static NSDictionary* LastQueuedShortcutReceipt = nil;
+static NSDictionary* LastQueuedClickReceipt = nil;
 static NSView* DragSource = nil;
 static NSPoint DragPoint;
 static __weak NSView* PlannedDragTarget = nil;
@@ -538,6 +539,65 @@ static napi_value Run(napi_env env, napi_callback_info info) {
       if (!accepted) trace[@"failure"] = @"Native shortcut was not accepted";
       else if (events.count == (NSUInteger)commands) trace[@"delivered"] = @YES;
     });
+  } else if (!strcmp(operation, "queue-click") || !strcmp(operation, "queue-click-key-text")) {
+    // Schedule the pointer event outside inspector evaluation too: a native
+    // click may synchronously enter the application's JS model observer.
+    const bool withText = !strcmp(operation, "queue-click-key-text");
+    NSString* identifier = [NSString stringWithUTF8String:value];
+    NSString* text = @"";
+    if (withText) {
+      id request = [NSJSONSerialization JSONObjectWithData:[identifier dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+      if (![request isKindOfClass:NSDictionary.class] || ![request[@"identifier"] isKindOfClass:NSString.class] ||
+          ![request[@"text"] isKindOfClass:NSString.class]) {
+        napi_throw_error(env, nullptr, "A control identifier and text are required"); return nullptr;
+      }
+      identifier = request[@"identifier"]; text = request[@"text"];
+    }
+    if (LastQueuedClickReceipt && ![LastQueuedClickReceipt[@"delivered"] boolValue] && !LastQueuedClickReceipt[@"failure"]) {
+      napi_throw_error(env, nullptr, "A native click is already queued"); return nullptr;
+    }
+    __weak NSWindow* target = window;
+    NSMutableDictionary* trace = [@{ @"delivered": @NO, @"queue": @"native-main", @"inputClock": @"mach_absolute_time" } mutableCopy];
+    LastQueuedClickReceipt = trace;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NSWindow* owner = target;
+      NSView* control = owner ? Find(owner.contentView, identifier) : nil;
+      if (!owner || !control || control.window != owner ||
+          [owner.screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue] != displayID ||
+          !NSContainsRect(owner.screen.frame, owner.frame)) {
+        trace[@"failure"] = @"Owned click target left its isolated display"; return;
+      }
+      NSPoint point = [control convertPoint:NSMakePoint(NSMidX(control.bounds), NSMidY(control.bounds)) toView:nil];
+      trace[@"inputDispatchMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)mach_absolute_time()];
+      for (NSNumber* type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)]) {
+        NSEvent* event = [NSEvent mouseEventWithType:(NSEventType)type.unsignedIntegerValue location:point
+          modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:owner.windowNumber
+          context:nil eventNumber:0 clickCount:1 pressure:1];
+        if (event.type == NSEventTypeLeftMouseDown) [control mouseDown:event]; else [control mouseUp:event];
+      }
+      trace[@"inputReturnMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)mach_absolute_time()];
+      if (!withText) { trace[@"delivered"] = @YES; return; }
+      // Next native input turn, with no delay, focus polling or responder repair.
+      dispatch_async(dispatch_get_main_queue(), ^{
+        NSWindow* inputOwner = target;
+        if (!inputOwner || [inputOwner.screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue] != displayID ||
+            !NSContainsRect(inputOwner.screen.frame, inputOwner.frame)) {
+          trace[@"failure"] = @"Owned window left its display before queued typing"; return;
+        }
+        trace[@"responderAtDelivery"] = NSStringFromClass(inputOwner.firstResponder.class) ?: @"none";
+        for (NSUInteger index = 0; index < text.length; index++) {
+          NSString* character = [text substringWithRange:NSMakeRange(index, 1)];
+          for (NSNumber* type in @[@(NSEventTypeKeyDown), @(NSEventTypeKeyUp)]) {
+            NSEvent* event = [NSEvent keyEventWithType:(NSEventType)type.unsignedIntegerValue
+              location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+              windowNumber:inputOwner.windowNumber context:nil characters:character
+              charactersIgnoringModifiers:character isARepeat:NO keyCode:0];
+            [inputOwner sendEvent:event];
+          }
+        }
+        trace[@"delivered"] = @YES;
+      });
+    });
   } else if (!strcmp(operation, "queue-key-text")) {
     // Deliver real app-local key events on the next main-queue turn. Do not
     // poll focus, insertText directly, activate the app or repair its responder.
@@ -617,6 +677,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
   if (!strcmp(operation, "menu-result")) receipt[@"menu"] = LastMenuReceipt ?: NSNull.null;
   if (!strcmp(operation, "queued-input-result")) receipt[@"input"] = LastQueuedInputReceipt ?: NSNull.null;
   if (!strcmp(operation, "queued-shortcut-result")) receipt[@"input"] = LastQueuedShortcutReceipt ?: NSNull.null;
+  if (!strcmp(operation, "queued-click-result")) receipt[@"input"] = LastQueuedClickReceipt ?: NSNull.null;
   if (!strcmp(operation, "drag-preview")) {
     bool visible = false;
     for (NSWindow* candidate in NSApp.windows) if (candidate.visible &&
