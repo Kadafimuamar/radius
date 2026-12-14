@@ -29,6 +29,50 @@ This proves construction cardinality in the controller, not an RSS or paint-time
 claim. Eviction/resource budgets for previously visited or protected runtimes
 are still pending; this checkpoint does not impose a global live-Space limit.
 
+## Incremental native shell transport
+
+The main-owned, last-accepted state now supplies the base for revisioned native
+shell deltas. Selection/metadata sends only changed fields and rows. Structural
+changes send the new native order and changed/new rows, not every retained row.
+Swift reuses unchanged decoded values and checks identity, revision, row indexes,
+duplicate entries and the supported field set before applying anything.
+
+A rejected cursor recovers with exactly one full snapshot. Rejected recovery
+does not advance the owner's base. Optional field removal explicitly resets to
+the full decoder's defaults. A required versioned addon entry point and Swift
+symbol prevent an old full-only decoder from treating a delta as empty state.
+Initial snapshots and same-revision catalog refreshes remain full updates.
+
+This reduces wire serialization and decoding, but it is **not an end-to-end
+O(changes) claim**: diff discovery/sanitization still scans rows, Swift array
+replacement can copy retained storage, and the existing AppKit update/layout
+path still runs. The native observation journal and targeted native layout
+remain part of the full effort.
+
+### Delta validation
+
+- Six transport tests and six production bridge tests pass, including fallback,
+  missing optional fields, structural edits and stale-addon rejection.
+- Twelve Swift protocol/decoder tests pass. The full-field fixture and each
+  optional reset are compared with normal full-snapshot decoding.
+- Broad native-shell TypeScript suite: **1,642 passed, 1 skipped, 1 existing
+  failure** in the unchanged managed/non-terminal Action-shortcut fixture.
+  That fixture returns no synchronized model; this is not a green full suite.
+- Focused ESLint, native changed-line lint and all native addon builds pass.
+  Node typecheck remains **140 baseline/140 candidate/zero added diagnostics**
+  against `d3ea794bbace6b98dac29fa76b14079430907666`.
+- A synthetic 500-tab selection payload is under 1% of the full snapshot when
+  background titles/icons are large. This is a payload assertion, not a
+  measured visible-frame or memory speedup.
+- The real Node → Objective-C++ → Swift path passed in a **2-CPU/4-GiB Tart
+  guest** against exact fork Preview source
+  `52cdaca85e6587f8a90ee82e5789950a5e321e46`
+  (`45.7.0-sandbox.2.0.62`, Chromium 156). Selection, insertion, removal,
+  stale-cursor rejection, one-full-snapshot recovery, return to deltas and
+  destroyed-shell rejection passed. The fixture never uses global input.
+  This is an attached native-shell protocol test, not full Radius first-paint
+  qualification. Build/test hashes are in `native-shell-delta-qualification.json`.
+
 ## Validation at this checkpoint
 
 - Profile, application-menu, quit and restart suites: **1,025 passed, 2 skipped**.
@@ -49,7 +93,8 @@ are still pending; this checkpoint does not impose a global live-Space limit.
 
 1. Revisioned incremental native observations, Radius fold and AppKit updates.
 2. Native ownership validation reuse, including exact-source compiled runtime
-   checks for transfer, hosted surfaces, destruction and live restore.
+   checks for transfer, hosted surfaces, destruction and live restore. The
+   focused 21-test VM suite now passes; broader qualification remains open.
 3. Full warm-Space handoff measurements and remaining readiness/focus work.
 4. Bounded live Space runtimes and byte/resource budgets, preserving calls,
    media, unsaved state and in-flight work.
