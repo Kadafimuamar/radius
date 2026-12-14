@@ -246,6 +246,8 @@ export const RADIUS_CORE_REQUEST_PATHS = [
   'chat.visualizationSaveState',
   'chat.visualizationPrepareFrame',
   'chat.visualizationReleaseFrame',
+  'chat.visualizationMcpCallTool',
+  'chat.visualizationMcpReadResource',
   'chat.activeTurnForConversation',
   'chat.hydrateConversation',
   'chat.resumeAdvice',

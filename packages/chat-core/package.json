@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent-error": "./src/agent-error.ts",
+    "./mcp-apps": "./src/mcp-apps.ts",
     "./visualization": "./src/visualization.ts",
     "./composer-keybindings": "./src/composerKeybindings.ts",
     "./model-picker": "./src/modelPickerResolver.ts",

@@ -35,8 +35,30 @@ type JsonRpcMessage = {
   params?: Record<string, unknown>
 }
 
-export type McpTool = { name: string; description: string; inputSchema: Record<string, unknown> }
-export type McpCallResult = { content: Array<Record<string, unknown>>; isError?: boolean }
+export const MCP_APPS_EXTENSION_ID = 'io.modelcontextprotocol/ui'
+export const MCP_APPS_RESOURCE_MIME_TYPE = 'text/html;profile=mcp-app'
+
+export type McpUiResource = {
+  uri: string
+  name: string
+  description?: string
+  mimeType?: string
+  text: string
+  _meta?: Record<string, unknown>
+}
+
+export type McpTool = {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+  _meta?: Record<string, unknown>
+}
+export type McpCallResult = {
+  content: Array<Record<string, unknown>>
+  structuredContent?: Record<string, unknown>
+  isError?: boolean
+  _meta?: Record<string, unknown>
+}
 
 /** What the server needs from the app: one connection's worth of `browser` commands. */
 export type RadiusBrowserLink = {
@@ -51,6 +73,8 @@ export type McpServerOptions = {
   write: (message: Record<string, unknown>) => void
   /** Called with true when a list could not reach Radius; the caller re-checks and calls notifyToolsChanged. */
   onToolsUnavailable?: () => void
+  /** Optional `ui://` MCP App resources exposed to MCP Apps-capable clients. */
+  uiResources?: () => McpUiResource[] | Promise<McpUiResource[]>
 }
 
 const MANUAL_TOOL: McpTool = {
@@ -85,6 +109,25 @@ export function createMcpServer(options: McpServerOptions) {
   let closed = false
   let manual: string | null = null
   let toolsListedEmpty = false
+  let clientSupportsUiApps = false
+
+  function clientHasMcpAppsExtension(capabilities: unknown): boolean {
+    if (!capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities)) return false
+    const extensions = (capabilities as Record<string, unknown>).extensions
+    if (!extensions || typeof extensions !== 'object' || Array.isArray(extensions)) return false
+    const ui = (extensions as Record<string, unknown>)[MCP_APPS_EXTENSION_ID]
+    if (!ui || typeof ui !== 'object' || Array.isArray(ui)) return false
+    const mimeTypes = (ui as Record<string, unknown>).mimeTypes
+    return Array.isArray(mimeTypes) && mimeTypes.some(
+      (value) => typeof value === 'string' && value.toLowerCase().replace(/\s+/g, '') === MCP_APPS_RESOURCE_MIME_TYPE,
+    )
+  }
+
+  async function listUiResources(): Promise<McpUiResource[]> {
+    if (!options.uiResources) return []
+    const items = await options.uiResources()
+    return Array.isArray(items) ? items : []
+  }
 
   async function ensureLink(): Promise<RadiusBrowserLink> {
     for (let attempt = 0; ; attempt += 1) {
@@ -186,9 +229,19 @@ export function createMcpServer(options: McpServerOptions) {
         const protocolVersion = (MCP_SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
           ? requested
           : MCP_DEFAULT_PROTOCOL_VERSION
+        clientSupportsUiApps = clientHasMcpAppsExtension(message.params?.capabilities)
+        const capabilities: Record<string, unknown> = {
+          tools: { listChanged: true },
+          ...(options.uiResources ? { resources: {} } : {}),
+          ...(clientSupportsUiApps && options.uiResources ? {
+            extensions: {
+              [MCP_APPS_EXTENSION_ID]: { mimeTypes: [MCP_APPS_RESOURCE_MIME_TYPE] },
+            },
+          } : {}),
+        }
         if (hasId) respond(id, {
           protocolVersion,
-          capabilities: { tools: { listChanged: true } },
+          capabilities,
           serverInfo: { name: 'radius', title: 'Radius browser', version: options.version },
           instructions: MCP_SERVER_INSTRUCTIONS,
         })
@@ -200,6 +253,42 @@ export function createMcpServer(options: McpServerOptions) {
       case 'tools/list':
         if (hasId) respond(id, { tools: await listTools() })
         return
+      case 'resources/list': {
+        if (!options.uiResources) {
+          if (hasId) fail(id, -32601, `Method not found: ${method}`)
+          return
+        }
+        const resources = await listUiResources()
+        if (hasId) respond(id, {
+          resources: resources.map(({ text: _text, ...meta }) => ({
+            ...meta,
+            mimeType: meta.mimeType ?? MCP_APPS_RESOURCE_MIME_TYPE,
+          })),
+        })
+        return
+      }
+      case 'resources/read': {
+        if (!options.uiResources) {
+          if (hasId) fail(id, -32601, `Method not found: ${method}`)
+          return
+        }
+        const uri = typeof message.params?.uri === 'string' ? message.params.uri : ''
+        const resources = await listUiResources()
+        const match = resources.find((entry) => entry.uri === uri)
+        if (!match) {
+          if (hasId) fail(id, -32002, `Resource not found: ${uri}`)
+          return
+        }
+        if (hasId) respond(id, {
+          contents: [{
+            uri: match.uri,
+            mimeType: match.mimeType ?? MCP_APPS_RESOURCE_MIME_TYPE,
+            text: match.text,
+            ...(match._meta ? { _meta: match._meta } : {}),
+          }],
+        })
+        return
+      }
       case 'tools/call': {
         const name = typeof message.params?.name === 'string' ? message.params.name : ''
         const args = message.params?.arguments && typeof message.params.arguments === 'object'

@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { extractMcpToolUiMeta, type McpAppToolCallResult } from '@inspector/chat-core/mcp-apps'
+import type { McpAppVisualizationReference } from '@inspector/chat-core/visualization'
 
 import { ImagePreviewModal } from '../../components/ImagePreviewModal'
 import { McpToolPresentation, type McpToolStatus } from './Presentation'
@@ -10,8 +12,22 @@ import {
   type ToolHostImage,
 } from '../ToolHostContext'
 
+const LazyVisualizationPreview = React.lazy(() => import('../../visualization/VisualizationPreview'))
+
+function extractMcpAppToolResult(raw: unknown): McpAppToolCallResult | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  if (record.success && typeof record.success === 'object' && !Array.isArray(record.success)) {
+    const inner = record.success as Record<string, unknown>
+    if (extractMcpToolUiMeta(inner)) return inner as McpAppToolCallResult
+  }
+  if (extractMcpToolUiMeta(record)) return record as McpAppToolCallResult
+  return null
+}
+
 export const McpTool: React.FC<{ item: ToolItem; payload: any; showIcon?: boolean }> = ({ item, payload, showIcon = true }) => {
   const {
+    visualization,
     isGlobalStreaming,
     approvalMode,
     setApprovalMode,
@@ -135,6 +151,30 @@ export const McpTool: React.FC<{ item: ToolItem; payload: any; showIcon?: boolea
     )
   }
 
+  const mcpAppReference = React.useMemo<McpAppVisualizationReference | null>(() => {
+    if (!visualization || !isCompleted) return null
+    const appResult = extractMcpAppToolResult(result)
+    const uiMeta = extractMcpToolUiMeta(appResult) ?? extractMcpToolUiMeta(payload)
+    if (!uiMeta?.resourceUri) return null
+    const serverId = actualServerName || 'mcp'
+    const toolName = actualToolName || item.toolName || 'tool'
+    const safeKey = `${serverId}:${toolName}:${item.callId}`.replace(/[^a-z0-9._:@/-]/gi, '_').slice(0, 500)
+    const cleanArgs = isCodexWrapper && args && typeof args === 'object'
+      ? Object.fromEntries(Object.entries(args as Record<string, unknown>).filter(([name]) => name !== 'server' && name !== 'name'))
+      : (args && typeof args === 'object' && !Array.isArray(args) ? args as Record<string, unknown> : undefined)
+    return {
+      kind: 'mcp-app',
+      path: `mcp-app:${safeKey}`,
+      serverId,
+      toolName,
+      callId: item.callId,
+      resourceUri: uiMeta.resourceUri,
+      toolInput: cleanArgs,
+      toolResult: appResult ?? undefined,
+      title: displayName,
+    }
+  }, [visualization, isCompleted, result, payload, actualServerName, actualToolName, item.toolName, item.callId, isCodexWrapper, args, displayName])
+
   return (
     <>
       <McpToolPresentation
@@ -158,6 +198,15 @@ export const McpTool: React.FC<{ item: ToolItem; payload: any; showIcon?: boolea
         onSetApprovalMode={setApprovalMode}
         onImageClick={handlePreviewImage}
       />
+      {mcpAppReference && (
+        <React.Suspense fallback={<p role="status">Loading app…</p>}>
+          <LazyVisualizationPreview
+            reference={mcpAppReference}
+            sourceId={item.runId}
+            isStreaming={isRunning}
+          />
+        </React.Suspense>
+      )}
       {previewModal}
     </>
   )

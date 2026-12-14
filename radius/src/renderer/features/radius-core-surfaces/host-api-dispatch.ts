@@ -93,6 +93,8 @@ const chatConversationScopedPaths = new Set<string>([
   'chat.visualizationSaveState',
   'chat.visualizationPrepareFrame',
   'chat.visualizationReleaseFrame',
+  'chat.visualizationMcpCallTool',
+  'chat.visualizationMcpReadResource',
   'chat.hydrateConversation',
   'chat.activeTurnForConversation',
   'chat.resumeTurn',
@@ -1082,6 +1084,8 @@ export async function invokeRadiusCoreBrowserShellPath(
     if (path === 'chat.visualizationSaveState') return await browserShell.visualizations.saveState(scopedArgs[0] as Parameters<typeof browserShell.visualizations.saveState>[0])
     if (path === 'chat.visualizationPrepareFrame') return await browserShell.visualizations.prepareFrame(scopedArgs[0] as Parameters<typeof browserShell.visualizations.prepareFrame>[0])
     if (path === 'chat.visualizationReleaseFrame') return await browserShell.visualizations.releaseFrame(scopedArgs[0] as Parameters<typeof browserShell.visualizations.releaseFrame>[0])
+    if (path === 'chat.visualizationMcpCallTool') return await browserShell.visualizations.callMcpTool(scopedArgs[0] as Parameters<typeof browserShell.visualizations.callMcpTool>[0])
+    if (path === 'chat.visualizationMcpReadResource') return await browserShell.visualizations.readMcpResource(scopedArgs[0] as Parameters<typeof browserShell.visualizations.readMcpResource>[0])
     if (path === 'chat.resumeTurn') {
       return await browserShell.chatTurnResume(
         scopedArgs[0] as Parameters<typeof browserShell.chatTurnResume>[0],

@@ -6,6 +6,7 @@ import type {
   ToolMetadata,
 } from '@inspector/chat-core'
 import * as browserHarnessModule from '@inspector/chat-core/agent/browser-harness'
+import * as mcpModule from '@inspector/chat-core/agent/mcp'
 import { unwrapModuleNamespace } from '../module-interop.ts'
 import * as shellCommandSummary from '@inspector/chat-core/agent/shell-command-summary'
 import type { BrowserShellChatMode } from '@shared/chat/contracts'
@@ -246,6 +247,11 @@ function getToolMetadata(toolName: string, args?: Record<string, unknown>, resul
       isExploreLike: false,
       ...(browserInfo ? { browser: browserInfo } : {}),
     }
+  }
+  const { buildMcpToolMetadata, parseMcpToolIdentity } = unwrapModuleNamespace(mcpModule)
+  const mcpIdentity = parseMcpToolIdentity(toolName)
+  if (mcpIdentity) {
+    return buildMcpToolMetadata(mcpIdentity)
   }
   const kind = getToolKind(toolName)
   const command = shellArgCommand(args)

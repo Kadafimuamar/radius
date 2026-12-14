@@ -1,10 +1,12 @@
 .radius-viz{position:relative;width:100%;min-width:0;margin:12px 0;color:inherit}
+.radius-viz[data-border=true]{border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:10px;padding:8px 12px}
 .radius-viz-surface{display:block;position:relative;inset:auto;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;box-sizing:border-box;font:inherit}
 .radius-viz-surface:modal{position:fixed;inset:24px;margin:auto;width:min(1024px,calc(100vw - 48px));height:calc(100vh - 48px);overflow:auto;padding:16px;border-radius:12px;background:var(--chat-background,var(--background,#fff));color:var(--chat-message-text,inherit)}
 .dark .radius-viz-surface:modal{background:var(--chat-background,#202020)}
 .radius-viz-surface::backdrop{background:#0008;inset:var(--radius-viz-backdrop-inset,0)}
 .radius-viz[data-mode=normal] .radius-viz-surface:modal{max-width:736px}
 .radius-viz iframe{display:block;width:100%;min-width:0;border:0;background:transparent}
+.radius-viz-placeholder{display:block;width:100%;background:transparent}
 .radius-viz-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
 .radius-viz-title{flex:1;min-width:80px;font-weight:500}
 .radius-viz button{font:inherit;color:inherit;border:1px solid color-mix(in srgb,currentColor 15%,transparent);background:transparent;border-radius:6px;padding:4px 8px;cursor:default}
@@ -12,6 +14,9 @@
 .radius-viz button:disabled{opacity:.45}
 .radius-viz-error{padding:8px 0;color:var(--destructive,#bb3333);overflow-wrap:anywhere}
 .radius-viz-error button{margin-left:8px}
+.radius-viz-fallback{border:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:8px;overflow:hidden}
+.radius-viz-fallback-header{padding:6px 10px;font-size:12px;opacity:.75;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.radius-viz-fallback-code{margin:0;padding:10px;font-size:12.5px;overflow:auto;max-height:320px}
 .radius-viz-design,.radius-viz-confirm{margin-top:10px;padding:12px;border:1px solid color-mix(in srgb,currentColor 15%,transparent);border-radius:8px}
 .radius-viz-design fieldset{border:0;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
 .radius-viz-design legend{font-weight:500;padding:8px 0}

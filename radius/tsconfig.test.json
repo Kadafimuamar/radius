@@ -25,6 +25,7 @@
       "@inspector/chat-agents": ["../packages/chat-agents/src/index.ts"],
       "@inspector/profile-extractor": ["../packages/profile-extractor/src/index.ts"],
       "@inspector/chat-core": ["../packages/chat-core/src/index.ts"],
+      "@inspector/chat-core/mcp-apps": ["../packages/chat-core/src/mcp-apps.ts"],
       "@inspector/chat-core/visualization": ["../packages/chat-core/src/visualization.ts"],
       "@inspector/chat-core/composer-keybindings": ["../packages/chat-core/src/composerKeybindings.ts"],
       "@inspector/chat-core/model-picker": ["../packages/chat-core/src/modelPickerResolver.ts"],

@@ -153,3 +153,56 @@ test('close drops the connection at once, even with a call still running', async
   finish({ content: [] })
   await pending
 })
+
+test('negotiates io.modelcontextprotocol/ui and serves ui:// resources when configured', async () => {
+  const written: Array<Record<string, unknown>> = []
+  const server = createMcpServer({
+    connect: async () => fakeLink(() => ({})),
+    version: '1.0.0',
+    write: (message) => { written.push(message) },
+    uiResources: () => [{
+      uri: 'ui://radius/before-after',
+      name: 'Before / After',
+      text: '<!doctype html><html><body><div>Diff</div></body></html>',
+      _meta: { ui: { prefersBorder: true } },
+    }],
+  })
+  await server.handle({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {
+        extensions: {
+          'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] },
+        },
+      },
+    },
+  })
+  const initResult = written[0].result as { capabilities: { resources?: unknown; extensions?: Record<string, unknown> } }
+  assert.deepEqual(initResult.capabilities.resources, {})
+  assert.deepEqual(initResult.capabilities.extensions?.['io.modelcontextprotocol/ui'], {
+    mimeTypes: ['text/html;profile=mcp-app'],
+  })
+
+  await server.handle({ jsonrpc: '2.0', id: 2, method: 'resources/list' })
+  assert.deepEqual(written[1].result, {
+    resources: [{
+      uri: 'ui://radius/before-after',
+      name: 'Before / After',
+      mimeType: 'text/html;profile=mcp-app',
+      _meta: { ui: { prefersBorder: true } },
+    }],
+  })
+
+  await server.handle({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'ui://radius/before-after' } })
+  assert.deepEqual(written[2].result, {
+    contents: [{
+      uri: 'ui://radius/before-after',
+      mimeType: 'text/html;profile=mcp-app',
+      text: '<!doctype html><html><body><div>Diff</div></body></html>',
+      _meta: { ui: { prefersBorder: true } },
+    }],
+  })
+})

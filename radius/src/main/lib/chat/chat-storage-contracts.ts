@@ -5,6 +5,7 @@ import type { VisualizationStateRequest } from '@shared/chat/visualization-contr
 import type { InspectorAttachment, InspectorChangeSelection, InspectorChangesPage } from '@shared/chat/inspector'
 import type { SqlitePersistedChatSession } from './chat-history-store'
 import type { InspectorAttachmentState, InspectorOwedChange } from './inspector-attachments'
+import type { CaptureMcpAppInput } from './chat-visualization-store'
 
 /** One worker owns history hydration, menu queries, and chat artifact storage. */
 export interface ChatStorage {
@@ -14,6 +15,9 @@ export interface ChatStorage {
   lookupConversation(id: string): Promise<BrowserShellChatConversationIndexEntry | null>
   listRecent(limit: number): Promise<BrowserShellChatConversationIndexEntry[]>
   loadVisualization(identity: VisualizationIdentity): Promise<VisualizationSnapshot>
+  captureMcpAppVisualization(input: CaptureMcpAppInput, turnId?: string | null): Promise<VisualizationSnapshot>
+  readVisualizationAssets(conversationId: string, artifactId: string): Promise<Record<string, { mimeType: string; data: Uint8Array }>>
+  getVisualizationMcpServer(conversationId: string, artifactId: string): Promise<string | null>
   saveVisualization(request: VisualizationStateRequest): Promise<void>
   inspectorWorkDirectories(id: string): Promise<string[]>
   readInspectorChanges(id: string, selection: InspectorChangeSelection): Promise<InspectorChangesPage>
@@ -24,7 +28,8 @@ export interface ChatStorage {
 }
 
 export const CHAT_STORAGE_METHODS = ['loadHistory', 'saveHistory', 'upsertConversations',
-  'lookupConversation', 'listRecent', 'loadVisualization', 'saveVisualization',
+  'lookupConversation', 'listRecent', 'loadVisualization', 'captureMcpAppVisualization',
+  'readVisualizationAssets', 'getVisualizationMcpServer', 'saveVisualization',
   'inspectorWorkDirectories', 'readInspectorChanges', 'readInspectorState', 'saveInspectorSnapshot', 'setInspectorPreferences', 'deleteInspectorAttachments'] as const satisfies readonly (keyof ChatStorage)[]
 export type ChatStorageRequest = { id: number; method: keyof ChatStorage | 'close'; args: unknown[] }
 export type ChatStorageReply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string }

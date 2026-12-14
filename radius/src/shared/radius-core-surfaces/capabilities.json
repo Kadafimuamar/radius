@@ -303,6 +303,8 @@
         "chat.visualizationSaveState",
         "chat.visualizationPrepareFrame",
         "chat.visualizationReleaseFrame",
+        "chat.visualizationMcpCallTool",
+        "chat.visualizationMcpReadResource",
         "chat.resumeTurn",
         "chat.activeTurnForConversation",
         "chat.hydrateConversation",

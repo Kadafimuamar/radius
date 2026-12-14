@@ -938,6 +938,7 @@ import {
 } from '@shared/chat/history-contracts'
 import { chatTurnService } from '@main/lib/chat/chat-turn-runtime'
 import { registerChatVisualizationHandlers } from '@main/lib/chat/chat-visualization-ipc'
+import { mcpAppsManager } from '@main/lib/mcp/mcp-apps-manager'
 import { registerChatInspectorHandlers } from '@main/lib/chat/chat-inspector-ipc'
 import { claudeSessionRuntime, closeAllClaudeCodeSessions } from '@main/lib/claude-code/session-runtime'
 import { createBrowserShellFilePreviewUrl } from '@main/lib/files/file-preview-stream'
@@ -9667,6 +9668,7 @@ async function runAppQuitCleanup(): Promise<void> {
   quitDiagnostics.step('project-settings-watchers', () => shutdownProjectSettingsWatchers())
   const cleanup = Promise.allSettled([
     quitDiagnostics.step('chat-storage', closeChatStorage),
+    quitDiagnostics.step('mcp-apps', () => { mcpAppsManager.closeAll() }),
     quitDiagnostics.step('recently-closed-storage', closeUndoLedgerStorage),
     quitDiagnostics.step('content-extraction', closeContentFetchRuntime),
     quitDiagnostics.step('automation-server', () => Promise.resolve().then(() => stopRadiusAutomationServer())),

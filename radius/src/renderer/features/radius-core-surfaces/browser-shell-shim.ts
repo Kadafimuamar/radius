@@ -1157,6 +1157,8 @@ export function installRadiusCoreSurfaceBrowserShellShim(): void {
       saveState: (request: unknown) => requestOne(client, 'chat.visualizationSaveState', request),
       prepareFrame: (request: unknown) => requestOne(client, 'chat.visualizationPrepareFrame', request),
       releaseFrame: (request: unknown) => requestOne(client, 'chat.visualizationReleaseFrame', request),
+      callMcpTool: (request: unknown) => requestOne(client, 'chat.visualizationMcpCallTool', request),
+      readMcpResource: (request: unknown) => requestOne(client, 'chat.visualizationMcpReadResource', request),
     },
     writeTextFile: existingBrowserShell.writeTextFile ?? ((request: unknown) => requestOne(client, 'fs.write', request)),
     listWorkspaceFiles: existingBrowserShell.listWorkspaceFiles ?? ((request: unknown) => requestOne(client, 'fs.list', request)),

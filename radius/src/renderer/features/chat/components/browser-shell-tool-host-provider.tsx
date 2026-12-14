@@ -269,7 +269,7 @@ export function BrowserShellToolHostProvider({
     return openLinkHref(href)
   }, [openLinkHref])
 
-  const visualization = useVisualizationHost(conversationId, onVisualizationFollowUp, openLinkHref)
+  const visualization = useVisualizationHost(conversationId, onVisualizationFollowUp, openLinkHref, workspacePath)
 
   const value = React.useMemo<ToolHostContextValue>(
     () => ({

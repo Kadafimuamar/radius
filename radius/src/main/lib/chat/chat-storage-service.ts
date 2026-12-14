@@ -44,6 +44,9 @@ export function createChatStorage(dbPath?: string): ChatStorage {
     lookupConversation: async id => index.getByConversationId(id),
     listRecent: async limit => index.listRecent(limit),
     loadVisualization: async identity => visualizations.load(identity),
+    captureMcpAppVisualization: async (input, turnId) => visualizations.captureMcpApp(input, turnId ?? null),
+    readVisualizationAssets: async (conversationId, artifactId) => visualizations.readArtifactAssets(conversationId, artifactId),
+    getVisualizationMcpServer: async (conversationId, artifactId) => visualizations.getArtifactMcpServerId(conversationId, artifactId),
     saveVisualization: async request => { visualizations.saveState(request) },
     inspectorWorkDirectories: async id => {
       const turns = await getJournal()

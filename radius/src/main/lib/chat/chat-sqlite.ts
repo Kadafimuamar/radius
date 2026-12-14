@@ -137,6 +137,22 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
 
+    CREATE TABLE IF NOT EXISTS chat_visualization_renderers (
+      hash TEXT PRIMARY KEY,
+      html TEXT NOT NULL,
+      mime_type TEXT NOT NULL DEFAULT 'text/html;profile=mcp-app',
+      meta_json TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_visualization_assets (
+      hash TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data BLOB NOT NULL,
+      byte_length INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS chat_visualizations (
       id TEXT PRIMARY KEY,
       conversation_id TEXT NOT NULL,
@@ -146,6 +162,9 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
       html TEXT NOT NULL,
       widget_state TEXT,
       design_state TEXT NOT NULL DEFAULT '{}',
+      kind TEXT NOT NULL DEFAULT 'visualize',
+      renderer_hash TEXT REFERENCES chat_visualization_renderers(hash),
+      payload_json TEXT,
       created_at INTEGER NOT NULL,
       UNIQUE(conversation_id, source_id, path)
     );
@@ -289,6 +308,19 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_agent_chat_cursor_agent_threads_updated_at
       ON cursor_agent_threads(updated_at DESC);
   `)
+  if (!hasColumn(db, 'chat_visualizations', 'kind')) {
+    db.transaction(() => {
+      if (!hasColumn(db, 'chat_visualizations', 'kind')) {
+        db.exec("ALTER TABLE chat_visualizations ADD COLUMN kind TEXT NOT NULL DEFAULT 'visualize'")
+      }
+      if (!hasColumn(db, 'chat_visualizations', 'renderer_hash')) {
+        db.exec('ALTER TABLE chat_visualizations ADD COLUMN renderer_hash TEXT')
+      }
+      if (!hasColumn(db, 'chat_visualizations', 'payload_json')) {
+        db.exec('ALTER TABLE chat_visualizations ADD COLUMN payload_json TEXT')
+      }
+    })()
+  }
   if (!hasColumn(db, 'chat_conversations', 'runtime_json')) {
     db.transaction(() => {
       if (!hasColumn(db, 'chat_conversations', 'runtime_json')) {

@@ -2,7 +2,15 @@ import { createRampartPreviewBridge } from './rampart-preview'
 import { WINDOW_SESSION_COMMAND, WINDOW_SESSION_CONNECT, WINDOW_SESSION_DISCONNECT, WINDOW_SESSION_EVENT,
   type WindowSessionTransport } from '@shared/browser-runtime/window-session'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { CHAT_VISUALIZATION_LOAD, CHAT_VISUALIZATION_SAVE_STATE, CHAT_VISUALIZATION_PREPARE_FRAME, CHAT_VISUALIZATION_RELEASE_FRAME, type ChatVisualizationApi } from '@shared/chat/visualization-contracts'
+import {
+  CHAT_VISUALIZATION_LOAD,
+  CHAT_VISUALIZATION_MCP_CALL_TOOL,
+  CHAT_VISUALIZATION_MCP_READ_RESOURCE,
+  CHAT_VISUALIZATION_PREPARE_FRAME,
+  CHAT_VISUALIZATION_RELEASE_FRAME,
+  CHAT_VISUALIZATION_SAVE_STATE,
+  type ChatVisualizationApi,
+} from '@shared/chat/visualization-contracts'
 import { CHAT_INSPECTOR_CHANNEL, type ChatInspectorRequest, type ChatInspectorSnapshot } from '@shared/chat/inspector'
 import {
   SENTRY_DIAGNOSTICS_CHANGED_EVENT,
@@ -1663,6 +1671,8 @@ export const browserShell = {
     saveState: (request) => ipcRenderer.invoke(CHAT_VISUALIZATION_SAVE_STATE, request),
     prepareFrame: (request) => ipcRenderer.invoke(CHAT_VISUALIZATION_PREPARE_FRAME, request),
     releaseFrame: (request) => ipcRenderer.invoke(CHAT_VISUALIZATION_RELEASE_FRAME, request),
+    callMcpTool: (request) => ipcRenderer.invoke(CHAT_VISUALIZATION_MCP_CALL_TOOL, request),
+    readMcpResource: (request) => ipcRenderer.invoke(CHAT_VISUALIZATION_MCP_READ_RESOURCE, request),
   } satisfies ChatVisualizationApi,
   automation: {
     onRequest: (callback: (request: RadiusAutomationRendererRequest) => void) => {
