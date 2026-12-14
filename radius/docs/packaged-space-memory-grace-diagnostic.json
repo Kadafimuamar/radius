@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "status": "automatic-sampling-verified-bounded-visited-runtimes-still-open",
+  "radiusImplementationCommit": "c6762d627680f47bb3cb3cdba83dd6ed2a136a53",
+  "electronSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+  "environment": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "architecture": "arm64",
+    "isPackaged": true
+  },
+  "scenario": "Restore one local page, create/select six more Spaces, retain their six default chat tabs and add a local page to each. Observe native automatic budget and process metrics for eleven minutes after setup, without forced GC/discard, shortened native timers or budget overrides.",
+  "evidenceRelativePath": "tmp/packaged-space-vm-DD64lL/evidence",
+  "resultSha256": "b697c2aa48f2aa8f2829d74b33b7ed983048629cd3d2900dd76fd1e9b4005091",
+  "guestScriptSha256": "082c44295b36b429b649d25bd4701cc773ded27196da7d01fa84b81cd87e25ca",
+  "startedAt": "2026-12-14T12:40:27.853Z",
+  "finishedAt": "2026-12-14T12:51:38.813Z",
+  "memoryObservationElapsedMs": 660026,
+  "samples": 35,
+  "milestones": [
+    {
+      "label": "initial",
+      "at": "2026-12-14T12:40:32.986Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 1,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 0,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 2,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 1,
+      "sumWorkingSetMiB": 575.796875
+    },
+    {
+      "label": "visited-6",
+      "at": "2026-12-14T12:40:38.777Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 1,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 0,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 2,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 7,
+      "sumWorkingSetMiB": 2449.109375
+    },
+    {
+      "label": "idle-60s",
+      "at": "2026-12-14T12:41:38.861Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 2,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 706.32421875,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 3,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 7,
+      "sumWorkingSetMiB": 1534.53125
+    },
+    {
+      "label": "idle-300s",
+      "at": "2026-12-14T12:45:39.003Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 8,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 671.51171875,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 9,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 7,
+      "sumWorkingSetMiB": 1467.46875
+    },
+    {
+      "label": "idle-600s",
+      "at": "2026-12-14T12:50:39.185Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 16,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 672.96484375,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 17,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 7,
+      "sumWorkingSetMiB": 968.015625
+    },
+    {
+      "label": "idle-660s",
+      "at": "2026-12-14T12:51:38.800Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 17,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 673.15234375,
+        "memoryLimitMB": 1024,
+        "reclaimAttempts": 0,
+        "samples": 18,
+        "status": "under-budget",
+        "successfulPasses": 0
+      },
+      "hostDocuments": 7,
+      "sumWorkingSetMiB": 971.4375
+    }
+  ],
+  "interpretation": [
+    "The automatic policy sampled and evaluated successfully. Initial zero memory was a startup sample, not a stuck sampler.",
+    "All observed nonzero renderer-private-footprint samples stayed below the 1024 MiB automatic soft limit. Zero reclaim attempts therefore does not indicate a reclamation failure.",
+    "Seven full host documents remained resident after the ordinary visibility grace. This does not qualify bounded recently visited Space runtimes.",
+    "Summed process working sets fell during idle, but shared pages may be counted across processes. They are not unique physical memory and must not be substituted for the native private-footprint counter.",
+    "This is a single-source baseline, not an A/B speedup or a pressure/eviction pass. No page input/frame or production login acceptance."
+  ],
+  "guestCleanupReceiptPresent": true,
+  "vmStopped": true,
+  "published": false
+}
