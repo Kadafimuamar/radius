@@ -18,6 +18,14 @@ constrained VM. See `native-structural-observation-broad-qualification.json`.
 This does not qualify full-product latency or native dialog cleanup (the
 optional test addon was unavailable).
 
+The focused warm-surface, native promotion, boot-shell and presentation-seed
+checks now pass 70/70 with the exact Electron source explicitly supplied.
+One formerly skipped source contract still expected the old untyped gin
+`SetMethod` syntax; it now verifies the exact templated promotion binding.
+The initial command omitted `tsconfig.test.json` and failed alias resolution;
+the corrected invocation passes with no skips. These are unit/source contracts,
+not first-frame latency or process-wide prewarm-budget qualification.
+
 ## Current checkpoint: consume the fork-owned store
 
 Supersedes the earlier application-journal ownership described below. Electron
