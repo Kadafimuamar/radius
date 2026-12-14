@@ -24,7 +24,12 @@ for (const managed of [true, false]) for (const terminal of [true, false]) {
     const resolve = vm.runInNewContext(executable, { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut,
       getRadiusConfig: () => ({ read: () => ({ actions: { custom: custom ? [{ id: 'custom.docs' }] : [] } }) }),
       focusedBrowserShellWindowForShortcut: (options: { targetWindow: unknown }) => options.targetWindow,
-      browserWindowRuntimes: new Map(managed ? [[7, { session: { synchronize: () => calls.push('sync'), getSnapshot: () => ({ model: { activeTabId: 11 } }) },
+      browserWindowRuntimes: new Map(managed ? [[7, { session: {
+        synchronize: () => { calls.push('sync'); return { model: { activeTabId: 11 } } },
+        // A queued native selection may be newer than the cached UI snapshot.
+        // Action context must use the synchronized result, not this stale tab.
+        getSnapshot: () => ({ model: { activeTabId: 99 } }),
+      },
         executeWhenReady: async (command: unknown) => calls.push(JSON.parse(JSON.stringify(command))) }]] : []),
       isBrowserTabShortcutTerminalFocused: () => terminal,
       dispatchBrowserShortcut: (id: string, options: { targetWindow: unknown }) => { assert.equal(options.targetWindow, owner); calls.push(['renderer', id]) },
