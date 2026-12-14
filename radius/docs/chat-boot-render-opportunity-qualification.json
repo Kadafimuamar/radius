@@ -25,6 +25,7 @@
     "firstObservedEditableNavigationMs": 1646.2,
     "hydrationObservedNavigationMs": 1705.4,
     "movieSha256": "36fa4ebde9d45da3a0352e78bdde84f574aa3130e0ade3f7b2ce605bc101974c",
+    "uploadedAsset": "https://github.com/user-attachments/assets/5c806f0b-9269-46a5-a53c-6b8ca7980e4c",
     "durationSeconds": 11.31,
     "reviewedSeconds": [1, 3, 5, 6, 7, 8, 10],
     "finishedAt": "2026-12-14T13:44:55.745Z"
@@ -36,6 +37,7 @@
     "firstObservedEditableNavigationMs": 1101.5,
     "hydrationObservedNavigationMs": 1389.4,
     "movieSha256": "7c67a42af111601dc86b9612532143b8b605cb0964b9e053e03d5dbc1b3d9883",
+    "uploadedAsset": "https://github.com/user-attachments/assets/9474e7fd-1537-4631-9bc4-e74553689671",
     "durationSeconds": 6.828333333333333,
     "reviewedSeconds": [0.5, 1.5, 2.2, 2.8, 3.4, 4.2, 5.7],
     "review": "Outgoing page retained; boot composer contains typed draft at 2.8s; hydrated controls at 3.4s preserve draft; return at 5.7s includes queued switch input.",
@@ -69,6 +71,6 @@
     "Warm navigation time starts while hidden and is not promotion latency.",
     "This resource overlay is not the integrated latest Radius/fork build. Later native metadata and cold-title changes remain pending exact-source qualification.",
     "No new private/profile seed behavior; existing seed parity and partition tests remain unchanged.",
-    "No production login, model request, signing, notarization, release publication or video upload. Full performance and visited-Space memory gates remain open."
+    "Cold before/candidate clips uploaded to Radius PR456; the separate warm clip remains local. No production login, model request, signing, notarization or release publication. Full performance and visited-Space memory gates remain open."
   ]
 }
