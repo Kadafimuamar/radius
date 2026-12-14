@@ -98,23 +98,31 @@ export async function requestInstance(
   method: RadiusAutomationRequest['method'],
   params: Record<string, unknown> = {},
   timeoutMs = 25_000,
+  signal?: AbortSignal,
 ): Promise<unknown> {
+  if (signal?.aborted) throw new RadiusCliError('REQUEST_ABORTED', 'Stopped waiting; an already-sent host command may still finish')
   return await new Promise((resolve, reject) => {
     const id = `cli-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
     const socket = createConnection(instance.endpoint)
     let buffer = ''
-    const timer = setTimeout(() => {
-      socket.destroy()
-      reject(new RadiusCliError('COMMAND_TIMEOUT', `Radius command timed out after ${timeoutMs}ms`))
-    }, timeoutMs)
+    let settled = false
     const finish = (error?: Error, value?: unknown) => {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
       socket.destroy()
       if (error) reject(error)
       else resolve(value)
     }
+    const timer = setTimeout(() => finish(new RadiusCliError('COMMAND_TIMEOUT', `Radius command timed out after ${timeoutMs}ms`)), timeoutMs)
+    const stop = () => finish(new RadiusCliError('REQUEST_ABORTED', 'Stopped waiting; an already-sent host command may still finish'))
+    signal?.addEventListener('abort', stop, { once: true })
     socket.setEncoding('utf8')
     socket.on('error', (error) => finish(new RadiusCliError('RADIUS_NOT_RUNNING', error.message)))
+    socket.on('close', () => {
+      if (!settled) finish(new RadiusCliError('RADIUS_NOT_RUNNING', 'Radius closed the connection before replying; inspect before retrying a mutation'))
+    })
     socket.on('connect', () => {
       const request: RadiusAutomationRequest = { id, method, params, token: instance.token }
       socket.write(`${JSON.stringify(request)}\n`)

@@ -48,6 +48,8 @@ export type NativeSettingsPreferences = {
   spaceSwipeHaptics: boolean
   stackSplitTabFavicons: boolean
   fitPdfsInSplitView: boolean
+  /** Opt-in Radius Apps runtime; takes effect on the next launch. */
+  experimentalApps: boolean
   updateAutomatically: boolean
   defaultDownloadDirectory: string
   askWhereToSaveDownloads: boolean
@@ -152,6 +154,7 @@ const DEFAULT_SETTINGS_PREFERENCES: NativeSettingsPreferences = {
   spaceSwipeHaptics: true,
   stackSplitTabFavicons: false,
   fitPdfsInSplitView: true,
+  experimentalApps: false,
   updateAutomatically: false,
   defaultDownloadDirectory: '',
   askWhereToSaveDownloads: false,
@@ -209,6 +212,7 @@ function sanitizePreferences(input: NativeSettingsPreferencesInput | null | unde
     spaceSwipeHaptics: next.spaceSwipeHaptics !== false,
     stackSplitTabFavicons: next.stackSplitTabFavicons === true,
     fitPdfsInSplitView: next.fitPdfsInSplitView !== false,
+    experimentalApps: next.experimentalApps === true,
     updateAutomatically: next.updateAutomatically === true,
     defaultDownloadDirectory: typeof next.defaultDownloadDirectory === 'string' ? next.defaultDownloadDirectory : '',
     askWhereToSaveDownloads: next.askWhereToSaveDownloads === true,

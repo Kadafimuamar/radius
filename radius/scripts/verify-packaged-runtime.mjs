@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import {
   closeSync,
   existsSync,
+  lstatSync,
   mkdtempSync,
   mkdirSync,
   openSync,
@@ -88,7 +89,9 @@ function assertMissing(targetPath, label) {
 }
 
 function logicalSize(targetPath) {
-  const stat = statSync(targetPath)
+  // Inspect the link itself: statSync follows it, double-counting aliases and
+  // making the isSymbolicLink guard ineffective (or recursing through cycles).
+  const stat = lstatSync(targetPath)
   if (stat.isSymbolicLink()) return 0
   if (stat.isFile()) return stat.size
   if (!stat.isDirectory()) return 0

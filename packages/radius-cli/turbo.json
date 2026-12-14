@@ -6,7 +6,10 @@
   "tasks": {
     "test": {
       "inputs": [
-        "$TURBO_DEFAULT$"
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/radius/src/main/features/apps/**",
+        "$TURBO_ROOT$/radius/src/shared/apps/**",
+        "$TURBO_ROOT$/examples/radius-apps-v2/**"
       ],
       "cache": true
     },

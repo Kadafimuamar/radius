@@ -21,7 +21,7 @@ import { balancedShard, stageTimings } from './lib/ci-timings.mjs'
 const scopeHook = fileURLToPath(new URL('../test/helpers/test-scope.mjs', import.meta.url))
 
 export const SUITES = [
-  'sync', 'rampart:unit', 'dev-launch', 'content-blocking', 'content-fetch', 'bookmarks', 'passwords', 'pip', 'profiles',
+  'apps', 'sync', 'rampart:unit', 'dev-launch', 'content-blocking', 'content-fetch', 'bookmarks', 'passwords', 'pip', 'profiles',
   'replay', 'observability', 'process-env', 'settings', 'keybindings', 'updates', 'project-git',
   'file-viewer', 'worktrees', 'browser-harness', 'automation', 'browser-surfaces', 'native-shell',
   'tab-layout', 'chat-streaming', 'chat-pages', 'chat-delivery', 'chat-blobs', 'chat-inspector', 'last-turn-diffs',

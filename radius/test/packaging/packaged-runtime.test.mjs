@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -25,6 +25,38 @@ test('packaged runtime verifier accepts an app with native dependencies and an o
   })
 
   assert.match(output, /Verified packaged Radius native runtime/)
+})
+
+for (const { relative, sizeMiB, error } of [
+  { relative: 'Contents/payload.bin', sizeMiB: 1051, error: /Radius\.app exceeds package budget: 1051\.\d MiB > 1050\.0 MiB/ },
+  { relative: 'Contents/Resources/app.asar', sizeMiB: 501, error: /app\.asar exceeds package budget: 501\.0 MiB > 500\.0 MiB/ },
+]) {
+  test(`packaged runtime verifier keeps the ${relative} size limit`, (context) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'radius-packaged-size-'))
+    context.after(() => rmSync(root, { recursive: true, force: true }))
+    const appPath = createFixture(root, 'arm64')
+    const payload = path.join(appPath, relative)
+    if (!relative.endsWith('app.asar')) writeFileSync(payload, '')
+    truncateSync(payload, sizeMiB * 1024 * 1024)
+    const result = spawnSync(process.execPath, [scriptPath, appPath, '--arch', 'arm64', '--skip-execute'], { encoding: 'utf8' })
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, error)
+  })
+}
+
+test('packaged size accounting does not count symlink targets again', (context) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'radius-packaged-size-links-'))
+  context.after(() => rmSync(root, { recursive: true, force: true }))
+  const appPath = createFixture(root, 'arm64')
+  const resources = path.join(appPath, 'Contents', 'Resources')
+  const payload = path.join(resources, 'runtime-data.bin')
+  writeFileSync(payload, '')
+  truncateSync(payload, 600 * 1024 * 1024)
+  symlinkSync('runtime-data.bin', path.join(resources, 'runtime-data-alias.bin'))
+  symlinkSync('.', path.join(resources, 'resource-loop'))
+  const result = spawnSync(process.execPath, [scriptPath, appPath, '--arch', 'arm64', '--skip-execute'], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /app=600\.\d MiB/)
 })
 
 for (const arch of ['arm64', 'x64']) {

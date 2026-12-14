@@ -4,6 +4,8 @@ import process from 'node:process'
 import type {
   AgentHarnessProcessInitializeParams,
   AgentHarnessProcessInitializeResult,
+  AgentHarnessProcessAppHtmlGenerateResult,
+  AgentHarnessProcessAppHtmlCancelResult,
   AgentHarnessProcessMessage,
   AgentHarnessProcessModelsListResult,
   AgentHarnessProcessNotification,
@@ -31,6 +33,7 @@ import type {
 import { writeJsonLineToWritable } from '@main/lib/encoding/safe-utf8'
 import { redactHarnessLogText, redactHarnessLogValue } from '@main/lib/agent-runtime/harness-debug-log.ts'
 import type { RuntimeAgentTurnSink, RuntimeManagedAgentExtension } from './types.ts'
+import { appHtmlFailure, parseAppHtmlGenerateParams, parseAppHtmlOutput, parseAppHtmlRunId, parseAppHtmlPolicy, RuntimeAgentAppHtmlError } from './app-html.ts'
 import { interceptTurn, stopReplayedTurn } from './turn-recording.ts'
 import { replayNormalizerFactory } from './turn-replay-normalizers.ts'
 import { createCodexRuntimeExtension } from '@main/extensions/agent-harnesses/codex/index.ts'
@@ -62,6 +65,10 @@ function parseArgs(argv: readonly string[]): WorkerArgs {
 const workerArgs = parseArgs(process.argv.slice(2))
 const extension = createWorkerExtension(workerArgs)
 const settingsActionControllers = new Map<string, AbortController>()
+const appHtmlRuns = new Map<string, { controller: AbortController; settled: Promise<void>; outcomeKnown: boolean }>()
+let appHtmlClosing = false
+let appHtmlOnly = false
+let appHtmlUnknownCleanup = false
 
 function createWorkerExtension(args: WorkerArgs): RuntimeManagedAgentExtension {
   if (args.provider === 'codex-bridge' || args.extensionId === 'codex') {
@@ -126,6 +133,8 @@ function applyScopedEnv<T>(
 async function handleInitialize(
   params: AgentHarnessProcessInitializeParams,
 ): Promise<AgentHarnessProcessInitializeResult> {
+  // Purpose may only narrow this worker. A later initialize cannot turn it into chat.
+  appHtmlOnly ||= params.purpose === 'app-html'
   if (params.provider !== extension.provider) {
     throw new Error(`Harness worker provider mismatch: expected ${extension.provider}, got ${params.provider}.`)
   }
@@ -134,7 +143,65 @@ async function handleInitialize(
     extensionId: extension.id,
     provider: extension.provider,
     protocolVersion: 1,
+    ...(extension.appHtml?.version === 1 ? { capabilities: { appHtml: { version: 1 as const, usageBudget: 'required' as const,
+      ...(extension.appHtml.check ? { availabilityCheck: true as const } : {}),
+      ...(extension.appHtml.subscriptionAuth ? { subscriptionAuth: true as const } : {}) } } } : {}),
   }
+}
+
+async function handleAppHtmlGenerate(params: unknown): Promise<AgentHarnessProcessAppHtmlGenerateResult> {
+  try {
+    const input = parseAppHtmlGenerateParams(params)
+    if (appHtmlClosing || extension.appHtml?.version !== 1) {
+      throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE')
+    }
+    if (input.authentication && !extension.appHtml.subscriptionAuth) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+    if (appHtmlRuns.has(input.runId) || appHtmlRuns.size >= 2) throw new RuntimeAgentAppHtmlError('RUN_CONFLICT')
+    const controller = new AbortController()
+    let settle: () => void = () => {}
+    const settled = new Promise<void>((resolve) => { settle = resolve })
+    const run = { controller, settled, outcomeKnown: true }
+    appHtmlRuns.set(input.runId, run)
+    try {
+      // No applyScopedEnv, chat request/sink, skill roots, browser lease or permission UI.
+      const output = await extension.appHtml.generate({ ...input, signal: controller.signal })
+      if (controller.signal.aborted) throw new RuntimeAgentAppHtmlError('CANCELLED')
+      return { ok: true, output: parseAppHtmlOutput(output) }
+    } catch (error) {
+      if (appHtmlFailure(error).error.code === 'EFFECT_UNKNOWN') {
+        run.outcomeKnown = false
+        appHtmlUnknownCleanup = true
+        appHtmlClosing = true
+      }
+      throw error
+    } finally {
+      appHtmlRuns.delete(input.runId)
+      settle()
+    }
+  } catch (error) {
+    return appHtmlFailure(error)
+  }
+}
+
+async function handleAppHtmlCancel(params: unknown): Promise<AgentHarnessProcessAppHtmlCancelResult> {
+  if (!params || typeof params !== 'object' || Array.isArray(params) ||
+      Object.keys(params).length !== 1 || !('runId' in params)) {
+    throw new RuntimeAgentAppHtmlError('INVALID_REQUEST')
+  }
+  const run = appHtmlRuns.get(parseAppHtmlRunId(params.runId))
+  if (!run) return { canceled: false }
+  run.controller.abort()
+  await run.settled
+  if (!run.outcomeKnown) throw new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN')
+  return { canceled: true }
+}
+
+async function shutdownAppHtmlRuns(): Promise<void> {
+  appHtmlClosing = true
+  const runs = [...appHtmlRuns.values()]
+  for (const run of runs) run.controller.abort()
+  await Promise.all(runs.map((run) => run.settled))
+  if (appHtmlUnknownCleanup) throw new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN')
 }
 
 async function handleModelsList(
@@ -377,6 +444,10 @@ async function handlePermissionRespond(
 }
 
 async function handleRequest(message: AgentHarnessProcessRequest): Promise<void> {
+  if (appHtmlOnly && !['initialize', 'app/html/check', 'app/html/generate', 'app/html/cancel', 'shutdown'].includes(message.method)) {
+    sendError(message.id, 'This worker is reserved for restricted app generation.')
+    return
+  }
   const method = message.method as AgentHarnessProcessRequestMethod
   switch (method) {
     case 'initialize':
@@ -400,6 +471,22 @@ async function handleRequest(message: AgentHarnessProcessRequest): Promise<void>
       return
     case 'settings/cancel':
       sendResponse(message.id, handleSettingsCancel(message.params as AgentHarnessProcessSettingsCancelParams))
+      return
+    case 'app/html/check': {
+      try {
+        const budget = parseAppHtmlPolicy(message.params)
+        if (appHtmlClosing || extension.appHtml?.version !== 1 || !extension.appHtml.check) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+        if ('authentication' in budget && !extension.appHtml.subscriptionAuth) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+        await extension.appHtml.check(budget)
+        sendResponse(message.id, { ok: true })
+      } catch (error) { sendResponse(message.id, appHtmlFailure(error)) }
+      return
+    }
+    case 'app/html/generate':
+      sendResponse(message.id, await handleAppHtmlGenerate(message.params))
+      return
+    case 'app/html/cancel':
+      sendResponse(message.id, await handleAppHtmlCancel(message.params))
       return
     case 'turn/start':
       startTurn(message.params as AgentHarnessProcessTurnStartParams)
@@ -426,6 +513,7 @@ async function handleRequest(message: AgentHarnessProcessRequest): Promise<void>
       )
       return
     case 'shutdown':
+      await shutdownAppHtmlRuns()
       sendResponse(message.id, { ok: true })
       process.exit(0)
       return
@@ -461,6 +549,13 @@ process.stdin.on('data', (chunk) => {
     newlineIndex = stdinBuffer.indexOf('\n')
   }
 })
+
+// Parent loss/termination must not orphan a restricted native generation process.
+const exitAfterAppCleanup = () => {
+  void shutdownAppHtmlRuns().then(() => process.exit(0), () => process.exit(1))
+}
+process.stdin.once('end', exitAfterAppCleanup)
+process.once('SIGTERM', exitAfterAppCleanup)
 
 notify({
   jsonrpc: '2.0',

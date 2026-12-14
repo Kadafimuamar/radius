@@ -7,6 +7,7 @@ import type {
   RadiusAutomationRendererRequest,
   RadiusAutomationRendererResponse,
 } from '@sandbox-technologies/radius-cli/protocol'
+import { RendererAppHost } from './renderer-app-host'
 import {
   TabAutomationAdapter,
   type AutomationChatSendRequest,
@@ -144,6 +145,7 @@ export class RendererTabAutomationService {
   private workspaceModel: TabWorkspaceModel | null = null
   private transport: RendererTabAutomationTransport | null = null
   private adapter: RendererTabAutomationAdapter | null = null
+  private appHost: RendererAppHost | null = null
   private unsubscribeRequests: (() => void) | null = null
   private unsubscribeWorkspace: (() => void) | null = null
   private generation = 0
@@ -188,6 +190,7 @@ export class RendererTabAutomationService {
     this.manager = binding.manager
     this.workspaceModel = binding.workspaceModel
     this.transport = transport
+    this.appHost = transport ? new RendererAppHost({ manager: binding.manager }) : null
     this.adapter = transport ? this.createAdapter({
       manager: binding.manager,
       workspaceModel: binding.workspaceModel,
@@ -216,13 +219,18 @@ export class RendererTabAutomationService {
     }) : null
     this.commandQueue = Promise.resolve()
 
-    if (!transport || !this.adapter) return
+    if (!transport || !this.adapter || !this.appHost) return
     const adapter = this.adapter
+    const appHost = this.appHost
     this.unsubscribeRequests = transport.onRequest((request) => {
       this.commandQueue = this.commandQueue.then(async () => {
         if (!this.isCurrent(owner, generation, transport, adapter)) return
         try {
-          const value = await adapter.execute(request.command)
+          // The main automation server rejects external apps/host.* commands. Only its
+          // internal AppHostPorts callback may deliver this private resource here.
+          const value = request.command.resource === 'apps'
+            ? await appHost.execute(request.command, request.windowId)
+            : await adapter.execute(request.command)
           if (!this.isCurrent(owner, generation, transport, adapter)) return
           transport.respond({ requestId: request.requestId, value })
         } catch (error) {
@@ -304,6 +312,8 @@ export class RendererTabAutomationService {
   }
 
   private clearSubscriptions(): void {
+    this.appHost?.dispose()
+    this.appHost = null
     this.unsubscribeRequests?.()
     this.unsubscribeWorkspace?.()
     this.unsubscribeRequests = null

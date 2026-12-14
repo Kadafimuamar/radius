@@ -41,6 +41,9 @@ export function createExternalProcessRuntimeExtension(
     descriptor,
     onProcessError: options.onProcessError,
   })
+  // Chat's worker can temporarily scope process.env and owns interactive turns.
+  // App generation gets a separate lazy worker, and its failure must not disable chat.
+  const appHtmlManager = new ExternalAgentHarnessProcessManager({ descriptor, appHtmlOnly: true })
 
   return {
     id: descriptor.manifest.id,
@@ -50,6 +53,9 @@ export function createExternalProcessRuntimeExtension(
       label: descriptor.manifest.runtime.label,
       harness: descriptor.manifest.runtime.harness,
     },
+    // Lazy external-process proxy. The manager negotiates v1 before sending any generation input.
+    appHtml: { version: 1, subscriptionAuth: true, check: (budget) => appHtmlManager.checkAppHtml(budget),
+      generate: (input) => appHtmlManager.generateAppHtml(input) },
     models: {
       list: (input = {}) =>
         descriptor.modelCatalog?.(input)
@@ -112,6 +118,8 @@ export function createExternalProcessRuntimeExtension(
       steer: (input) => manager.steerTurn(input),
       abort: (input) => manager.abortTurn(input),
     },
-    shutdownExternalProcess: () => manager.shutdown(),
+    shutdownExternalProcess: async () => {
+      await Promise.all([manager.shutdown(), appHtmlManager.shutdown()])
+    },
   }
 }

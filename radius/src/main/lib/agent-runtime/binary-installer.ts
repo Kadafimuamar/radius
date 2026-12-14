@@ -12,6 +12,7 @@ import {
   lstat,
   mkdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
@@ -297,6 +298,30 @@ export function resolveAgentRuntimeInstallMetadata(
     platform: install.platform,
     arch: install.arch,
   }
+}
+
+/** Read-only integrity attestation; never installs, downloads or launches.
+ * Matching bytes are necessary, NOT proof of a version's behavioral contract.
+ */
+export async function verifyAgentRuntimeExecutableContract(
+  executable: string,
+  expectedVersion: string,
+  options: AgentRuntimeInstallerOptions,
+): Promise<string> {
+  if (!path.isAbsolute(executable)) throw new Error('Runtime executable must be absolute.')
+  const install = resolveInstall(options)
+  if (install.version !== expectedVersion) throw new Error('Runtime contract has not been verified for this version.')
+  const resolved = await realpath(executable)
+  const before = await lstat(resolved)
+  if (!before.isFile()) throw new Error('Runtime executable must be a regular file.')
+  const expected = install.download.fileIntegrities[install.download.executablePath]
+  if (await hashFile(resolved) !== expected) throw new Error('Runtime executable does not match its pinned contract.')
+  const after = await lstat(resolved)
+  if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
+      before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) {
+    throw new Error('Runtime executable changed during attestation.')
+  }
+  return resolved
 }
 
 function assertSafeRelativePath(value: string, label: string): void {

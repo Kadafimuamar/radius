@@ -27,6 +27,14 @@ const { sanitizePreferences } = loadSourceDeclarations('src/main/features/settin
 
 const sanitize = (input: Record<string, unknown> | null) => sanitizePreferences(input) as Record<string, unknown>
 
+test('experimental Apps stays off unless explicitly enabled with a boolean', () => {
+  assert.equal(sanitize(null).experimentalApps, false)
+  for (const value of [undefined, null, 'true', '1', 1, {}, false]) {
+    assert.equal(sanitize({ experimentalApps: value }).experimentalApps, false)
+  }
+  assert.equal(sanitize({ experimentalApps: true }).experimentalApps, true)
+})
+
 test('focus-mode overlay preference stays unset until chosen so the build default keeps applying', () => {
   assert.equal(sanitize(null).focusModeTabsOverlay, null)
   assert.equal(sanitize({ focusModeTabsOverlay: 'yes' }).focusModeTabsOverlay, null)

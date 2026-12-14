@@ -19,6 +19,10 @@ import type {
 } from '@shared/agent-runtime/harness-model-catalog'
 import type { AgentHarnessSlashCommand } from '@shared/agent-runtime/harness-slash-commands'
 import type {
+  AgentHarnessProcessAppHtmlGenerateParams,
+  AgentHarnessProcessAppHtmlOutput,
+} from '@shared/agent-runtime/agent-harness-process-protocol'
+import type {
   BrowserShellAgentCredentialSource,
   BrowserShellAgentCredentialType,
 } from '@shared/agent-auth/contracts'
@@ -89,6 +93,26 @@ export interface RuntimeAgentTurnSteerInput {
 
 export interface RuntimeAgentTurnAbortInput {
   requestId: string
+}
+
+export interface RuntimeAgentAppHtmlInput extends AgentHarnessProcessAppHtmlGenerateParams {
+  signal: AbortSignal
+}
+
+export type RuntimeAgentAppHtmlOutput = AgentHarnessProcessAppHtmlOutput
+
+/** Restricted, ephemeral generation; never a chat turn or a browser/tool grant. */
+export interface RuntimeAgentAppHtmlCapability {
+  /** Protocol version only; not a claim that a particular native profile is available. */
+  version: 1
+  /** No inference, downloads or login UI. Checks native authentication and all
+   * restrictions for this auth/budget policy; throws a sanitized error if unavailable.
+   * Absence is NOT a supported/available generation lane. */
+  check?(policy: import('@shared/agent-runtime/agent-harness-process-protocol').AgentHarnessProcessAppHtmlPolicy): Promise<void>
+  /** Explicit negotiation: older budget-only workers must not receive subscription work. */
+  subscriptionAuth?: true
+  /** Settles after native cleanup, including cancellation. Unsupported runtimes fail closed. */
+  generate(input: RuntimeAgentAppHtmlInput): Promise<RuntimeAgentAppHtmlOutput>
 }
 
 export type RuntimeAgentPlanResponseInput = BrowserShellPlanReplyPayload
@@ -210,6 +234,7 @@ export interface RuntimeManagedAgentExtension {
     harness?: string
   }
   resume?: RuntimeAgentResumeCapability
+  appHtml?: RuntimeAgentAppHtmlCapability
   models?: {
     list(input?: AgentHarnessModelCatalogListInput): AgentHarnessRuntimeProviderModelCatalog
     /**

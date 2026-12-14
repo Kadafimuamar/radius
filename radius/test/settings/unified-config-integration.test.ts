@@ -32,6 +32,15 @@ test('Settings, shortcuts, custom commands and legacy stores share one configura
   new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(join(root, 'package.json')), module, module.exports)
   const api = module.exports as typeof import('../../src/main/features/settings/settings-preferences-store') & typeof import('../../src/main/features/settings/radius-settings-toml') & typeof import('../../src/main/features/settings/radius-config') & typeof import('../../src/main/lib/keybindings/keybindings-store') & typeof import('../../src/main/features/settings/profile-config')
   assert.equal(api.getNativeSettingsPreferences().themePreference, 'dark')
+  assert.equal(api.getNativeSettingsPreferences().experimentalApps, false)
+  for (const value of [true, false]) {
+    api.updateNativeSettingsPreferences({ experimentalApps: value })
+    assert.equal(api.getNativeSettingsPreferences().experimentalApps, value)
+    assert.equal((parse(readFileSync(join(home, 'config.toml'), 'utf8')).preferences as Record<string, unknown>).experimental_apps, value)
+    api.getRadiusConfig().read(true)
+    assert.equal(api.getNativeSettingsPreferences().experimentalApps, value)
+  }
+  assert.throws(() => api.getRadiusConfig().update([{ path: ['preferences', 'experimental_apps'], value: 'true' }]))
   assert.equal(api.getNativeSettingsPreferences().fitPdfsInSplitView, true)
   api.updateNativeSettingsPreferences({ fitPdfsInSplitView: false })
   assert.equal(api.getNativeSettingsPreferences().fitPdfsInSplitView, false)

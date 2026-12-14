@@ -68,12 +68,28 @@ function getAt(value: unknown, path: readonly string[]): unknown {
   return value
 }
 
+/** TOML tables have no prototype semantics. smol-toml returns null-prototype
+ * tables, while JSON migrations and Settings provide ordinary objects. Keep
+ * exact own keys and strict leaf values; do not coerce arbitrary class objects. */
+function sameTomlValue(actual: unknown, expected: unknown): boolean {
+  if (isDeepStrictEqual(actual, expected)) return true
+  const table = (value: unknown): boolean => isConfigRecord(value) &&
+    (Object.getPrototypeOf(value) === null || Object.getPrototypeOf(value) === Object.prototype)
+  if (Array.isArray(actual) && Array.isArray(expected)) {
+    if (actual.length !== expected.length || Object.getPrototypeOf(actual) !== Object.getPrototypeOf(expected)) return false
+  } else if (!table(actual) || !table(expected)) return false
+  const a = actual as Record<PropertyKey, unknown>, b = expected as Record<PropertyKey, unknown>
+  const keys = (value: object) => Reflect.ownKeys(value).filter(key => Object.prototype.propertyIsEnumerable.call(value, key))
+  const actualKeys = keys(a), expectedKeys = new Set(keys(b))
+  return actualKeys.length === expectedKeys.size && actualKeys.every(key => expectedKeys.has(key) && sameTomlValue(a[key], b[key]))
+}
+
 export function patchConfigToml(source: string, path: readonly string[], value: unknown): string {
   if (!path.length || path.some(key => ['__proto__', 'prototype', 'constructor'].includes(key))) throw new Error('Invalid configuration path.')
   const lastKey = path[path.length - 1]
   const document = parse(source)
   const previous = getAt(document, path)
-  if (isDeepStrictEqual(previous, value)) return source
+  if (sameTomlValue(previous, value)) return source
   // A hand-written [table] and a GUI-written inline table have identical
   // semantics. Edit their leaves so both shapes remain round-trip editable.
   if (isConfigRecord(previous) && isConfigRecord(value)) {
@@ -158,6 +174,6 @@ export function patchConfigToml(source: string, path: readonly string[], value: 
   }
   // A scanner defect or unsupported hand-authored shape must never corrupt a file.
   const parsed = parse(next)
-  if (!isDeepStrictEqual(getAt(parsed, path), value)) throw new Error(`Could not safely update ${path.join('.')}. Edit it in config.toml.`)
+  if (!sameTomlValue(getAt(parsed, path), value)) throw new Error(`Could not safely update ${path.join('.')}. Edit it in config.toml.`)
   return next
 }

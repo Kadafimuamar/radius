@@ -9,6 +9,7 @@ import { MAX_HARNESS_STDERR_LINE_BYTES, readHarnessStderrLines } from './harness
 
 import type {
   AgentHarnessProcessInitializeResult,
+  AgentHarnessProcessAppHtmlGenerateResult,
   AgentHarnessProcessMessage,
   AgentHarnessProcessModelsListResult,
   AgentHarnessProcessNotification,
@@ -34,7 +35,10 @@ import type {
   RuntimeAgentConversationTitleUpdate,
   RuntimeAgentSettingsExecuteInput,
   RuntimeAgentTurnSink,
+  RuntimeAgentAppHtmlInput,
+  RuntimeAgentAppHtmlOutput,
 } from './types.ts'
+import { parseAppHtmlGenerateParams, parseAppHtmlPolicy, RuntimeAgentAppHtmlError, unwrapAppHtmlResult } from './app-html.ts'
 import { writeJsonLineToWritable } from '@main/lib/encoding/safe-utf8'
 import {
   debugHarnessRuntime,
@@ -58,6 +62,8 @@ type PendingTurn = {
 type ExternalAgentHarnessProcessManagerOptions = {
   descriptor: AgentHarnessExtensionDescriptor
   onProcessError?: (message: string) => void
+  /** Dedicated app worker: immutable launch environment, no chat/settings calls. */
+  appHtmlOnly?: boolean
 }
 
 type NodeRuntimeCommand = {
@@ -196,6 +202,7 @@ function resolveExternalProcessCommand(
   activation: AgentHarnessExternalProcessActivation,
   runtime?: NodeRuntimeCommand,
   hostEnv: RadiusHarnessHostEnv = {},
+  parentEnv: NodeJS.ProcessEnv = process.env,
 ): { command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv } {
   const platform = platformActivation(descriptor)
   const rawCommand = platform.command ?? activation.command
@@ -209,7 +216,7 @@ function resolveExternalProcessCommand(
     NO_COLOR: '1',
   }
   for (const name of activation.envAllowlist ?? []) {
-    if (process.env[name] !== undefined) baseEnv[name] = process.env[name]
+    if (parentEnv[name] !== undefined) baseEnv[name] = parentEnv[name]
   }
 
   if (rawCommand === 'radius-agent-harness-worker') {
@@ -226,7 +233,7 @@ function resolveExternalProcessCommand(
         ...workerArgs,
       ],
       cwd,
-      env: createRadiusHarnessWorkerEnv(runtime.env, hostEnv, baseEnv),
+      env: createRadiusHarnessWorkerEnv(runtime.env, hostEnv, baseEnv, parentEnv),
     }
   }
 
@@ -255,10 +262,17 @@ export class ExternalAgentHarnessProcessManager {
   private restartAfter = 0
   private readonly pendingRpc = new Map<string | number, PendingRpcRequest>()
   private readonly pendingTurns = new Map<string, PendingTurn>()
+  private appHtmlVersion: 1 | null = null
+  private appHtmlAvailabilityCheck = false
+  private appHtmlSubscriptionAuth = false
+  private readonly appHtmlRuns = new Set<string>()
+  private readonly appHtmlEnvironment?: NodeJS.ProcessEnv
+  private appHtmlClosing = false
 
   constructor(options: ExternalAgentHarnessProcessManagerOptions) {
     this.descriptor = options.descriptor
     this.onProcessError = options.onProcessError
+    this.appHtmlEnvironment = options.appHtmlOnly ? Object.freeze({ ...process.env }) : undefined
   }
 
   async initialize(): Promise<void> {
@@ -316,6 +330,60 @@ export class ExternalAgentHarnessProcessManager {
     })
   }
 
+  async checkAppHtml(budget: import('@shared/agent-runtime/agent-harness-process-protocol').AgentHarnessProcessAppHtmlPolicy): Promise<void> {
+    const params = parseAppHtmlPolicy(budget)
+    if (this.appHtmlClosing) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE')
+    try { await this.initialize() }
+    catch { throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED') }
+    if (this.appHtmlClosing || this.appHtmlVersion !== 1 || !this.appHtmlAvailabilityCheck || ('authentication' in params && !this.appHtmlSubscriptionAuth)) {
+      throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+    }
+    const result = await this.request<{ ok: boolean }>('app/html/check', params, 5000)
+      .catch(() => { throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE') })
+    if (!result || result.ok !== true) unwrapAppHtmlResult(result)
+  }
+
+  async generateAppHtml(input: RuntimeAgentAppHtmlInput): Promise<RuntimeAgentAppHtmlOutput> {
+    if (input.signal.aborted) throw new RuntimeAgentAppHtmlError('CANCELLED')
+    if (this.appHtmlClosing) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE')
+    // Project the wire shape explicitly: never serialize AbortSignal or ambient chat authority.
+    const params = parseAppHtmlGenerateParams({
+      runId: input.runId, appId: input.appId, prompt: input.prompt,
+      untrustedContext: input.untrustedContext, scratchDirectory: input.scratchDirectory,
+      ...(input.authentication !== undefined ? { authentication: input.authentication } : {}),
+      ...(input.usageBudget !== undefined ? { usageBudget: input.usageBudget } : {}),
+    })
+    try {
+      await awaitWithAbort(this.initialize(), input.signal)
+    } catch {
+      if (input.signal.aborted) throw new RuntimeAgentAppHtmlError('CANCELLED')
+      throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+    }
+    if (input.signal.aborted) throw new RuntimeAgentAppHtmlError('CANCELLED')
+    if (this.appHtmlClosing || this.appHtmlVersion !== 1) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+    if (input.authentication && !this.appHtmlSubscriptionAuth) throw new RuntimeAgentAppHtmlError('CAPABILITY_UNAVAILABLE', 'WORKER_PROTOCOL_UNSUPPORTED')
+    if (this.appHtmlRuns.has(params.runId) || this.appHtmlRuns.size >= 2) throw new RuntimeAgentAppHtmlError('RUN_CONFLICT')
+    this.appHtmlRuns.add(params.runId)
+    const cancel = () => {
+      // Same pipe and same worker as generate. Do not initialize/restart or abort a chat turn.
+      void this.request('app/html/cancel', { runId: params.runId }).catch(() => {})
+    }
+    try {
+      const generation = this.request<AgentHarnessProcessAppHtmlGenerateResult>('app/html/generate', params)
+      input.signal.addEventListener('abort', cancel, { once: true })
+      if (input.signal.aborted) cancel()
+      // Wait for the worker's terminal response: it confirms native cleanup, not merely abort delivery.
+      const result = await generation.catch(() => { throw new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN') })
+      // Preserve an unknown cleanup/effect outcome even when the caller aborted.
+      const output = unwrapAppHtmlResult(result)
+      if (input.signal.aborted) throw new RuntimeAgentAppHtmlError('CANCELLED')
+      return output
+    } finally {
+      input.signal.removeEventListener('abort', cancel)
+      this.appHtmlRuns.delete(params.runId)
+    }
+  }
+
   async startTurn(
     params: AgentHarnessProcessTurnStartParams,
     sink: RuntimeAgentTurnSink,
@@ -360,20 +428,42 @@ export class ExternalAgentHarnessProcessManager {
   }
 
   async shutdown(): Promise<void> {
+    this.appHtmlClosing = true
+    // Shutdown can race a lazy app spawn. Do not let it appear after shutdown.
+    if (this.appHtmlEnvironment) await this.initializePromise?.catch(() => {})
     if (!this.child || this.child.killed) return
-    await this.request('shutdown', undefined).catch(() => {})
-    this.kill()
+    // The worker acknowledges only after app generation cleanup. RESTART_BACKOFF_MS
+    // is not a shutdown grace period; do not race this against a short kill timer.
+    try {
+      await this.request('shutdown', undefined)
+    } catch {
+      if (this.appHtmlEnvironment) throw new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN')
+    } finally {
+      this.kill()
+    }
   }
 
   kill(): void {
     const child = this.child
     this.child = null
+    this.appHtmlVersion = null
     if (!child) return
+    if (this.appHtmlEnvironment) {
+      // Destructive shutdown is not a terminal native acknowledgement. Settle
+      // callers honestly instead of leaving them waiting on a discarded pipe.
+      for (const [id, pending] of this.pendingRpc) {
+        this.pendingRpc.delete(id)
+        pending.reject(new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN'))
+      }
+    }
     child.stdin.destroy()
     if (!child.killed) child.kill()
   }
 
   private async startAndInitialize(): Promise<void> {
+    this.appHtmlVersion = null
+    this.appHtmlAvailabilityCheck = false
+    this.appHtmlSubscriptionAuth = false
     const activation = this.descriptor.manifest.activation
     if (activation?.type !== 'external-process') {
       throw new Error(`Harness ${this.descriptor.manifest.id} does not declare external-process activation.`)
@@ -396,14 +486,14 @@ export class ExternalAgentHarnessProcessManager {
       const electron = await import('electron')
       const app = electron.app
       hostEnv = {
-        cliEnvironment: radiusCliEnvironment(process.env.PATH ?? ''),
+        cliEnvironment: radiusCliEnvironment((this.appHtmlEnvironment ?? process.env).PATH ?? ''),
       }
       if (app) {
         if (!app.isReady()) await app.whenReady()
         hostEnv.userDataPath = app.getPath('userData')
       }
     }
-    const command = resolveExternalProcessCommand(this.descriptor, activation, runtime, hostEnv)
+    const command = resolveExternalProcessCommand(this.descriptor, activation, runtime, hostEnv, this.appHtmlEnvironment)
     mark('command-resolved')
     debugHarnessRuntime('external-harness:spawn', {
       extensionId: this.descriptor.manifest.id,
@@ -424,12 +514,16 @@ export class ExternalAgentHarnessProcessManager {
     this.stdoutBuffer = ''
     mark('spawned', { childPid: child.pid ?? null })
 
+    // Preserve multibyte HTML characters when a UTF-8 sequence crosses chunks.
+    if (this.appHtmlEnvironment) child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
+      if (this.child !== child) return
       this.handleStdout(chunk.toString('utf8'))
     })
     // Buffer complete UTF-8 lines before redaction, dropping oversized lines
     // without ever logging their potentially sensitive prefixes or suffixes.
     readHarnessStderrLines(child.stderr, (line) => {
+      if (this.appHtmlEnvironment) return // App diagnostics never enter chat logs/telemetry.
       if (!line.trim()) return
       // Structured diagnostics (provider stream health, bridge phases) become
       // Sentry breadcrumbs so a stalled-turn event carries them; everything
@@ -460,9 +554,12 @@ export class ExternalAgentHarnessProcessManager {
       console.warn(`[agent-harness:${this.descriptor.manifest.id}] stderr:`, `Discarded stderr line exceeding ${MAX_HARNESS_STDERR_LINE_BYTES} bytes.`)
     })
     child.once('error', (error) => {
+      if (this.child !== child && this.child !== null) return
       this.handleTerminated(error instanceof Error ? error : new Error(String(error)))
     })
     child.once('exit', (code, signal) => {
+      // A late event from an old process must not invalidate its replacement.
+      if (this.child !== child && this.child !== null) return
       const exitDescription = signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`
       if (signal !== null || (code !== null && code !== 0)) {
         void import('@main/lib/observability/process-health-sentry-adapter')
@@ -480,17 +577,29 @@ export class ExternalAgentHarnessProcessManager {
     })
 
     const timeout = setTimeout(() => {
+      this.kill()
       this.handleTerminated(new Error(`Timed out waiting for harness ${this.descriptor.manifest.id} to initialize.`))
     }, READY_TIMEOUT_MS)
     try {
-      await this.request<AgentHarnessProcessInitializeResult>('initialize', {
+      const initialized = await this.request<AgentHarnessProcessInitializeResult>('initialize', {
         extensionId: this.descriptor.manifest.id,
         provider: this.descriptor.manifest.runtime.provider,
+        ...(this.appHtmlEnvironment ? { purpose: 'app-html' as const } : {}),
         clientInfo: {
           name: 'radius-browser',
           version: '1',
         },
       })
+      // Older/mismatched workers remain usable for their existing chat API only.
+      if (initialized?.ok === true && initialized.protocolVersion === 1 &&
+          initialized.extensionId === this.descriptor.manifest.id &&
+          initialized.provider === this.descriptor.manifest.runtime.provider &&
+          initialized.capabilities?.appHtml?.version === 1 &&
+          initialized.capabilities.appHtml.usageBudget === 'required') {
+        this.appHtmlVersion = 1
+        this.appHtmlAvailabilityCheck = initialized.capabilities.appHtml.availabilityCheck === true
+        this.appHtmlSubscriptionAuth = initialized.capabilities.appHtml.subscriptionAuth === true
+      }
       mark('initialized')
     } finally {
       clearTimeout(timeout)
@@ -500,6 +609,7 @@ export class ExternalAgentHarnessProcessManager {
   private request<Result, Method extends AgentHarnessProcessRequestMethod = AgentHarnessProcessRequestMethod>(
     method: Method,
     params: AgentHarnessProcessRequestParamsByMethod[Method],
+    timeoutMs?: number,
   ): Promise<Result> {
     const child = this.child
     if (!child || child.killed || !child.stdin.writable) {
@@ -513,14 +623,19 @@ export class ExternalAgentHarnessProcessManager {
       ...(params === undefined ? {} : { params }),
     }
     return new Promise<Result>((resolve, reject) => {
+      const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+        this.pendingRpc.delete(id)
+        reject(new Error('Harness availability check timed out.'))
+      }, timeoutMs)
       this.pendingRpc.set(id, {
         method,
-        resolve: (result) => resolve(result as Result),
-        reject,
+        resolve: (result) => { clearTimeout(timer); resolve(result as Result) },
+        reject: (error) => { clearTimeout(timer); reject(error) },
       })
       try {
         writeJsonLineToWritable(child.stdin, message)
       } catch (error) {
+        clearTimeout(timer)
         this.pendingRpc.delete(id)
         reject(error instanceof Error ? error : new Error(String(error)))
       }
@@ -529,6 +644,12 @@ export class ExternalAgentHarnessProcessManager {
 
   private handleStdout(text: string): void {
     this.stdoutBuffer += text
+    if (this.appHtmlEnvironment && Buffer.byteLength(this.stdoutBuffer) > 16 * 1024 * 1024) {
+      this.kill()
+      this.handleTerminated(new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN'))
+      this.stdoutBuffer = ''
+      return
+    }
     let newlineIndex = this.stdoutBuffer.indexOf('\n')
     while (newlineIndex >= 0) {
       const line = this.stdoutBuffer.slice(0, newlineIndex).trim()
@@ -543,7 +664,13 @@ export class ExternalAgentHarnessProcessManager {
     try {
       message = JSON.parse(line) as AgentHarnessProcessMessage
     } catch {
+      if (this.appHtmlEnvironment) return
       console.warn(`[agent-harness:${this.descriptor.manifest.id}] stdout:`, redactHarnessLogText(line))
+      return
+    }
+    if (this.appHtmlEnvironment && (!message || typeof message !== 'object' || Array.isArray(message))) {
+      this.kill()
+      this.handleTerminated(new RuntimeAgentAppHtmlError('EFFECT_UNKNOWN'))
       return
     }
 
@@ -568,6 +695,7 @@ export class ExternalAgentHarnessProcessManager {
   }
 
   private handleNotification(message: AgentHarnessProcessNotification): void {
+    if (this.appHtmlEnvironment) return // No chat events, title, auth or log forwarding.
     switch (message.method) {
       case 'turn/steer-ready': {
         this.pendingTurns.get(message.params.requestId)?.sink.readyForSteer?.()
@@ -639,6 +767,7 @@ export class ExternalAgentHarnessProcessManager {
     this.onProcessError?.(message)
     this.restartAfter = Date.now() + RESTART_BACKOFF_MS
     this.child = null
+    this.appHtmlVersion = null
     for (const [id, pending] of this.pendingRpc) {
       this.pendingRpc.delete(id)
       pending.reject(error)

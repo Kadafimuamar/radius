@@ -3,6 +3,7 @@ import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin, loadEnv, type UserConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { createAppWorkerPlugin } from './build/app-worker-plugin'
 import { RADIUS_MAIN_ESM_SHIM } from './scripts/radius-vite-esm-shim.ts'
 
 import {
@@ -141,6 +142,7 @@ const config: UserConfig = {
     // source into the main/preload bundles.
     plugins: [
       externalizeDepsPlugin({ exclude: bundledMainDeps }),
+      createAppWorkerPlugin(),
       createSentrySourceMapPlugin(packageVersion),
     ].filter(Boolean),
     resolve: { alias, extensions: [...RADIUS_VITE_RESOLVE_EXTENSIONS] },
@@ -191,6 +193,8 @@ const config: UserConfig = {
       rollupOptions: {
         input: {
           preload: resolve(__dirname, 'src/preload/index.ts'),
+          apps: resolve(__dirname, 'src/preload/apps.ts'),
+          'apps-admin': resolve(__dirname, 'src/preload/apps-admin.ts'),
           'dialog-window': resolve(__dirname, 'src/preload/dialog-window.ts'),
           'contentview-keybindings': resolve(__dirname, 'src/preload/contentview-keybindings.ts')
         },

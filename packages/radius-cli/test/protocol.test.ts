@@ -2,14 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  decodeChatCursor,
   decodeGroupId,
   decodeTabId,
   decodeWindowId,
+  encodeChatCursor,
   encodeGroupId,
   encodeTabId,
   encodeWindowId,
   RADIUS_AUTOMATION_CAPABILITIES,
   RADIUS_AUTOMATION_EVENT_SCHEMA_VERSION,
+  RADIUS_MACHINE_PROTOCOL_MIN,
+  RADIUS_MACHINE_PROTOCOL_MAX,
 } from '../src/protocol.js'
 
 test('public IDs encode canonical identities without a parallel registry', () => {
@@ -29,4 +33,13 @@ test('public capabilities include reusable group creation and tab opening', () =
   for (const capability of ['tabs.move', 'groups.move', 'spaces.list', 'spaces.get']) {
     assert.equal(RADIUS_AUTOMATION_CAPABILITIES[capability], 1)
   }
+})
+
+test('merged protocol retains Apps v1 alongside Spaces, chat and machine negotiation', () => {
+  for (const capability of ['apps.call', 'spaces.list', 'spaces.get', 'tabs.move', 'groups.move', 'chat.cancel', 'chat.events', 'chat.reply', 'chat.send', 'chat.status']) {
+    assert.equal(RADIUS_AUTOMATION_CAPABILITIES[capability], 1, capability)
+  }
+  assert.equal(RADIUS_MACHINE_PROTOCOL_MIN, 1)
+  assert.equal(RADIUS_MACHINE_PROTOCOL_MAX, 1)
+  assert.deepEqual(decodeChatCursor(encodeChatCursor('turn:one', 7)), { turnId: 'turn:one', seq: 7 })
 })

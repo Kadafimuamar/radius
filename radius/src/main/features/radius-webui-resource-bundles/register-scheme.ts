@@ -32,6 +32,8 @@ export function registerRadiusWebUiSchemeBeforeReady(): void {
         stream: true,
       },
     },
+    // radius-app-view is owned by the native app-tab primitive in all processes.
+    // Do not re-register it or broaden its privileges from JavaScript.
   ])
   registered = true
 }

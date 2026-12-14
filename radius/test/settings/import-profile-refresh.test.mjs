@@ -78,6 +78,7 @@ function harness({ count = 5, cancelled = false, focusedProfileId = 'default' } 
     resolveProfileColor: () => ({ hex: '#000000', id: 'blue' }), PROFILE_COLOR_PALETTE: [],
     infoRow: (id, label, rest) => ({ id, label, ...rest }),
     generalDownloadSession: () => ({ getDownloadPrefs: () => ({}) }), buildGeneralSettingsRows: () => [],
+    buildExperimentalAppsRows: () => [], radiusAppsFeatureState: () => ({}),
     arrangeNativeSettingsPanes() {}, buildSavedDataPane: id => ({ id }), getSavedDataLibrarySnapshot: () => ({}),
     arrangeSettingsImports() {}, getSettingsImportFlow: () => ({}), buildSettingsImportPane: () => ({}),
     removeUnavailableSettingsPanes: (_panes, selected) => selected,

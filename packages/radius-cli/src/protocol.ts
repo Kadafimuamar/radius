@@ -29,6 +29,20 @@ export type RadiusAutomationErrorCode =
   | 'CHAT_NOT_FOUND'
   | 'CHAT_TURN_FAILED'
   | 'OUTSIDE_AGENTS_DISABLED'
+  // Radius Apps v2 host errors are preserved across the automation transport.
+  | 'INVALID_ARGUMENT'
+  | 'NOT_FOUND'
+  | 'INCOMPATIBLE_API'
+  | 'PERMISSION_DENIED'
+  | 'TARGET_EXPIRED'
+  | 'APP_DISABLED'
+  | 'STALE_RELEASE'
+  | 'IDEMPOTENCY_CONFLICT'
+  | 'LIMIT_EXCEEDED'
+  | 'USER_ACTION_REQUIRED'
+  | 'CANCELLED'
+  | 'DEADLINE_EXCEEDED'
+  | 'EFFECT_UNKNOWN'
 
 export type RadiusAutomationError = {
   code: RadiusAutomationErrorCode
@@ -37,7 +51,7 @@ export type RadiusAutomationError = {
 }
 
 export type RadiusAutomationCommand = {
-  resource: 'app' | 'window' | 'space' | 'group' | 'tab' | 'chat' | 'browser'
+  resource: 'app' | 'apps' | 'window' | 'space' | 'group' | 'tab' | 'chat' | 'browser'
   verb: string
   subject?: string
   values?: string[]
@@ -123,6 +137,7 @@ export const RADIUS_AUTOMATION_CAPABILITIES: Record<string, number> = {
   'browser.session': 1,
   'browser.status': 1,
   'browser.tools': 1,
+  'apps.call': 1,
   'chat.cancel': 1,
   'chat.events': 1,
   'chat.reply': 1,

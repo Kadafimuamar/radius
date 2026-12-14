@@ -64,6 +64,8 @@ type PendingRendererRequest = {
 }
 
 const pendingRendererRequests = new Map<string, PendingRendererRequest>()
+const appsReadyRenderers = new Map<number, Electron.WebContents>()
+const appsRendererCleanups = new Map<number, () => void>()
 let server: Server | null = null
 let eventBroker: RadiusAutomationEventBroker | null = null
 let endpoint = ''
@@ -72,6 +74,16 @@ let agentToken = ''
 let instanceId = ''
 let registryFile = ''
 let spaces: AutomationSpaces<BrowserWindow>
+let appsHandler: ((access: RadiusAutomationAccess, command: RadiusAutomationCommand) => Promise<unknown>) | undefined
+
+/** Installed by the profile-owned Apps service, never by a renderer or socket request. */
+export function setRadiusAppsAutomationHandler(handler: typeof appsHandler): void { appsHandler = handler }
+
+function advertisedCapabilities(access: RadiusAutomationAccess): Record<string, number> {
+  const capabilities = { ...RADIUS_AUTOMATION_CAPABILITIES }
+  if (!appsHandler) delete capabilities['apps.call']
+  return automationCapabilitiesForAccess(capabilities, access)
+}
 
 function appChannel(): string {
   const version = app.getVersion()
@@ -149,6 +161,7 @@ function canonicalRequestedWindowId(value: unknown): string | undefined {
 function resolveCommandTarget(command: RadiusAutomationCommand): ResolvedCommandTarget {
   if (
     command.resource === 'app'
+    || command.resource === 'apps'
     || (command.resource === 'window' && command.verb === 'list')
     || isMainChatCommand(command)
   ) {
@@ -215,11 +228,16 @@ async function executeCommand(
   access: RadiusAutomationAccess,
   target: ResolvedCommandTarget,
 ): Promise<unknown> {
+  if (command.resource === 'apps') {
+    // host.* verbs are private main-to-renderer messages, never CLI entry points.
+    if (command.verb !== 'call' || !appsHandler) throw Object.assign(new Error('Radius Apps is unavailable'), { code: 'CAPABILITY_UNAVAILABLE' })
+    return appsHandler(access, command)
+  }
   if (command.resource === 'app') {
     if (command.verb === 'version' || command.verb === 'status' || command.verb === 'doctor') {
       return {
         appVersion: app.getVersion(),
-        capabilities: automationCapabilitiesForAccess(RADIUS_AUTOMATION_CAPABILITIES, access),
+        capabilities: advertisedCapabilities(access),
         channel: appChannel(),
         instanceId,
         pid: process.pid,
@@ -271,6 +289,24 @@ async function executeCommand(
   } : result
 }
 
+/** Privileged main-process port. Requires an explicit native window in the owning profile. */
+export function routeRadiusAppsHostCommand(command: RadiusAutomationCommand, windowId?: string): Promise<unknown> {
+  if (command.resource !== 'apps' || !command.verb.startsWith('host.') || !windowId) return Promise.reject(Object.assign(new Error('Invalid private app host command'), { code: 'INVALID_ARGUMENT' }))
+  const id = decodeWindowId(windowId)
+  const window = id === null ? null : BrowserWindow.fromId(id)
+  if (!window || window.isDestroyed() || !isBrowserShellWindow(window.id)) return Promise.reject(Object.assign(new Error('App profile window is unavailable'), { code: 'WINDOW_NOT_READY' }))
+  return routeToRenderer(window, command)
+}
+
+/** A fresh authoritative workspace publication proves this document's receiver
+ * has bound; window creation or did-finish-load alone is not sufficient. */
+export function isRadiusAppsRendererReady(windowId: string): boolean {
+  const id = decodeWindowId(windowId)
+  const window = id === null ? null : BrowserWindow.fromId(id)
+  return !!window && !window.isDestroyed() && isBrowserShellWindow(window.id) &&
+    appsReadyRenderers.get(window.id) === window.webContents && !window.webContents.isDestroyed() && !window.webContents.isLoading()
+}
+
 export function publishRadiusAutomationEvent(
   event: RadiusAutomationEventInput,
   scope: Partial<RadiusAutomationEventScope> = {},
@@ -309,7 +345,7 @@ async function handleRequest(socket: Socket, request: RadiusAutomationRequest): 
       ok: true,
       value: {
         appVersion: app.getVersion(),
-        capabilities: automationCapabilitiesForAccess(RADIUS_AUTOMATION_CAPABILITIES, access),
+        capabilities: advertisedCapabilities(access),
         channel: appChannel(),
         instanceId,
         protocol: negotiatedProtocol,
@@ -336,6 +372,18 @@ async function handleRequest(socket: Socket, request: RadiusAutomationRequest): 
   const command = request.params?.command as RadiusAutomationCommand | undefined
   if (!command?.resource || !command.verb) {
     writeResponse(socket, { id: request.id, ok: false, error: automationError('INVALID_REQUEST', 'Missing automation command') })
+    return
+  }
+  // The legacy automation stream is process-wide. App inputs, permissions,
+  // receipts and generated data must never be broadcast to its subscribers.
+  if (command.resource === 'apps') {
+    try {
+      const value = await executeCommand(command, access, { window: null })
+      writeResponse(socket, { id: request.id, ok: true, value })
+    } catch (error) {
+      const candidate = error as { code?: RadiusAutomationError['code']; message?: string }
+      writeResponse(socket, { id: request.id, ok: false, error: automationError(candidate.code ?? 'COMMAND_CONFLICT', candidate.message ?? 'App operation failed') })
+    }
     return
   }
   if (access === 'agent' && isAgentForegroundCommand(command)) {
@@ -484,6 +532,24 @@ export async function startRadiusAutomationServer(
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || !isBrowserShellWindow(window.id)) return
     eventBroker?.publishRendererEvent(encodeWindowId(window.id), automationEvent)
+    if ((automationEvent?.event === 'window.ready' || automationEvent?.event === 'workspace.changed') && event.senderFrame === event.sender.mainFrame && eventBroker?.snapshotForWindow(encodeWindowId(window.id))) {
+      appsReadyRenderers.set(window.id, event.sender)
+      if (!appsRendererCleanups.has(window.id)) {
+        const clear = (): void => { appsReadyRenderers.delete(window.id) }
+        const navigation = (_event: Electron.Event, _url: string, _inPlace: boolean, main: boolean): void => { if (main !== false) clear() }
+        const cleanup = (): void => {
+          clear()
+          event.sender.removeListener('did-start-navigation', navigation)
+          event.sender.removeListener('render-process-gone', clear)
+          event.sender.removeListener('destroyed', cleanup)
+          appsRendererCleanups.delete(window.id)
+        }
+        event.sender.on('did-start-navigation', navigation)
+        event.sender.on('render-process-gone', clear)
+        event.sender.on('destroyed', cleanup)
+        appsRendererCleanups.set(window.id, cleanup)
+      }
+    }
   })
 
   try {
@@ -520,6 +586,8 @@ export async function startRadiusAutomationServer(
 
 export function stopRadiusAutomationServer(): void {
   void closeAllOutsideBrowserSessions()
+  for (const cleanup of appsRendererCleanups.values()) cleanup()
+  appsRendererCleanups.clear(); appsReadyRenderers.clear()
   for (const pending of pendingRendererRequests.values()) {
     clearTimeout(pending.timer)
     pending.reject(new Error('Radius automation server stopped'))

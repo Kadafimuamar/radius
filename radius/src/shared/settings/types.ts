@@ -419,6 +419,7 @@ export type NativeSettingsAction =
   | { type: 'saved-data'; operation: 'open' | 'refresh' | 'search' | 'page'; kind: 'passwords' | 'autofill'; value?: string; page?: number }
   | { type: 'browser-sync'; operation: 'create' | 'join' | 'pause' | 'resume' | 'now' | 'export' | 'category' | 'publish' | 'unlink' | 'download' | 'link' | 'revoke' | 'details'; profileId?: string; remoteId?: string; deviceId?: string; category?: 'preferences' | 'bookmarks' | 'tabs'; enabled?: boolean }
   | { type: 'open-radius-config' }
+  | { type: 'open-apps-manager' }
   | { type: 'check-for-updates' }
   | { type: 'download-update' }
   | { type: 'install-update' }
@@ -444,6 +445,7 @@ export type NativeSettingsAction =
         | 'spaceSwipeHaptics'
         | 'stackSplitTabFavicons'
         | 'fitPdfsInSplitView'
+        | 'experimentalApps'
         | 'updateAutomatically'
         | 'preferredEditor'
         | 'addCoAuthorTrailer'

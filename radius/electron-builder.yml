@@ -55,6 +55,10 @@ files:
   # Dependency source maps add ~13 MiB to the unpacked agent runtimes. Keep
   # runtime JS/WASM and our own build maps, but omit dependency debugging data.
   - '!**/node_modules/**/*.{js,mjs,cjs,ts}.map'
+  # macOS Claude launches pass the verified first-use installer path explicitly.
+  # Omit only the SDK's redundant native CLI (~263 MiB on arm64), not its JS
+  # modules or other platform binaries (only macOS has pinned downloads today).
+  - '!**/node_modules/@anthropic-ai/claude-agent-sdk-darwin-{arm64,x64}/claude'
   # The preview uses ONNX's Node entry and standard WASM provider. Shipping the
   # other browser/GPU builds would exceed the existing unpacked-size budget.
   - '!node_modules/onnxruntime-web/dist/!(ort.node.min.js|ort.node.min.mjs|ort-wasm-simd-threaded.mjs|ort-wasm-simd-threaded.wasm)'

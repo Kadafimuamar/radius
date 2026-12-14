@@ -66,7 +66,9 @@ export function buildRadiusViteAliases(input: {
     { find: '@tiptap/suggestion', replacement: resolve(input.rootDir, 'node_modules/@tiptap/suggestion') },
     { find: 'clsx', replacement: resolve(input.rootDir, 'node_modules/clsx') },
     { find: 'diff', replacement: resolve(input.rootDir, 'node_modules/diff') },
-    { find: 'framer-motion', replacement: resolve(input.rootDir, 'node_modules/framer-motion/dist/es/index.mjs') },
+    // Only the root entry is pinned; rewriting framer-motion/dom to
+    // index.mjs/dom breaks dependencies that use its public subpath exports.
+    { find: /^framer-motion$/, replacement: resolve(input.rootDir, 'node_modules/framer-motion/dist/es/index.mjs') },
     { find: 'lucide-react', replacement: resolve(input.rootDir, 'node_modules/lucide-react/dist/esm/lucide-react.js') },
     { find: 'react-markdown', replacement: resolve(input.rootDir, 'node_modules/react-markdown') },
     { find: 'remark-gfm', replacement: resolve(input.rootDir, 'node_modules/remark-gfm') },

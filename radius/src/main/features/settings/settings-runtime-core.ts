@@ -3,6 +3,7 @@ import type { SettingsWindowShowOptions } from '@shared/settings/contracts'
 import type { BrowserShellAgentHarnessConnectResponse } from '@shared/agent-auth/contracts'
 
 export interface ProfileSettingsActions {
+  openAppsManager?: (profileId: string) => Promise<void>
   getFocusedProfileId: () => string | null
   openProfileWindow: (profileId: string) => void
   openUrlInProfile: (profileId: string, url: string) => Promise<void> | void

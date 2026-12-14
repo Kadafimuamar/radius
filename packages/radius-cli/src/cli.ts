@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { resolve } from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { promisify } from 'node:util'
 
 import { discoverInstances, requestInstance, selectInstance, RadiusCliError, subscribeInstance } from './client.js'
@@ -13,6 +14,8 @@ import {
 } from './agent-setup.js'
 import { AutomationConnection } from './connection.js'
 import { runMcpServer, type RadiusBrowserLink } from './mcp-server.js'
+import { APPS_DEV_USAGE, APPS_USAGE, parseAppsArgs } from './apps.js'
+import { runAppsDev, type AppsDevOptions, type AppsDevEvent } from './apps-dev.js'
 import { describeInstances, printInstallScript, runMachineCommand } from './machine-cli.js'
 import { machineId } from './machine-identity.js'
 import { MachineError, runOnMachine } from './machines.js'
@@ -35,6 +38,7 @@ const execFileAsync = promisify(execFile)
 
 type Parsed = {
   command?: RadiusAutomationCommand
+  dev?: AppsDevOptions
   /** `chat send --watch` and `chat events --watch`: keep printing until the conversation is idle. */
   follow?: boolean
   instance?: string
@@ -54,7 +58,7 @@ function cliDistribution(): 'app' | 'npm' {
 function usage(): string {
   return `radius <resource> <verb> [subject] [options]
 
-Resources: app, window, space, group, tab, chat, events, machine, browser
+Resources: app, apps, window, space, group, tab, chat, events, machine, browser
 Examples:
   radius space list --json
   radius space get <space-id> --json
@@ -70,6 +74,8 @@ Examples:
   radius tab open http://localhost:5180 --right-of "$RADIUS_TAB_ID"
   radius tab focus tab_123
   radius events --window "$RADIUS_WINDOW_ID" --group "$RADIUS_GROUP_ID"
+  radius apps list --json
+  radius apps --help
   radius chat send "Run the tests and fix what fails" --project-path "$PWD" --watch
   radius chat events <conversation-id> --after <cursor> --watch
   radius chat approve <conversation-id>
@@ -109,6 +115,7 @@ function parse(argv: string[]): Parsed {
   if (argv.length === 0 || argv.includes('--help') || argv[0] === 'help') {
     return { json: false, jsonl: false, launch: false, printCliVersion: false, timeoutMs: DEFAULT_COMMAND_TIMEOUT_MS }
   }
+  if (argv[0] === 'apps') return parseAppsArgs(argv.slice(1))
   if (argv[0] === 'version' || argv[0] === 'doctor') {
     const instanceFlag = argv.indexOf('--instance')
     return {
@@ -236,6 +243,7 @@ function parse(argv: string[]): Parsed {
 }
 
 function capabilityFor(command: RadiusAutomationCommand): string | null {
+  if (command.resource === 'apps') return 'apps.call'
   if (command.resource === 'space') return `spaces.${command.verb}`
   if (command.resource === 'chat') {
     return command.verb === 'approve' || command.verb === 'deny' ? 'chat.reply' : `chat.${command.verb}`
@@ -442,6 +450,10 @@ function splitMachineRoute(argv: string[]): { machine: string; rest: string[] } 
   const terminator = argv.indexOf('--')
   const index = argv.indexOf('--on')
   if (index < 0 || (terminator >= 0 && index > terminator)) return null
+  const duplicate = argv.indexOf('--on', index + 1)
+  if (duplicate >= 0 && (terminator < 0 || duplicate < terminator)) {
+    throw new RadiusCliError('INVALID_REQUEST', '--on may only be specified once')
+  }
   const machine = argv[index + 1]
   if (!machine || machine.startsWith('-')) throw new RadiusCliError('INVALID_REQUEST', '--on requires a machine name')
   return { machine, rest: [...argv.slice(0, index), ...argv.slice(index + 2)] }
@@ -636,6 +648,13 @@ async function main(): Promise<void> {
     return
   }
   const route = splitMachineRoute(argv)
+  const commandArgs = route?.rest ?? argv
+  // Dev reviews and watches bytes on this filesystem. Never forward its path
+  // to another Mac or fall back to a local profile after a remote selection.
+  // Also refuse receiver-side execution from a CLI that predates this guard.
+  if (commandArgs[0] === 'apps' && commandArgs[1] === 'dev' && (route || process.argv[2] === '--expect-machine')) {
+    throw new RadiusCliError('INVALID_REQUEST', 'apps dev is local-only; remote bundle transfer is not supported. Run it on the Mac holding the bundle with an explicit --profile.')
+  }
   if (route) {
     if (route.rest[0] === 'machine') {
       throw new RadiusCliError('INVALID_REQUEST', 'machine commands manage this Mac\'s list and cannot run with --on')
@@ -657,7 +676,7 @@ async function main(): Promise<void> {
     return
   }
   if (!parsed.command) {
-    process.stdout.write(`${usage()}\n`)
+    process.stdout.write(`${argv[0] === 'apps' ? argv[1] === 'dev' ? APPS_DEV_USAGE : APPS_USAGE : usage()}\n`)
     return
   }
   if (
@@ -699,6 +718,53 @@ async function main(): Promise<void> {
   const capability = capabilityFor(parsed.command)
   if (capability && handshake.capabilities[capability] === undefined) {
     throw new RadiusCliError('CAPABILITY_UNAVAILABLE', `The connected Radius app does not support ${capability}`)
+  }
+  if (capability === 'apps.call' && handshake.capabilities[capability] !== 1) {
+    throw new RadiusCliError('PROTOCOL_INCOMPATIBLE', 'The connected Radius app does not support apps.call version 1')
+  }
+  if (parsed.dev) {
+    const abort = new AbortController()
+    let stoppedBy: 'SIGINT' | 'SIGTERM' | undefined
+    const stop = (signal: 'SIGINT' | 'SIGTERM') => { stoppedBy = signal; abort.abort() }
+    const interrupt = () => stop('SIGINT')
+    const terminate = () => stop('SIGTERM')
+    const emit = (event: AppsDevEvent, error = false) => {
+      const output = error ? process.stderr : process.stdout
+      output.write(`${parsed.json || parsed.jsonl ? JSON.stringify(event, null, parsed.jsonl ? 0 : 2) : `${event.event}: ${JSON.stringify(event)}`}\n`)
+    }
+    process.once('SIGINT', interrupt)
+    process.once('SIGTERM', terminate)
+    try {
+      await runAppsDev(parsed.dev, {
+        signal: abort.signal, emit,
+        request: command => requestInstance(instance, 'command', { command }, parsed.timeoutMs, abort.signal),
+        async confirm(review) {
+          if (!process.stdin.isTTY || !process.stderr.isTTY) {
+            throw new RadiusCliError('CONSENT_REQUIRED', 'Review the emitted digest/manifest, then use --once --expected-digest DIGEST, or approve each change in a terminal')
+          }
+          // JSONL stdout may be redirected to a log. The approving terminal
+          // must still see the full review, not just a context-free yes/no.
+          if (!process.stdout.isTTY) process.stderr.write(`${JSON.stringify(review, null, 2)}\n`)
+          const prompt = createInterface({ input: process.stdin, output: process.stderr, terminal: true })
+          prompt.once('SIGINT', interrupt)
+          try {
+            const closed = new Promise<string>(resolve => prompt.once('close', () => resolve('')))
+            const answer = await Promise.race([closed, prompt.question(`Approve ${review.action} for profile ${JSON.stringify(review.profileId)}, digest ${review.digest}? [y/N] `, { signal: abort.signal })])
+            return /^(y|yes)$/i.test(answer.trim())
+          } finally { prompt.close() }
+        },
+      })
+    } catch (error) {
+      if (!abort.signal.aborted) throw error
+    } finally {
+      process.off('SIGINT', interrupt)
+      process.off('SIGTERM', terminate)
+      if (stoppedBy) {
+        emit({ event: 'stopped', signal: stoppedBy, message: 'Watch stopped; installed state/views remain. An already-sent host request may still finish. Inspect before retrying.' })
+        process.exitCode = stoppedBy === 'SIGINT' ? 130 : 143
+      }
+    }
+    return
   }
   if (parsed.command.resource === 'chat') {
     await runChatCommand(instance, { ...parsed, command: parsed.command })
@@ -743,8 +809,8 @@ main().catch((error) => {
   const guidance = [normalized.details?.hint, normalized.details?.command ? `Run: ${String(normalized.details.command)}` : undefined]
     .filter((line): line is string => typeof line === 'string' && line.length > 0)
   process.stderr.write(`${wantsJson ? JSON.stringify({ error: { code: normalized.code, message: normalized.message, details: normalized.details } }) : [`${normalized.code}: ${normalized.message}`, ...guidance].join('\n')}\n`)
-  process.exitCode = normalized.code === 'INVALID_REQUEST' ? 2
-    : normalized.code.endsWith('_NOT_FOUND') ? 3
+  process.exitCode = ['INVALID_REQUEST', 'INVALID_ARGUMENT'].includes(normalized.code) ? 2
+    : normalized.code === 'NOT_FOUND' || normalized.code.endsWith('_NOT_FOUND') ? 3
       : normalized.code.includes('CONFLICT') ? 4
         : ['RADIUS_NOT_RUNNING', 'INSTANCE_AMBIGUOUS', 'AUTHENTICATION_FAILED', 'PROTOCOL_INCOMPATIBLE'].includes(normalized.code) ? 5
           : normalized.code.startsWith('MACHINE_') ? 6

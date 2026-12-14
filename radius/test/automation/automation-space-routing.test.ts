@@ -8,14 +8,15 @@ import { AutomationSpaces } from '../../src/main/features/automation/automation-
 
 // Exercise the production dispatcher with only its Electron/IPC host replaced.
 const source = readFileSync(new URL('../../src/main/features/automation/automation-server.ts', import.meta.url), 'utf8')
-const start = source.indexOf('async function executeCommand(')
-const end = source.indexOf('export function publishRadiusAutomationEvent(', start)
-assert(start >= 0 && end > start)
-const executable = ts.transpileModule(source.slice(start, end), {
+const parsed = ts.createSourceFile('automation-server.ts', source, ts.ScriptTarget.Latest, true)
+const dispatcher = parsed.statements.find((statement): statement is ts.FunctionDeclaration =>
+  ts.isFunctionDeclaration(statement) && statement.name?.text === 'executeCommand')
+assert(dispatcher, 'production dispatcher must exist')
+const executable = ts.transpileModule(dispatcher.getText(parsed), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
-function fixture() {
+function fixture(appsHandler?: (access: string, command: unknown) => Promise<unknown>) {
   const window = { id: 1, space: 'home', host: 1 }
   const windows = [window, { id: 99, space: 'work', host: 99 }]
   const spaces = new AutomationSpaces({
@@ -31,7 +32,7 @@ function fixture() {
   const routes: unknown[][] = []
   let rejected = false
   const context = vm.createContext({
-    spaces, validateMoveCommand, encodeWindowId,
+    spaces, validateMoveCommand, encodeWindowId, appsHandler,
     isMainChatCommand: () => false,
     routeToRenderer: async (...args: unknown[]) => {
       routes.push(args)
@@ -87,4 +88,19 @@ test('server propagates failed destination adoption without a successful receipt
   f.reject()
   await assert.rejects(f.execute({ resource: 'group', verb: 'move', subject: 'group_source', options: { spaceId: 'work' } }), { code: 'COMMAND_CONFLICT' })
   assert.equal(f.routes[0][2], 25_000)
+})
+
+test('Apps and Space commands use their separate production dispatch paths', async () => {
+  const appCalls: unknown[][] = []
+  const f = fixture(async (...args) => { appCalls.push(args); return { id: 'app-instance' } })
+  const command = { resource: 'apps', verb: 'call', options: { operation: 'apps.list' } }
+  assert.deepEqual(await f.execute(command), { id: 'app-instance' })
+  assert.deepEqual(appCalls, [['agent', command]])
+  await f.execute({ resource: 'space', verb: 'list' })
+  assert.equal(appCalls.length, 1)
+  assert.deepEqual(f.routes, [])
+  await assert.rejects(f.execute({ resource: 'apps', verb: 'host.split' }), { code: 'CAPABILITY_UNAVAILABLE' })
+  await assert.rejects(fixture().execute(command), { code: 'CAPABILITY_UNAVAILABLE' })
+  assert.equal(appCalls.length, 1)
+  assert.deepEqual(f.routes, [])
 })

@@ -52,6 +52,7 @@ export type AgentHarnessProcessJsonRpcId = string | number
 export type AgentHarnessProcessInitializeParams = {
   extensionId: string
   provider: string
+  purpose?: 'app-html'
   clientInfo: {
     name: string
     version: string
@@ -86,6 +87,65 @@ export type AgentHarnessProcessTurnSteerParams = {
 export type AgentHarnessProcessTurnAbortParams = {
   requestId: string
 }
+
+/** Host-supplied data only: no chat, credentials, environment, tools or policy overrides. */
+export type AgentHarnessProcessAppHtmlGenerateParams = {
+  runId: string
+  appId: string
+  prompt: string
+  untrustedContext: string
+  scratchDirectory: string
+  /** New runs explicitly use the native subscription. Never silently use API keys. */
+  authentication?: 'subscription'
+  /** Legacy budget mode only. A supplied hard budget must still be enforced,
+   * not ignored or presented as a timeout. Mutually exclusive with subscription. */
+  usageBudget?: AgentHarnessProcessAppHtmlUsageBudget
+}
+
+export type AgentHarnessProcessAppHtmlPolicy =
+  | { authentication: 'subscription' }
+  | AgentHarnessProcessAppHtmlUsageBudget
+
+export type AgentHarnessProcessAppHtmlUsageBudget = {
+  maxTotalTokens: number
+  /** Optional additional hard spending ceiling, in USD, not an estimate. */
+  maxCostUsd?: number
+}
+
+export type AgentHarnessProcessAppHtmlOutput = { html: string; title?: string }
+export type AgentHarnessProcessAppHtmlErrorCode =
+  | 'CAPABILITY_UNAVAILABLE'
+  | 'INVALID_REQUEST'
+  | 'RUN_CONFLICT'
+  | 'CANCELLED'
+  | 'RUN_FAILED'
+  | 'DEADLINE_EXCEEDED'
+  | 'LIMIT_EXCEEDED'
+  | 'EFFECT_UNKNOWN'
+  | 'AUTH_REQUIRED'
+  | 'USAGE_LIMIT_REACHED'
+
+export type AgentHarnessProcessAppHtmlUnavailableReason =
+  | 'NATIVE_AUTH_REQUIRED'
+  | 'NATIVE_USAGE_BUDGET_UNSUPPORTED'
+  | 'NATIVE_RUNTIME_UNVERIFIED'
+  | 'NATIVE_PLATFORM_UNSUPPORTED'
+  | 'WORKER_PROTOCOL_UNSUPPORTED'
+
+/** A typed result preserves app failures without changing the legacy chat RPC error contract. */
+export type AgentHarnessProcessAppHtmlGenerateResult =
+  | { ok: true; output: AgentHarnessProcessAppHtmlOutput }
+  | { ok: false; error: {
+      code: AgentHarnessProcessAppHtmlErrorCode
+      message: string
+      reason?: AgentHarnessProcessAppHtmlUnavailableReason
+    } }
+
+export type AgentHarnessProcessAppHtmlCancelParams = { runId: string }
+export type AgentHarnessProcessAppHtmlCheckResult =
+  | { ok: true }
+  | Extract<AgentHarnessProcessAppHtmlGenerateResult, { ok: false }>
+export type AgentHarnessProcessAppHtmlCancelResult = { canceled: boolean }
 
 export type AgentHarnessProcessPlanRespondParams = BrowserShellPlanReplyPayload
 export type AgentHarnessProcessPlanRespondResult = Extract<BrowserShellPlanReplyResponse, { ok: true }>
@@ -136,6 +196,9 @@ export type AgentHarnessProcessRequestMethod =
   | 'turn/start'
   | 'turn/steer'
   | 'turn/abort'
+  | 'app/html/generate'
+  | 'app/html/check'
+  | 'app/html/cancel'
   | 'permission/respond'
   | 'plan/respond'
   | 'shutdown'
@@ -151,6 +214,9 @@ export type AgentHarnessProcessRequestParamsByMethod = {
   'turn/start': AgentHarnessProcessTurnStartParams
   'turn/steer': AgentHarnessProcessTurnSteerParams
   'turn/abort': AgentHarnessProcessTurnAbortParams
+  'app/html/generate': AgentHarnessProcessAppHtmlGenerateParams
+  'app/html/check': AgentHarnessProcessAppHtmlPolicy
+  'app/html/cancel': AgentHarnessProcessAppHtmlCancelParams
   'permission/respond': AgentHarnessProcessPermissionRespondParams
   'plan/respond': AgentHarnessProcessPlanRespondParams
   shutdown: undefined
@@ -251,6 +317,10 @@ export type AgentHarnessProcessInitializeResult = {
   extensionId: string
   provider: string
   protocolVersion: 1
+  /** Absent on older workers. `usageBudget: 'required'` preserves the legacy v1
+   * request policy; subscriptionAuth explicitly negotiates an alternative policy,
+   * never permission to ignore a supplied budget. Native checks remain mandatory. */
+  capabilities?: { appHtml?: { version: 1; usageBudget: 'required'; availabilityCheck?: true; subscriptionAuth?: true } }
 }
 
 export type AgentHarnessProcessModelsListResult = AgentHarnessRuntimeProviderRuntimeCatalog | null

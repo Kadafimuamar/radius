@@ -42,6 +42,8 @@ import { getProfileRegistry } from '@main/features/profiles/registry/profile-reg
 import { getSpaceRegistry } from '@main/features/profiles/registry/space-store'
 import { defaultDownloadDirectory, generalDownloadSession } from './general-download-settings'
 import { buildGeneralSettingsRows } from './general-settings-snapshot'
+import { buildExperimentalAppsRows } from './experimental-apps-snapshot'
+import { radiusAppsFeatureState } from '../apps/feature-gate'
 import { buildClaudeOtherMacsRows } from './claude-other-macs-snapshot'
 import { claudeOtherMacsSignIn } from './claude-other-macs-sign-in'
 import { codexOtherMacsSignIn } from './codex-other-macs-sign-in'
@@ -1670,12 +1672,12 @@ export async function buildNativeSettingsSnapshot(
   }
 
   panes.general = { id: 'general', label: 'General', title: 'General', toolbarLabel: 'General', toolbarIcon: 'gearshape', kind: 'rows',
-    rows: buildGeneralSettingsRows(preferences, updateState, {
+    rows: [...buildGeneralSettingsRows(preferences, updateState, {
       downloads: generalDownloadSession(options?.profileId).getDownloadPrefs(),
       openAtLogin: process.platform === 'darwin' && app.isPackaged ? app.getLoginItemSettings().openAtLogin : false,
       loginSupported: process.platform === 'darwin' && app.isPackaged,
       updateChannels: getBrowserShellUpdateChannelOptions(),
-    }),
+    }), ...buildExperimentalAppsRows(radiusAppsFeatureState(preferences))],
   }
   arrangeNativeSettingsPanes(panes)
   const savedDataProfiles = getProfileRegistry().listProfiles().filter(profile => !profile.offTheRecord)

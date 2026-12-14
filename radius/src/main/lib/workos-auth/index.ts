@@ -309,6 +309,11 @@ export function registerWorkOSAuthProtocol(): void {
     authDebug('protocol:register:skipped-unconfigured')
     return
   }
+  // An isolated no-auth test must not take over the user's OS callback handler.
+  if (AUTH_BYPASS_ENABLED) return
+  // Packaged acceptance still loads a real session, but must not replace the
+  // installed app's callback handler. This opt-out grants no auth authority.
+  if (process.env.BSHELL_TEST_BRIDGE === '1' && process.env.RADIUS_TEST_SKIP_AUTH_PROTOCOL_REGISTRATION === '1') return
   if (isDefaultAppProcess() && process.argv.length >= 2) {
     authDebug('protocol:register-default-app', {
       protocol: WORKOS_AUTH_PROTOCOL,

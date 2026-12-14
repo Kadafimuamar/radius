@@ -59,6 +59,8 @@ function harness(initialOptions = { section: 'general' }) {
 test('toggle commits publish with cached auth rather than awaiting harness probes', async () => {
   const actions = [
     [{ type: 'update-preference', key: 'keepMacAwake', value: true }, { keepMacAwake: true }],
+    [{ type: 'update-preference', key: 'experimentalApps', value: true }, { experimentalApps: true }],
+    [{ type: 'update-preference', key: 'experimentalApps', value: false }, { experimentalApps: false }],
     [{ type: 'update-content-blocking-preference', key: 'enabled', value: false }, { enabled: false }],
     [{ type: 'set-ask-download-location', value: true }, { promptForDownload: true }],
   ]

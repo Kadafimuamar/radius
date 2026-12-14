@@ -8,12 +8,16 @@ import { RadiusConfigFile, validateRadiusConfiguration } from '../../src/main/fe
 import { patchConfigToml } from '../../src/main/features/settings/config-toml-edit'
 import { migrateRetiredTerminalConfig } from '../../src/main/features/settings/retired-terminal-config'
 
+// TOML tables may have null prototypes; these assertions check their data,
+// retaining strict scalar/array comparisons rather than JSON round-tripping.
+const assertTomlEqual = (actual: unknown, expected: unknown) => assert.deepEqual(structuredClone(actual), expected)
+
 test('editing settings preserves comments, multiline values, quoted IDs and unrelated tables', () => {
   const source = '# keep\n[appearance]\ntheme = "dark" # appearance\n[shortcuts]\n"tabs.close" = [\n "CommandOrControl+W", # key\n]\n[notes]\ntext = """[appearance]\ntheme = \\"unchanged\\"\n"""\n'
   const next = patchConfigToml(source, ['appearance', 'theme'], 'light')
   assert.equal(next, source.replace('theme = "dark"', 'theme = "light"'))
   const rebound = patchConfigToml(next, ['shortcuts', 'tabs.close'], [])
-  assert.deepEqual(parse(rebound).shortcuts, { 'tabs.close': [] })
+  assertTomlEqual(parse(rebound).shortcuts, { 'tabs.close': [] })
   assert.ok(rebound.includes('[notes]\ntext ='))
 })
 
@@ -24,8 +28,8 @@ test('edits support dotted keys, inline tables, insertions, deletion and false v
   source = patchConfigToml(source, ['shortcuts', 'tabs.close'], [])
   source = patchConfigToml(source, ['actions', 'pinned'], ['tabs.close'])
   source = patchConfigToml(source, ['actions', 'tab_to_activate'], undefined)
-  assert.deepEqual(parse(source).appearance, { theme: 'light', other: true })
-  assert.deepEqual(parse(source).actions, { pinned: ['tabs.close'] })
+  assertTomlEqual(parse(source).appearance, { theme: 'light', other: true })
+  assertTomlEqual(parse(source).actions, { pinned: ['tabs.close'] })
   assert.ok(source.includes('# keep'))
   assert.equal(patchConfigToml('appearance.theme = "dark"\n', ['appearance', 'theme'], 'light'), 'appearance.theme = "light"\n')
 })
@@ -52,14 +56,65 @@ test('one-time migration backs up original files and config wins thereafter', t 
   assert.equal(new RadiusConfigFile(file.path, [{ path: settings, kind: 'settings' }]).read().chat?.effort, undefined, 'a deliberate config reset must not reimport old stores')
 })
 
+test('first-run migration accepts plain empty and populated preference tables', t => {
+  const home = mkdtempSync(join(tmpdir(), 'radius-first-run-config-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  for (const [index, lanes] of [{}, { codex: 'native', 'claude-code': 'local' }].entries()) {
+    const preferences = join(home, `preferences-${index}.json`)
+    const original = JSON.stringify({ agentHarnessActiveSetupLanes: lanes, themePreference: 'dark' })
+    writeFileSync(preferences, original)
+    const file = new RadiusConfigFile(join(home, `profile-${index}`, 'config.toml'), [{ path: preferences, kind: 'preferences' }])
+    const config = file.read()
+    assert.equal(file.diagnostic, null)
+    assertTomlEqual(config.preferences?.agent_harness_active_setup_lanes, lanes)
+    assert.equal(config.appearance?.theme, 'dark')
+    assert.equal(readFileSync(preferences, 'utf8'), original)
+    assert.equal(readFileSync(preferences + '.pre-config-toml.bak', 'utf8'), original)
+    assertTomlEqual(new RadiusConfigFile(file.path).read().preferences?.agent_harness_active_setup_lanes, lanes)
+  }
+})
+
+test('TOML table equality supports nested records and arrays without rewriting equivalent source', () => {
+  const empty = patchConfigToml('', ['preferences', 'agent_harness_active_setup_lanes'], {})
+  assertTomlEqual(parse(empty).preferences, { agent_harness_active_setup_lanes: {} })
+  const source = '# untouched\n[preferences]\nlanes = [{ name = "native", enabled = false }, { name = "other", enabled = true }] # preserve\n'
+  const lanes = [{ name: 'native', enabled: false }, Object.assign(Object.create(null), { name: 'other', enabled: true })]
+  assert.equal(patchConfigToml(source, ['preferences', 'lanes'], lanes), source)
+  const nested = { empty: {}, records: lanes, enabled: false, count: 0 }
+  const inserted = patchConfigToml(source, ['preferences', 'nested'], nested)
+  assertTomlEqual((parse(inserted).preferences as Record<string, unknown>).nested, structuredClone(nested))
+  assert.ok(inserted.includes(source.slice(source.indexOf('lanes ='))))
+  assert.equal(patchConfigToml(inserted, ['preferences', 'nested'], nested), inserted)
+})
+
+test('TOML table equality retains exact keys, scalar types and array order', () => {
+  let source = '[preferences]\nvalue = { enabled = false, count = 0, labels = ["a", "b"], removed = "old" } # keep\n'
+  const value = { enabled: 'false', count: '0', labels: ['b', 'a'], added: 'new' }
+  source = patchConfigToml(source, ['preferences', 'value'], value)
+  assertTomlEqual((parse(source).preferences as Record<string, unknown>).value, value)
+  assert.ok(source.includes('# keep'))
+  assert.throws(() => patchConfigToml('', ['preferences', 'value'], { count: -0 }), /Could not safely update/)
+  assert.throws(() => patchConfigToml('', ['preferences', 'value'], { [Symbol('unrepresentable')]: true }), /Could not safely update/)
+  assert.throws(() => patchConfigToml('', ['preferences', 'value'], new Map()), /Could not safely update/)
+})
+
+test('TOML semantic comparisons retain blocked configuration paths and fail closed', () => {
+  for (const key of ['__proto__', 'prototype', 'constructor']) {
+    assert.throws(() => patchConfigToml('', ['preferences', key], {}), /Invalid configuration path/)
+    assert.throws(() => patchConfigToml('[preferences]\nvalue = { safe = true }\n', ['preferences', 'value'], { [key]: 'blocked' }), /Invalid configuration path/)
+  }
+  assert.throws(() => patchConfigToml('[preferences]\nvalue = "scalar"\n', ['preferences', 'value', 'child'], {}), /parent is not a table/)
+  assert.throws(() => patchConfigToml('', ['preferences', 'value'], { absent: undefined }), /Unsupported TOML value/)
+})
+
 test('GUI object settings update and reset hand-written tables without touching siblings', () => {
   const source = '[profiles.default]\nname = "Work"\n[profiles.default.search_provider]\nid = "google" # engine\nname = "Google"\nsearchUrlTemplate = "https://example.com?q={searchTerms}"\n[notes]\ntext = "keep"\n'
   const provider = { id: 'example', name: 'Example', searchUrlTemplate: 'https://example.com/search?q={searchTerms}' }
   const next = patchConfigToml(source, ['profiles', 'default', 'search_provider'], provider)
-  assert.deepEqual((parse(next).profiles as Record<string, Record<string, unknown>>).default.search_provider, provider)
+  assertTomlEqual((parse(next).profiles as Record<string, Record<string, unknown>>).default.search_provider, provider)
   assert.ok(next.includes('# engine'))
   const cleared = patchConfigToml(next, ['profiles', 'default', 'search_provider'], undefined)
-  assert.deepEqual(parse(cleared), { profiles: { default: { name: 'Work' } }, notes: { text: 'keep' } })
+  assertTomlEqual(parse(cleared), { profiles: { default: { name: 'Work' } }, notes: { text: 'keep' } })
 })
 
 test('legacy retired conflict policies cannot block unrelated settings and profile migration', t => {
@@ -88,10 +143,10 @@ test('legacy retired conflict policies cannot block unrelated settings and profi
   assert.equal(file.diagnostic, null)
   assert.equal(config.appearance?.theme, 'dark')
   assert.equal(config.preferences?.agent_completion_sound, true)
-  assert.deepEqual(config.profiles, { work: { name: 'Work' } })
-  assert.deepEqual(config.browser, { default_profile: 'work' })
-  assert.deepEqual(config.shortcuts, { 'tabs.close': [] })
-  assert.deepEqual(config.shortcut_conflicts, {
+  assertTomlEqual(config.profiles, { work: { name: 'Work' } })
+  assertTomlEqual(config.browser, { default_profile: 'work' })
+  assertTomlEqual(config.shortcuts, { 'tabs.close': [] })
+  assertTomlEqual(config.shortcut_conflicts, {
     'terminal.split-down': 'website-first', 'tabs.close': 'prompt-after-website',
   })
   assert.equal(readFileSync(keys, 'utf8'), legacyKeys)
@@ -159,8 +214,8 @@ test('retired terminal config becomes split bindings without invalidating settin
   const source = '# keep my settings\nversion = 1\n[appearance]\ntheme = "dark"\n[shortcuts]\n"terminal.toggle" = ["Control+Alt+T"]\n[shortcut_conflicts]\n"terminal.toggle" = "website-first"\n[actions]\npinned = ["terminal.toggle", "terminal.split-down"]\n[actions.overrides."terminal.toggle"]\nlabel = "Toggle Terminal"\n'
   const migrated = migrateRetiredTerminalConfig(source, 'darwin')
   const parsed = parse(migrated)
-  assert.deepEqual(parsed.shortcuts, { 'terminal.split-down': ['Command+J', 'Control+Alt+T'] })
-  assert.deepEqual(parsed.shortcut_conflicts, { 'terminal.split-down': 'website-first' })
+  assertTomlEqual(parsed.shortcuts, { 'terminal.split-down': ['Command+J', 'Control+Alt+T'] })
+  assertTomlEqual(parsed.shortcut_conflicts, { 'terminal.split-down': 'website-first' })
   assert.deepEqual((parsed.actions as { pinned: string[] }).pinned, ['terminal.split-down'])
   assert.ok(!migrated.includes('terminal.toggle'))
   assert.ok(!migrated.includes('Toggle Terminal'))
@@ -179,12 +234,12 @@ test('retired terminal config becomes split bindings without invalidating settin
 test('explicit split bindings or disabling take precedence over a retired terminal override', () => {
   for (const value of ['[]', '["Command+Alt+J"]']) {
     const source = `[shortcuts]\n"terminal.toggle" = ["Control+Alt+T"]\n"terminal.split-down" = ${value}\n`
-    assert.deepEqual(parse(migrateRetiredTerminalConfig(source, 'darwin')).shortcuts,
+    assertTomlEqual(parse(migrateRetiredTerminalConfig(source, 'darwin')).shortcuts,
       { 'terminal.split-down': value === '[]' ? [] : ['Command+Alt+J'] })
   }
-  assert.deepEqual(parse(migrateRetiredTerminalConfig('[shortcuts]\n"terminal.toggle" = []\n', 'darwin')).shortcuts,
+  assertTomlEqual(parse(migrateRetiredTerminalConfig('[shortcuts]\n"terminal.toggle" = []\n', 'darwin')).shortcuts,
     { 'terminal.split-down': ['Command+J'] })
-  assert.deepEqual(parse(migrateRetiredTerminalConfig('[shortcuts]\n"terminal.toggle" = []\n', 'linux')).shortcuts,
+  assertTomlEqual(parse(migrateRetiredTerminalConfig('[shortcuts]\n"terminal.toggle" = []\n', 'linux')).shortcuts,
     { 'terminal.split-down': [] })
 })
 
@@ -234,6 +289,6 @@ test('model favorites persist quoted identities and merge concurrent entry patch
   save({ [claude]: true })
   save({ [codex]: false })
   const stored = new RadiusConfigFile(file.path).read().preferences?.chat_model_favorites
-  assert.deepEqual(stored, { [codex]: false, [claude]: true })
+  assertTomlEqual(stored, { [codex]: false, [claude]: true })
   assert.throws(() => validateRadiusConfiguration({ preferences: { chat_model_favorites: { bad: 'yes' } } }), /booleans/)
 })

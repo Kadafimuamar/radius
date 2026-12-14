@@ -768,6 +768,14 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
     action.type === 'import-data'
   )) leaveSavedDataLibrary()
   switch (action.type) {
+    case 'open-apps-manager': {
+      const profileId = getSettingsProfileId()
+      if (!profileId || !profileSettingsHandlers?.openAppsManager) {
+        throw new Error('Radius Apps is unavailable for this profile.')
+      }
+      await profileSettingsHandlers.openAppsManager(profileId)
+      return { preserveSettingsFocus: false }
+    }
     case 'saved-data':
       latestMacOptions = { ...latestMacOptions, section: 'saved-data' }
       await handleSavedDataAction(action, () => scheduleMacPresenterRefresh({ harnessAuthMode: 'cached' }))

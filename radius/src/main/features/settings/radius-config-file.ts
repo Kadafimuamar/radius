@@ -41,6 +41,9 @@ export function validateRadiusConfiguration(config: unknown): asserts config is 
   }
   if (isConfigRecord(config.browser) && config.browser.default_profile !== undefined && typeof config.browser.default_profile !== 'string') throw new Error('browser.default_profile must be a profile ID.')
   if (isConfigRecord(config.preferences)) {
+    if (config.preferences.experimental_apps !== undefined && typeof config.preferences.experimental_apps !== 'boolean') {
+      throw new Error('preferences.experimental_apps must be true or false.')
+    }
     if (config.preferences.fit_pdfs_in_split_view !== undefined && typeof config.preferences.fit_pdfs_in_split_view !== 'boolean') {
       throw new Error('preferences.fit_pdfs_in_split_view must be true or false.')
     }

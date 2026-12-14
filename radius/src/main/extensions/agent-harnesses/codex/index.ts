@@ -23,6 +23,8 @@ import type {
   RuntimeAgentPlanResponseResult,
   RuntimeAgentTurnStartInput,
   RuntimeAgentTurnSteerInput,
+  RuntimeAgentAppHtmlInput,
+  RuntimeAgentAppHtmlOutput,
   RuntimeManagedAgentExtension,
 } from '@main/lib/agent-runtime/extensions/types.ts'
 import { debugHarnessRuntime, warnHarnessRuntime } from '@main/lib/agent-runtime/harness-debug-log.ts'
@@ -33,7 +35,16 @@ import { codexAccountNeedsOpenAiLogin, type CodexAppServerAccountInfo } from '..
 import type { CodexBridgeResolvedNativeConfig } from '../../../lib/codex/native-config.ts'
 import type { CodexHomeMode } from '../../../lib/codex/user-config.ts'
 
+// Capture before this worker accepts any chat turn. Chat can temporarily mutate
+// process.env; neither a lazy native import nor a later app run may inherit it.
+// This remains private in-memory launch context, never app input or worker RPC.
+const restrictedHtmlNativeContext = Object.freeze({
+  sourceEnv: Object.freeze({ ...process.env }),
+})
+
 export interface CodexRuntimeExtensionDependencies {
+  checkAppHtml?(policy: import('@shared/agent-runtime/agent-harness-process-protocol').AgentHarnessProcessAppHtmlPolicy): Promise<void>
+  generateAppHtml?(input: RuntimeAgentAppHtmlInput): Promise<RuntimeAgentAppHtmlOutput>
   startTurn(input: RuntimeAgentTurnStartInput): Promise<void>
   abortTurn(requestId: string): Promise<void> | void
   steerTurn(input: RuntimeAgentTurnSteerInput): Promise<void> | void
@@ -355,6 +366,14 @@ export function createCodexRuntimeConfiguration(args: {
 }
 
 const defaultDependencies: CodexRuntimeExtensionDependencies = {
+  checkAppHtml: async (policy) => {
+    const { checkCodexRestrictedHtmlGeneration } = await import('../../../lib/codex/restricted-html-runner.ts')
+    await checkCodexRestrictedHtmlGeneration(policy, restrictedHtmlNativeContext)
+  },
+  generateAppHtml: async (input) => {
+    const { runCodexRestrictedHtmlGeneration } = await import('../../../lib/codex/restricted-html-runner.ts')
+    return await runCodexRestrictedHtmlGeneration(input, restrictedHtmlNativeContext)
+  },
   startTurn: async (input) => {
     const { runCodexBridgeChat } = await import('../../../lib/codex/codex-bridge-runner.ts')
     await runCodexBridgeChat(input)
@@ -572,6 +591,10 @@ export function createCodexRuntimeExtension(
       label: manifest.runtime.label,
       harness: manifest.runtime.harness,
     },
+    ...(dependencies.generateAppHtml ? {
+      appHtml: { version: 1 as const, subscriptionAuth: true as const, generate: dependencies.generateAppHtml,
+        ...(dependencies.checkAppHtml ? { check: dependencies.checkAppHtml } : {}) },
+    } : {}),
     models: {
       list: (input = {}) => createCodexBridgeModelCatalog(input.preferences),
       fetch: async (input = {}) => {

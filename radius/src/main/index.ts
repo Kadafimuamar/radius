@@ -40,7 +40,10 @@ import {
   registerFilePreviewProtocolForProfiles,
 } from '@main/features/files/file-preview-protocol'
 import { registerRadiusWebUiSchemeBeforeReady } from '@main/features/radius-webui-resource-bundles/register-scheme'
-import { startRadiusAutomationServer, stopRadiusAutomationServer } from '@main/features/automation/automation-server'
+import { startRadiusAutomationServer, stopRadiusAutomationServer, setRadiusAppsAutomationHandler, routeRadiusAppsHostCommand, isRadiusAppsRendererReady } from '@main/features/automation/automation-server'
+import { startRadiusApps } from '@main/features/apps/bootstrap'
+import { configureRadiusAppsBeforeReady, radiusAppsFeatureState, setRadiusAppsRuntimeAvailable } from '@main/features/apps/feature-gate'
+import type { RadiusAppsService } from '@main/features/apps/service'
 import { replyToChatPermission } from '@main/lib/chat/chat-permission-reply'
 import { localElectronDisabledBlinkFeatures } from '@main/lib/local-electron-blink-workarounds'
 import { metadataForNativeTabCreation } from './browser-runtime/tab-creation-policy'
@@ -50,6 +53,7 @@ import { focusSelectedSpaceTab } from './features/profiles/window-manager/focus-
 // real Keychain items created by earlier ad-hoc reproduction builds.
 configureDevelopmentKeychain(app, process.env, process.platform)
 registerRadiusWebUiSchemeBeforeReady()
+let radiusAppsService: RadiusAppsService | undefined
 
 const execFileAsync = promisify(execFile)
 
@@ -63,6 +67,8 @@ if (browserShellUserDataDir) {
   // existing profiles, sessions, credentials, or encrypted browser data.
   app.setPath('userData', join(app.getPath('appData'), 'Radius'))
 }
+
+configureRadiusAppsBeforeReady()
 
 const RADIUS_ENABLED_CHROMIUM_FEATURES = [
   'ExperimentalOmniboxLabs',
@@ -8273,6 +8279,15 @@ app.whenReady().then(async () => {
     return space ? getSpaceDownloadSettings().get(space.id) : undefined
   })
   configureProfileSettingsActions({
+    openAppsManager: async (profileId) => {
+      if (!radiusAppsService || !radiusAppsFeatureState(getNativeSettingsPreferences()).requestedEnabled) {
+        throw new Error('Enable Radius Apps in Settings > General > Experimental, then restart Radius.')
+      }
+      await radiusAppsService.command('user', {
+        resource: 'apps', verb: 'call',
+        options: { operation: 'apps.manage', input: {}, profileId },
+      })
+    },
     setSpaceProfile: async (spaceId, profileId) => {
       if (deletingSpaceIds.size) throw new Error('A Space is being updated. Try again when it finishes.')
       const space = spaceRegistry.get(spaceId)
@@ -8553,6 +8568,23 @@ app.whenReady().then(async () => {
   )
   registerPagePopupHandlers()
   setIsBrowserShellWindow((windowId) => profileWindowManager.getWindowProfileId(windowId) !== null)
+  try {
+    radiusAppsService = await startRadiusApps({
+      userData: app.getPath('userData'),
+      preloadDirectory: join(__dirname, '../preload'),
+      // Stable registry default, not the currently focused profile/window.
+      defaultProfileId: profileRegistry.getDefaultProfileId() ?? ensureDefaultProfile(profileRegistry).id,
+      profiles: () => profileRegistry.listProfiles().map(profile => profile.id),
+      sendToRenderer: routeRadiusAppsHostCommand,
+      rendererReady: isRadiusAppsRendererReady,
+    })
+    const appsService = radiusAppsService
+    if (appsService) setRadiusAppsAutomationHandler((access, command) => appsService.command(access, command))
+    setRadiusAppsRuntimeAvailable(Boolean(appsService))
+  } catch (error) {
+    // Apps are opt-in. A corrupt app store must fail closed without stopping the browser.
+    console.error('[browser-shell:apps] app service unavailable:', error instanceof Error ? error.message : String(error))
+  }
   try {
     await startRadiusAutomationServer({
       listSpaces: () => spaceRegistry.list(),
@@ -9492,6 +9524,7 @@ app.whenReady().then(async () => {
     })
     scheduleStartupAgentRuntimeProvisioning('initial-window-restore-complete')
     scheduleStartupRadiusCommandRepair('initial-window-restore-complete')
+    radiusAppsService?.startSchedulers()
     scheduleMacOSDockRepair()
   }
   startBrowserShellAutoUpdater()
@@ -9601,6 +9634,10 @@ async function runAppQuitCleanup(): Promise<void> {
     quitDiagnostics.step('chat-storage', closeChatStorage),
     quitDiagnostics.step('recently-closed-storage', closeUndoLedgerStorage),
     quitDiagnostics.step('content-extraction', closeContentFetchRuntime),
+    quitDiagnostics.step('radius-apps', () => Promise.resolve().then(async () => {
+      setRadiusAppsAutomationHandler(undefined)
+      await radiusAppsService?.close()
+    })),
     quitDiagnostics.step('automation-server', () => Promise.resolve().then(() => stopRadiusAutomationServer())),
     quitDiagnostics.step('worktree-setup', () => browserShellWorktreeSetupService.stopAll()),
     quitDiagnostics.step('worktree-deletions', () => waitForActiveWorktreeDeletions()),

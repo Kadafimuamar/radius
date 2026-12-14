@@ -37,6 +37,10 @@
         "$TURBO_ROOT$/packages/radius-cli/src/protocol.ts",
         "$TURBO_ROOT$/packages/browser-runtime/src/**",
         "$TURBO_ROOT$/packages/ghostty-terminal/**",
+        "$TURBO_ROOT$/packages/radius-cli/src/**",
+        "$TURBO_ROOT$/packages/radius-app-sdk/**",
+        "$TURBO_ROOT$/examples/radius-apps/**",
+        "$TURBO_ROOT$/examples/radius-apps-v2/**",
         "$TURBO_ROOT$/packages/chat-ui/src/visualization/**",
         "$TURBO_ROOT$/packages/chat-ui/src/shells/**",
         ".env*"
