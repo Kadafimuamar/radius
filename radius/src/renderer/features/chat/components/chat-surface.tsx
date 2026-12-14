@@ -86,13 +86,13 @@ export function ChatSurfaceCore({
             const { conversationId, workspacePath, onOpenLink } = controller.toolHost
             if (!conversationId || !controller.inspector) return null
             return <ChatInspector key={conversationId} {...controller.inspector} conversationId={conversationId}
-              workspacePath={workspacePath} reviewTabs={controller.toolHost.browserTabs} agents={agents} onOpenSubagent={onOpenSubagent} isStreaming={controller.toolHost.isStreaming}
+              workspacePath={workspacePath} agents={agents} onOpenSubagent={onOpenSubagent} isStreaming={controller.toolHost.isStreaming}
               onOpenTarget={async target => {
                 const resolved = resolveChatLinkNavigationTarget(target, { workspacePath })
                 if (!resolved || !onOpenLink) throw new Error('This attachment cannot be opened here.')
                 await onOpenLink(resolved)
               }} onOpenChanges={onOpenLink ? (projectPath, review) => {
-                void onOpenLink({ kind: 'internal-split', url: buildRadiusCoreProjectGitDiffPageUrl({ ...review, projectPath, conversationId, initialFilePath: null }) })
+                void onOpenLink({ kind: 'internal-split', url: buildRadiusCoreProjectGitDiffPageUrl({ ...review, projectPath, conversationId }) })
               } : undefined} />
           } : undefined}
           onOpen={(threadId, name) => {

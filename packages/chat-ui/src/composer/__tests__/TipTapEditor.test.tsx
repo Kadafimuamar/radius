@@ -273,6 +273,70 @@ describe('TipTapEditor', () => {
     editorRoot.remove()
   })
 
+  it('lets Esc cancel an input method composition instead of closing the link editor', async () => {
+    const editorRoot = document.createElement('div')
+    const link = document.createElement('a')
+    link.href = 'https://example.com'
+    link.setAttribute('data-chat-composer-link', '')
+    link.textContent = '示例'
+    editorRoot.append(link)
+    document.body.append(editorRoot)
+
+    const linkEditor = {
+      state: {
+        doc: {
+          textBetween: () => '示例',
+          nodesBetween: (_from: number, _to: number, visit: (node: unknown) => void) => visit({
+            isText: true,
+            marks: [{ type: { name: 'link' }, attrs: { href: 'https://example.com' } }],
+          }),
+        },
+      },
+      view: {
+        dom: editorRoot,
+        posAtDOM: (_node: Node, offset: number) => offset === 0 ? 1 : 5,
+      },
+    } as unknown as Editor
+
+    await act(async () => {
+      root.render(<ComposerLinkMenu editor={linkEditor} />)
+    })
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, cancelable: true }))
+    })
+    const editTextButton = Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Edit text'))
+    expect(editTextButton).toBeDefined()
+    await act(async () => {
+      editTextButton!.click()
+    })
+
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Link text"]')!
+    expect(input).not.toBeNull()
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: true,
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
+      }))
+    })
+    expect(document.querySelector('input[aria-label="Link text"]')).not.toBeNull()
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: false,
+        bubbles: true,
+        cancelable: true,
+      }))
+    })
+    expect(document.querySelector('input[aria-label="Link text"]')).toBeNull()
+    editorRoot.remove()
+  })
+
   it('centers the link menu before it becomes visible', () => {
     expect(positionComposerLinkMenu(
       { left: 100, right: 200, top: 100, bottom: 120 },

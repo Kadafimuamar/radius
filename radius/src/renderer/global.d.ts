@@ -139,6 +139,7 @@ import type {
 import type {
   TranslationShowOfferRequest,
   TranslationShowOfferResponse,
+  TranslationSelectionResult,
 } from '@shared/translation/contracts'
 import type {
   BookmarkAddressDialogShowRequest,
@@ -2369,6 +2370,7 @@ declare global {
       showTranslationOffer: (
         request: TranslationShowOfferRequest,
       ) => Promise<TranslationShowOfferResponse>
+      showTranslationSelectionResult: (result: TranslationSelectionResult) => Promise<void>
       nativeBrowser: {
         getTabsSnapshot: () => Promise<NativeBrowserTabsSnapshot>
         onTabsChanged: (callback: (snapshot: NativeBrowserTabsSnapshot) => void) => () => void

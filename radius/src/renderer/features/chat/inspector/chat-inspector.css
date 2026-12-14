@@ -281,11 +281,11 @@
   white-space: nowrap;
 }
 
-.chat-inspector-heading [data-diff=addition] {
+.chat-inspector [data-diff=addition] {
   color: var(--window-c-tab-diff-addition-text, light-dark(#0ea54f, #5ecc71));
 }
 
-.chat-inspector-heading [data-diff=deletion] {
+.chat-inspector [data-diff=deletion] {
   color: var(--window-c-tab-diff-deletion-text, light-dark(#d93036, #ff6762));
 }
 

@@ -3,8 +3,8 @@ import { PermissionApprovalCard, PlanReplyCard, QuestionPromptCard } from '@insp
 import React from 'react'
 import { X } from 'lucide-react'
 import type { useChatPageDraft } from './use-chat-page-draft'
-import { formatShortcutById } from '@shared/shortcuts/contracts'
 import { focusPageEditor } from '../shared/page-editor-focus'
+import { COMPOSER_FOCUS_HINT } from './chat-composer-focus'
 import { connectPageFocus, pageFocus } from '../shared/page-focus'
 import {
   ChatComposerCore, type ChatComposerController,
@@ -34,12 +34,6 @@ import type { ChatProject } from './use-chat-project'
 import type { ChatModelControls } from './use-chat-model-controls'
 import type { ChatSendGates } from './use-chat-send-gates'
 import type { ChatRecovery } from './use-chat-recovery'
-
-const COMPOSER_FOCUS_HINT_DISPLAY = formatShortcutById('chat.focus-composer')
-
-const COMPOSER_FOCUS_HINT = COMPOSER_FOCUS_HINT_DISPLAY
-  ? `${COMPOSER_FOCUS_HINT_DISPLAY} to focus`
-  : undefined
 
 type PageComposerController = Omit<ChatComposerController, 'input'>
 

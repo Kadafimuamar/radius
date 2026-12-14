@@ -952,7 +952,7 @@ export function ChatInput({
           value={modelValue} groups={modelFeature.groups!} defaultModel={modelFeature.defaultModel} favorites={modelFeature.favorites}
           effort={intelligenceFeature ? { ...intelligenceFeature, value: intelligenceValue,
             onChange: (level) => handleIntelligenceChange(level, false) } : undefined}
-          disabled={disabled} enableShortcut={modelFeature.enableShortcut ?? isEditorFocused}
+          disabled={disabled || modelFeature.disabled} enableShortcut={modelFeature.enableShortcut ?? isEditorFocused}
           openDirection={modelFeature.openDirection} onActivate={modelFeature.onActivate}
           onChange={(model, selection) => handleModelChange(model, selection, false)}
           onDefaultModelChange={modelFeature.onDefaultModelChange}
@@ -986,7 +986,7 @@ export function ChatInput({
                   }
                 : undefined
             }
-            disabled={disabled}
+            disabled={disabled || modelFeature.disabled}
             onOpenSettings={modelFeature.onOpenSettings}
             settingsLabel={modelFeature.settingsLabel}
             openDirection={modelFeature.openDirection}

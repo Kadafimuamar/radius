@@ -19,9 +19,7 @@ import { useContentViewPage } from '@renderer/lib/internal-pages/use-content-vie
 import { ChatCommandResultWaiter } from './chat-command-result-waiter'
 import { FirstChatSubmit } from './first-chat-submit'
 import { useChatPageDraft } from './use-chat-page-draft'
-import {
-  applyInternalPagePrivateState, applyInternalPageAppearance, persistInternalPageAppearance,
-} from '@renderer/lib/internal-pages/theme'
+import { applyInternalPageAppearance } from '@renderer/lib/internal-pages/theme'
 import { blurPageEditor } from '../shared/page-editor-focus'
 import { debugChatSend } from '@renderer/features/chat/debug/chat-send-debug-log'
 import { useNewtabSnapshot } from '../newtab/use-newtab-snapshot'
@@ -29,6 +27,7 @@ import { useChatTitleRequest } from './use-chat-title-request'
 import type { PendingUserMessage } from './pending-user-message-reconciliation'
 import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { chatPageContextBootstrap } from './page-context-bootstrap'
+import { useChatPageAccent } from './use-chat-page-accent'
 import { BOOTSTRAP_PRESENTATION_SEED } from './chat-runtime-seeds'
 import { getRadiusCoreChatApi } from './chat-host-api'
 import type { BrowserShellRichEditorHandle } from './chat-editor-content'
@@ -45,8 +44,6 @@ function logDefaultBrowserPromptDebug(message: string, detail?: unknown): void {
   }
   console.info(message, detail)
 }
-
-const DEFAULT_INTERNAL_CHAT_ACCENT = BOOTSTRAP_PRESENTATION_SEED?.profile.colorHex ?? '#8ddfba'
 
 const EMPTY_CHAT_MESSAGES: readonly ChatMessage[] = []
 
@@ -193,7 +190,7 @@ export function useChatPageBridge({ chatId, surfaceId, focus }: {
   const [showMissingChat, setShowMissingChat] = React.useState(false)
   const [pendingUserMessages, setPendingUserMessages] = React.useState<PendingUserMessage[]>([])
 
-  const [profileColorHex, setProfileColorHex] = React.useState(DEFAULT_INTERNAL_CHAT_ACCENT)
+  const { profileColorHex, updateProfile } = useChatPageAccent()
 
   const [defaultBrowserPromptState, setDefaultBrowserPromptState] =
     React.useState<DefaultBrowserPromptState>(chatCreationSeed?.defaultBrowserPrompt ?? 'unknown')
@@ -224,13 +221,7 @@ export function useChatPageBridge({ chatId, surfaceId, focus }: {
     'theme:changed': (appearance) => {
       applyInternalPageAppearance(appearance)
     },
-    'profiles:updated': ({ colorHex, offTheRecord }) => {
-      if (typeof colorHex === 'string' && colorHex.trim()) {
-        setProfileColorHex(colorHex)
-        persistInternalPageAppearance({ colorHex })
-      }
-      applyInternalPagePrivateState(offTheRecord === true)
-    },
+    'profiles:updated': updateProfile,
     'chat:toggle-terminal': (payload) => {
       toggleTerminalRef.current({ focusIfOpen: payload.focusIfOpen === true })
     },

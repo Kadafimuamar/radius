@@ -260,6 +260,7 @@ export function ChatBranchDropdown({
       setIsOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return
       if (event.key === 'Escape') setIsOpen(false)
     }
 
