@@ -149,11 +149,17 @@ export class NativeBrowserShellViewportFocusController {
         return
       }
       const handleId = tab.webContentsHandleId
-      if (handleId === undefined || !this.visibleHandleIds?.has(handleId)) return
+      if (handleId === undefined) return
+      // Native selection/promotion can already attach this page before our
+      // geometry projection names it. Let the fork validate its current
+      // binding, visibility and presentation owner; a stale JS visible set
+      // must not postpone input until a later model publication. A genuinely
+      // unbound page returns false below and retains the one pending handoff.
       // A surviving split pane can already be visible in the OLD layout.
       // Focusing it before the closed pane is removed loses the responder
       // again when native collapses/rebinds the remaining viewports.
-      if (pending.removedHandleId !== undefined && this.visibleHandleIds.has(pending.removedHandleId)) return
+      if (pending.removedHandleId !== undefined &&
+        (!this.visibleHandleIds || this.visibleHandleIds.has(pending.removedHandleId))) return
       if (!this.target.focusBrowserTabViewport?.(handleId)) return
       // Native focus may synchronously cause reentrant presentation/selection.
       if (this.pendingFocus !== pending) return

@@ -26,11 +26,15 @@ function fixture() {
   let apply = () => true
   let destroyed = false
   let duringActivation = () => {}
+  let nativeVisible = new Set<number>()
   const target: NativeViewportFocusTarget = {
     isDestroyed: () => destroyed,
     getBrowserTabs: () => tabs,
     getBrowserTab: id => tabs.find(tab => tab.id === id) ?? null,
-    focusBrowserTabViewport: id => { focused.push(id); return true },
+    focusBrowserTabViewport: id => {
+      if (!nativeVisible.has(id)) return false
+      focused.push(id); return true
+    },
     setBrowserTabHighlighted: (id, highlighted) => {
       assert.equal(highlighted, true)
       calls.push(id)
@@ -38,7 +42,11 @@ function fixture() {
       duringActivation()
       return tabs.find((tab) => tab.id === id) ?? null
     },
-    setBrowserTabViewports: () => apply(),
+    setBrowserTabViewports: viewports => {
+      if (!apply()) return false
+      nativeVisible = new Set(viewports.filter(viewport => viewport.visible).map(viewport => viewport.webContentsHandleId))
+      return true
+    },
   }
   const controller = new NativeBrowserShellViewportFocusController(target, (error) => failures.push(error))
   const viewports = [1, 2].map((webContentsHandleId) => ({
@@ -51,6 +59,7 @@ function fixture() {
     setApply: (value: () => boolean) => { apply = value },
     setDestroyed: () => { destroyed = true },
     setDuringActivation: (value: () => void) => { duringActivation = value },
+    setNativeVisible: (ids: number[]) => { nativeVisible = new Set(ids) },
   }
 }
 
@@ -65,6 +74,23 @@ test('main selection waits for its exact viewport and completes once without act
   f.controller.setViewports([{ ...f.viewports[0], webContentsHandleId: 3 }])
   assert.deepEqual(f.focused, [3])
   assert.deepEqual(f.calls, [], 'a presentation acknowledgement must not activate again')
+})
+
+test('native-promoted viewport receives focus before the application geometry projection catches up', () => {
+  const f = fixture()
+  let completed = 0
+  f.setTabs(f.getTabs().map(tab => ({ ...tab, focused: tab.id === 4 })))
+  // Native promotion/selection reuses the active viewport synchronously. The
+  // app's last successful geometry publication still names the outgoing page.
+  f.setNativeVisible([3])
+  f.target.getBrowserTabs = () => { throw Error('No full-window reads on focus') }
+  f.controller.requestFocus(4, () => true, () => completed++)
+  assert.deepEqual(f.focused, [3], 'native ownership, not stale JS visibility, gates input')
+  assert.equal(completed, 1)
+  f.controller.setViewports([{ ...f.viewports[0], webContentsHandleId: 3 }])
+  assert.deepEqual(f.focused, [3], 'geometry must not repeat the completed handoff')
+  assert.deepEqual(f.calls, [], 'focus must not invent another selection')
+  assert.deepEqual(f.failures, [])
 })
 
 test('close focus waits for split collapse even when the successor was already visible', () => {
@@ -86,6 +112,17 @@ test('close focus arriving after collapsed layout is applied completes immediate
   f.controller.setViewports([f.viewports[0]])
   f.controller.requestFocus(2, () => true, () => {}, 2)
   assert.deepEqual(f.focused, [1])
+})
+
+test('close focus with no published geometry retains its collapse fence', () => {
+  const f = fixture()
+  let completed = 0
+  f.controller.release()
+  f.controller.requestFocus(2, () => true, () => completed++, 2)
+  assert.deepEqual(f.focused, [])
+  f.controller.setViewports([f.viewports[0]])
+  assert.deepEqual(f.focused, [1])
+  assert.equal(completed, 1)
 })
 
 test('a later preserve intent cancels close focus before split collapse', () => {
