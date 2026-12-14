@@ -2,13 +2,10 @@ export const WORKTREE_CREATE_CHANNEL = 'browser-shell:worktrees:create'
 export const WORKTREE_CREATE_WITH_DIALOG_CHANNEL = 'browser-shell:worktrees:create-with-dialog'
 export const WORKTREE_LIST_CHANNEL = 'browser-shell:worktrees:list'
 export const WORKTREE_RENAME_CHANNEL = 'browser-shell:worktrees:rename'
-export const WORKTREE_DELETE_CHANNEL = 'browser-shell:worktrees:delete'
 export const WORKTREE_DELETE_WITH_CONFIRMATION_CHANNEL = 'browser-shell:worktrees:delete-with-confirmation'
 export const WORKTREE_CREATION_PREPARED_EVENT = 'browser-shell:worktrees:creation-prepared'
-export const WORKTREE_DELETION_ACCEPTED_EVENT = 'browser-shell:worktrees:deletion-accepted'
 export const WORKTREE_CLOSE_TABS_EVENT = 'browser-shell:worktrees:close-tabs'
 export const WORKTREE_CLOSE_TABS_RESULT_CHANNEL = 'browser-shell:worktrees:close-tabs-result'
-export const WORKTREE_DELETION_FINISHED_EVENT = 'browser-shell:worktrees:deletion-finished'
 export const WORKTREE_GET_SETUP_CHANNEL = 'browser-shell:worktrees:get-setup'
 export const WORKTREE_RUN_SETUP_CHANNEL = 'browser-shell:worktrees:run-setup'
 export const WORKTREE_SHOW_FAILURE_CHANNEL = 'browser-shell:worktrees:show-failure'
@@ -184,15 +181,6 @@ export type BrowserShellRenameWorktreeResponse =
 
 export interface BrowserShellDeleteWorktreeWithConfirmationRequest extends BrowserShellDeleteWorktreeRequest {
   label?: string | null
-}
-
-export interface BrowserShellWorktreeDeletionAcceptedPayload {
-  workspaceId: string
-  rootPath: string
-}
-
-export interface BrowserShellWorktreeDeletionFinishedPayload extends BrowserShellWorktreeDeletionAcceptedPayload {
-  response: BrowserShellDeleteWorktreeResponse
 }
 
 export type BrowserShellDeleteWorktreeResponse =

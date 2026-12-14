@@ -752,7 +752,6 @@ import {
 } from '@main/lib/project-git/project-git-change-service'
 import { registerTerminalHandlers, stopLoadedTerminalRuntime, terminalWorkspaceActivityOwner } from '@main/lib/terminal/lazy-terminal-ipc'
 import { registerWorktreeHandlers, stopWorktreeIpc } from '@main/features/worktrees/lazy-worktree-ipc'
-import { registerWorktreeNotifications } from '@main/features/worktrees/worktree-notifications'
 import { browserShellWorktreeTabService, registerWorktreeTabGuards } from '@main/features/worktrees/worktree-tab-service'
 import { browserShellWorktreeSetupService } from '@main/features/worktrees/worktree-setup-service'
 import {
@@ -8839,7 +8838,6 @@ app.whenReady().then(async () => {
   registerProjectGitHandlers()
   registerProjectSettingsHandlers()
   registerWorktreeHandlers({ openUrlInTab: sendOpenUrlInTab })
-  registerWorktreeNotifications()
   app.once('will-quit', stopWorktreeIpc)
   registerWorktreeTabGuards({ closeManagedWindow: (window, request) => {
     if (!browserWindowRuntimes.has(window.id)) return null

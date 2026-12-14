@@ -1736,20 +1736,26 @@ target = "new-tab"
       if(!tab?.webContents)throw Error('Worktree deletion has no live native tab');
       const ledger=tab.webContents.session,beforeUndo=ledger.getBrowserRecentlyClosedEntries().tabs.map(entry=>entry.id);
       let rendererCloseRequests=0;
+      const fs=process.mainModule.require('node:fs'),originalDialog=e.dialog.showMessageBox,originalFromWebContents=e.BrowserWindow.fromWebContents;
+      const wait=async check=>{for(let i=0;i<500;i++){const value=await check();if(value)return value;await new Promise(r=>setTimeout(r,20));}
+        throw Error('Headless worktree deletion timeout');};
       w.requestCloseBrowserTabsSession=function(ids,options,...args){calls.push({ids,options});return close.call(this,ids,options,...args);};
       w.webContents.send=function(channel,...args){if(channel==='browser-shell:worktrees:close-tabs')rendererCloseRequests++;return send.call(this,channel,...args);};
+      e.BrowserWindow.fromWebContents=()=>null;
+      e.dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});
       try{
-        const response=await e.ipcMain._invokeHandlers.get('browser-shell:worktrees:delete')(
+        const response=await e.ipcMain._invokeHandlers.get('browser-shell:worktrees:delete-with-confirmation')(
           {sender:w.webContents,senderFrame:w.webContents.mainFrame},{workspaceId:created.workspaceId,rootPath:created.rootPath});
         if(!response.success)throw Error('Isolated worktree deletion failed: '+JSON.stringify(response));
+        await wait(()=>!fs.existsSync(created.rootPath)&&JSON.stringify(w.getBrowserTabModelSnapshot().ids)===JSON.stringify(created.beforeIds));
         if(calls.length!==1||JSON.stringify(calls[0].ids)!==JSON.stringify([created.tabId])
           ||JSON.stringify(calls[0].options.captureTabIds)!=='[]'||rendererCloseRequests)throw Error('Worktree close was not main-owned and undo-free');
         if(JSON.stringify(w.getBrowserTabModelSnapshot().ids)!==JSON.stringify(created.beforeIds))throw Error('Worktree deletion changed unrelated tabs');
         if(JSON.stringify(ledger.getBrowserRecentlyClosedEntries().tabs.map(entry=>entry.id))!==JSON.stringify(beforeUndo))throw Error('Deleted worktree entered tab undo');
-        if(process.mainModule.require('node:fs').existsSync(created.rootPath))throw Error('Deleted checkout still exists');
+        if(fs.existsSync(created.rootPath))throw Error('Deleted checkout still exists');
         if(!w.webContents.isLoadingMainFrame()||w.webContents.getURL()!=='')throw Error('Worktree deletion required the host');
         return {hostBlocked:true,nativeClose:true,noRendererAck:true,noUndo:true,checkoutRemoved:true};
-      }finally{w.requestCloseBrowserTabsSession=close;w.webContents.send=send;}
+      }finally{e.BrowserWindow.fromWebContents=originalFromWebContents;e.dialog.showMessageBox=originalDialog;w.requestCloseBrowserTabsSession=close;w.webContents.send=send;}
     })()`)
     assert.deepEqual(report.headlessWorktreeDeletion,{hostBlocked:true,nativeClose:true,noRendererAck:true,noUndo:true,checkoutRemoved:true})
     for (const path of [renameMetadata, renameMetadata + '.bak']) {

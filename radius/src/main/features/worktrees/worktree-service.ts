@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
 } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -23,8 +24,6 @@ import {
   type BrowserShellRenameWorktreeRequest,
   type BrowserShellRenameWorktreeResponse,
   type BrowserShellWorktreeOrigin,
-  type BrowserShellWorktreeDeletionAcceptedPayload,
-  type BrowserShellWorktreeDeletionFinishedPayload,
   type BrowserShellWorktreeStatus,
   type BrowserShellWorktreeStartingState,
   type BrowserShellWorkspaceRecord,
@@ -193,34 +192,13 @@ export function _resetGitHubAuthTestFailureForTests(): void {
 // subscribers don't keep a stale snapshot. Kept as a one-way hook to avoid a
 // static import cycle between the two services.
 let worktreeMetadataChangeListener: (() => void) | null = null
-let worktreeDeletionAcceptedListener: ((payload: BrowserShellWorktreeDeletionAcceptedPayload) => void) | null = null
-let worktreeDeletionFinishedListener: ((payload: BrowserShellWorktreeDeletionFinishedPayload) => void) | null = null
-
-export function setWorktreeDeletionFinishedListener(
-  listener: ((payload: BrowserShellWorktreeDeletionFinishedPayload) => void) | null,
-): void {
-  worktreeDeletionFinishedListener = listener
-}
 
 export function setWorktreeMetadataChangeListener(listener: (() => void) | null): void {
   worktreeMetadataChangeListener = listener
 }
 
-export function setWorktreeDeletionAcceptedListener(
-  listener: ((payload: BrowserShellWorktreeDeletionAcceptedPayload) => void) | null,
-): void {
-  worktreeDeletionAcceptedListener = listener
-}
-
 function notifyWorktreeMetadataChanged(): void {
   worktreeMetadataChangeListener?.()
-}
-
-function notifyWorktreeDeletionAccepted(record: BrowserShellWorkspaceRecord): void {
-  worktreeDeletionAcceptedListener?.({
-    workspaceId: record.id,
-    rootPath: record.worktree?.path ?? record.rootPath,
-  })
 }
 
 function getErrorMessage(error: unknown): string {
@@ -1075,7 +1053,7 @@ async function removeWorktreeFromGit(record: BrowserShellWorkspaceRecord): Promi
   } catch (error) {
     if (!existsSync(worktreePath)) return
     if (!isDirectory(gitRoot ?? '')) {
-      rmSync(worktreePath, { recursive: true, force: true })
+      await rm(worktreePath, { recursive: true, force: true })
       cleanupAllocatedPath(worktreePath)
       return
     }
@@ -1760,13 +1738,7 @@ export function startDeletingRadiusWorktree(
     const shutdown = activeWorktreeShutdowns.get(prepared.record.id)
     if (shutdown) void shutdown.then(release)
     else release()
-    worktreeDeletionFinishedListener?.({
-      workspaceId: prepared.record.id,
-      rootPath: prepared.record.worktree?.path ?? prepared.record.rootPath,
-      response,
-    })
   })
-  notifyWorktreeDeletionAccepted(prepared.record)
   return {
     response: { success: true, workspaceId: prepared.record.id },
     completion,

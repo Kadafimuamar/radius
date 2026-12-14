@@ -379,8 +379,6 @@ import type {
   BrowserShellCreateWorktreeResponse,
   BrowserShellCreateWorktreeWithDialogRequest,
   BrowserShellCreateWorktreeWithDialogResponse,
-  BrowserShellDeleteWorktreeRequest,
-  BrowserShellDeleteWorktreeResponse,
   BrowserShellDeleteWorktreeWithConfirmationRequest,
   BrowserShellDeleteWorktreeWithConfirmationResponse,
   BrowserShellListWorktreesResponse,
@@ -388,9 +386,7 @@ import type {
   BrowserShellRenameWorktreeResponse,
   BrowserShellWorktreeSetupRequest,
   BrowserShellWorktreeSetupResponse,
-  BrowserShellWorktreeDeletionAcceptedPayload,
   BrowserShellWorktreeCreationPreparedPayload,
-  BrowserShellWorktreeDeletionFinishedPayload,
   WorktreeCloseTabsRequest,
 } from '@shared/worktrees/contracts'
 import type {
@@ -2862,7 +2858,6 @@ declare global {
       projectSettings: BrowserShellProjectSettingsApi
       worktrees: {
         showFailureDialog: (request: BrowserShellWorktreeFailureDialogRequest) => Promise<BrowserShellWorktreeFailureDialogAction>
-        onDeletionFinished: (callback: (payload: BrowserShellWorktreeDeletionFinishedPayload) => void) => () => void
         onCloseTabs: (callback: (request: WorktreeCloseTabsRequest) => Promise<void>) => () => void
         create: (request: BrowserShellCreateWorktreeRequest) => Promise<BrowserShellCreateWorktreeResponse>
         createWithDialog: (
@@ -2875,13 +2870,9 @@ declare global {
         getSetup: (request: BrowserShellWorktreeSetupRequest) => Promise<BrowserShellWorktreeSetupResponse>
         runSetup: (request: BrowserShellWorktreeSetupRequest) => Promise<BrowserShellWorktreeSetupResponse>
         rename: (request: BrowserShellRenameWorktreeRequest) => Promise<BrowserShellRenameWorktreeResponse>
-        delete: (request: BrowserShellDeleteWorktreeRequest) => Promise<BrowserShellDeleteWorktreeResponse>
         deleteWithConfirmation: (
           request: BrowserShellDeleteWorktreeWithConfirmationRequest,
         ) => Promise<BrowserShellDeleteWorktreeWithConfirmationResponse>
-        onDeletionAccepted: (
-          callback: (payload: BrowserShellWorktreeDeletionAcceptedPayload) => void,
-        ) => () => void
       }
       recentWorkspaces: {
         list: () => Promise<BrowserShellRecentWorkspacesResponse>

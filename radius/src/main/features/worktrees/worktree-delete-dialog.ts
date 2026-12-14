@@ -25,8 +25,17 @@ interface WorktreeNativeDialogOptions {
   secondaryLabel?: string
   secondaryHelp?: string
   technicalDetails?: string
+  technicalDetailsInitiallyExpanded?: boolean
+  technicalDetailsCopyLabel?: string
   cancelLabel?: string
+  dialogStyle?: 'bookmark-address' | 'settings-modal'
+  presentationScope?: 'page' | 'window'
+  acceptsReturnKey?: boolean
+  trapsFocus?: boolean
+  dismissesOnOutsideClick?: boolean
 }
+
+export type WorktreeDeleteErrorDecision = 'retry' | 'dismiss'
 
 export type WorktreeRemoteSyncRecoveryDecision =
   | { action: 'retry' | 'continue' | 'cancel' | 'install-github-cli' }
@@ -73,7 +82,16 @@ function worktreeDialogPayload(options: WorktreeNativeDialogOptions): WorktreeDe
     ...(options.secondaryLabel ? { secondaryLabel: options.secondaryLabel } : {}),
     ...(options.secondaryHelp ? { secondaryHelp: options.secondaryHelp } : {}),
     ...(options.technicalDetails ? { technicalDetails: options.technicalDetails } : {}),
+    ...(options.technicalDetailsInitiallyExpanded !== undefined
+      ? { technicalDetailsInitiallyExpanded: options.technicalDetailsInitiallyExpanded }
+      : {}),
+    ...(options.technicalDetailsCopyLabel ? { technicalDetailsCopyLabel: options.technicalDetailsCopyLabel } : {}),
     ...(options.cancelLabel ? { cancelLabel: options.cancelLabel } : {}),
+    ...(options.dialogStyle ? { dialogStyle: options.dialogStyle } : {}),
+    ...(options.presentationScope ? { presentationScope: options.presentationScope } : {}),
+    ...(options.acceptsReturnKey !== undefined ? { acceptsReturnKey: options.acceptsReturnKey } : {}),
+    ...(options.trapsFocus !== undefined ? { trapsFocus: options.trapsFocus } : {}),
+    ...(options.dismissesOnOutsideClick !== undefined ? { dismissesOnOutsideClick: options.dismissesOnOutsideClick } : {}),
     appearance: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
   }
 }
@@ -98,7 +116,7 @@ async function showElectronFallbackDialog(
     { decision: 'accept', label: options.primaryLabel },
   ]
   const primaryIndex = actions.length - 1
-  const response = await dialog.showMessageBox(parent, {
+  const messageBoxOptions: Electron.MessageBoxOptions = {
     type: options.primaryKind === 'danger' ? 'warning' : 'none',
     title: options.title,
     message: options.title,
@@ -110,7 +128,10 @@ async function showElectronFallbackDialog(
     defaultId: hasCancel ? 0 : primaryIndex,
     cancelId: hasCancel ? 0 : -1,
     noLink: true,
-  })
+  }
+  const response = await (parent && !parent.isDestroyed()
+    ? dialog.showMessageBox(parent, messageBoxOptions)
+    : dialog.showMessageBox(messageBoxOptions))
   return actions[response.response]?.decision ?? (hasCancel ? 'cancel' : 'dismiss')
 }
 
@@ -170,11 +191,17 @@ async function showWorktreeNativeDialogDecision(
     return showElectronFallbackDialog(parent, options)
   }
 
-  const decision = await bridge.showWorktreeDeleteDialog(
+  const decision = await bridge.showWorktreeDeleteDialogWithShowFailure(
     `worktree-delete-dialog-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     parent.getNativeWindowHandle(),
     worktreeDialogPayload(options),
-  )
+  ).catch((error: unknown) => {
+    console.warn('[worktrees] native dialog could not be shown:', error)
+    return 'show-failed' as const
+  })
+  if (decision === 'show-failed') {
+    return showElectronFallbackDialog(parent, options)
+  }
   return decision
 }
 
@@ -326,11 +353,27 @@ export async function promptNativeWorktreeRemoteSyncRecovery(
 export async function showNativeWorktreeDeleteError(
   parent: BrowserWindow | undefined,
   response: Extract<BrowserShellDeleteWorktreeResponse, { success: false }>,
-): Promise<void> {
-  await showWorktreeNativeDialog(parent, {
+  options: { label?: string | null; allowRetry?: boolean } = {},
+): Promise<WorktreeDeleteErrorDecision> {
+  const label = options.label?.trim().replace(/\s+/g, ' ')
+  const error = response.error?.trim() || 'Radius could not delete this worktree.'
+  const allowRetry = options.allowRetry === true && response.errorType !== 'not-managed'
+  const decision = await showWorktreeNativeDialogDecision(parent, {
     title: 'Unable to delete worktree',
-    detail: response.error || 'Radius could not delete this worktree.',
-    primaryLabel: 'OK',
+    detail: label
+      ? `Radius could not delete "${label}". Its files on disk were preserved.`
+      : 'Radius could not delete this worktree. Its files on disk were preserved.',
+    technicalDetails: error,
+    technicalDetailsInitiallyExpanded: true,
+    technicalDetailsCopyLabel: 'Copy error',
+    dialogStyle: 'settings-modal',
+    presentationScope: 'window',
+    acceptsReturnKey: true,
+    trapsFocus: true,
+    dismissesOnOutsideClick: false,
+    primaryLabel: allowRetry ? 'Retry' : 'OK',
     primaryKind: 'primary',
+    ...(allowRetry ? { cancelLabel: 'OK' } : {}),
   })
+  return allowRetry && decision === 'accept' ? 'retry' : 'dismiss'
 }

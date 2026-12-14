@@ -6,7 +6,6 @@ import {
   WORKTREE_CREATE_CHANNEL,
   WORKTREE_CREATION_PREPARED_EVENT,
   WORKTREE_CREATE_WITH_DIALOG_CHANNEL,
-  WORKTREE_DELETE_CHANNEL,
   WORKTREE_DELETE_WITH_CONFIRMATION_CHANNEL,
   WORKTREE_GET_SETUP_CHANNEL,
   WORKTREE_LIST_CHANNEL,
@@ -17,7 +16,6 @@ import {
   type BrowserShellCreateWorktreeResponse,
   type BrowserShellCreateWorktreeWithDialogRequest,
   type BrowserShellCreateWorktreeWithDialogResponse,
-  type BrowserShellDeleteWorktreeRequest,
   type BrowserShellDeleteWorktreeResponse,
   type BrowserShellDeleteWorktreeWithConfirmationRequest,
   type BrowserShellDeleteWorktreeWithConfirmationResponse,
@@ -38,7 +36,6 @@ import {
 } from './worktree-delete-dialog'
 import {
   createRadiusWorktree,
-  deleteRadiusWorktree,
   listRadiusWorktrees,
   renameRadiusWorktree,
   startDeletingRadiusWorktree,
@@ -171,6 +168,54 @@ async function createWorktreeWithRemoteSyncRecovery(
   return response
 }
 
+function resolveDialogWindow(preferred: BrowserWindow | undefined): BrowserWindow | undefined {
+  if (preferred && !preferred.isDestroyed()) return preferred
+  const focused = BrowserWindow.getFocusedWindow()
+  if (focused && !focused.isDestroyed()) return focused
+  return BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
+}
+
+async function handleAsyncWorktreeDeletionCompletion(
+  preferredParent: BrowserWindow | undefined,
+  request: BrowserShellDeleteWorktreeWithConfirmationRequest,
+  initialCompletion: Promise<BrowserShellDeleteWorktreeResponse>,
+): Promise<void> {
+  try {
+    let pending: Promise<BrowserShellDeleteWorktreeResponse> | BrowserShellDeleteWorktreeResponse = initialCompletion
+    while (true) {
+      let result: BrowserShellDeleteWorktreeResponse
+      try {
+        result = await pending
+      } catch (error) {
+        result = {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+          errorType: 'git-command-failed',
+        }
+      }
+      if (result.success || result.errorType === 'not-found') return
+
+      const decision = await showNativeWorktreeDeleteError(
+        resolveDialogWindow(preferredParent),
+        result,
+        { label: request.label, allowRetry: result.errorType !== 'not-managed' },
+      )
+      if (decision !== 'retry') return
+
+      const retry = startDeletingRadiusWorktree(request)
+      if (!retry.response.success) {
+        if (retry.response.errorType === 'not-found') return
+        pending = retry.response
+        continue
+      }
+      if (!retry.completion) return
+      pending = retry.completion
+    }
+  } catch (error) {
+    console.error('[worktrees] failed to handle async worktree deletion result:', error)
+  }
+}
+
 export function registerWorktreeHandlers(options: WorktreeHandlerOptions = {}, ipcMain: Pick<IpcMain, 'handle'> = defaultIpcMain): void {
   ipcMain.handle(WORKTREE_SHOW_FAILURE_CHANNEL, async (event, request: unknown) => {
     const parent = dialogParentForSender(event.sender)
@@ -295,11 +340,6 @@ export function registerWorktreeHandlers(options: WorktreeHandlerOptions = {}, i
       renameRadiusWorktree(request),
   )
   ipcMain.handle(
-    WORKTREE_DELETE_CHANNEL,
-    async (_event, request: BrowserShellDeleteWorktreeRequest): Promise<BrowserShellDeleteWorktreeResponse> =>
-      deleteRadiusWorktree(request),
-  )
-  ipcMain.handle(
     WORKTREE_DELETE_WITH_CONFIRMATION_CHANNEL,
     async (
       event,
@@ -317,9 +357,14 @@ export function registerWorktreeHandlers(options: WorktreeHandlerOptions = {}, i
         // A stale group can outlive its worktree metadata. Preserve the typed
         // result so the caller can close that group without an error popup.
         if (deletion.response.errorType !== 'not-found') {
-          await showNativeWorktreeDeleteError(parent, deletion.response)
+          await showNativeWorktreeDeleteError(resolveDialogWindow(parent), deletion.response, {
+            label: request.label,
+          })
         }
         return deletion.response
+      }
+      if (deletion.completion) {
+        void handleAsyncWorktreeDeletionCompletion(parent, request, deletion.completion)
       }
       return deletion.response
     },

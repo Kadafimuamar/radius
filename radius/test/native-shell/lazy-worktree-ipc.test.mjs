@@ -35,12 +35,12 @@ function fixture(load = async register => register) {
 test('boot registers all descriptions without loading Git or dialog code', () => {
   assert.doesNotMatch(Object.keys(built.metafile.inputs).join('\n'), /\/worktree-ipc\.ts$|\/worktree-service\.ts$|github-cli-auth|worktree-delete-dialog/m)
   const f = fixture(); f.lazy.register(); f.lazy.stop()
-  assert.equal(f.loads(), 0); assert.equal(f.handlers.size, 9)
+  assert.equal(f.loads(), 0); assert.equal(f.handlers.size, 8)
 })
 test('first concurrent commands share loading and preserve arguments/results', async () => {
   const f = fixture()
-  assert.deepEqual(await Promise.all(worktreeCommands.map((channel, index) => f.invoke(channel, index))), [0, 1, 2, 3, 4, 5, 6, 7, 8])
-  assert.equal(f.loads(), 1); assert.equal(f.calls.length, 9)
+  assert.deepEqual(await Promise.all(worktreeCommands.map((channel, index) => f.invoke(channel, index))), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.equal(f.loads(), 1); assert.equal(f.calls.length, 8)
   assert.equal(f.sender.eventNames().length, 0)
 })
 for (const event of ['did-navigate', 'render-process-gone', 'destroyed', 'shutdown']) {

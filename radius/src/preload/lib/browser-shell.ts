@@ -622,11 +622,7 @@ import {
   WORKTREE_CREATE_CHANNEL,
   WORKTREE_CREATION_PREPARED_EVENT,
   WORKTREE_CREATE_WITH_DIALOG_CHANNEL,
-  WORKTREE_DELETE_CHANNEL,
   WORKTREE_DELETE_WITH_CONFIRMATION_CHANNEL,
-  WORKTREE_DELETION_ACCEPTED_EVENT,
-  WORKTREE_DELETION_FINISHED_EVENT,
-  type BrowserShellWorktreeDeletionFinishedPayload,
   WORKTREE_CLOSE_TABS_EVENT,
   WORKTREE_CLOSE_TABS_RESULT_CHANNEL,
   type WorktreeCloseTabsRequest,
@@ -641,8 +637,6 @@ import {
   type BrowserShellCreateWorktreeResponse,
   type BrowserShellCreateWorktreeWithDialogRequest,
   type BrowserShellCreateWorktreeWithDialogResponse,
-  type BrowserShellDeleteWorktreeRequest,
-  type BrowserShellDeleteWorktreeResponse,
   type BrowserShellDeleteWorktreeWithConfirmationRequest,
   type BrowserShellDeleteWorktreeWithConfirmationResponse,
   type BrowserShellListWorktreesResponse,
@@ -650,7 +644,6 @@ import {
   type BrowserShellRenameWorktreeResponse,
   type BrowserShellWorktreeSetupRequest,
   type BrowserShellWorktreeSetupResponse,
-  type BrowserShellWorktreeDeletionAcceptedPayload,
   type BrowserShellWorktreeCreationPreparedPayload,
 } from '@shared/worktrees/contracts'
 import { ADD_PROJECT_CHOOSE_CHANNEL, type BrowserShellChooseProjectResponse } from '@shared/workspaces/add-project'
@@ -3339,11 +3332,6 @@ export const browserShell = {
   worktrees: {
     showFailureDialog: (request: BrowserShellWorktreeFailureDialogRequest) =>
       ipcRenderer.invoke(WORKTREE_SHOW_FAILURE_CHANNEL, request) as Promise<BrowserShellWorktreeFailureDialogAction>,
-    onDeletionFinished: (callback: (payload: BrowserShellWorktreeDeletionFinishedPayload) => void) => {
-      const handler = (_event: IpcRendererEvent, payload: BrowserShellWorktreeDeletionFinishedPayload) => callback(payload)
-      ipcRenderer.on(WORKTREE_DELETION_FINISHED_EVENT, handler)
-      return () => ipcRenderer.removeListener(WORKTREE_DELETION_FINISHED_EVENT, handler)
-    },
     onCloseTabs: (callback: (request: WorktreeCloseTabsRequest) => Promise<void>) => {
       const handler = (_event: IpcRendererEvent, request: WorktreeCloseTabsRequest) => {
         void Promise.resolve().then(() => callback(request)).then(
@@ -3393,23 +3381,11 @@ export const browserShell = {
     rename: (request: BrowserShellRenameWorktreeRequest) => {
       return ipcRenderer.invoke(WORKTREE_RENAME_CHANNEL, request) as Promise<BrowserShellRenameWorktreeResponse>
     },
-    delete: (request: BrowserShellDeleteWorktreeRequest) => {
-      return ipcRenderer.invoke(WORKTREE_DELETE_CHANNEL, request) as Promise<BrowserShellDeleteWorktreeResponse>
-    },
     deleteWithConfirmation: (request: BrowserShellDeleteWorktreeWithConfirmationRequest) => {
       return ipcRenderer.invoke(
         WORKTREE_DELETE_WITH_CONFIRMATION_CHANNEL,
         request,
       ) as Promise<BrowserShellDeleteWorktreeWithConfirmationResponse>
-    },
-    onDeletionAccepted: (callback: (payload: BrowserShellWorktreeDeletionAcceptedPayload) => void) => {
-      const handler = (_event: IpcRendererEvent, payload: BrowserShellWorktreeDeletionAcceptedPayload) => {
-        callback(payload)
-      }
-      ipcRenderer.on(WORKTREE_DELETION_ACCEPTED_EVENT, handler)
-      return () => {
-        ipcRenderer.removeListener(WORKTREE_DELETION_ACCEPTED_EVENT, handler)
-      }
     },
   },
   recentWorkspaces: {
