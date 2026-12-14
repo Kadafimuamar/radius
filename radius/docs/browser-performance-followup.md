@@ -20,6 +20,15 @@ diagnostics, zero added. The full typecheck is not green.
 The complete production `build:app` pipeline also passes for this integration;
 `native-prewarm-app-build-qualification.json` pins the output tree. Build success
 does not substitute for product runtime/frame evidence.
+The production-built app now also passes an isolated warm-tab fixture on the
+exact new fork with the entire host document held unloaded. The fixture requires
+native quota participation and natural focus (no test-side focus repair), one
+promotion, preserved seed/model/effort, actual captured replacement pixels and
+typed input. Injected rejection produces exactly one cold fallback. The first
+short capture proved behavior but stopped before new-page pixels appeared; it
+is retained as incomplete evidence. The corrected post-roll was reviewed.
+See `native-prewarm-product-qualification.json`. This host-side single run is
+not the constrained-machine percentile/RSS matrix or before/after video gate.
 
 Structural journal follow-up: the real Radius consumer fixture now requires
 create/close/reorder to arrive as coherent sparse deltas and preserve untouched

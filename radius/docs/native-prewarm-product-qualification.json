@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "status": "focused-product-warm-promotion-passed",
+  "fixtureCommit": "e84147857fd70c41d0d7ec47cb29ccdbc79d20bf",
+  "applicationBuildCommit": "1fdb81c580c1c7c9be55ef30268af0220cdba24f",
+  "mainSha256": "c3960140bf002f3f1b83ad42634fb815bbb26ac68bcd5a566ca9b46b2b1de5a5",
+  "electronSourceCommit": "062ddeafa109bef096f91c6559ed105f5b0c6f01",
+  "electronFrameworkSha256": "f0a206785c1e217381327ea396a7f577539c199921428d371f8171ba0c134592",
+  "evidenceSha256": "92a4cbbe68ff653767de4d43ed07e70a4649287db7af615b8dd8c2ed94103dcc",
+  "captureManifestSha256": "32144499190536ff01961a1325cb5417636fa5533abc64bf3c0a32ddf6b4a364",
+  "host": { "model": "Mac15,14", "memoryBytes": 103079215104, "logicalCpus": 28 },
+  "display": { "leasedRefreshHz": 100, "serial": 1, "teardownVerified": true },
+  "capture": {
+    "width": 550, "height": 380, "completeFrames": 39, "uniquePngHashes": 9,
+    "reviewedFrames": [5, 6, 10, 38],
+    "firstReplacementObservedMs": 126.83984375,
+    "metricMeaning": "One diagnostic observation from opening the native new-tab picker through selecting New Chat and the first captured replacement. Includes fixture polling and capture delivery; not a direct single-key latency or percentile benchmark."
+  },
+  "passed": true,
+  "qualification": [
+    "Production-built Radius with its entire host document held unloaded.",
+    "Isolated synthetic profile/home; no global input or activation; owned window fully inside leased display.",
+    "Pristine warm page participates in the native quota (one reserved of four host slots).",
+    "Exact native promotion creates one tab; no duplicate cold creation.",
+    "Natural DOM/native focus accepts typing with no test-side focus repair.",
+    "DOM visibility samples retain the presentation generation/model/effort; reviewed WindowServer pixels show those controls and then the typed text.",
+    "Injected promotion rejection retires the hidden page and creates exactly one cold fallback."
+  ],
+  "earlierCapture": {
+    "evidenceSha256": "ced08ff39a6caba1949a0c1c11ebb66c85c1bedbadab9926c76ff7d453258592",
+    "behaviorPassed": true, "paintQualified": false,
+    "reason": "The original capture stopped while all sampled frames still showed the outgoing page. Preserved as incomplete evidence; replaced by a post-roll and actual-pixel assertion."
+  },
+  "limitations": [
+    "Host-side single run, not constrained-machine performance qualification.",
+    "Typing follows observed natural focus; zero-delay typing/burst behavior is not established by this fixture.",
+    "PNG frame sequence, not a reviewed/uploaded before-and-after movie.",
+    "Private-profile, cold-first-frame, restored/high-tab-count matrix and full p95/p99/RSS gates remain open."
+  ]
+}
