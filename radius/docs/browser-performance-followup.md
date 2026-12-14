@@ -75,7 +75,7 @@ remain part of the full effort.
 
 ## Validation at this checkpoint
 
-### Native observation journal consumer (runtime qualification pending)
+### Native observation journal consumer
 
 The Electron driver now requires `getBrowserTabObservation`. The main-owned
 session reads changed native records using an opaque cursor, clones/freezes
@@ -91,11 +91,15 @@ missing the new API fails explicitly.
 
 This requires the new native journal at Electron source
 `319a78b9113a9a67fc63ee6985a85c0867de5011`, requested as artifact-only Preview
-`candidate_eQOiYKLB8MH0khBMylHbcKAP`. It is **not** qualified by the earlier
-ownership-cache executable. The dedicated VM fixture compares the real Radius
+`candidate_eQOiYKLB8MH0khBMylHbcKAP`. That build succeeded for both Mac
+architectures. The dedicated VM fixture compares the real Radius
 consumer against independent native snapshots, checks warm selection/metadata
 delta cardinality, unchanged notification echoes and structural recovery.
-That fixture awaits the new binary.
+It passed on the hash-verified ARM64 artifact in the 2-CPU/4-GiB VM, alongside
+all 24 focused native tests. Twenty warm selections each returned only two tab
+records; metadata returned one, and unchanged echoes caused no reads.
+`native-observation-journal-qualification.json` preserves exact identities and
+outcomes. This is not a full application frame-time or native-paint result.
 
 - Journal/driver focused tests: 50 passed.
 - Broad native-shell suite: 1,659 passed, 1 skipped, the same 1 existing
@@ -123,7 +127,7 @@ That fixture awaits the new binary.
 
 ## Full effort still open
 
-### Incremental AppKit projection (new runtime check pending)
+### Incremental AppKit projection
 
 The session marks native-journal updates whose tab order/membership is unchanged.
 The main adapter fences that hint by both delivery revisions and the exact
@@ -142,6 +146,11 @@ whole-state traversal on a metadata delta and verifies one checked/projected
 row; selection projects exactly two. Independent full projection matches the
 incremental results, including stale-base recovery and in-place favicon edits.
 This is an algorithmic cardinality check, not a measured input-to-frame gain.
+The real VM consumer exercised this projection at Radius source `9d8b4639`.
+The broad native-shell suite now has 1,664 passes, 1 skip and the same existing
+shortcut fixture failure. The complete `build:app` pipeline passed, including
+native addons, internal pages, WebUI/extension resources and packaging lint.
+`incremental-app-build-qualification.json` records the built output tree.
 
 Remaining costs include array-reference copies, mutable favicon-map scans,
 group presentation and active-layout lookup, native-shell sanitization/diff,

@@ -1,0 +1,14 @@
+{
+  "sourceCommit": "9d8b4639cb9d506f609e43e459ec597b4dfff3c7",
+  "command": "pnpm --dir radius build:app",
+  "exitCode": 0,
+  "fileCount": 2858,
+  "bytes": 156909109,
+  "treeSha256": "4315d387163988c040b41f78fd39f1df6d628b20b43f448726bb26c52c2d537e",
+  "keyHashes": {
+    "radius/out/main/main.js": "8d0d6c69a7168d29dd34eec4f702713f11d53e7fc860cc652522899e8de1a499",
+    "radius/out/renderer/index.html": "9671abc95996a5356fde329ae3b72fcb0e826f86e82d1c39e41fde96ad3f27ad"
+  },
+  "buildLogSha256": "b4716110215c9214445eaee04ba6963ff3344fb237914f1242fd7e3d5ccaa934",
+  "scope": "Complete build:app pipeline including native addons, main/preload/renderer, internal pages, WebUI/core/agent extension resources and 20-package release lint. Output tree receipt is not a packaged distribution or runtime/visual qualification."
+}
