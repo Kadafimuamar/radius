@@ -5069,6 +5069,10 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
     const target = () => resolveInternalPageAlias(withProfileNewtabOverride(currentProfile())?.newtabOverride?.url ?? NEWTAB_URL)
     const surface = new WindowWarmSurface({
       window: requireNativeWarmSurfaceWindow(nativeWindow),
+      observePrewarmBudget: changed => {
+        app.on('browser-prewarm-budget-changed', changed)
+        return () => { app.removeListener('browser-prewarm-budget-changed', changed) }
+      },
       enabled: () => !isWarmNewtabSurfaceDisabled() && parseRadiusCoreSurfaceUrl(target())?.surfaceName === 'chat',
       authorized: () => !appQuitRequested && runtime.isAuthorized(), target, seed: policy.seed,
       ...(process.platform === 'darwin' ? {

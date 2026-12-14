@@ -11,6 +11,7 @@ type NativeMessage = { webContentsHandleId: number; url: string; message: {
 } }
 export interface NativeWarmSurfaceWindow {
   isDestroyed(): boolean
+  getBrowserPrewarmBudget(): { limit: number; reserved: number; retiring: number; canCreate: boolean }
   createDetachedBrowserSurface(options: Record<string, unknown>): { webContentsHandleId: number; webContents: WebContents } | null
   destroyDetachedBrowserSurface(id: number): boolean
   setBrowserSurfaceMessagesEnabled(id: number, enabled: boolean): boolean
@@ -21,7 +22,7 @@ export interface NativeWarmSurfaceWindow {
 }
 function hasNativeSurfaceApi(value: unknown): value is NativeWarmSurfaceWindow {
   return value !== null && typeof value === 'object' && [
-    'isDestroyed', 'createDetachedBrowserSurface', 'destroyDetachedBrowserSurface',
+    'isDestroyed', 'getBrowserPrewarmBudget', 'createDetachedBrowserSurface', 'destroyDetachedBrowserSurface',
     'setBrowserSurfaceMessagesEnabled', 'postBrowserSurfaceMessage', 'promoteDetachedWebContents',
     'on', 'removeListener',
   ].every(name => typeof Reflect.get(value, name) === 'function')
@@ -37,6 +38,7 @@ export interface WindowWarmSurfacePort {
   target(): string
   options(url: string): Record<string, unknown>
   seed(): NewtabPresentationSeed
+  observePrewarmBudget(changed: () => void): () => void
   schedule?(callback: () => void, initial: boolean): () => void
   /** Observes the existing native frame fence; must not replace its waiter. */
   observePresentation?(presented: () => void): () => void
@@ -64,6 +66,7 @@ export class WindowWarmSurface {
   private awaitingPresentation = false
   private refillPresented = false
   private readonly stopPresentation: () => void
+  private readonly stopBudget: () => void
   private readonly handles = new Map<number, Handle>()
   private readonly holds = new Set<string>()
   private readonly receive = (_event: unknown, payload: NativeMessage) => {
@@ -71,6 +74,7 @@ export class WindowWarmSurface {
   }
   constructor(private readonly port: WindowWarmSurfacePort) {
     port.window.on('browser-surface-message', this.receive)
+    this.stopBudget = port.observePrewarmBudget(() => this.refreshBudget())
     this.stopPresentation = port.observePresentation?.(() => {
       if (this.disposed || !this.awaitingPresentation) return
       this.awaitingPresentation = false
@@ -117,7 +121,18 @@ export class WindowWarmSurface {
       onAvailabilityChanged: (ready, id) => { this.availableId = ready ? id : null },
     })
     for (const id of this.holds) this.keeper.holdRefill(id)
+    this.refreshBudget()
     this.keeper.ensureWarmSurface()
+  }
+  private refreshBudget(): void {
+    if (this.disposed || this.port.window.isDestroyed()) return
+    // The fork owns RAM/pressure policy and deferred destruction accounting.
+    // A hold stops refill only; it must not invalidate an already-ready page.
+    if (this.port.window.getBrowserPrewarmBudget().canCreate) {
+      this.keeper?.releaseRefill('native-resource-budget')
+    } else {
+      this.keeper?.holdRefill('native-resource-budget')
+    }
   }
   hold(id: string): void { this.holds.add(id); this.keeper?.holdRefill(id) }
   release(id: string): void { this.holds.delete(id); this.keeper?.releaseRefill(id) }
@@ -157,6 +172,7 @@ export class WindowWarmSurface {
   dispose(): void {
     this.disposed = true
     this.stopPresentation()
+    this.stopBudget()
     this.keeper?.dispose(); this.keeper = undefined
     for (const handle of this.handles.values()) handle.release()
     this.holds.clear()
@@ -168,7 +184,10 @@ export class WindowWarmSurface {
     const url = typeof options.url === 'string' ? options.url : requestedUrl
     const acceptedUrls = bootUrls(url)
     const metadata = metadataWithRadiusCoreSurfaceInstanceForInternalPageUrl(options.metadata, url)
-    const created = this.port.window.createDetachedBrowserSurface({ ...options, url, metadata })
+    const created = this.port.window.createDetachedBrowserSurface({ ...options, url, metadata, disposablePrewarm: true })
+    // Admission can change between the idle callback and native creation.
+    // Wait for the native notification rather than adding a retry/poll loop.
+    if (!created) this.refreshBudget()
     if (!created || !Number.isSafeInteger(created.webContentsHandleId) || created.webContentsHandleId <= 0
       || !created.webContents || created.webContents.isDestroyed()) throw Error('Native detached surface unavailable')
     const id = created.webContentsHandleId, wc = created.webContents

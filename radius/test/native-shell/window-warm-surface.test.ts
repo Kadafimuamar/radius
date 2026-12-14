@@ -10,6 +10,7 @@ function fixture(observePresentation = false) {
   const events = new EventEmitter(), idle: (() => void)[] = [], destroyed: number[] = [], promotions: number[] = [], posted: unknown[] = []
   const guests = new Map<number, EventEmitter & { url: string; dead: boolean; isDestroyed(): boolean }>()
   let authorized = true, enabled = true, nextId = 10, promoted = true
+  let canCreate = true
   let seed = createNewtabPresentationSeed({
     profile: { id: 'profile', colorId: 'blue', colorHex: '#123456', offTheRecord: false },
     runtime: { selection: { provider: 'claude-code', model: 'model', intelligenceLevel: 'high', speed: 'standard',
@@ -18,6 +19,10 @@ function fixture(observePresentation = false) {
   })
   const port: WindowWarmSurfacePort = {
     enabled: () => enabled, authorized: () => authorized, seed: () => seed,
+    observePrewarmBudget: changed => {
+      events.on('budget', changed)
+      return () => { events.removeListener('budget', changed) }
+    },
     target: () => 'radius://chat/', options: url => ({ url, partition: 'owned', preloadPath: '/owned' }),
     schedule: callback => { idle.push(callback); return () => { const index = idle.indexOf(callback); if (index >= 0) idle.splice(index, 1) } },
     ...(observePresentation ? { observePresentation: (callback: () => void) => {
@@ -26,7 +31,10 @@ function fixture(observePresentation = false) {
     } } : {}),
     window: {
       isDestroyed: () => false, on: events.on.bind(events), removeListener: events.removeListener.bind(events),
+      getBrowserPrewarmBudget: () => ({ limit: 1, reserved: canCreate ? 0 : 1, retiring: 0, canCreate }),
       createDetachedBrowserSurface(options) {
+        assert.equal(options.disposablePrewarm, true)
+        if (!canCreate) return null
         const wc = Object.assign(new EventEmitter(), { url: String(options.url), dead: false,
           isDestroyed() { return this.dead } })
         const id = ++nextId; guests.set(id, wc)
@@ -47,6 +55,7 @@ function fixture(observePresentation = false) {
   }
   const service = new WindowWarmSurface(port)
   return { service, port, idle, guests, events, destroyed, promotions, posted, message,
+    budget(allowed: boolean) { canCreate = allowed; events.emit('budget') },
     spawn() { service.refresh(); idle.shift()?.(); return nextId },
     ready(id: number, generation = seed.generation) {
       message(id, 'chat:command', { type: 'ready', presentationGeneration: generation, capabilities: { warmNewtabReset: 1 } })
@@ -55,6 +64,47 @@ function fixture(observePresentation = false) {
     reseed: () => { seed = createNewtabPresentationSeed({ profile: { ...seed.profile, offTheRecord: true }, runtime: seed.runtime }) },
   }
 }
+
+test('native capacity blocks optional allocation without polling, then wakes once', () => {
+  const f = fixture()
+  f.budget(false); f.service.refresh()
+  assert.equal(f.idle.length, 0)
+  assert.equal(f.guests.size, 0)
+  assert.equal(f.service.promote({}), false, 'cold creation remains available to the caller')
+  f.budget(true); f.budget(true)
+  assert.equal(f.idle.length, 1)
+  f.idle.shift()?.()
+  assert.equal(f.guests.size, 1)
+  f.service.dispose()
+  assert.equal(f.events.listenerCount('budget'), 0)
+  f.budget(true)
+  assert.equal(f.idle.length, 0)
+})
+
+test('native pressure cancels queued refill but does not invalidate a prepared surface', () => {
+  const f = fixture(), id = f.spawn()
+  f.ready(id); f.budget(false)
+  assert.equal(f.service.promote({}), true)
+  assert.equal(f.idle.length, 0)
+  f.budget(true)
+  assert.equal(f.idle.length, 1)
+  f.budget(false)
+  assert.equal(f.idle.length, 0)
+  f.service.dispose()
+})
+
+test('native capacity notification cannot release a burst or presentation hold', () => {
+  const f = fixture(true), id = f.spawn()
+  f.ready(id); f.service.hold('burst')
+  assert.equal(f.service.promote({}), true)
+  f.budget(false); f.budget(true)
+  assert.equal(f.idle.length, 0)
+  f.events.emit('presented')
+  assert.equal(f.idle.length, 0)
+  f.service.release('burst')
+  assert.equal(f.idle.length, 1)
+  f.service.dispose()
+})
 
 test('native window owns one hidden surface across adapter unmount/reload and consumes once', () => {
   const f = fixture(), id = f.spawn()
