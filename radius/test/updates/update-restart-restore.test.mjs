@@ -1,4 +1,4 @@
-/* global Buffer, console, clearTimeout, process, setImmediate, setTimeout, URL */
+/* global Buffer, console, clearImmediate, clearTimeout, process, setImmediate, setTimeout, URL */
 
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
@@ -21,7 +21,7 @@ const compile = code => ts.transpileModule(code.replaceAll('import.meta.url', JS
 function loadModule(path, mocks = {}) {
   const exports = {}
   vm.runInNewContext(compile(source(path)), {
-    exports, console, setTimeout, clearTimeout, process, Buffer,
+    exports, console, setTimeout, clearTimeout, setImmediate, clearImmediate, process, Buffer,
     setInterval: () => ({ unref() {} }), clearInterval() {},
     require(name) {
       if (name in mocks) return mocks[name]
@@ -102,6 +102,9 @@ function harness(t, { ready = false, install = 'accepted', beforeFlush, flushAcc
   const restore = loadModule('main/features/tabs/update-restart-restore.ts', {
     electron: { app }, '@main/lib/encoding/safe-utf8': encoding, '@shared/tabs/tab-session': tabSession,
   })
+  const deferred = loadModule('main/lib/persistence/deferred-json-file.ts', {
+    '@main/lib/encoding/safe-utf8': encoding,
+  })
   const intentPath = join(dir, 'browser-shell/update-restart-restore.json')
   const selectionPath = join(dir, 'browser-shell-spaces.json')
   const select = id => {
@@ -115,6 +118,7 @@ function harness(t, { ready = false, install = 'accepted', beforeFlush, flushAcc
   const emptyIntents = []
   const context = vm.createContext({
     ...restore, readLastActiveSpace, startupDebug() {}, recordUpdateRestartReadiness() {},
+    flushDeferredJsonWrites: deferred.flushDeferredJsonWrites,
     BrowserWindow: { getAllWindows: () => [window] },
     profileWindowManager: { getWindowProfileId: () => activeSpaceId },
     profileIdShouldPersistBrowserState: () => true,
@@ -206,6 +210,10 @@ function harness(t, { ready = false, install = 'accepted', beforeFlush, flushAcc
   if (realSdk && ready) emit('update-downloaded', { version: nextVersion })
   return {
     controller, restore, publish, select, intentPath, context, updates, emit, failures, emptyIntents,
+    deferSelect(id) {
+      activeSpaceId = id
+      deferred.scheduleJsonWrite(selectionPath, { version: 2, activeSpaceId: id })
+    },
     vetoRestart() {
       vm.runInNewContext(nativeCloseCancellationCallback(), {
         appQuitLifecycle: { phase: 'idle', cancel: () => false }, appQuitRequested: false,
@@ -234,6 +242,27 @@ test('rejected install then profile switch restores the latest profile on ordina
   h.select('work')
   assert.deepEqual(await h.restart(), ['work'])
   assert.equal(h.prepareCount, 0, 'an unavailable update must not prepare a restart snapshot')
+})
+
+test('update preparation drains deferred selection before saving its restart snapshot', async t => {
+  const h = harness(t, { ready: true, beforeFlush: () => {
+    assert.equal(h.context.readLastActiveSpace(), 'work')
+  } })
+  h.deferSelect('work')
+  assert.equal(h.context.readLastActiveSpace(), 'personal', 'runtime save starts deferred')
+  assert.equal((await h.controller.installBrowserShellUpdate()).ok, true)
+  assert.equal(h.prepareCount, 1)
+  assert.deepEqual(await h.restart(nextVersion), ['work'])
+})
+
+test('failed deferred persistence cannot authorize update installation', async t => {
+  const h = harness(t, { ready: true })
+  h.context.flushDeferredJsonWrites = async () => { throw Error('Deferred selection write failed') }
+  await assert.rejects(h.controller.installBrowserShellUpdate(), /Deferred selection write failed/)
+  assert.equal(h.prepareCount, 0)
+  assert.equal(h.installCount, 0)
+  assert.equal(existsSync(h.intentPath), false)
+  assert.equal(h.guarded, false)
 })
 
 test('a failed Space flush preserves the last saved snapshot and does not veto restart', async t => {

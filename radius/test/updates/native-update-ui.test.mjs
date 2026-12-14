@@ -756,13 +756,26 @@ for (const platform of ['darwin', 'win32']) {
     let menu
     let current = state()
     let clicks = 0
-    const findUpdate = (items) => items.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? item.submenu : [])])
-      .find((item) => item.id === 'radius-update')
+    const findItem = (items, id) => {
+      for (const item of items) {
+        if (item.id === id) return item
+        const nested = item.submenu && findItem(item.submenu.items, id)
+        if (nested) return nested
+      }
+    }
+    // Electron converts template submenus into Menu instances. Exercise the
+    // indexed menu implementation against that actual shape, not raw arrays.
+    const buildMenu = (template) => {
+      const items = template.map((item) => ({ ...item,
+        ...(Array.isArray(item.submenu) ? { submenu: buildMenu(item.submenu) } : {}),
+      }))
+      return { items, getMenuItemById: (id) => findItem(items, id) }
+    }
     const module = loadModule('main/lib/application-menu.ts', {
       electron: {
         app: { getName: () => 'Radius' },
         Menu: {
-          buildFromTemplate: (items) => ({ items, getMenuItemById: () => findUpdate(items) }),
+          buildFromTemplate: buildMenu,
           setApplicationMenu: (value) => { menu = value },
           getApplicationMenu: () => menu,
         },
@@ -778,7 +791,7 @@ for (const platform of ['darwin', 'win32']) {
       getUpdateState: () => current, runUpdateAction: () => { clicks++ },
       getFocusedProfileId: () => null, isDefaultBrowser: () => false, listProfiles: () => [],
     })
-    const item = findUpdate(menu.items)
+    const item = menu.getMenuItemById('radius-update')
     assert.equal(item.label, 'Check for Updates…')
     item.click()
     assert.equal(clicks, 1)
