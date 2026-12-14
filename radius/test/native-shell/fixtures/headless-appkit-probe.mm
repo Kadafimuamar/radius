@@ -3,6 +3,7 @@
 #include <cstring>
 
 static NSDictionary* LastMenuReceipt = nil;
+static NSDictionary* LastQueuedInputReceipt = nil;
 static NSView* DragSource = nil;
 static NSPoint DragPoint;
 static __weak NSView* PlannedDragTarget = nil;
@@ -443,6 +444,34 @@ static napi_value Run(napi_env env, napi_callback_info info) {
       timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil
       characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
     [window sendEvent:event];
+  } else if (!strcmp(operation, "queue-key-text")) {
+    // Deliver real app-local key events on the next main-queue turn. Do not
+    // poll focus, insertText directly, activate the app or repair its responder.
+    NSString* text = [NSString stringWithUTF8String:value];
+    __weak NSWindow* target = window;
+    LastQueuedInputReceipt = @{ @"queuedAt": @(NSProcessInfo.processInfo.systemUptime), @"delivered": @NO };
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NSWindow* owner = target;
+      if (!owner || [owner.screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue] != displayID ||
+          !NSContainsRect(owner.screen.frame, owner.frame)) {
+        LastQueuedInputReceipt = @{ @"delivered": @NO, @"failure": @"Owned window left its display before key delivery" };
+        return;
+      }
+      const double started = NSProcessInfo.processInfo.systemUptime;
+      NSString* responder = NSStringFromClass(owner.firstResponder.class) ?: @"none";
+      for (NSUInteger index = 0; index < text.length; index++) {
+        NSString* character = [text substringWithRange:NSMakeRange(index, 1)];
+        for (NSNumber* type in @[@(NSEventTypeKeyDown), @(NSEventTypeKeyUp)]) {
+          NSEvent* event = [NSEvent keyEventWithType:(NSEventType)type.unsignedIntegerValue
+            location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+            windowNumber:owner.windowNumber context:nil characters:character
+            charactersIgnoringModifiers:character isARepeat:NO keyCode:0];
+          [owner sendEvent:event];
+        }
+      }
+      LastQueuedInputReceipt = @{ @"delivered": @YES, @"startedAt": @(started),
+        @"finishedAt": @(NSProcessInfo.processInfo.systemUptime), @"responderAtDelivery": responder };
+    });
   } else if (!strcmp(operation, "type")) {
     id responder = window.firstResponder;
     if (![responder respondsToSelector:@selector(insertText:replacementRange:)]) {
@@ -486,6 +515,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     if (!strncmp(operation, "drag-plan-", 10)) receipt[@"plannedDragPoint"] = NSStringFromPoint(PlannedDragPoint);
   }
   if (!strcmp(operation, "menu-result")) receipt[@"menu"] = LastMenuReceipt ?: NSNull.null;
+  if (!strcmp(operation, "queued-input-result")) receipt[@"input"] = LastQueuedInputReceipt ?: NSNull.null;
   if (!strcmp(operation, "drag-preview")) {
     bool visible = false;
     for (NSWindow* candidate in NSApp.windows) if (candidate.visible &&

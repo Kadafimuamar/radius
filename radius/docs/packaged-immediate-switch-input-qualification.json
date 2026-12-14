@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-warm-promotion-and-queued-keyboard-switch-passed",
+  "radiusSource": "82ef71abe2b825b831b66651f75666995603def7",
+  "electronSource": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+  "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+  "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+  "environment": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "warmSurfaceExplicitlyEnabled": true,
+    "globalInput": false,
+    "advertisedRefreshHz": 100
+  },
+  "evidenceRelativePath": "tmp/packaged-space-vm-HhXVxF/evidence/",
+  "resultSha256": "15efceaf14147be78af6521495e38a7fff67a1364718ea15d9aec351d5cbb475",
+  "guestSha256": "8b292ded0b8e5703c9578ccadc72f1111f99f1e1d4ccf4c9086906080b473e69",
+  "nativeInputFixtureSha256": "bbce92898be2df0de5addfda3436e33ee8307a64078de03ed3fb0a7b86d25777",
+  "checks": [
+    "Native New Tab button and native New Chat action promote the existing prepared WebContents 706164602, preserving its renderer PID 748.",
+    "Natural editable focus accepts the initial unsent draft without native or DOM focus repair.",
+    "After switching away, the return click and keyboard-event enqueue run in one main-process invocation without focus polling or a timer between them.",
+    "Queued app-local key-down/key-up events reach RenderWidgetHostViewCocoa on the next main-queue turn.",
+    "Final destination draft is exactly VM native typing survives + immediate switch input; the outgoing page input is empty.",
+    "Native prewarm reservation remains at one; the post-promotion refill has a different WebContents identity.",
+    "Independent display inventory is [1] both before and after the pooled display lease; guest cleanup completed and VM stopped."
+  ],
+  "recording": {
+    "relativePath": "tmp/packaged-space-vm-HhXVxF/evidence/visual-capture/video/segment-000.mov",
+    "sha256": "55ece442cbd1ef6ec26163a66f58041c082b036ab84ab945088ee7c1452be8cd",
+    "manifestSha256": "1d680c9710120b8b58b4071397272cfd5d030660f4078b838a8406552a2a97f0",
+    "durationSeconds": 6.083333333333333,
+    "width": 1920,
+    "height": 1080,
+    "deliveredFrames": 97,
+    "visuallyUniqueFrames": 22,
+    "blackCompleteFrames": 0,
+    "validatorPassed": true,
+    "fullFfmpegDecodePassed": true,
+    "reviewedSeconds": [0.5, 1.4, 2.3, 3.3, 4.1, 4.8, 5.3],
+    "review": "Outgoing green page, native picker, seeded chat with draft, outgoing page, returned chat with immediately queued text, stable final draft."
+  },
+  "limitations": [
+    "This immutable package predates the targeted metadata API and cold title fix. It is not qualification of the latest Radius/fork source.",
+    "Prewarming is explicitly enabled for this scenario and remains opt-in in the product.",
+    "A prior probe UR6pbL called insertText synchronously inside the click invocation and failed because the tab row still owned the responder. That is not a normal queued keyboard event and does not establish a product defect; it remains preserved.",
+    "One correctness run, not a latency distribution, physical-input measurement or paired performance comparison. Sparse ScreenCaptureKit deliveries are not an effective frame-rate guarantee.",
+    "The capture validator was initially invoked with bash and rejected zsh syntax; direct execution with its declared zsh interpreter passes.",
+    "No production login, provider/model call, release publication or video upload."
+  ],
+  "finishedAt": "2026-12-14T13:36:51.031Z",
+  "cleanup": {
+    "removed": "/Users/admin/radius-package-test-camc5n",
+    "completedAt": "2026-12-14T13:36:54.379Z",
+    "displayReceiptSha256": "9f8d09b1e29a6512f92462bdfc70b51561af8cc1bf89ef025b9aa5d18a7b61e8"
+  }
+}
