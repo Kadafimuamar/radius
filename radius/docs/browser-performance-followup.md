@@ -3,6 +3,15 @@
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 
+Native prewarm follow-up: the app now marks only its pristine warm-newtab
+surface disposable and consumes `getBrowserPrewarmBudget()` plus the coalesced
+native admission event. It stops optional refill when denied, resumes when
+notified, and preserves presentation/burst holds and prepared-page validity.
+No app-side RAM polling, victim selection or duplicate ownership model is added.
+This requires draft Electron #284, stacked on #283/#282, and must not ship against
+the older fork. All 73 focused warm/seed/boot contracts and targeted lint pass;
+the new native build/runtime and first-frame qualification are still pending.
+
 Structural journal follow-up: the real Radius consumer fixture now requires
 create/close/reorder to arrive as coherent sparse deltas and preserve untouched
 record identity through the session/AppKit projection. It depends on Electron
