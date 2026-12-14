@@ -17,6 +17,8 @@ const CHAT_HOST_SOURCE = source('src/renderer/features/chat/host/browser-shell-c
 const CHAT_HOST_STORE_SOURCE = source('src/renderer/features/chat/host/renderer-chat-host-store.ts')
 const CHAT_INDEX_SYNC_SOURCE = source('src/renderer/features/chat/host/chat-conversation-index-sync.ts')
 const CHAT_HISTORY_MENU_GROUPS_SOURCE = source('src/main/lib/chat/chat-history-menu-groups.ts')
+const CHAT_STORAGE_SERVICE_SOURCE = source('src/main/lib/chat/chat-storage-service.ts')
+const CHAT_STORAGE_RUNTIME_SOURCE = source('src/main/lib/chat/chat-storage-runtime.ts')
 const HISTORY_CONTRACTS_SOURCE = source('src/shared/chat/history-contracts.ts')
 
 test('application menu exposes recent chat history from durable metadata only', () => {
@@ -33,15 +35,17 @@ test('application menu exposes recent chat history from durable metadata only', 
   assert.match(CHAT_HISTORY_MENU_GROUPS_SOURCE, /sort\(\(left, right\) => right\.dayTimestamp - left\.dayTimestamp\)/)
 })
 
-test('main process backs the native chat menu with the shared SQLite index', () => {
-  assert.match(MAIN_SOURCE, /applicationMenuChatConversationIndex\.listRecent\(45\)/)
+test('native chat menu uses the asynchronous shared SQLite worker and a synchronous presentation cache', () => {
+  assert.match(MAIN_SOURCE, /createRecentChatMenuCache\(\(\) => chatStorage\.listRecent\(45\), refreshApplicationMenu/)
+  assert.match(MAIN_SOURCE, /listRecentChats:\s*recentChatMenu\.get/)
   assert.match(MAIN_SOURCE, /openRecentChat:\s*openRecentChatFromApplicationMenu/)
   assert.match(MAIN_SOURCE, /CHAT_CONVERSATION_OPEN_FROM_HISTORY_EVENT/)
   assert.match(MAIN_SOURCE, /sendOpenChatFromHistory/)
-  assert.match(MAIN_SOURCE, /const chatDatabase = openAgentChatDatabase\(\)/)
-  assert.match(MAIN_SOURCE, /new SqliteChatConversationIndexStore\(chatDatabase\)/)
-  assert.match(MAIN_SOURCE, /new SqliteChatHistoryStore\(chatDatabase,\s*chatConversationIndex\)/)
-  assert.match(MAIN_SOURCE, /onConversationIndexChanged:\s*refreshApplicationMenu/)
+  assert.doesNotMatch(MAIN_SOURCE, /openAgentChatDatabase|new SqliteChatConversationIndexStore|new SqliteChatHistoryStore/)
+  assert.match(CHAT_STORAGE_RUNTIME_SOURCE, /new Worker\(entry\)/)
+  assert.match(CHAT_STORAGE_SERVICE_SOURCE, /new SqliteChatConversationIndexStore\(db\)/)
+  assert.match(CHAT_STORAGE_SERVICE_SOURCE, /new SqliteChatHistoryStore\(db,\s*index\)/)
+  assert.match(MAIN_SOURCE, /registerChatStorageHistoryHandlers\(chatStorage, refreshApplicationMenuDebounced\)/)
 })
 
 test('renderer publishes chat metadata and opens native history selections', () => {

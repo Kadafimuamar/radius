@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "source-work-count-and-build-pass-integrated-runtime-pending",
+  "baseline": "d4c5b0020cd52663c8fb9b20db7f5433615c3f05",
+  "changes": [
+    "Build the conversation-to-tab-extras lookup once per index publication instead of enumerating all tab extras for each conversation. Preserve first-binding order, including duplicate bindings.",
+    "Persist the explicit ChatConversationsState schema, not the extended host object with transient tab projections and pending attachment state.",
+    "Skip persistence/index construction when their immutable input containers have not changed. Subscribers still receive transient state changes immediately.",
+    "Memoize only successful local saves and successful index publication; failed writes remain retryable. Restarting the store starts a new local persistence lifetime."
+  ],
+  "ownership": "Chat persistence and surface-local pending state remain Radius product responsibilities. Native tab authority and generic lifecycle/resource management remain in the fork. This does not implement host eviction or establish that host state can be discarded.",
+  "workCountRegressions": {
+    "baselineNewTestsFailed": 4,
+    "focusedStoreConversationTestsPassed": 27,
+    "finalNewTestsPassed": 6,
+    "conversations": 500,
+    "bindingIdentityReadsBefore": 125250,
+    "bindingIdentityReadsAfter": 500,
+    "transientHostUpdates": 70,
+    "additionalPersistenceCallsBefore": 70,
+    "additionalPersistenceCallsAfter": 0,
+    "additionalIndexEntryReadsBefore": 70,
+    "additionalIndexEntryReadsAfter": 0,
+    "subscriberNotificationsAfter": 70,
+    "scope": "Deterministic production-function/store work counts with synthetic state; not renderer memory or input-to-frame measurements. Binding lookup changes from O(conversations * tabs) to O(conversations + tabs); output serialization still scales with durable data."
+  },
+  "validation": {
+    "nativeShellNavigation": { "passed": 1882, "skipped": 1 },
+    "auxiliaryNativeFixtures": { "passed": 17, "skipped": 2 },
+    "conversationsAndRecentChatPresentation": { "passed": 207, "skipped": 0 },
+    "builtStorageWorkerRestartAndDatabaseLock": { "passed": 1, "skipped": 0 },
+    "chatPages": { "passed": 28, "skipped": 0 },
+    "draftAttachmentAndSurfaceHelpers": { "passed": 72, "skipped": 0 },
+    "fullEslint": "passed",
+    "targetedTestEslint": "passed",
+    "rendererTypes": { "baselineDiagnostics": 99, "candidateDiagnostics": 99, "addedDiagnostics": 0 },
+    "productionBuild": "electron-vite with required hosted public configuration, internal pages and WebUI resources passed",
+    "rendererTreeSha256": "345c8f66a40d4c1d2482fd62bd54f9f46cea6aa63addb50adcee15d9d070ce0a",
+    "mainBundleSha256": "0626ae1ca5c8c73afd85136d8ba0b32e1255b8a0ccd0e2650e6577dea7752bf8",
+    "chatWebuiTreeSha256": "ea53ebc853f6ec067936129f5dcc096a5a02bb85ee56aabddb9485ca3d6dd90c"
+  },
+  "notes": [
+    "The first broad conversation run passed 199/200; an unchanged source contract still expected synchronous SQLite in main. The contract now verifies the existing asynchronous worker and cached native menu, backed by the behavioral worker/restart test.",
+    "An initial chained command used the nonexistent test:chat-conversations script after native-shell passed. The conversation files were then run directly; the final named logs record the successful invocation.",
+    "Draft input round-trips through the persisted schema. Pending attachment state remains live in the host/surface and is not a recoverable eviction checkpoint.",
+    "LocalStorage is still best-effort: returning false prevents a failed write from being cached but does not make process retirement safe. Full host lifetime and integrated exact-fork runtime gates remain open."
+  ]
+}

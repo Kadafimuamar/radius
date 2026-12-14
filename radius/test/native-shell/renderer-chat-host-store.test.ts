@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { getBrowserShellConversationScopeId } from '../../src/shared/chat/conversation-scope.ts'
-import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state.ts'
+import { createEmptyChatConversationsState, type ChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state.ts'
 import {
   RendererChatHostStore,
   type RendererChatHostPersistenceHost,
@@ -39,6 +39,7 @@ test('chat host store starts once and publishes synchronous state updates outsid
   const projectListeners = new Set<(event: ProjectTabBindingEvent) => void>()
   const persisted: unknown[] = []
   const publishedIndexes: unknown[] = []
+  const extras = {}
   const store = new RendererChatHostStore(
     initialState(),
     undefined,
@@ -49,12 +50,12 @@ test('chat host store starts once and publishes synchronous state updates outsid
       },
     },
     {
-      getSnapshot: () => ({}),
+      getSnapshot: () => extras,
       subscribe: () => () => {},
       removeExtras: () => {},
     },
     {
-      persist: (state) => { persisted.push(state) },
+      persist: (state) => { persisted.push(state); return true },
       publishConversationIndex: async (entries) => { publishedIndexes.push(entries) },
     },
     emptyTabIds,
@@ -74,7 +75,7 @@ test('chat host store starts once and publishes synchronous state updates outsid
   assert.equal(updated, true)
   assert.equal(store.getSnapshot().activeBrowserTabId, 8)
   assert.equal(notifications, 1)
-  assert.equal(persisted.length, 2)
+  assert.equal(persisted.length, 1, 'Active browser selection is transient, not a durable chat update')
   assert.deepEqual(publishedIndexes, [])
 
   assert.equal(store.dispose(), true)
@@ -92,7 +93,7 @@ test('changing the composer publishes the model without a turn or a metadata cha
     undefined,
     { subscribe: () => () => {} },
     { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
-    { persist: () => {}, publishConversationIndex: async (...args) => { published.push(args) } },
+    { persist: () => true, publishConversationIndex: async (...args) => { published.push(args) } },
     emptyTabIds,
   )
   store.start()
@@ -118,7 +119,7 @@ test('a rename queued during a failed model save retries the model with the late
   const store = new RendererChatHostStore(state, undefined,
     { subscribe: () => () => {} },
     { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
-    { persist: () => {}, publishConversationIndex: async (...args) => {
+    { persist: () => true, publishConversationIndex: async (...args) => {
       batches.push(args)
       if (batches.length === 2) await failedWrite.promise
     } }, emptyTabIds)
@@ -170,7 +171,7 @@ test('chat host store applies committed project binding events without changing 
       removeExtras: () => {},
     },
     {
-      persist: () => {},
+      persist: () => true,
       publishConversationIndex: async () => {},
     },
     emptyTabIds,
@@ -213,7 +214,7 @@ function reconciliationFixture() {
   state.tabExtrasById = { 7: { profileId: 'one' }, 8: { profileId: 'one' }, 9: { profileId: 'one' }, 99: { profileId: 'one' } }
   state.activeConversationIdByBrowserTabId = { 7: 'live', 8: 'other-window', 9: 'saved-space', 99: 'orphan' }
   let extras: BrowserShellTabExtrasState = { ...state.tabExtrasById }
-  const persisted: typeof state[] = []
+  const persisted: ChatConversationsState[] = []
   const queries: ReturnType<typeof deferred<LiveBrowserTabIdsResponse>>[] = []
   const store = new RendererChatHostStore(state, undefined,
     { subscribe: () => () => {} },
@@ -221,7 +222,7 @@ function reconciliationFixture() {
       getSnapshot: () => extras, subscribe: () => () => {},
       removeExtras: id => { const next = { ...extras }; delete next[id]; extras = next },
     },
-    { persist: next => persisted.push(next), publishConversationIndex: async () => {} },
+    { persist: next => { persisted.push(next); return true }, publishConversationIndex: async () => {} },
     () => { const query = deferred<LiveBrowserTabIdsResponse>(); queries.push(query); return query.promise },
   )
   return { store, persisted, queries, extras: () => extras,

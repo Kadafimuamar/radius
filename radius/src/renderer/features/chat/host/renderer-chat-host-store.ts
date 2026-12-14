@@ -1,5 +1,7 @@
 import {
+  chatConversationsPersistenceState,
   persistChatConversationsState,
+  type ChatConversationsState,
 } from '../context/chat-conversations-state'
 import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-extras-store'
 import type { LiveBrowserTabIdsResponse } from '@shared/tabs/live-browser-tab-ids'
@@ -25,7 +27,7 @@ import {
 } from './browser-shell-chat-host-state'
 
 export interface RendererChatHostPersistenceHost {
-  persist: (state: BrowserShellChatHostState) => void
+  persist: (state: ChatConversationsState) => boolean
   publishConversationIndex: (
     entries: ReturnType<typeof buildChatConversationIndexEntries>,
     backfillRuntime: boolean,
@@ -67,6 +69,8 @@ export class RendererChatHostStore {
   private readonly publishedRuntimeSignatures = new Map<string, string>()
   private publishingIndex = false
   private indexPublishQueued = false
+  private persistedInputs: readonly unknown[] | null = null
+  private indexedInputs: readonly unknown[] | null = null
   private readonly listeners = new Set<() => void>()
 
   constructor(
@@ -108,6 +112,8 @@ export class RendererChatHostStore {
   start(): boolean {
     if (this.started) return false
     this.started = true
+    this.persistedInputs = null
+    this.indexedInputs = null
     this.unsubscribeProjectBindings = this.projectBindings.subscribe((event) => {
       this.setState((previous) => applyProjectTabBindingEventToChatHostState(
         previous,
@@ -124,6 +130,8 @@ export class RendererChatHostStore {
   dispose(): boolean {
     if (!this.started) return false
     this.started = false
+    this.persistedInputs = null
+    this.indexedInputs = null
     this.lifecycle += 1
     this.unsubscribeProjectBindings?.()
     this.unsubscribeProjectBindings = null
@@ -185,10 +193,12 @@ export class RendererChatHostStore {
 
   private readonly publishSideEffects = (): void => {
     const tabExtrasById = this.tabExtras.getSnapshot()
-    this.persistence.persist({
-      ...this.snapshot,
-      tabExtrasById,
-    })
+    // Reducers/extras replace changed containers. Window selection, favicon
+    // and pending-seed updates do not invalidate the durable chat schema.
+    const persisted = chatConversationsPersistenceState(this.snapshot)
+    persisted.tabExtrasById = tabExtrasById
+    const inputs = Object.values(persisted)
+    if (!sameInputs(this.persistedInputs, inputs) && this.persistence.persist(persisted)) this.persistedInputs = inputs
     if (this.publishingIndex) {
       this.indexPublishQueued = true
       return
@@ -198,12 +208,19 @@ export class RendererChatHostStore {
 
   private async publishIndex(): Promise<void> {
     const snapshot = this.snapshot
-    const entries = buildChatConversationIndexEntries(snapshot, this.tabExtras.getSnapshot())
+    const extras = this.tabExtras.getSnapshot()
+    const inputs = [snapshot.conversationsByScopeId, snapshot.conversationHistoryByScopeId,
+      snapshot.projectsById, snapshot.runtimeByConversationId, snapshot.runtimeStatusByConversationId, extras]
+    if (sameInputs(this.indexedInputs, inputs)) return
+    const entries = buildChatConversationIndexEntries(snapshot, extras)
     const isBackfill = (id: string) => conversationRuntimePersistence.get(snapshot.runtimeByConversationId[id]) === 'cached'
     // Choosing the same model shown by a stale startup snapshot is still a
     // user write. Only the cached version is restricted to filling empty rows.
     const signature = JSON.stringify(entries.map(entry => [entry, isBackfill(entry.conversationId)]))
-    if (!entries.length || signature === this.publishedConversationIndexSignature) return
+    if (!entries.length || signature === this.publishedConversationIndexSignature) {
+      this.indexedInputs = inputs
+      return
+    }
 
     const backfills: typeof entries = []
     const updates: typeof entries = []
@@ -234,9 +251,11 @@ export class RendererChatHostStore {
         }
       }
       this.publishedConversationIndexSignature = signature
+      this.indexedInputs = inputs
     } catch {
       // The next publish retries unacknowledged choices against the latest metadata.
       this.publishedConversationIndexSignature = ''
+      this.indexedInputs = null
     } finally {
       this.publishingIndex = false
       if (this.indexPublishQueued) {
@@ -245,6 +264,10 @@ export class RendererChatHostStore {
       }
     }
   }
+}
+
+function sameInputs(previous: readonly unknown[] | null, next: readonly unknown[]): boolean {
+  return previous !== null && previous.length === next.length && next.every((value, index) => value === previous[index])
 }
 
 export const rendererChatHostStore = new RendererChatHostStore()

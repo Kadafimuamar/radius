@@ -231,11 +231,29 @@ export function loadInitialChatConversationsState(): ChatConversationsState {
   }
 }
 
-export function persistChatConversationsState(state: ChatConversationsState): void {
+/** Explicit durable schema. A host state may also contain live tab projections,
+ * pending attachments and other transient fields which are not restored here. */
+export function chatConversationsPersistenceState(state: ChatConversationsState): ChatConversationsState {
+  return {
+    projectsById: state.projectsById,
+    conversationsByScopeId: state.conversationsByScopeId,
+    conversationHistoryByScopeId: state.conversationHistoryByScopeId,
+    activeConversationIdByBrowserTabId: state.activeConversationIdByBrowserTabId,
+    tabExtrasById: state.tabExtrasById,
+    runtimeByConversationId: state.runtimeByConversationId,
+    runtimeStatusByConversationId: state.runtimeStatusByConversationId,
+    dismissedCurrentTabByConversationId: state.dismissedCurrentTabByConversationId,
+    displayedCurrentTabByConversationId: state.displayedCurrentTabByConversationId,
+  }
+}
+
+export function persistChatConversationsState(state: ChatConversationsState): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(chatConversationsPersistenceState(state)))
+    return true
   } catch {
-    // Persistence is best-effort; chat still works in memory.
+    // Chat still works in memory, but callers must not memoize a failed save.
+    return false
   }
 }
 

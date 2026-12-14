@@ -38,21 +38,14 @@ function workspaceKindForConversation(
   return scopeWorkspaceKind(scopeId)
 }
 
-function findExtrasForConversation(
-  conversationId: string,
-  tabExtrasById: Record<number, BrowserShellChatTabExtras | undefined>,
-): BrowserShellChatTabExtras | undefined {
-  return Object.values(tabExtrasById).find((extras) => extras?.activeConversationId === conversationId)
-}
-
 function buildEntry(
   scopeId: string,
   conversation: BrowserShellChatConversation,
   projectsById: Record<string, ProjectRecord>,
-  tabExtrasById: Record<number, BrowserShellChatTabExtras | undefined>,
+  extrasByConversationId: ReadonlyMap<string, BrowserShellChatTabExtras>,
 ): BrowserShellChatConversationIndexEntry | null {
   const project = getProjectForConversation(conversation, projectsById)
-  const extras = findExtrasForConversation(conversation.id, tabExtrasById)
+  const extras = extrasByConversationId.get(conversation.id)
   const projectPath = project?.rootPath ?? (
     conversation.workspace?.kind === 'project'
       ? conversation.workspace.cwdPath
@@ -97,10 +90,17 @@ export function buildChatConversationIndexEntries(
   >,
   tabExtrasById: Record<number, BrowserShellChatTabExtras | undefined>,
 ): BrowserShellChatConversationIndexEntry[] {
+  // Preserve Object.values/find's first-binding order, but scan tab extras
+  // once per publication, not once per open/history conversation.
+  const extrasByConversationId = new Map<string, BrowserShellChatTabExtras>()
+  for (const extras of Object.values(tabExtrasById)) {
+    const id = extras?.activeConversationId
+    if (extras && typeof id === 'string' && !extrasByConversationId.has(id)) extrasByConversationId.set(id, extras)
+  }
   const byConversationId = new Map<string, BrowserShellChatConversationIndexEntry>()
   const addBucket = (scopeId: string, conversations: readonly BrowserShellChatConversation[] | undefined) => {
     for (const conversation of conversations ?? []) {
-      const entry = buildEntry(scopeId, conversation, state.projectsById, tabExtrasById)
+      const entry = buildEntry(scopeId, conversation, state.projectsById, extrasByConversationId)
       if (!entry) continue
       const existing = byConversationId.get(entry.conversationId)
       if (!existing || entry.updatedAt >= existing.updatedAt) {
