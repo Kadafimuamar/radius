@@ -8,6 +8,7 @@ import { parse } from 'smol-toml'
 
 type RegistryModule = typeof import('../../src/main/features/profiles/registry/profile-registry')
   & Pick<typeof import('../../src/main/lib/persistence/deferred-json-file'), 'flushDeferredJsonWrites'>
+  & Pick<typeof import('../../src/main/features/profiles/registry/profile-store'), 'scheduleProfileRuntimeState'>
 
 // Bundle the real registry, store and config modules; only Electron's app path is faked.
 async function loadRegistry(userData: string): Promise<RegistryModule> {
@@ -15,6 +16,7 @@ async function loadRegistry(userData: string): Promise<RegistryModule> {
   const esbuild = createRequire(import.meta.resolve('vite'))('esbuild')
   const bundle = await esbuild.build({
     stdin: { contents: `export * from './src/main/features/profiles/registry/profile-registry';
+      export { scheduleProfileRuntimeState } from './src/main/features/profiles/registry/profile-store';
       export { flushDeferredJsonWrites } from './src/main/lib/persistence/deferred-json-file'`, resolveDir: root },
     bundle: true, write: false, platform: 'node', format: 'cjs', tsconfig: join(root, 'tsconfig.node.json'), logLevel: 'silent',
     plugins: [{ name: 'test-electron', setup(build: { onResolve: (options: { filter: RegExp }, callback: (args: { path: string }) => unknown) => void; onLoad: (options: { filter: RegExp; namespace: string }, callback: (args: { path: string }) => unknown) => void }) {
@@ -67,4 +69,16 @@ test('markOpened persists runtime metadata without synchronizing profile prefere
   assert.equal(readFileSync(storePath, 'utf8'), renamed, 'queued metadata must not undo a newer explicit edit')
   const profiles = parse(readFileSync(configPath, 'utf8')).profiles as Record<string, { name?: string }>
   assert.equal(profiles.work?.name, 'New name', 'actual preference edits retain the normal save path')
+
+  let snapshots = 0
+  for (let i = 0; i < 123; i++) module.scheduleProfileRuntimeState(() => {
+    snapshots++
+    return { version: 1, profiles: registry.listProfiles() }
+  })
+  assert.equal(snapshots, 0, 'profile projection itself stays off the input path')
+  await module.flushDeferredJsonWrites()
+  assert.equal(snapshots, 1, 'rapid changes materialize only the latest complete catalog')
+  const final = JSON.parse(readFileSync(storePath, 'utf8')) as { profiles: Array<Record<string, unknown>> }
+  assert.equal(final.profiles.find(profile => profile.id === 'work')?.lastOpenedAtMs, 456)
+  assert.equal(final.profiles.find(profile => profile.id === 'work')?.name, undefined, 'preferences remain in config')
 })

@@ -41,6 +41,58 @@ test('an obsolete in-flight write cannot commit over a newer queued selection', 
   assert.equal(discarded.length, 2)
 })
 
+test('snapshot producers coalesce without reading or encoding during input', async () => {
+  let snapshots = 0, serializations = 0
+  const committed: string[] = []
+  const writer = new DeferredJsonFile('owned', async (_, contents) => ({
+    commit: () => { committed.push(contents) }, discard: async () => {},
+  }))
+  for (let id = 0; id < 123; id++) writer.scheduleSnapshot(() => {
+    snapshots++
+    return { toJSON() { serializations++; return { id } } }
+  })
+  assert.equal(snapshots, 0)
+  assert.equal(serializations, 0)
+  await writer.flush()
+  assert.equal(snapshots, 1)
+  assert.equal(serializations, 1)
+  assert.deepEqual(committed.map(value => JSON.parse(value)), [{ id: 122 }])
+})
+
+test('a reentrant snapshot and a failed snapshot retain latest-wins retry semantics', async () => {
+  const committed: string[] = []
+  const writer = new DeferredJsonFile('owned', async (_, contents) => ({
+    commit: () => { committed.push(contents) }, discard: async () => {},
+  }))
+  writer.scheduleSnapshot(() => {
+    writer.scheduleSnapshot(() => ({ id: 'replacement' }))
+    return { id: 'obsolete' }
+  })
+  await writer.flush()
+  assert.deepEqual(committed.map(value => JSON.parse(value)), [{ id: 'replacement' }])
+  let attempts = 0
+  writer.scheduleSnapshot(() => {
+    if (++attempts === 1) throw Error('snapshot unavailable')
+    return { id: 'retry' }
+  })
+  await assert.rejects(writer.flush(), /snapshot unavailable/)
+  assert.equal(attempts, 1)
+  await writer.flush()
+  assert.deepEqual(committed.map(value => JSON.parse(value)), [{ id: 'replacement' }, { id: 'retry' }])
+})
+
+test('a synchronous edit cancels a queued snapshot before it can execute', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'radius-deferred-json-'))
+  try {
+    const path = join(dir, 'profile.json')
+    const writer = new DeferredJsonFile(path)
+    writer.scheduleSnapshot(() => { assert.fail('Superseded producer must not run') })
+    writer.replaceSynchronously({ profiles: [] })
+    await writer.flush()
+    assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { profiles: [] })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
 test('explicit profile edits supersede in-flight runtime metadata, including after deletion', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'radius-deferred-json-'))
   try {

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { replaceDeferredJsonFile, scheduleJsonWrite } from '@main/lib/persistence/deferred-json-file'
+import { replaceDeferredJsonFile, scheduleJsonSnapshot } from '@main/lib/persistence/deferred-json-file'
 import type { ProfileStoreData } from './types'
 import { configuredProfile, PROFILE_PREFERENCE_FIELDS, writeProfilePreferences } from '@main/features/settings/profile-config'
 import { getRadiusConfig } from '@main/features/settings/radius-config'
@@ -47,8 +47,8 @@ export function saveProfileRuntimeState(data: ProfileStoreData): void {
   replaceDeferredJsonFile(getProfileStorePath(), runtimeData(data))
 }
 
-export function scheduleProfileRuntimeState(data: ProfileStoreData): void {
-  scheduleJsonWrite(getProfileStorePath(), runtimeData(data))
+export function scheduleProfileRuntimeState(snapshot: () => ProfileStoreData): void {
+  scheduleJsonSnapshot(getProfileStorePath(), () => runtimeData(snapshot()))
 }
 
 function runtimeData(data: ProfileStoreData) {

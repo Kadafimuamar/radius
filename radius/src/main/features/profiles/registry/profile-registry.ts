@@ -175,9 +175,11 @@ export function createProfileRegistry(
       if (existing.lastOpenedAtMs === openedAtMs) return view(existing)
       const next = { ...existing, lastOpenedAtMs: openedAtMs }
       profiles[index] = next
-      ;(options.persist ?? scheduleProfileRuntimeState)({
+      const snapshot = (): ProfileStoreData => ({
         version: 1, profiles, defaultProfileId: defaultProfileId ?? undefined,
       })
+      if (options.persist) options.persist(snapshot())
+      else scheduleProfileRuntimeState(snapshot)
       return view(next)
     },
   }

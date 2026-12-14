@@ -26,7 +26,7 @@ async function prepareFile(path: string, contents: string): Promise<PreparedWrit
 
 /** Latest-wins runtime metadata, not a new source of application state. */
 export class DeferredJsonFile {
-  private pending: string | null = null
+  private pending: string | (() => unknown) | null = null
   private revision = 0
   private scheduled: ReturnType<typeof setImmediate> | undefined
   private running: Promise<void> | null = null
@@ -37,7 +37,17 @@ export class DeferredJsonFile {
 
   schedule(value: unknown): void {
     // Snapshot before returning: callers may mutate their model during I/O.
-    this.pending = `${JSON.stringify(value, null, 2)}\n`
+    this.queue(`${JSON.stringify(value, null, 2)}\n`)
+  }
+
+  /** For authoritative models that can supply their latest state at flush.
+   * Superseded input never builds or serializes an obsolete full snapshot. */
+  scheduleSnapshot(snapshot: () => unknown): void {
+    this.queue(snapshot)
+  }
+
+  private queue(pending: string | (() => unknown)): void {
+    this.pending = pending
     this.revision++
     if (this.running || this.scheduled) return
     this.scheduled = setImmediate(() => {
@@ -65,7 +75,14 @@ export class DeferredJsonFile {
         while (this.pending !== null) {
           const revision = this.revision
           let prepared: PreparedWrite
-          try { prepared = await this.prepare(this.path, this.pending) }
+          try {
+            const pending = this.pending
+            const contents = typeof pending === 'function' ? `${JSON.stringify(pending(), null, 2)}\n` : pending
+            // A snapshot getter can synchronously publish a newer revision.
+            // Do not start I/O for that already-obsolete snapshot.
+            if (revision !== this.revision) continue
+            prepared = await this.prepare(this.path, contents)
+          }
           catch (error) { if (revision !== this.revision) continue; throw error }
           try {
             if (revision === this.revision) {
@@ -88,5 +105,6 @@ function file(path: string): DeferredJsonFile {
   return writer
 }
 export function scheduleJsonWrite(path: string, value: unknown): void { file(path).schedule(value) }
+export function scheduleJsonSnapshot(path: string, snapshot: () => unknown): void { file(path).scheduleSnapshot(snapshot) }
 export function replaceDeferredJsonFile(path: string, value: unknown): void { file(path).replaceSynchronously(value) }
 export async function flushDeferredJsonWrites(): Promise<void> { await Promise.all([...files.values()].map(writer => writer.flush())) }
