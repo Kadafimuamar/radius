@@ -25,7 +25,9 @@ export class MainAppKitAdapter {
   private off: (() => void) | null = null
   private shown = false
   private revision = 0
+  private generation = 0
   private publishedContent: NativeBrowserShellState | undefined
+  private publishedModel: BrowserWindowSnapshot['model'] | undefined
   private projectedSnapshot: BrowserWindowSnapshot | undefined
   private readonly projection = new AppKitProjectionCache()
   private supplemental: NativeBrowserShellState | null = null
@@ -84,12 +86,14 @@ export class MainAppKitAdapter {
   }
 
   dispose(): void {
+    this.generation++
     this.off?.(); this.off = null
     this.detach()
     if (this.shown && this.state) this.port.hide(this.state.shellId)
     this.shown = false
     this.state = null
     this.publishedContent = undefined
+    this.publishedModel = undefined
     this.projectedSnapshot = undefined
     this.seen.clear()
     this.splitResize.reset()
@@ -102,6 +106,22 @@ export class MainAppKitAdapter {
   }
 
   refresh(force = false): void { if (this.off) this.publish(force) }
+
+  /** A fresh model read may queue observer delivery behind the current native
+   * callback. Revision-fenced input surfaces also need the AppKit projection
+   * committed now; do not wait for a timer or relax their target checks. */
+  synchronize(): void {
+    if (!this.off) throw Error('Native presentation is not attached')
+    this.session.synchronize()
+    if (!this.off || (this.publishedModel !== this.session.getSnapshot().model && !this.publish())) {
+      throw Error('Native presentation could not be synchronized')
+    }
+    const model = this.session.getSnapshot().model
+    if (this.state?.activeTabId !== model.activeTabId || this.state.nativeRevision !== model.revision
+      || this.state.nativeLayoutRevision !== model.layoutRevision) {
+      throw Error('Native presentation changed during synchronization')
+    }
+  }
 
   private publish(force = false, change?: BrowserWindowChange): boolean {
     const snapshot = this.session.getSnapshot(), model = snapshot.model
@@ -119,11 +139,19 @@ export class MainAppKitAdapter {
     // A different array is already evidence of a change; do not scan all rows
     // again just to rediscover a changed title near the end of a large window.
     if (!force && this.shown && content.tabs === this.publishedContent?.tabs
-      && equalBrowserWireValue(content, this.publishedContent)) return true
+      && equalBrowserWireValue(content, this.publishedContent)) {
+      this.publishedModel = model
+      return true
+    }
+    // Native bridge calls can reenter JS. Reserve the revision before calling
+    // them, and never let an older completion replace a newer accepted state.
+    this.revision = next.revision
+    const generation = this.generation
     const accepted = this.shown ? this.port.update(next) : this.port.show(next, this.dispatch)
-    if (accepted) {
-      this.revision = next.revision
+    if (generation !== this.generation) return false
+    if (accepted && next.revision > (this.state?.revision ?? -1)) {
       this.publishedContent = content
+      this.publishedModel = model
       this.shown = true; this.state = next
       // AppKit may hold a drag's older published revision while unrelated
       // loading/freeze observations arrive. Retain only a bounded digest of

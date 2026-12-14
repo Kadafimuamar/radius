@@ -5,7 +5,7 @@ import test from 'node:test'
 
 const { observeWindowSessionClients } = createRequire(import.meta.url)('../../scripts/lib/window-session-benchmark-observer.cjs')
 
-function fixture() {
+function fixture(measurePayloads = false) {
   const app = new EventEmitter()
   const deliveries: unknown[] = [], commands: unknown[] = []
   const window = (id: number) => ({ id, webContents: {
@@ -18,7 +18,7 @@ function fixture() {
       ['browser-runtime:connect', () => { throw Error('Must not replace the product client') }],
     ])
   const observer = observeWindowSessionClients({ app, BrowserWindow: { getAllWindows: () => [first] },
-    ipcMain: { _invokeHandlers: handlers } })
+    ipcMain: { _invokeHandlers: handlers } }, { measurePayloads })
   return { app, first, window, original, observer, deliveries, commands, handlers, commandHandler }
 }
 
@@ -84,4 +84,29 @@ test('benchmark does not consume unrelated messages or overwrite a later wrapper
   f.first.webContents.send = later
   f.observer.dispose()
   assert.equal(f.first.webContents.send, later)
+})
+
+test('optional payload accounting records UTF-8 estimates without persisting tokens', () => {
+  const f = fixture(true)
+  const value = { token: 'private-token', type: 'change', change: { revision: 3, title: 'Résumé' } }
+  f.first.webContents.send('browser-runtime:event', value)
+  f.first.webContents.send('other', { token: 'ignored' })
+  const result = f.observer.snapshot()[0]
+  assert.equal(result.estimatedJsonBytes, Buffer.byteLength(JSON.stringify(value)))
+  assert.equal(result.maximumJsonBytes, result.estimatedJsonBytes)
+  assert.equal(result.payloadMeasurementFailures, 0)
+  assert.equal(result.events, 1)
+  assert(!JSON.stringify(result).includes('private-token'))
+  f.observer.dispose()
+})
+
+test('a payload measurement failure cannot prevent the original delivery', () => {
+  const f = fixture(true)
+  const value: { token: string; circular?: unknown } = { token: 'private' }
+  value.circular = value
+  assert.equal(f.first.webContents.send('browser-runtime:event', value), 'sent')
+  assert.equal(f.deliveries.length, 1)
+  assert.equal(f.observer.snapshot()[0].payloadMeasurementFailures, 1)
+  assert.equal(f.observer.snapshot()[0].estimatedJsonBytes, 0)
+  f.observer.dispose()
 })

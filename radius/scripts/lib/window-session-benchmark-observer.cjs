@@ -1,7 +1,7 @@
 // Inspector-only benchmark helper. Observe the product's existing subscription;
 // never connect a synthetic client under the renderer's WebContents identity.
 // The production IPC boundary intentionally permits one client per document.
-function observeWindowSessionClients(electron) {
+function observeWindowSessionClients(electron, { measurePayloads = false } = {}) {
   const entries = new Map();
   let disposed = false;
   const handlers = electron.ipcMain._invokeHandlers;
@@ -26,7 +26,8 @@ function observeWindowSessionClients(electron) {
     if (disposed || entries.has(window.id)) return;
     const sender = window.webContents;
     const original = sender.send;
-    const entry = { sender, original, token: null, events: 0, revisions: [], tokens: new Set() };
+    const entry = { sender, original, token: null, events: 0, revisions: [], tokens: new Set(),
+      estimatedJsonBytes: 0, maximumJsonBytes: 0, payloadMeasurementFailures: 0 };
     entry.send = function (channel, value, ...args) {
       if (channel === 'browser-runtime:event' && typeof value?.token === 'string') {
         entry.token = value.token;
@@ -34,6 +35,15 @@ function observeWindowSessionClients(electron) {
         entry.events++;
         const revision = value.type === 'snapshot' ? value.snapshot?.revision : value.change?.revision;
         if (Number.isSafeInteger(revision)) entry.revisions.push(revision);
+        if (measurePayloads) {
+          // Explicit work-count diagnostic: JSON UTF-8 is an estimate, not
+          // Chromium's structured-clone wire size or a latency-neutral trace.
+          try {
+            const bytes = Buffer.byteLength(JSON.stringify(value));
+            entry.estimatedJsonBytes += bytes;
+            entry.maximumJsonBytes = Math.max(entry.maximumJsonBytes, bytes);
+          } catch { entry.payloadMeasurementFailures++; }
+        }
       }
       return original.call(this, channel, value, ...args);
     };
@@ -54,7 +64,9 @@ function observeWindowSessionClients(electron) {
     snapshot() {
       // Do not persist subscription tokens, only delivery evidence.
       return [...entries].map(([windowId, entry]) => ({ windowId, events: entry.events,
-        tokenCount: entry.tokens.size, revisions: [...entry.revisions] }));
+        tokenCount: entry.tokens.size, revisions: [...entry.revisions],
+        ...(measurePayloads ? { estimatedJsonBytes: entry.estimatedJsonBytes,
+          maximumJsonBytes: entry.maximumJsonBytes, payloadMeasurementFailures: entry.payloadMeasurementFailures } : {}) }));
     },
     productCommands() { return productCommands.map(command => ({ ...command })); },
     dispose() {

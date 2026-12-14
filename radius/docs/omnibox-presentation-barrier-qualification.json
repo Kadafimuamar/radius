@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "status": "source-tested-controlled-runtime-pending",
+  "date": "2026-12-14",
+  "sourceBase": "01ffd148021a11e6896730be56af6442eea4e665",
+  "reproduction": {
+    "environment": "Tart macOS, 2 CPU, 4 GiB, isolated 100 Hz virtual display, synthetic local pages and disposable test identity",
+    "radiusCommit": "82ef71abe2b825b831b66651f75666995603def7",
+    "electronCommit": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "scenario": "20 Cmd+T/type-local-URL/Enter flows followed by 20 zero-gap native menu Cmd+W inputs. Cmd+T alone opens the picker, not a new tab.",
+    "runs": [
+      { "id": "DMoIQN", "completedNavigations": 15, "failedZeroBasedIteration": 15, "closePhaseReached": false },
+      { "id": "SQGrGi", "completedNavigations": 9, "failedZeroBasedIteration": 9, "closePhaseReached": false }
+    ],
+    "trace": {
+      "requestedTabId": 2108756530,
+      "requestedLayoutRevision": 10,
+      "presentedTabId": 2108756529,
+      "presentedLayoutRevision": 9,
+      "result": "Strict native omnibox target gate rejects the request; matching AppKit update follows the rejected launch."
+    },
+    "inputScope": "App-local native menu and key events; no global input, focus repair, timing acceptance, real credentials or model calls."
+  },
+  "implementation": [
+    "Synchronize the authoritative session and its AppKit projection before opening revision-fenced input surfaces.",
+    "Retain the accepted immutable model identity so unchanged barriers do not rebuild the projection or resend native state.",
+    "Reserve publication revisions before reentrant native calls; older completion cannot overwrite a newer accepted publication.",
+    "Fence disposal with a generation and reject failed/stale presentation rather than weakening the target gate.",
+    "No timer, debounce, animation duration change, optimistic tab selection or new tab authority."
+  ],
+  "validation": {
+    "focusedFinal": { "passed": 73, "failed": 0 },
+    "newBehavioralRegressions": 5,
+    "unchangedBarrierIterations": 70,
+    "extraNativeWrites": 0,
+    "extraProjectionReads": 0,
+    "broadBeforeFinalModelIdentityFastPath": { "nativeShellAndNavigationPassed": 1889, "skipped": 1, "auxiliaryPassed": 17, "auxiliarySkipped": 2 },
+    "typesBeforeFinalModelIdentityFastPath": { "baseline": 140, "candidate": 140, "added": 0 },
+    "targetedEslint": "pass",
+    "nativeInputProbeSyntax": "pass",
+    "controlledMainBuild": "pass",
+    "controlledPackageStaticVerification": "pass; CLI/Sharp execution deferred to isolated runtime"
+  },
+  "runtimeQualification": {
+    "candidateRun": "7d5FqN",
+    "result": "invalid-before-app-launch",
+    "reason": "Guest filesystem ran out of space during payload extraction; owned temporary directory cleanup completed.",
+    "afterFixRuntimePassed": false,
+    "latestIntegratedRuntimePassed": false,
+    "performanceAcceptance": false
+  },
+  "limitations": [
+    "The newest exact Electron Preview compiled but artifact upload remains pending.",
+    "Controlled package changes only baseline main-process source; it does not qualify all latest Radius/fork changes.",
+    "The complete fresh/restored cardinality and calibrated input-to-correct-frame matrix remains open.",
+    "Captured before video is valid, but not yet fully visually reviewed or attached as new PR evidence."
+  ]
+}

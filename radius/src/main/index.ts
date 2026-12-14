@@ -5224,9 +5224,11 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
           },
         })
         return { execute: (command: string, argument?: unknown) => {
-          // Native observers may still be queued after a just-committed close
-          // or transfer. Publish that state before AppKit checks the target.
-          runtime.session.synchronize()
+          // A reentrant native callback can read the new model before queued
+          // observers publish it. Commit both boundaries before opening a
+          // revision-fenced input surface; unchanged chrome remains a no-op.
+          if (runtime.adapter) runtime.adapter.synchronize()
+          else runtime.session.synchronize()
           if (command === 'perform-action') return service.performAction(argument)
           return service.execute(command, argument)
         },

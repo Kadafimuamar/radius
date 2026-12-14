@@ -85,6 +85,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
   NSView* view = Find(window.contentView, [NSString stringWithUTF8String:value]);
   double commandReadyMilliseconds = -1;
   uint64_t inputDispatchMachTicks = 0;
+  NSArray* shortcutDispatches = nil;
   if (!strcmp(operation, "history-icon")) {
     NSView* row = FindHistoryRow(window.contentView, [NSString stringWithUTF8String:value]);
     NSImage* image = row ? FindImage(row) : nil;
@@ -172,7 +173,36 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     NSData* json = [NSJSONSerialization dataWithJSONObject:receipt options:0 error:nil];
     napi_create_string_utf8(env, (const char*)json.bytes, json.length, &result); return result;
   }
-  if (!strcmp(operation, "command-j")) {
+  if (!strcmp(operation, "command-t") || !strcmp(operation, "command-w") ||
+      !strcmp(operation, "command-t-burst") || !strcmp(operation, "command-w-burst")) {
+    const bool create = operation[8] == 't';
+    const bool burst = strstr(operation, "-burst") != nullptr;
+    char* end = nullptr;
+    const long commands = burst ? strtol(value, &end, 10) : 1;
+    if (commands < 1 || commands > 70 || (burst && (!*value || *end))) {
+      napi_throw_error(env, nullptr, "Shortcut count must be an integer from 1 to 70"); return nullptr;
+    }
+    // This is a deliberate zero-gap stress input, not physical typing cadence.
+    // Keep the normal menu/shortcut path and never synthesize global key events.
+    [window makeKeyWindow];
+    NSMutableArray* dispatched = [NSMutableArray array];
+    for (long index = 0; index < commands; ++index) {
+      NSString* character = create ? @"t" : @"w";
+      NSEvent* command = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:window.windowNumber context:nil characters:character charactersIgnoringModifiers:character
+        isARepeat:NO keyCode:create ? 17 : 13];
+      const uint64_t dispatchedAt = mach_absolute_time();
+      const BOOL accepted = [NSApp.mainMenu performKeyEquivalent:command];
+      const uint64_t returnedAt = mach_absolute_time();
+      [dispatched addObject:@{ @"index": @(index), @"key": character, @"menuAccepted": @(accepted),
+        @"inputClock": @"mach_absolute_time",
+        @"inputDispatchMachTicks": [NSString stringWithFormat:@"%llu", (unsigned long long)dispatchedAt],
+        @"inputReturnMachTicks": [NSString stringWithFormat:@"%llu", (unsigned long long)returnedAt] }];
+      if (!accepted) break;
+    }
+    shortcutDispatches = dispatched;
+  } else if (!strcmp(operation, "command-j")) {
     [window makeKeyWindow];
     NSEvent* command = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
       modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
@@ -183,6 +213,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     }
   } else if (!strcmp(operation, "command-t-and-type")) {
     [window makeKeyWindow];
+    inputDispatchMachTicks = mach_absolute_time();
     const double started = NSProcessInfo.processInfo.systemUptime;
     NSEvent* command = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
       modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
@@ -212,6 +243,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     if (!escape && !tab && strcmp(value, "enter")) {
       napi_throw_error(env, nullptr, "Unsupported local key"); return nullptr;
     }
+    inputDispatchMachTicks = mach_absolute_time();
     NSString* characters = escape ? @"\033" : tab ? @"\t" : @"\r";
     NSEvent* event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
       modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber
@@ -493,6 +525,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     @"canType": @([window.firstResponder respondsToSelector:@selector(insertText:replacementRange:)]),
     @"responder": NSStringFromClass(window.firstResponder.class) ?: @"none" } mutableCopy];
   if (commandReadyMilliseconds >= 0) receipt[@"commandMilliseconds"] = @(commandReadyMilliseconds);
+  if (shortcutDispatches) receipt[@"shortcutDispatches"] = shortcutDispatches;
   if (inputDispatchMachTicks) {
     receipt[@"inputDispatchMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)inputDispatchMachTicks];
     receipt[@"inputReturnMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)mach_absolute_time()];
