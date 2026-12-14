@@ -34,6 +34,8 @@ export interface WindowPresentation {
   pagePopup?: boolean
   groupNameProgress?: ReadonlyMap<string, { loading: boolean; generation: number }>
   favicons?: ReadonlyMap<number, string>
+  /** Supplied only by an owned, revisioned image store. Plain maps stay value-checked. */
+  faviconRevision?: number
 }
 
 const emptyToolbar: NativeBrowserShellPaneToolbarLayout = {
@@ -86,6 +88,8 @@ export class AppKitProjectionCache {
   private rowDark: boolean | undefined
   private activeId: number | null = null
   private images = new Map<number, string>()
+  private imageSource: ReadonlyMap<number, string> | undefined
+  private imageRevision: number | undefined
 
   /** A sparse hint is accepted only from the contiguous, immutable native
    * journal stream. Recovery/pure callers rebuild the indexes normally. */
@@ -171,7 +175,8 @@ export class AppKitProjectionCache {
   /** Sparse row projection with immutable outputs. Mutable presentation maps
    * are compared by value; Map identity is not a valid invalidation fence. */
   tabs(model: BrowserWindowModel, supplemental: NativeBrowserShellState | null,
-    presentation: WindowPresentation, project: (id: number, extra?: TabRow) => TabRow): TabRow[] {
+    presentation: WindowPresentation, imageRevision: number | undefined,
+    project: (id: number, extra?: TabRow) => TabRow): TabRow[] {
     if (!Object.isFrozen(model) || supplemental && !Object.isFrozen(supplemental)) {
       const extras = new Map(supplemental?.tabs.map(tab => [tab.tabId, tab]) ?? [])
       return model.ids.map(id => project(id, extras.get(id)))
@@ -194,10 +199,13 @@ export class AppKitProjectionCache {
       if (model.activeTabId !== null) this.dirtyRows.add(model.activeTabId)
     }
     let imagesChanged = false
-    for (const [id, image] of presentation.favicons ?? []) {
-      if (this.images.get(id) !== image) { this.dirtyRows.add(id); imagesChanged = true }
+    const revisionedImages = Number.isSafeInteger(imageRevision) && Number(imageRevision) >= 0
+    if (!revisionedImages || this.imageSource !== presentation.favicons || this.imageRevision !== imageRevision) {
+      for (const [id, image] of presentation.favicons ?? []) {
+        if (this.images.get(id) !== image) { this.dirtyRows.add(id); imagesChanged = true }
+      }
+      for (const id of this.images.keys()) if (!presentation.favicons?.has(id)) { this.dirtyRows.add(id); imagesChanged = true }
     }
-    for (const id of this.images.keys()) if (!presentation.favicons?.has(id)) { this.dirtyRows.add(id); imagesChanged = true }
     let next = this.tabIds === model.ids ? this.tabList : undefined
     const previous = next
     if (!next) next = model.ids.map(id => freezeAppKitProjection(project(id, this.extras.get(id))))
@@ -221,6 +229,8 @@ export class AppKitProjectionCache {
     this.activeId = model.activeTabId
     this.rowDark = presentation.dark
     if (imagesChanged) this.images = new Map(presentation.favicons)
+    this.imageSource = presentation.favicons
+    this.imageRevision = revisionedImages ? imageRevision : undefined
     this.dirtyRows.clear()
     return next
   }
@@ -231,6 +241,7 @@ export class AppKitProjectionCache {
     this.model = undefined; this.states.clear(); this.stateIndexes.clear(); this.structureDirty = true
     this.dirtyRows.clear(); this.tabList = undefined; this.tabIds = undefined; this.tabIndexes.clear()
     this.tabExtras = undefined; this.extras.clear(); this.rowDark = undefined; this.activeId = null; this.images.clear()
+    this.imageSource = undefined; this.imageRevision = undefined
   }
 }
 function leaves(node: NativeBrowserShellTabSlotNode): Array<{ id: string; tabId: number }> {
@@ -303,7 +314,7 @@ export function projectAppKitWindow(model: BrowserWindowModel, presentation: Win
   const slot = model.layout.slots.find(slot => slot.id === model.layout.activeSlotId)
   const visible = slot ? leaves(slot.root) : []
   const single = visible.length === 1 ? visible[0].tabId : null
-  const { groupNameProgress, favicons, ...chromePresentation } = presentation
+  const { groupNameProgress, favicons, faviconRevision, ...chromePresentation } = presentation
   const structure = cache?.structure(model)
   const groups = structure?.groups ?? nativeProductGroups(model)
   const nativeGroups = projectNativeGroups(model, supplemental, groupNameProgress, groups)
@@ -374,7 +385,7 @@ export function projectAppKitWindow(model: BrowserWindowModel, presentation: Win
       splitActionVisible: presentation.pagePopup !== true, splitActionEnabled: presentation.pagePopup !== true,
       layoutRevision: revision, cellId: leaf.id, tabId: leaf.tabId, addressBarPresentation: address(leaf.tabId),
     })),
-    tabs: cache ? cache.tabs(model, supplemental, presentation, projectTab)
+    tabs: cache ? cache.tabs(model, supplemental, presentation, faviconRevision, projectTab)
       : model.ids.map(id => projectTab(id, extraTabs?.get(id))),
     tabGroups: [...nativeGroups.map(group => group.presentation),
       ...(supplemental?.tabGroups.filter(group => group.tabIds.length === 0 && group.managed

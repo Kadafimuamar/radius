@@ -245,3 +245,28 @@ test('a stale sparse base rebuilds indexes and reordered native state precedence
   assert.equal(after.tabs[2].title, 'after recovery')
   f.session.dispose()
 })
+
+test('owned image revisions skip icon-map scans during selection and are fenced by map identity', () => {
+  class Images extends Map<number, string> {
+    walks = 0
+    override [Symbol.iterator]() { this.walks++; return super[Symbol.iterator]() }
+  }
+  const f = fixture(500), cache = new AppKitProjectionCache(), before = f.session.getSnapshot().model
+  const images = new Images([[3, 'data:image/png;base64,AA==']])
+  projectAppKitWindow(before, { ...presentation, favicons: images, faviconRevision: 1 }, 1, null, cache)
+  images.walks = 0
+  const next = Object.freeze({ ...before, activeTabId: 500 })
+  const selected = projectAppKitWindow(next, { ...presentation, favicons: images, faviconRevision: 1 }, 2, null, cache,
+    { previousModel: before, changedTabs: [] })
+  assert.equal(images.walks, 0)
+  assert.equal('faviconRevision' in selected, false, 'cache fencing must not leak into the native shell protocol')
+  images.set(3, 'data:image/png;base64,BB==')
+  const refreshed = projectAppKitWindow(next, { ...presentation, favicons: images, faviconRevision: 2 }, 3, null, cache)
+  assert.ok(images.walks > 0)
+  assert.equal(refreshed.tabs[2].favicons[0], images.get(3))
+  const replacement = new Images([[3, 'data:image/png;base64,CC==']])
+  const replaced = projectAppKitWindow(next, { ...presentation, favicons: replacement, faviconRevision: 2 }, 4, null, cache)
+  assert.ok(replacement.walks > 0)
+  assert.equal(replaced.tabs[2].favicons[0], replacement.get(3))
+  f.session.dispose()
+})
