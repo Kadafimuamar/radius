@@ -26,6 +26,7 @@ import {
   type RadiusAutomationRendererResponse,
 } from '@sandbox-technologies/radius-cli/protocol'
 import { createPendingTabTearOutCache } from './pending-tab-tearout-cache'
+import { createPendingOpenChatFromHistoryQueue } from './pending-open-chat-from-history-queue'
 import { createPendingOpenUrlQueue } from './pending-open-url-queue'
 import type {
   BeginTearOutPreviewLiftRequest,
@@ -958,32 +959,17 @@ ipcRenderer.on(
   },
 )
 
-const openChatFromHistoryCallbacks = new Set<(request: ChatConversationOpenFromHistoryRequest) => void>()
-const pendingOpenChatFromHistoryRequests: ChatConversationOpenFromHistoryRequest[] = []
+const pendingOpenChatFromHistoryQueue = createPendingOpenChatFromHistoryQueue()
 
 ipcRenderer.on(
   CHAT_CONVERSATION_OPEN_FROM_HISTORY_EVENT,
   (_event: IpcRendererEvent, request: ChatConversationOpenFromHistoryRequest) => {
-    if (!request?.conversationId) return
-    if (openChatFromHistoryCallbacks.size === 0) {
-      pendingOpenChatFromHistoryRequests.push(request)
-      return
-    }
-    for (const callback of openChatFromHistoryCallbacks) {
-      callback(request)
-    }
+    pendingOpenChatFromHistoryQueue.receive(request)
   },
 )
 
 function onOpenChatFromHistory(callback: (request: ChatConversationOpenFromHistoryRequest) => void): () => void {
-  openChatFromHistoryCallbacks.add(callback)
-  const pending = pendingOpenChatFromHistoryRequests.splice(0)
-  for (const request of pending) {
-    callback(request)
-  }
-  return () => {
-    openChatFromHistoryCallbacks.delete(callback)
-  }
+  return pendingOpenChatFromHistoryQueue.subscribe(callback)
 }
 
 interface TerminalReplayCursorEntry {
