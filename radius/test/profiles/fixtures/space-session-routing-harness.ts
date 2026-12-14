@@ -18,6 +18,9 @@ export function loadSpaceSessionRouting(context: Record<string, unknown>, source
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText
   context.spaceForInitialBrowserWindow ??= spaceForInitialBrowserWindow
+  context.deletingProfileId ??= null
+  context.browserWindowRuntimes ??= new Map()
+  context.ensureBrowserPresentationSurface ??= () => {}
   context.beginSpaceOperation ??= () => ({ finish() {} })
   context.externalLinkWindowHistory ??= { observe() {} }
   context.recordUpdateRestartReadiness ??= () => {}

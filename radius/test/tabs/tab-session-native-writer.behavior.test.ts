@@ -46,10 +46,11 @@ function emptyProjectWindow(): BrowserShellTabSessionSnapshot {
   return { version: 3, tabs: [], groups: [EMPTY_PROJECT_GROUP], activeTabId: null } as unknown as BrowserShellTabSessionSnapshot
 }
 
-function setup(t: TestContext, initial: unknown, options: { corruptReadback?: boolean } = {}) {
+function setup(t: TestContext, initial: unknown, options: { corruptReadback?: boolean; rejectWrite?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'radius-tab-session-writer-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
 
+  const failures: Array<{ phase: string; error: Error }> = []
   const native = { stored: initial, windowWrites: 0, profileWrites: 0, clears: 0, corruptNextReadback: false }
   const read = () => {
     if (native.corruptNextReadback) {
@@ -63,6 +64,7 @@ function setup(t: TestContext, initial: unknown, options: { corruptReadback?: bo
   const browserSession = {
     getBrowserTabSession: read,
     setBrowserTabSessionWindow(window: BrowserShellProfileWindowSession, writeOptions: { active?: boolean; maxWindows?: number; updatedAt?: number }) {
+      if (options.rejectWrite) throw new Error('native write failed')
       native.windowWrites += 1
       const previous = tabSession.normalizeBrowserShellProfileTabSessionSnapshot(native.stored)
       native.stored = upsertProfileWindowSession(previous, window.id, window as unknown as BrowserShellTabSessionSnapshot, writeOptions)
@@ -100,7 +102,7 @@ function setup(t: TestContext, initial: unknown, options: { corruptReadback?: bo
     },
     '@main/features/profiles/window-manager/profile-space-presentation': {},
     '@main/lib/observability/operation': { observeSyncOperation: (_name: string, run: () => unknown) => run() },
-    './tab-session-monitor': { reportTabSessionFailure() {}, reportTabSessionSuccess() {} },
+    './tab-session-monitor': { reportTabSessionFailure(_op: string, _reason: string, details: typeof failures[number]) { failures.push(details) }, reportTabSessionSuccess() {} },
   }
   const output = ts.transpileModule(readFileSync(resolve(import.meta.dirname, '../..', STORE_PATH), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -120,7 +122,7 @@ function setup(t: TestContext, initial: unknown, options: { corruptReadback?: bo
 
   const saveWindow = (snapshot: unknown) => handlers.get(TAB_SESSION_SAVE_CHANNEL)!({ sender: null }, snapshot)
   const stored = () => tabSession.normalizeBrowserShellProfileTabSessionSnapshot(native.stored)
-  return { native, saveWindow, stored, store: module.exports }
+  return { failures, native, saveWindow, stored, store: module.exports }
 }
 
 test('a window holding only an empty project folder is written to the native session and reads back', (t) => {
@@ -172,4 +174,12 @@ test('profile snapshots keep empty-folder windows and refuse windows with nothin
   const blank = { ...window, groups: [] } as BrowserShellProfileWindowSession
   assert.equal(store.store.writeTabSessionProfileSnapshot(null, { ...profile, windows: [blank] }), false)
   assert.equal(store.native.profileWrites, 1, 'a window with nothing to restore is never written')
+})
+
+test('a native write exception identifies the failing phase and rolls back', t => {
+  const store = setup(t, null, { rejectWrite: true })
+  assert.equal(store.saveWindow(emptyProjectWindow()), false)
+  assert.equal(store.failures[0].phase, 'set-window')
+  assert.equal(store.failures[0].error.name, 'Error')
+  assert.equal(store.native.clears, 1)
 })

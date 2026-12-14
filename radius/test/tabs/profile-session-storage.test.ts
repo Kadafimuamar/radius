@@ -101,3 +101,15 @@ test('native project-group IDs normalize to durable aliases before readback comp
   assert.equal(f.read().windows[0].groups[0].id, 'project-chat:/isolated/project')
   assert.deepEqual(f.read().windows[0].groups[0].tabIds, [])
 })
+
+test('prepared Space with only excluded tabs skips before normalization and keeps the last session', async t => {
+  const f = fixture(t), write = createProfileSessionWriter(f.client)
+  await write(f.request(), () => true)
+  const before = readFileSync(f.file)
+  const request = { ...f.request(), skipPreparedEmpty: true, excludedTabIds: [10] }
+  assert.equal(await write(request, () => true), 'skipped')
+  assert.deepEqual(readFileSync(f.file), before)
+  assert.deepEqual(readdirSync(f.storagePath), ['BrowserTabSession.json'])
+  await assert.rejects(write({ ...request, skipPreparedEmpty: false }, () => true), /empty snapshot/)
+  assert.deepEqual(readFileSync(f.file), before)
+})

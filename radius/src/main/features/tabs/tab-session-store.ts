@@ -204,7 +204,7 @@ function writeProfileSnapshotImpl(profileId: string | null, snapshot: BrowserShe
     return true
   } catch (error) {
     if (previous !== undefined) restorePreviousNativeSnapshot(browserSession, previous)
-    reportTabSessionFailure('write', 'native-error')
+    reportTabSessionFailure('write', 'native-error', { error, phase: 'set-profile', elapsedMs: performance.now() - startedAt })
     console.warn('[browser-shell] failed to save native browser tab session snapshot', error)
     return false
   }
@@ -222,8 +222,8 @@ function restorePreviousNativeSnapshot(
     if (previous ? !restored || !compareTabSessionSnapshots(restored, previous).equivalent : restored !== null) {
       throw new Error('Session rollback did not round-trip')
     }
-  } catch {
-    reportTabSessionFailure('write', 'native-error')
+  } catch (error) {
+    reportTabSessionFailure('write', 'native-error', { error, phase: 'rollback' })
     console.error('[browser-shell] could not restore the previous complete tab session')
   }
 }
@@ -342,7 +342,7 @@ function writeProfileWindowSnapshotImpl(profileId: string | null, windowSessionI
     return true
   } catch (error) {
     if (browserSession) restorePreviousNativeSnapshot(browserSession, previousProfileSnapshot)
-    reportTabSessionFailure('write', 'native-error')
+    reportTabSessionFailure('write', 'native-error', { error, phase: 'set-window', elapsedMs: performance.now() - startedAt })
     console.warn('[browser-shell] failed to save native browser tab session window', error)
     return false
   }

@@ -36,10 +36,16 @@ export function createProfileSessionStorage() {
       if (prepared.size >= 128) throw Error('Too many uncommitted profile writes')
       // Match the native store's existing Radius normalization boundary, notably
       // stable project-group aliases. Do this before computing expected bytes.
-      const snapshot = normalizeBrowserShellTabSessionSnapshot(nativeSessionSnapshot(request.capture, new Set(request.excludedTabIds)))
+      const decoded = nativeSessionSnapshot(request.capture, new Set(request.excludedTabIds))
+      // Normalization rejects empty windows. A prepared Space can legitimately
+      // have nothing left after excluding agent-owned tabs.
+      if (!decoded.tabs.length && !decoded.groups.length) {
+        if (request.skipPreparedEmpty) return { token: '', previous: null, skipped: true }
+        throw Error('Native session store rejected the empty snapshot')
+      }
+      const snapshot = normalizeBrowserShellTabSessionSnapshot(decoded)
       if (!snapshot) throw Error('Invalid normalized native window session')
       if (request.skipPreparedEmpty && !preparedSpaceHasContent(snapshot, request.newtabOverride)) return { token: '', previous: null, skipped: true }
-      if (!snapshot.tabs.length && !snapshot.groups.length) throw Error('Native session store rejected the empty snapshot')
       const file = join(request.storagePath, 'BrowserTabSession.json')
       const previous = profileSessionFileRevision(file)
       const current = previous === null ? null : normalizeBrowserShellProfileTabSessionSnapshot(JSON.parse(readFileSync(file, 'utf8')))

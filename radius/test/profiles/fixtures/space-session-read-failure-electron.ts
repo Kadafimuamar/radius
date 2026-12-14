@@ -59,7 +59,8 @@ app.whenReady().then(async () => {
     writeFileSync(associationsPath, initialAssociations)
     const loads = new Map<number, Promise<unknown>>()
     const created: BrowserWindow[] = []
-    const context: Record<string, unknown> = { ...store, console, ipcMain, setTimeout, clearTimeout,
+    const context: Record<string, unknown> = { ...store, console, performance, ipcMain, setTimeout, clearTimeout,
+      profileSpaces: { claim() {} }, hasNativeBrowserShellMounted: () => true,
       TAB_SESSION_FLUSH_COMPLETE_CHANNEL, TAB_SESSION_FLUSH_REQUEST_EVENT,
       spaceSessionRouter: undefined, createSpaceSessionRouter, spaceRegistry: registry, profileRegistry,
       profileWindowManager: { getWindowProfileId: (id: number) => windowProfiles.get(id),
@@ -85,7 +86,7 @@ app.whenReady().then(async () => {
         return window
       },
     }
-    api = loadSpaceSessionRouting(context, join(process.env.RADIUS_SESSION_TEST_ROOT!, 'src/main/index.ts'), ['getSpaceSessionRouter', 'flushTabSessionForWindow'])
+    api = loadSpaceSessionRouting(context, join(process.env.RADIUS_SESSION_TEST_ROOT!, 'src/main/index.ts'), ['getSpaceSessionRouter', 'requestTabSessionFlush', 'flushTabSessionForWindow'])
     const source = new BrowserWindow({ show: false, width: 800, height: 600 })
     windowProfiles.set(source.id, 'work'); spaceIds.set(source.id, 'work')
     store.assignTabSessionWindowId(source.id, rootRef.sessionId)
