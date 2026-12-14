@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "runtime-diagnostics-qualified-host-retirement-not-implemented",
+  "radiusImplementation": "d5843bd1db610b61fdcf249ad65b4f9fe3861eec",
+  "electronImplementation": "d0c475607c32c3b9e7629a8298f463918064df5a",
+  "electronCandidate": "candidate_QpB95_5cnxwCvor4MIkebUIZ",
+  "runtime": {
+    "electron": "45.7.0-sandbox.2.0.62",
+    "chromium": "156.0.8078.129",
+    "architecture": "arm64",
+    "asarSha256": "d57c725074af6616751f33cc38efc2cb78b88907ff07e2da88960feb1a132405",
+    "frameworkSha256": "8f110dcfa487e0fae75fecff5146b6197d8891145c77b136a85d95f44c31e570",
+    "mainSha256": "3351007b532585b79d082ef853dfb19f7907c72ae7a00bc656399a199e7fbe96",
+    "completePackageVerifier": "passed",
+    "productionSignedOrPublished": false
+  },
+  "nativeQualification": {
+    "run": "candidate-tart-BpeG0y",
+    "resultSha256": "523b0e854369811db611590f209d159ebc42684b37a88bfb5daaaa10d448f85d",
+    "casesPassed": 16,
+    "casesFailed": 0,
+    "radiusConsumerFixturesPassed": 2,
+    "realAppKitBridge": "passed",
+    "details": "Electron docs/browser-resource-page-state-qualification.json preserves the first fixture teardown-timing failure and its test-only correction."
+  },
+  "packagedQualification": {
+    "run": "packaged-space-vm-qUMmR2",
+    "resultSha256": "64a236d1286274b26ecf6045af7f3111b8e0227a4eba6e6dc59b86398c2fd520",
+    "guestScriptSha256": "51161790a4827cec5261acdfb78ded878ae62f345a33bec6c36d56fd5b8d925d",
+    "passed": true,
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "startedAt": "2026-12-14T17:11:19.257Z",
+    "finishedAt": "2026-12-14T17:13:02.355Z",
+    "samples": 16,
+    "idleObservationSeconds": 90,
+    "visitedSpaces": 7,
+    "scope": "Real packaged Radius restore plus main IPC Space create/select, disposable local pages and test identity. Each additional Space has its default chat and a local page. No physical input, virtual-display creation, production authentication or user profile used.",
+    "cleanup": "guest fixture absence verified and filesystem synchronized at 2026-12-14T17:13:04.044Z"
+  },
+  "observedHostState": {
+    "fileBackedHostDocuments": 7,
+    "distinctHostProcesses": 7,
+    "allSeven": {
+      "pageType": "unknown",
+      "hasLifecycleUnit": false,
+      "lifecycleState": "running",
+      "discardEligibility": "disallowed",
+      "cannotDiscardReasons": ["The Page is not a tab"]
+    },
+    "summedHostWorkingSetMiB": 525.59375,
+    "workingSetLimit": "Deduplicated by PID, but shared pages may still occur in different process working sets. This is neither physical footprint nor predicted savings."
+  },
+  "nativeResourceBudget": {
+    "enabled": true,
+    "automatic": true,
+    "initialSamples": 2,
+    "finalSamples": 3,
+    "initialEvaluations": 1,
+    "finalEvaluations": 2,
+    "measuredRendererMemoryMB": 717.21484375,
+    "memoryLimitMB": 1024,
+    "reclaimAttempts": 0,
+    "status": "under-budget",
+    "interpretation": "The shared sampler produced a positive post-startup estimate. This run is under the native private-footprint soft limit, so no budget eviction was expected. Working-set sums use a different accounting basis and must not be compared as if equivalent."
+  },
+  "remaining": [
+    "Generic fork-owned host eligibility, preparation, bounded checkpoint storage and generation-fenced wake-up have not been implemented.",
+    "Radius must provide complete restorable product state or an explicit protection signal for work that cannot be checkpointed.",
+    "No blanket host destruction, fake tab registration, forced crash, ordinary protection bypass or application-side eviction policy was added.",
+    "Bounded visited-host memory, first-input preservation, after-video and calibrated latency acceptance remain open."
+  ]
+}

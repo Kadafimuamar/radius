@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "status": "incomplete-no-host-eviction-implemented",
   "radiusImplementation": "d5843bd1db610b61fdcf249ad65b4f9fe3861eec",
-  "electronImplementation": "536696899db422b2c0ac6a3e18910bdda369a5f5",
+  "electronImplementation": "d0c475607c32c3b9e7629a8298f463918064df5a",
+  "runtimeQualification": "packaged-host-resource-state-qualification.json",
   "observations": [
     {
       "source": "radius/src/main/windows/create-browser-window.ts",
@@ -11,7 +12,7 @@
     {
       "source": "shell/browser/electron_browser_client.cc; shell/browser/performance/electron_performance_manager.cc; shell/browser/tab_helpers.cc",
       "finding": "The fork creates performance-manager page nodes for WebContents generally. AttachTabHelpers separately marks native tab pages as kTab. Graph registration does not by itself demonstrate that a BrowserWindow host has the tab lifecycle/discard ownership used by PageDiscardingHelper.",
-      "limit": "Host page type, lifecycle-unit ownership and actual discard eligibility still require direct runtime verification. Do not claim all application hosts are protected merely because radius:// pages opt out."
+      "runtimeVerification": "Exact d0c475 fork plus d584 Radius in a 2-CPU/4-GiB Tart VM confirms all seven file-backed Space hosts are unknown pages with no tab lifecycle unit, running and discard-disallowed because they are not tabs. This is not the radius:// custom-scheme exemption. The native memory sampler also produced a fresh nonzero estimate; this particular run was under budget, not a failed eviction."
     },
     {
       "source": "shell/browser/performance/electron_performance_manager.cc",
