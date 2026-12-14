@@ -18,11 +18,16 @@ test('ordinary and after-tab creation do not inherit an unrelated native group o
   const metadata = { surface: 'newtab' }
   assert.equal(metadataForNativeTabCreation(model(), undefined, metadata), metadata)
   assert.equal(metadataForNativeTabCreation(model(), { afterTabId: 11 }, metadata), metadata)
+  const forbidden = () => { throw Error('Unrelated native window state must not be read') }
+  assert.equal(metadataForNativeTabCreation(forbidden, undefined, metadata), metadata)
+  assert.equal(metadataForNativeTabCreation(forbidden, { afterTabId: 11 }, metadata), metadata)
 })
 
 test('grouped and split creation seed the native group folder, even when member extras name another folder', () => {
   for (const placement of [{ groupId: 5 }, { splitTabId: 11, direction: 'right' as const }]) {
-    const value = metadataForNativeTabCreation(model(), placement, { surface: 'newtab' })
+    let reads = 0
+    const value = metadataForNativeTabCreation(() => { reads++; return model() }, placement, { surface: 'newtab' })
+    assert.equal(reads, 1)
     assert.equal(browserShellTabExtrasFromMetadata(value)?.projectPath, '/correct-folder')
     assert.equal((value as { surface: string }).surface, 'newtab')
   }

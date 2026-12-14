@@ -20,9 +20,10 @@ export function nativeGroupProject(model: BrowserWindowModel, group: TabGroup) {
 
 /** Radius workspace policy, not tab mechanics. Only native membership and
  * persisted native annotations may seed an explicitly grouped/split create. */
-export function metadataForNativeTabCreation(model: BrowserWindowModel,
+export function metadataForNativeTabCreation(source: BrowserWindowModel | (() => BrowserWindowModel),
   placement: BrowserTabPlacement | undefined, metadata: unknown): unknown {
   if (!placement || 'afterTabId' in placement) return metadata
+  const model = typeof source === 'function' ? source() : source
   const anchor = 'splitTabId' in placement ? model.states.find(tab => tab.id === placement.splitTabId) : undefined
   if ('splitTabId' in placement && !anchor) throw Error('Native split anchor is no longer available')
   const groupId = 'groupId' in placement ? placement.groupId : anchor?.groupId

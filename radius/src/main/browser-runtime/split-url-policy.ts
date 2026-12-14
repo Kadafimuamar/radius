@@ -27,11 +27,15 @@ export function prepareWindowSplitUrl(model: BrowserWindowModel, tabId: number, 
 
 /** Shared main-owned destination policy for grouped and split creation. A
  * trusted workspace lookup may enrich scope; IPC extras can only confirm it. */
-export function prepareWindowCreationUrl(model: BrowserWindowModel, placement: BrowserTabPlacement | undefined,
+export function prepareWindowCreationUrl(source: BrowserWindowModel | (() => BrowserWindowModel), placement: BrowserTabPlacement | undefined,
   rawUrl: string, requestedExtras: unknown, profileId: string, defaults: SeedSource,
   trustedScope?: import('@shared/tabs/tab-extras').BrowserShellTabExtras, uniqueId: () => string = randomUUID) {
+  // Plain creation needs only product defaults. Read native window state only
+  // for an actual anchor/group or source-page attachment, never a dummy model.
+  let resolved: BrowserWindowModel | undefined
+  const model = () => resolved ??= typeof source === 'function' ? source() : source
   const tabId = placement && 'splitTabId' in placement ? placement.splitTabId : undefined
-  const anchor = tabId === undefined ? undefined : model.states.find(tab => tab.id === tabId)
+  const anchor = tabId === undefined ? undefined : model().states.find(tab => tab.id === tabId)
   if (tabId !== undefined && !anchor) throw Error('The original split anchor is no longer available')
   const metadata = metadataForNativeTabCreation(model, placement, undefined)
   const scope = { ...browserShellTabExtrasFromMetadata(metadata), ...trustedScope, profileId }
@@ -54,7 +58,7 @@ export function prepareWindowCreationUrl(model: BrowserWindowModel, placement: B
   if (request.chatPageContext !== undefined && JSON.stringify(request.chatPageContext) !== JSON.stringify(pageContext)) {
     throw Error('The split page attachment does not match its destination')
   }
-  const pageSource = pageContext && (anchor ?? model.states.find(tab => `tab:${tab.id}` === pageContext.page.tabId))
+  const pageSource = pageContext && (anchor ?? model().states.find(tab => `tab:${tab.id}` === pageContext.page.tabId))
   if (pageContext && (!pageSource || pageContext.page.tabId !== `tab:${pageSource.id}` || pageContext.page.url !== pageSource.url)) {
     throw Error('The split page attachment no longer identifies its native source')
   }

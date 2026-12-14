@@ -6,6 +6,8 @@ import type { BrowserWindowModel } from '@inspector/browser-runtime'
 import type { NativeSessionWindow } from '@inspector/browser-runtime/electron'
 import { browserShellTabExtrasFromMetadata } from '@shared/tabs/tab-extras'
 import { buildRadiusCoreTerminalPopoutPageUrl, buildRadiusCoreProjectGitDiffPageUrl } from '@shared/internal-pages/urls'
+import { buildRadiusCoreChatPageUrl } from '@shared/chat/chat-url'
+import { withChatPageContextSeed } from '@shared/chat/chat-page-context'
 
 function fixture() {
   const model: BrowserWindowModel = { revision: 4, layoutRevision: 3, ids: [1], activeTabId: 1,
@@ -49,17 +51,49 @@ test('plain new-tab creation uses main defaults and requests the address surface
   assert.deepEqual(f.focused, [[2, 'address']])
 })
 
-test('ordinary creation serializes one model at 1, 30, 40 and 70 tabs; focus reads only its native tab', async () => {
-  for (const count of [1, 30, 40, 70]) {
+test('ordinary creation never serializes or scans the window at 1, 30, 40, 70, 200 and 500 tabs', async () => {
+  for (const count of [1, 30, 40, 70, 200, 500]) {
     const f = fixture()
     for (let id = 3; id < count + 2; id++) {
       f.model.ids.push(id); f.model.states.push({ id, url: 'https://background.test/' })
     }
-    let reads = 0
-    f.port.window.getBrowserTabModelSnapshot = () => { reads++; return structuredClone(f.model) }
+    f.port.window.getBrowserTabModelSnapshot = () => { throw Error(`Unexpected full snapshot at ${count} tabs`) }
     await f.service.execute('open', {})
-    assert.equal(reads, 1, `full snapshots at ${count} tabs`)
     assert.deepEqual(f.focused, [[2, 'address']])
+  }
+})
+
+test('unanchored URL, background, warm and resolved workspace creation need no window snapshot', async () => {
+  for (const input of [{ url: 'https://destination.test/' }, { active: false },
+    { workspace: { rootPath: '/repo', label: 'Repo' } }, { focus: 'chat-composer' }]) {
+    const f = fixture()
+    f.port.window.getBrowserTabModelSnapshot = () => { throw Error('Unexpected full snapshot') }
+    f.port.workspace = async request => ({ ...request, kind: 'project' })
+    await f.service.execute('open', input)
+    assert.equal(f.calls.length, 1)
+  }
+  const f = fixture()
+  f.port.window.getBrowserTabModelSnapshot = () => { throw Error('Unexpected full snapshot') }
+  f.port.promoteWarm = () => { f.model.ids.push(42); f.model.activeTabId = 42; return 42 }
+  assert.equal((await f.service.execute('open', {})).tabId, 42)
+  assert.equal(f.calls.length, 0)
+})
+
+test('page attachments still read and validate their actual native source on unanchored creation', async () => {
+  for (const sourceUrl of ['https://source.test/', 'https://foreign.test/']) {
+    const f = fixture(); let reads = 0
+    f.port.window.getBrowserTabModelSnapshot = () => { reads++; return structuredClone(f.model) }
+    const page = { chatId: 'destination', page: { kind: 'browser-tab' as const, path: 'browser-tab',
+      id: 'tab:1', tabId: 'tab:1', url: sourceUrl, label: 'Source' } }
+    const url = withChatPageContextSeed(buildRadiusCoreChatPageUrl('destination'), page)
+    if (sourceUrl === 'https://source.test/') {
+      await f.service.execute('open', { url, tabExtras: { chatPageContext: page } })
+      assert.equal(f.calls.length, 1)
+    } else {
+      await assert.rejects(f.service.execute('open', { url, tabExtras: { chatPageContext: page } }), /native source/)
+      assert.equal(f.calls.length, 0)
+    }
+    assert.equal(reads, 1)
   }
 })
 
@@ -86,6 +120,11 @@ test('cold creation remains exact-once when prewarm is unavailable; placed/backg
 test('after-tab creation resolves its live native anchor and supplies one current native fence', async () => {
   const f = fixture()
   f.model.revision = 9
+  const options = f.port.policy.newTabOptions
+  f.port.policy.newTabOptions = (url, placement, model) => {
+    if (placement) assert.equal(model?.revision, 9, 'reuse the already validated model in product metadata policy')
+    return options(url, placement, model)
+  }
   assert.deepEqual(await f.service.execute('open', { afterTabId: 1, focus: 'chat-composer' }), {
     tabId: 2, acceptedRevision: 10, acceptedLayoutRevision: 4,
   })
@@ -208,6 +247,18 @@ test('stale or foreign creation cannot even start workspace resolution', async (
     f.port.workspace = async request => { lookups++; return request }
     await assert.rejects(f.service.execute('open', { ...argument, workspace: { rootPath: '/repo', label: 'Repo' } }))
     assert.equal(lookups, 0)
+  }
+})
+
+test('explicit fences are re-read only across asynchronous workspace resolution', async () => {
+  for (const workspace of [false, true]) {
+    const f = fixture(); let reads = 0
+    f.port.window.getBrowserTabModelSnapshot = () => { reads++; return structuredClone(f.model) }
+    f.port.workspace = async request => request
+    await f.service.execute('open', { afterTabId: 1, expectedRevision: 4,
+      ...(workspace ? { workspace: { rootPath: '/repo', label: 'Repo' } } : {}) })
+    assert.equal(reads, workspace ? 2 : 1)
+    assert.equal(f.calls[0].options.expectedRevision, 4)
   }
 })
 

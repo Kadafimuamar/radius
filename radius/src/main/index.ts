@@ -5044,7 +5044,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
         newtabPresentationSeedForWindow(createdWindow))
       const baseMetadata = metadataWithRadiusCoreSurfaceInstanceForInternalPageUrl(undefined, url)
       const metadata = placement ? metadataForNativeTabCreation(
-        model ?? (nativeWindow as import('./browser-runtime/electron-window-driver').NativeSessionWindow).getBrowserTabModelSnapshot(),
+        model ?? (() => nativeWindow.getBrowserTabModelSnapshot()),
         placement, baseMetadata) : baseMetadata
       return { active: true, highlighted: true, resultMode: 'details', url,
         partition: profile.partition, preloadPath: getContentViewKeybindingsPreloadPath(),

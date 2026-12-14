@@ -9,6 +9,7 @@ import { workspaceTabExtras, type WorkspaceTabDescriptor } from '@shared/tabs/wo
 import { requestedWorkspace } from './window-workspace-attachment'
 import { jsonValueSignature } from '@shared/state/json-value-signature'
 import { parseTerminalPopoutPageUrl, parseProjectGitDiffPageUrl } from '@shared/internal-pages/urls'
+import type { BrowserWindowModel } from '@inspector/browser-runtime'
 
 export type CreatedTabFocus = 'address' | 'chat-composer' | 'page' | 'preserve'
 export interface WindowTabCreationPort {
@@ -47,12 +48,14 @@ export class WindowTabCreationService {
     const url = raw ? normalizeAddressBarInput(raw, isValidAddressBarUrl) : this.port.policy.newTabOptions().url
     if (typeof url !== 'string' || !url) throw Error('Invalid tab creation URL')
     const destinationPath = parseTerminalPopoutPageUrl(url)?.projectPath ?? parseProjectGitDiffPageUrl(url)?.projectPath
-    const before = this.port.window.getBrowserTabModelSnapshot()
-    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== before.revision)) {
+    let before: BrowserWindowModel | undefined
+    const readBefore = () => before ??= this.port.window.getBrowserTabModelSnapshot()
+    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== readBefore().revision)) {
       throw Error('The tab creation command is stale')
     }
-    if (value.afterTabId !== undefined && !before.ids.includes(value.afterTabId as number)) throw Error('The tab creation anchor is no longer owned')
-    const anchorSignature = jsonValueSignature(before.states.find(tab => tab.id === value.afterTabId))
+    if (value.afterTabId !== undefined && !readBefore().ids.includes(value.afterTabId as number)) throw Error('The tab creation anchor is no longer owned')
+    const anchorSignature = value.afterTabId === undefined ? undefined
+      : jsonValueSignature(readBefore().states.find(tab => tab.id === value.afterTabId))
     const request = value.workspace !== undefined ? requestedWorkspace(value.workspace)
       : destinationPath ? requestedWorkspace({ rootPath: destinationPath, label: '' }) : undefined
     if (destinationPath && request?.rootPath !== destinationPath) throw Error('The creation destination workspace changed')
@@ -60,15 +63,17 @@ export class WindowTabCreationService {
     if (request && !resolveWorkspace) throw Error('Workspace creation is unavailable')
     const workspace = request && resolveWorkspace ? await resolveWorkspace(request) : undefined
     if (!current()) throw Error('Tab creation is no longer authorized')
-    // Only workspace resolution yields before this point. Reuse the command's
-    // native snapshot otherwise; a second serialization cannot make it fresher.
-    const model = request ? this.port.window.getBrowserTabModelSnapshot() : before
-    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== model.revision)) {
+    // Only workspace resolution yields before this point. Revalidate requested
+    // fences against a fresh native read after it; ordinary unanchored creation
+    // never needs to serialize or walk the window's unrelated tabs at all.
+    let after: BrowserWindowModel | undefined
+    const model = request ? () => after ??= this.port.window.getBrowserTabModelSnapshot() : readBefore
+    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== model().revision)) {
       throw Error('The tab creation command is stale')
     }
-    if (value.afterTabId !== undefined && !model.ids.includes(value.afterTabId as number)) throw Error('The tab creation anchor is no longer owned')
+    if (value.afterTabId !== undefined && !model().ids.includes(value.afterTabId as number)) throw Error('The tab creation anchor is no longer owned')
     if (request && value.afterTabId !== undefined && anchorSignature
-      !== jsonValueSignature(model.states.find(tab => tab.id === value.afterTabId))) throw Error('The original creation anchor changed')
+      !== jsonValueSignature(model().states.find(tab => tab.id === value.afterTabId))) throw Error('The original creation anchor changed')
     if (workspace && (workspace.rootPath !== request?.rootPath || workspace.worktreeStatus === 'deleting')) throw Error('The requested workspace is no longer available')
     const placement = value.afterTabId === undefined ? undefined : { afterTabId: value.afterTabId as number }
     const mode = (value.focus as CreatedTabFocus | undefined) ?? (!raw ? 'address' : isChatComposerSurfaceUrl(url) ? 'chat-composer' : 'page')
@@ -76,7 +81,7 @@ export class WindowTabCreationService {
       workspace ? workspaceTabExtras(workspace) : undefined)
     if (prepared.transferUrl) throw Error('Terminal transfers require the scoped terminal creation command')
     const destination = mode === 'chat-composer' ? withInitialChatComposerFocus(prepared.url) : prepared.url
-    const options = this.port.policy.newTabOptions(destination, placement)
+    const options = this.port.policy.newTabOptions(destination, placement, placement ? model() : undefined)
     const driver = electronWindowDriver(this.port.window, { ...this.port.policy, newTabOptions: () => ({ ...options,
       metadata: browserShellMetadataWithTabExtras(options.metadata, browserShellTabExtrasFromMetadata(prepared.metadata), false),
     }) })
@@ -84,7 +89,7 @@ export class WindowTabCreationService {
     const warmId = value.active !== false && !placement && !workspace && value.tabExtras === undefined
       ? this.port.promoteWarm?.(url) : null
     const receipt = warmId ? { tabId: warmId } : await driver.execute({ type: 'open', active: value.active !== false,
-      ...(placement ? { placement, expectedRevision: model.revision } : {}) }) as { tabId: number }
+      ...(placement ? { placement, expectedRevision: model().revision } : {}) }) as { tabId: number }
     if (value.active !== false && current() && this.port.window.getBrowserTab(receipt.tabId)?.focused === true) {
       try { await this.port.focus(receipt.tabId, mode) }
       catch (error) {
