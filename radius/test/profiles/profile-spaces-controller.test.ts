@@ -694,18 +694,19 @@ test('cold selection prepares its own runtime without waiting for unrelated prep
   assert.equal((await f.controller.switchTo(f.controller.activeWindowFor(source), 'f')).created, false)
 })
 
-test('background catalog reconciliation prepares all Spaces and never evicts retained work', async () => {
+test('background preparation is bounded to adjacent Spaces, not the complete catalog', async () => {
   const f = collectionFixture(true), source = f.windows[0]
+  f.ids.push(...Array.from({ length: 100 }, (_, index) => `cold-${index}`))
   await f.controller.prepareSurface(source)
   assert.equal(f.windows.length, 1, 'no speculative allocation on startup call stack')
   await f.runIdle()
-  assert.deepEqual(f.windows.map(window => window.profile), f.ids)
+  assert.deepEqual(f.windows.map(window => window.profile), ['a', 'b'])
   const b = await f.controller.switchTo(source, 'b')
   await f.runIdle()
-  assert.deepEqual(f.windows.map(window => window.profile), f.ids)
+  assert.deepEqual(f.windows.map(window => window.profile), ['a', 'b', 'c'])
   await f.controller.switchTo(b.window, 'e')
   await f.runIdle()
-  assert.deepEqual(f.windows.map(window => window.profile), f.ids)
+  assert.deepEqual(f.windows.map(window => window.profile), ['a', 'b', 'c', 'e', 'd', 'cold-0'])
   assert(f.windows.every(window => !window.destroyed), 'restored/background work is not disposable')
 })
 
@@ -717,7 +718,7 @@ test('a failed background preparation cannot block a foreground selection', asyn
   await f.runIdle()
   fail(new Error('fixture neighbour failure'))
   await nextTurn()
-  assert.deepEqual(new Set(f.controller.readySpaceIds(source)), new Set(['a', 'c', 'd', 'e']))
+  assert.deepEqual(new Set(f.controller.readySpaceIds(source)), new Set(['a']))
   const target = await f.controller.switchTo(source, 'd')
   assert.equal(target.window.profile, 'd')
   f.waits.delete('b')

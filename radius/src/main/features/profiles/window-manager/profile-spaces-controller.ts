@@ -156,7 +156,8 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     this.schedulePrewarm(source)
   }
 
-  /** First-show barrier: all catalog Spaces have a live shell/native page.
+  /** Explicit full-catalog preparation for diagnostics/bulk callers only.
+   * Ordinary startup prepares the selected page and bounded idle neighbours.
    * Coalesce reentrant readiness callbacks, cap parallel startup, and publish
    * once instead of reprojecting every retained shell for every completion. */
   prepareAllSpaces(source: W): Promise<void> {
@@ -320,9 +321,22 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
       if (source.isDestroyed() || this.surfaces.get(source.id) !== surface
         || surface.identity.active !== source || surface.presentation || surface.requestedSpaceId
         || collection.canPrepare?.(source) === false) return
-      void this.prepareAllSpaces(source).catch(() => {
-        this.host.diagnostic?.('space-catalog:failed', source)
-      })
+      // The sidebar already publishes catalog metadata independently of native
+      // page readiness. Allocating every Space here made launch and idle memory
+      // proportional to the entire catalog, even if none were ever visited.
+      // Native swipe requests can demand a cold page; selection always prepares
+      // its own target without waiting for these speculative neighbours.
+      const ids = [...new Set(collection.ids())].filter(id => this.host.hasSpace(id))
+      const index = ids.indexOf(sourceSpace)
+      if (index < 0) return
+      const neighbors = [ids[index - 1], ids[index + 1]]
+        .filter((id): id is string => Boolean(id))
+      for (const id of neighbors) {
+        if (surface.published.has(id)) continue
+        void this.prepareSpace(source, id).catch(() => {
+          this.host.diagnostic?.('space-neighbor:failed', source)
+        })
+      }
     })
   }
 

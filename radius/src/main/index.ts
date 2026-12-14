@@ -2806,8 +2806,8 @@ function refreshNativeProfileSpaces(): void {
     .map(window => profileSpaces.activeWindowFor(window)))
   for (const source of surfaces) {
     if (profileSpaceIsClosing(source)) continue
-    void profileSpaces.prepareAllSpaces(source).catch(error => {
-      console.error('[spaces] Could not prepare the Space catalog', error)
+    void profileSpaces.prepareSurface(source).catch(error => {
+      console.error('[spaces] Could not prepare the selected Space', error)
     })
   }
 }
@@ -5591,7 +5591,7 @@ function createManagedWindow(options: CreateManagedWindowOptions = {}): BrowserW
     partition: profile?.partition,
     profileId,
     show: options.show,
-    beforeShow: options.prewarmSpace ? undefined : window => profileSpaces.prepareAllSpaces(window),
+    beforeShow: options.prewarmSpace ? undefined : window => profileSpaces.prepareSurface(window),
     presentationWindow: profileSpaceHost,
     tabSessionWindowId: options.tabSessionWindowId,
     beforeLoad: (createdWindow, nativeReady) => {
@@ -6003,7 +6003,7 @@ function openRecentChatFromApplicationMenu(entry: ChatConversationOpenFromHistor
   void externalLinkDeliveryQueue.enqueue(profileSpaceHost(window).id, async () => {
     await waitForSpaceWindow(window)
     await waitForNativeBrowserShell(window.webContents)
-    await profileSpaces.prepareAllSpaces(window)
+    await profileSpaces.prepareSurface(window)
     const source = activeProfileSpaceWindow(profileSpaceHost(window))
     if (source !== window) {
       const space = spaceForWindow(window)
@@ -6887,7 +6887,7 @@ function openUrlInProfile(profileId: string, url: string): Promise<void> {
     return externalLinkDeliveryQueue.enqueue(profileSpaceHost(target).id, async () => {
       await waitForSpaceWindow(target)
       await waitForNativeBrowserShell(target.webContents)
-      await profileSpaces.prepareAllSpaces(target)
+      await profileSpaces.prepareSurface(target)
       const source = activeProfileSpaceWindow(profileSpaceHost(target))
       if (source !== target) {
         const space = spaceForWindow(target)

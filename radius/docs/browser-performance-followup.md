@@ -15,6 +15,20 @@ The remaining work and runtime gates must not be inferred from passing unit test
   at installation. Actual profile/configuration changes still rebuild menus.
 - No animation timing, input delay, or native tab authority changed.
 
+## Bounded initial Space preparation
+
+Ordinary first-show and incoming-link/chat delivery now await only the target
+Space page. Idle preparation creates at most its two adjacent catalog pages,
+instead of instantiating every catalog entry. The native sidebar already obtains
+its complete catalog independently and can request a cold neighbour on demand.
+An explicit full-catalog preparation API remains available for bulk diagnostics.
+
+A regression with 105 catalog entries previously instantiated all 105 during
+the first idle pass; it now creates the selected Space and its sole neighbour.
+This proves construction cardinality in the controller, not an RSS or paint-time
+claim. Eviction/resource budgets for previously visited or protected runtimes
+are still pending; this checkpoint does not impose a global live-Space limit.
+
 ## Validation at this checkpoint
 
 - Profile, application-menu, quit and restart suites: **1,025 passed, 2 skipped**.

@@ -28,7 +28,12 @@ function fixture({ inactive = false, suppressed = false, created = false, closeW
     profileSpaceHost: () => host, activeProfileSpaceWindow: () => active,
     waitForSpaceWindow: async () => { calls.push('document-ready') },
     waitForNativeBrowserShell: async () => { calls.push('chrome-ready') },
-    profileSpaces: { prepareAllSpaces: async () => { calls.push('collection-ready'); closed = closeWhilePreparing } },
+    profileSpaces: {
+      prepareSurface: async (window: unknown) => {
+        assert.equal(window, runtime); calls.push('target-ready'); closed = closeWhilePreparing
+      },
+      prepareAllSpaces: () => { throw new Error('Recent chat must not boot unrelated Spaces') },
+    },
     externalLinkDeliveryQueue: { enqueue: (_id: number, task: () => Promise<void>) => { pending = pending.then(task); return pending } },
     spaceForWindow: () => ({ id: 'target-space' }),
     selectBrowserSpace: async (from: unknown, id: string) => {
@@ -48,7 +53,7 @@ function fixture({ inactive = false, suppressed = false, created = false, closeW
 
 test('Recent Chats restores and focuses only the physical host while delivering to its runtime', async () => {
   const f = fixture(); f.open(); await f.settle()
-  assert.deepEqual(f.calls, ['document-ready', 'chrome-ready', 'collection-ready', 'restore-host', 'show-host', 'focus-host', 'deliver-chat'])
+  assert.deepEqual(f.calls, ['document-ready', 'chrome-ready', 'target-ready', 'restore-host', 'show-host', 'focus-host', 'deliver-chat'])
 })
 
 test('an inactive profile Space is selected through the native handoff before delivering its chat', async () => {
@@ -61,9 +66,9 @@ test('activation suppression still reveals the host without stealing focus', asy
   assert(f.calls.includes('show-host')); assert(!f.calls.some(value => value.startsWith('focus-')))
 })
 
-test('a cold Recent Chat waits for the complete collection instead of showing an empty host', async () => {
+test('a cold Recent Chat waits only for its target page instead of preparing the complete catalog', async () => {
   const f = fixture({ created: true }); f.open(); await f.settle()
-  assert.deepEqual(f.calls.slice(0, 5), ['create-profile', 'document-ready', 'chrome-ready', 'collection-ready', 'restore-host'])
+  assert.deepEqual(f.calls.slice(0, 5), ['create-profile', 'document-ready', 'chrome-ready', 'target-ready', 'restore-host'])
 })
 
 test('closing during preparation never shows a hidden runtime or delivers a chat', async () => {
