@@ -5,7 +5,7 @@ import type { BrowserWindowCommand, BrowserWindowModel } from '@inspector/browse
 import { BROWSER_SHORTCUTS, type BrowserKeybindingsSnapshot } from '../../src/shared/shortcuts/contracts'
 import type { ActionsConfiguration } from '../../src/shared/actions/contracts'
 import type { BrowserShellProfileRecord } from '../../src/shared/profiles/contracts'
-import { NEWTAB_URL, parseFileViewerPageUrl } from '../../src/shared/internal-pages/urls'
+import { FOCUSED_NEWTAB_URL, NEWTAB_URL, parseFileViewerPageUrl } from '../../src/shared/internal-pages/urls'
 import type { TabSearchRecentlyClosedEntry } from '../../src/shared/tab-search/contracts'
 import { projectIdForRootPath } from '../../src/shared/workspaces/project-record'
 
@@ -98,6 +98,8 @@ test('split and grouped default Actions use semantic creation, never client layo
   const f = fixture()
   await f.actions.perform('tabs.split-left')
   assert.deepEqual(f.commands[0], { type: 'open', url: NEWTAB_URL, placement: { splitTabId: 11, direction: 'left' }, expectedRevision: 1 })
+  await f.actions.perform('tabs.split-right')
+  assert.deepEqual(f.commands[1], { type: 'open', url: FOCUSED_NEWTAB_URL, placement: { splitTabId: 11, direction: 'right' }, expectedRevision: 1 })
   await f.actions.perform('tabs.new-in-active-group')
   assert.deepEqual(f.calls, [['default', 'new-chat-in-group']])
 })

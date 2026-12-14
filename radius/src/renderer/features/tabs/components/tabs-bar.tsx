@@ -1,3 +1,4 @@
+import { isChatAppFavicon } from '@shared/tabs/chat-app-favicon'
 import { rendererTabContentRuntimeService } from '../runtime/renderer-tab-content-runtime-service'
 import { isMainOwnedWindow } from '@renderer/browser-runtime/window-session'
 import {
@@ -953,6 +954,7 @@ const HorizontalTabItem = memo(function HorizontalTabItem({
                 <span
                   className="tab-split-favicon"
                   data-has-image={childFaviconSrc ? 'true' : 'false'}
+                  data-chat-app-favicon={isChatAppFavicon(childFaviconSrc || '') || undefined}
                   data-radius-internal-favicon={childIsRadiusFavicon ? 'true' : undefined}
                 >
                   {childFaviconSrc ? (
@@ -1085,6 +1087,7 @@ const HorizontalTabItem = memo(function HorizontalTabItem({
               <span
                 className="tab-favicon"
                 data-has-image={faviconSrc ? 'true' : 'false'}
+                data-chat-app-favicon={isChatAppFavicon(faviconSrc || '') || undefined}
                 data-radius-internal-favicon={isRadiusFavicon ? 'true' : undefined}
               >
                 {faviconSrc ? (
@@ -4192,6 +4195,7 @@ export const TabsBar = memo(function TabsBar() {
         <span
           className="horizontal-pinned-tab__favicon"
           data-has-image={faviconSrc ? 'true' : 'false'}
+          data-chat-app-favicon={isChatAppFavicon(faviconSrc || '') || undefined}
           data-icon={isSplitGroup ? 'split' : undefined}
           data-radius-internal-favicon={isRadiusFavicon ? 'true' : undefined}
         >
@@ -4282,6 +4286,7 @@ export const TabsBar = memo(function TabsBar() {
           <span
             className="horizontal-pinned-tab__favicon"
             data-has-image={faviconSrc ? 'true' : 'false'}
+            data-chat-app-favicon={isChatAppFavicon(faviconSrc || '') || undefined}
             data-icon={isSplitGroup ? 'split' : undefined}
             data-radius-internal-favicon={isRadiusFavicon ? 'true' : undefined}
           >
@@ -4551,6 +4556,7 @@ export const TabsBar = memo(function TabsBar() {
                       <span
                         className="tab-split-favicon"
                         data-has-image={childFaviconSrc ? 'true' : 'false'}
+                        data-chat-app-favicon={isChatAppFavicon(childFaviconSrc || '') || undefined}
                         data-radius-internal-favicon={childIsRadiusFavicon ? 'true' : undefined}
                       >
                         {childFaviconSrc ? (
@@ -4583,6 +4589,7 @@ export const TabsBar = memo(function TabsBar() {
               <div
                 className="tab-favicon"
                 data-has-image={faviconSrc ? 'true' : 'false'}
+                data-chat-app-favicon={isChatAppFavicon(faviconSrc || '') || undefined}
                 data-radius-internal-favicon={isRadiusFavicon ? 'true' : undefined}
               >
                 {faviconSrc ? (
@@ -4700,6 +4707,7 @@ export const TabsBar = memo(function TabsBar() {
               <div
                 className="tab-favicon"
                 data-has-image={faviconSrc ? 'true' : 'false'}
+                data-chat-app-favicon={isChatAppFavicon(faviconSrc || '') || undefined}
                 data-radius-internal-favicon={isRadiusFavicon ? 'true' : undefined}
               >
                 {faviconSrc ? (
@@ -5145,6 +5153,7 @@ export const TabsBar = memo(function TabsBar() {
                   <div
                     className="tab-favicon"
                     data-has-image={phantomFaviconSrc ? 'true' : 'false'}
+                    data-chat-app-favicon={isChatAppFavicon(phantomFaviconSrc || '') || undefined}
                     data-radius-internal-favicon={phantomIsRadiusFavicon ? 'true' : undefined}
                   >
                     {phantomFaviconSrc ? (

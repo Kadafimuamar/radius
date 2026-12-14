@@ -40,7 +40,9 @@ function main(selected) {
     console.error(`Unknown suites: ${unknown.join(', ')}`)
     return 2
   }
-  const suites = shard(selected.length ? selected : SUITES, process.env.RADIUS_TEST_SHARD)
+  // Rampart remains available locally and by explicit suite selection.
+  const defaults = process.env.RADIUS_TEST_SCOPE ? SUITES.filter(name => name !== 'rampart:unit') : SUITES
+  const suites = shard(selected.length ? selected : defaults, process.env.RADIUS_TEST_SHARD)
   const results = []
   for (const suite of suites) {
     const started = Date.now()

@@ -9,6 +9,7 @@ import {
 import {
   metadataWithRadiusCoreSurfaceInstance,
 } from '../radius-core-surfaces/surface-metadata'
+import { withInitialChatComposerFocus } from '../chat/chat-url'
 import type { ProjectGitDiffMode } from '../project-git/contracts'
 import type { ProjectGitDiffTurnFileMessage } from './contracts/diffs'
 
@@ -17,6 +18,7 @@ export const RADIUS_URL_PREFIX = `${RADIUS_INTERNAL_PAGE_SCHEME}://`
 export const CHROME_URL_PREFIX = 'chrome://'
 
 export const NEWTAB_URL = 'radius://chat/'
+export const FOCUSED_NEWTAB_URL = withInitialChatComposerFocus(NEWTAB_URL)
 export const LEGACY_NEWTAB_URL = 'radius://newtab/'
 export const TERMINAL_URL = 'radius://terminal/'
 export const DIFFS_URL = 'radius://diffs/'

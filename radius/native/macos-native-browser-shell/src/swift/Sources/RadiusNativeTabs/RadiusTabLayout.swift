@@ -17,6 +17,7 @@ public struct RadiusTabSegmentPresentation: Equatable, Identifiable, Sendable {
   public let loading: Bool
   public let audible: Bool
   public let muted: Bool
+  public let hasChatAppFavicon: Bool
   public let favicons: [String]
   public let faviconStatus: RadiusNativeTabFaviconStatus?
   public let chatIndicators: RadiusNativeChatIndicators?
@@ -30,6 +31,7 @@ public struct RadiusTabSegmentPresentation: Equatable, Identifiable, Sendable {
     audible: Bool,
     muted: Bool,
     favicons: [String],
+    hasChatAppFavicon: Bool = false,
     faviconStatus: RadiusNativeTabFaviconStatus? = nil,
     chatIndicators: RadiusNativeChatIndicators? = nil
   ) {
@@ -40,6 +42,7 @@ public struct RadiusTabSegmentPresentation: Equatable, Identifiable, Sendable {
     self.loading = loading
     self.audible = audible
     self.muted = muted
+    self.hasChatAppFavicon = hasChatAppFavicon
     self.favicons = favicons
     self.faviconStatus = faviconStatus
     self.chatIndicators = chatIndicators
@@ -499,6 +502,7 @@ public enum RadiusTabLayoutEngine {
               audible: segmentTab.audible,
               muted: segmentTab.muted,
               favicons: segmentTab.favicons,
+              hasChatAppFavicon: segmentTab.hasChatAppFavicon == true,
               faviconStatus: segmentTab.faviconStatus,
               chatIndicators: segmentTab.chatIndicators
             )

@@ -746,6 +746,7 @@ export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserSh
             canGoForward: Boolean(tab?.canGoForward),
             audible: Boolean(tab?.audible),
             muted: Boolean(tab?.muted),
+            ...(tab?.hasChatAppFavicon === true ? { hasChatAppFavicon: true } : {}),
             ...(tab?.chatInspectorAvailable === true ? { chatInspectorAvailable: true } : {}),
             ...(chatIndicators ? { chatIndicators } : {}),
             ...(typeof tab?.agentControlId === 'string' && tab.agentControlId.length <= 1_000

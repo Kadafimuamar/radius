@@ -70,6 +70,15 @@ export async function readSubagentTurns(client: Pick<CodexAppServerClient, 'requ
   return turns
 }
 
+// Match the parent spawn call to its receiver. Forked child history can also
+// contain user messages inherited from the parent.
+function spawnAssignment(item: Record<string, unknown>, parentId: string | undefined) {
+  if (item.type !== 'collabAgentToolCall' || item.tool !== 'spawnAgent' || item.status === 'failed'
+    || item.senderThreadId !== parentId || !Array.isArray(item.receiverThreadIds)
+    || typeof item.prompt !== 'string' || !item.prompt.trim()) return undefined
+  return { receivers: item.receiverThreadIds.filter((id): id is string => typeof id === 'string'), prompt: item.prompt }
+}
+
 type TurnProjection = {
   ingest: (message: CodexJsonRpcMessage, createdAt: number) => void
   run: (index: number) => AgentRunEntry
@@ -147,8 +156,11 @@ type LiveChild = {
 export async function readExistingSubagent(client: Pick<CodexAppServerClient, 'request'>, parentId: string, childId: string): Promise<CodexSubagentDetail | undefined> {
   const parentTurns = await readSubagentTurns(client, parentId, parentId)
   let detail: CodexSubagentDetail | undefined
+  let initialPrompt: string | null = null
   for (const turn of parentTurns) {
     for (const item of turn.items) {
+      const assignment = spawnAssignment(item, parentId)
+      if (assignment?.receivers.includes(childId)) initialPrompt = assignment.prompt
       if (item.type !== 'subAgentActivity' || item.agentThreadId !== childId) continue
       const agentPath = text(item.agentPath) ?? detail?.agentPath ?? childId
       detail = { threadId: childId, agentPath, name: subagentDisplayName(agentPath), runs: [],
@@ -161,13 +173,14 @@ export async function readExistingSubagent(client: Pick<CodexAppServerClient, 'r
   }
   if (!detail) return undefined
   const turns = await readSubagentTurns(client, childId, parentId)
-  return { ...detail, runs: projectSubagentTurns(childId, turns, detail.updatedAt),
+  return { ...detail, initialPrompt, runs: projectSubagentTurns(childId, turns, detail.updatedAt),
     status: turns.at(-1)?.status === 'failed' ? 'failed' : detail.status }
 }
 
 /** Observe only children named by a native parent receipt. Rejoin their existing live stream without starting a turn. */
 export class CodexSubagentTracker {
   private children = new Map<string, CodexSubagentDetail>()
+  private assignments = new Map<string, string>()
   private dirty = new Set<string>()
   private live = new Map<string, LiveChild>()
   private timer: ReturnType<typeof setInterval> | undefined
@@ -187,6 +200,18 @@ export class CodexSubagentTracker {
     }
     if (message.method !== 'item/completed') return
     const item = record(params.item)
+    const assignment = spawnAssignment(item, this.parentThreadId())
+    if (assignment) {
+      for (const id of assignment.receivers) {
+        this.assignments.set(id, assignment.prompt)
+        const child = this.children.get(id)
+        if (child) {
+          child.initialPrompt = assignment.prompt
+          this.save(child)
+        }
+      }
+      return
+    }
     if (item.type !== 'subAgentActivity' || typeof item.agentThreadId !== 'string') return
     const id = item.agentThreadId
     const prior = this.children.get(id) ?? this.store.read(this.conversationId, id).detail
@@ -195,6 +220,7 @@ export class CodexSubagentTracker {
       status: item.kind === 'completed' ? 'completed' : item.kind === 'interrupted' ? 'interrupted'
         : item.kind === 'interacted' && prior ? prior.status : 'running',
       model: text(item.model) ?? prior?.model, reasoningEffort: text(item.reasoningEffort) ?? prior?.reasoningEffort,
+      initialPrompt: this.assignments.get(id) ?? prior?.initialPrompt,
       updatedAt: Date.now(), runs: prior?.runs ?? [],
     }
     this.children.set(id, detail)

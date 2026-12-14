@@ -24,6 +24,7 @@ export class MainAppKitAdapter {
   private off: (() => void) | null = null
   private shown = false
   private revision = 0
+  private publishedContent: string | undefined
   private supplemental: NativeBrowserShellState | null = null
   private state: NativeBrowserShellState | null = null
   private sidebar: { sidebarWidth?: number; sidebarCollapsed?: boolean } = {}
@@ -72,6 +73,7 @@ export class MainAppKitAdapter {
     if (this.shown && this.state) this.port.hide(this.state.shellId)
     this.shown = false
     this.state = null
+    this.publishedContent = undefined
     this.seen.clear()
     this.splitResize.reset()
     this.moveFences.clear()
@@ -81,14 +83,21 @@ export class MainAppKitAdapter {
     return this.state?.tabs ?? []
   }
 
-  refresh(): void { if (this.off) this.publish() }
+  refresh(force = false): void { if (this.off) this.publish(force) }
 
-  private publish(): boolean {
+  private publish(force = false): boolean {
     const model = this.session.getSnapshot().model
-    const next = projectAppKitWindow(model, this.presentation(), ++this.revision, this.supplemental)
+    const next = projectAppKitWindow(model, this.presentation(), this.revision + 1, this.supplemental)
     Object.assign(next, this.sidebar)
+    // Ignore counters synthesized by projectAppKitWindow for each publication.
+    const content = JSON.stringify({ ...next, revision: 0,
+      singlePaneLayout: { ...next.singlePaneLayout, layoutRevision: 0 },
+      splitPaneToolbars: next.splitPaneToolbars.map(toolbar => ({ ...toolbar, presentationRevision: 0, layoutRevision: 0 })) })
+    if (!force && this.shown && content === this.publishedContent) return true
     const accepted = this.shown ? this.port.update(next) : this.port.show(next, this.dispatch)
     if (accepted) {
+      this.revision = next.revision
+      this.publishedContent = content
       this.shown = true; this.state = next
       // AppKit may hold a drag's older published revision while unrelated
       // loading/freeze observations arrive. Retain only a bounded digest of

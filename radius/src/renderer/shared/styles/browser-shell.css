@@ -8145,6 +8145,31 @@ button.tab-audio-indicator {
   object-fit: cover;
 }
 
+/* Give the metal rim enough pixels to read at tab size. */
+.tabs-sidebar__split-favicon-button:has([data-chat-app-favicon]) {
+  width: 22px;
+  height: 22px;
+}
+
+[data-chat-app-favicon][data-has-image],
+.tabs-sidebar__tab[data-in-group] [data-chat-app-favicon] {
+  --chat-app-favicon-size: 22px;
+  width: var(--chat-app-favicon-size);
+  height: var(--chat-app-favicon-size);
+}
+
+.tabs-sidebar__pinned-tab [data-chat-app-favicon],
+.horizontal-pinned-tab__favicon[data-chat-app-favicon] {
+  --chat-app-favicon-size: 24px;
+}
+
+[data-chat-app-favicon][data-has-image] img,
+.tabs-sidebar__tab[data-in-group] [data-chat-app-favicon] img {
+  width: var(--chat-app-favicon-size);
+  height: var(--chat-app-favicon-size);
+  object-fit: contain;
+}
+
 .tab-split-title {
   min-width: 0;
   flex: 1;

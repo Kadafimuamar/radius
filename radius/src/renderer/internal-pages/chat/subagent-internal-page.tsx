@@ -7,15 +7,19 @@ import { BrowserShellToolHostProvider } from '@renderer/features/chat/components
 import type { ChatLinkNavigationTarget } from '@shared/chat/link-navigation'
 import { useContentViewPage } from '@renderer/lib/internal-pages/use-content-view-page'
 import { buildSubagentPageUrl, type SubagentPageRoute } from '@shared/chat/chat-url'
-import { applyInternalPagePrivateState, applyInternalPageAppearance } from '@renderer/lib/internal-pages/theme'
+import { useChatPageAccent } from './use-chat-page-accent'
+import { buildChatSurfaceAccentStyle } from '@renderer/features/chat/components/chat-surface.helpers'
+import { applyInternalPageAppearance } from '@renderer/lib/internal-pages/theme'
 import { getRadiusCoreChatApi, readInternalPageSubagents, sendInternalPageSubagentMessage } from './chat-host-api'
 
 const emptySubagentRuns: AgentRunEntry[] = []
 
 export default function SubagentInternalPage({ route }: { route: SubagentPageRoute }) {
+  const { profileColorHex, updateProfile } = useChatPageAccent()
+  const style = React.useMemo(() => buildChatSurfaceAccentStyle(profileColorHex), [profileColorHex])
   const { post } = useContentViewPage(CHAT_PAGE, {
     'theme:changed': applyInternalPageAppearance,
-    'profiles:updated': ({ offTheRecord }) => applyInternalPagePrivateState(offTheRecord === true),
+    'profiles:updated': updateProfile,
   })
   const openLink = React.useCallback((target: ChatLinkNavigationTarget) => {
     const api = getRadiusCoreChatApi()
@@ -28,7 +32,7 @@ export default function SubagentInternalPage({ route }: { route: SubagentPageRou
     <SubagentWorkspace conversationId={route.conversationId} runs={emptySubagentRuns} read={readInternalPageSubagents}
       isStreaming={false} page={route}
       renderDetail={detail => <SubagentChatSurface key={`${route.conversationId}:${detail.threadId}`}
-        conversationId={route.conversationId} detail={detail} send={sendInternalPageSubagentMessage} />}
+        style={style} conversationId={route.conversationId} detail={detail} send={sendInternalPageSubagentMessage} />}
       onOpen={(threadId, name) => openLink({ kind: 'internal-split', url: buildSubagentPageUrl(route.conversationId, threadId, name) })}
       onBack={() => { window.location.href = buildSubagentPageUrl(route.conversationId, null) }} />
   </BrowserShellToolHostProvider>

@@ -41,6 +41,7 @@ function fixture(restored: number[] = [], lastTabDisposition: 'none' | 'replace'
   const window = Object.assign(new EventEmitter(), {
     id: 1, isDestroyed: () => destroyed, webContents: new EventEmitter(),
     close: () => { closes++ },
+    getActiveBrowserTabId: () => ids[0] ?? null,
     getBrowserTabModelSnapshot: () => ({ revision: opens, layoutRevision: 0, ids,
       activeTabId: ids[0] ?? null, states: ids.map(id => ({ id })), groups: [],
       layout: { slots: [], activeSlotId: null, focusedCellId: null } }),

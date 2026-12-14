@@ -16,6 +16,21 @@ final class RadiusTabChromeLayoutTests: XCTestCase {
     XCTAssertEqual(geometry.statusFrame, CGRect(x: 31, y: 6, width: 22, height: 22))
   }
 
+  func testAgentArtworkStaysSquareAndLeavesRoomForTheTitle() {
+    let bounds = CGRect(x: 0, y: 0, width: 210, height: 34)
+    for variant: RadiusTabChromeVariant in [.normal, .grouped, .pinned] {
+      let geometry = RadiusTabChromeLayoutEngine.layout(bounds: bounds, variant: variant, hasChatAppFavicon: true)
+      let side: CGFloat = variant == .pinned ? 24 : 22
+      XCTAssertEqual(geometry.iconFrame.size, CGSize(width: side, height: side))
+      XCTAssertEqual(geometry.iconFrame.midY, bounds.midY)
+      XCTAssertGreaterThan(geometry.titleFrame.minX, geometry.iconFrame.maxX)
+    }
+    let segment = RadiusTabChromeLayoutEngine.splitSegmentContent(bounds: bounds, index: 1,
+      statusVisible: false, hasChatAppFavicon: true)
+    XCTAssertEqual(segment.iconFrame.size, CGSize(width: 22, height: 22))
+    XCTAssertGreaterThan(segment.titleFrame.minX, segment.iconFrame.maxX)
+  }
+
   func testAudioProgressInterpolatesTitleSpacingWithoutMovingOtherControls() {
     let bounds = CGRect(x: 0, y: 0, width: 210, height: 34)
     for variant: RadiusTabChromeVariant in [.normal, .grouped] {

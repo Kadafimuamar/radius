@@ -14,7 +14,44 @@ export interface BrowserWindowDriver {
   execute(command: BrowserWindowCommand): Promise<unknown>
 }
 
-const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
+function same(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
+  if (Array.isArray(left)) {
+    if (!Array.isArray(right) || left.length !== right.length) return false
+    for (let index = 0; index < left.length; index++) {
+      if (!same(left[index], right[index])) return false
+    }
+    return true
+  }
+  if (Array.isArray(right)) return false
+  if (left instanceof Date || right instanceof Date) {
+    return left instanceof Date && right instanceof Date && Object.is(left.getTime(), right.getTime())
+  }
+  const leftProto = Object.getPrototypeOf(left)
+  const rightProto = Object.getPrototypeOf(right)
+  if ((leftProto !== Object.prototype && leftProto !== null) || (rightProto !== Object.prototype && rightProto !== null)) {
+    return JSON.stringify(left) === JSON.stringify(right)
+  }
+  const leftRecord = left as Record<string, unknown>
+  const rightRecord = right as Record<string, unknown>
+  const leftKeys = Object.keys(leftRecord)
+  let definedLeft = 0
+  for (let index = 0; index < leftKeys.length; index++) {
+    const key = leftKeys[index]
+    const value = leftRecord[key]
+    if (value === undefined) continue
+    definedLeft++
+    if (!Object.prototype.hasOwnProperty.call(rightRecord, key)) return false
+    if (!same(value, rightRecord[key])) return false
+  }
+  const rightKeys = Object.keys(rightRecord)
+  let definedRight = 0
+  for (let index = 0; index < rightKeys.length; index++) {
+    if (rightRecord[rightKeys[index]] !== undefined) definedRight++
+  }
+  return definedLeft === definedRight
+}
 function immutable<T>(value: T): T {
   // Inputs here are freshly structured-cloned models or envelopes containing
   // our already-deep-frozen snapshots/descriptors. Do not walk them again.

@@ -12,7 +12,7 @@ import type { OmnibarTabCommands } from '@shared/navigation/omnibox/default-acti
 import type { OmnibarDefaultAction, OmnibarOverlaySuggestion } from '@shared/omnibar-overlay/contracts'
 import { browserShellTabExtrasFromMetadata } from '@shared/tabs/tab-extras'
 import { getBrowserTabChromeTitle } from '@shared/tabs/browser-tab-title'
-import { CHROME_BOOKMARKS_URL, CHROME_HISTORY_URL, NEWTAB_URL, isNewtabUrl } from '@shared/internal-pages/urls'
+import { CHROME_BOOKMARKS_URL, CHROME_HISTORY_URL, FOCUSED_NEWTAB_URL, NEWTAB_URL, isNewtabUrl } from '@shared/internal-pages/urls'
 import { isChatComposerSurfaceUrl } from '@shared/tabs/chat-composer-surface'
 import { nativeGroupProject, nativeProductGroups } from './tab-creation-policy'
 import { resolvePinnedTabCloseShortcutTarget } from '@shared/tabs/pinned-tab-close-shortcut'
@@ -151,7 +151,8 @@ export function createWindowActions(promptId: string, environment: WindowActions
         await port.performDefault(id === 'chat.new' ? 'new-chat' : id === 'terminal.new' ? 'new-terminal'
           : id === 'tabs.new-in-active-group' ? 'new-chat-in-group' : 'contact-team')
       } else if (id === 'tabs.split-left' || id === 'tabs.split-right') {
-        await port.tabs().splitTabWithUrl(NEWTAB_URL, id === 'tabs.split-left' ? 'left' : 'right', { anchorTabId: requireTab() })
+        const right = id === 'tabs.split-right'
+        await port.tabs().splitTabWithUrl(right ? FOCUSED_NEWTAB_URL : NEWTAB_URL, right ? 'right' : 'left', { anchorTabId: requireTab() })
       } else if (id === 'tabs.new' || id === 'address-bar.focus') {
         await port.execute({ type: 'capability', capability: 'omnibox', command: id === 'tabs.new' ? 'new-tab' : 'focus-address' })
       } else if (id === 'tabs.reopen-closed') {

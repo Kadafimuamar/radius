@@ -222,6 +222,8 @@ export interface BrowserKeybindingsSnapshot {
 }
 
 export interface BrowserShortcutTriggerEvent {
+  /** Receipt for page-key deduplication when main executed the command itself. */
+  handledByMain?: true
   id: BrowserShortcutId
   targetTabId?: number | null
   dispatchedAtEpochMs?: number

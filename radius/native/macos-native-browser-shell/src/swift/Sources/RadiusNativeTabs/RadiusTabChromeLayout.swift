@@ -66,11 +66,12 @@ public enum RadiusTabChromeLayoutEngine {
     index: Int,
     statusVisible: Bool,
     statusProgress: CGFloat? = nil,
+    hasChatAppFavicon: Bool = false,
     appearance: RadiusNativeTabAppearance = .radiusDefaults
   ) -> RadiusTabSplitSegmentGeometry {
     let leadingMargin: CGFloat = index == 0 ? 0 : 4
-    let iconContainerWidth: CGFloat = 18
-    let splitIconSize: CGFloat = 16
+    let iconContainerWidth: CGFloat = hasChatAppFavicon ? 22 : 18
+    let splitIconSize: CGFloat = hasChatAppFavicon ? 22 : 16
     let closeSize = CGFloat(appearance.closeControlSize)
     let iconFrame = CGRect(
       x: leadingMargin + (iconContainerWidth - splitIconSize) / 2,
@@ -114,6 +115,7 @@ public enum RadiusTabChromeLayoutEngine {
     variant: RadiusTabChromeVariant,
     statusVisible: Bool = false,
     statusProgress: CGFloat? = nil,
+    hasChatAppFavicon: Bool = false,
     appearance: RadiusNativeTabAppearance = .radiusDefaults
   ) -> RadiusTabChromeGeometry {
     // Group membership changes the row's outer frame in RadiusTabLayout; it
@@ -131,15 +133,15 @@ public enum RadiusTabChromeLayoutEngine {
     let iconSize: CGFloat
     switch variant {
     case .pinned:
-      iconSize = 20
+      iconSize = hasChatAppFavicon ? 24 : 20
     case .groupHeader:
       iconSize = CGFloat(appearance.groupHeaderIconSize)
     case .grouped:
-      iconSize = CGFloat(appearance.groupedIconSize)
+      iconSize = hasChatAppFavicon ? 22 : CGFloat(appearance.groupedIconSize)
     case .split:
       iconSize = 0
     default:
-      iconSize = CGFloat(appearance.iconSize)
+      iconSize = hasChatAppFavicon ? 22 : CGFloat(appearance.iconSize)
     }
     let closeSize = CGFloat(appearance.closeControlSize)
     let controlRightInset = CGFloat(appearance.trailingControlRightInset)
