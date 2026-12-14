@@ -3,6 +3,14 @@
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 
+Structural journal follow-up: the real Radius consumer fixture now requires
+create/close/reorder to arrive as coherent sparse deltas and preserve untouched
+record identity through the session/AppKit projection. It depends on Electron
+source `7567ffa02e3f7ba8fe7d348da13915e3ec0e9fdc`; its new Preview is building.
+Syntax checking passes, but this extended native consumer test is not yet
+runtime-qualified. Earlier receipts below remain scoped to their recorded input
+and artifact hashes.
+
 ## Current checkpoint: consume the fork-owned store
 
 Supersedes the earlier application-journal ownership described below. Electron
