@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-work-count-reduction-verified-full-performance-matrix-open",
+  "implementationCommit": "c6762d627680f47bb3cb3cdba83dd6ed2a136a53",
+  "change": "Resolve active close, back/forward/reload and untargeted address navigation with the existing native active-ID getter rather than serializing the whole window. Resolve close exactly once before asynchronous policy; fail explicitly for missing or malformed native identities.",
+  "tests": {
+    "before": "Five targeted regressions failed on the previous implementation.",
+    "focusedPassed": 78,
+    "nativeShell": { "passed": 1668, "skipped": 1, "failed": 0 },
+    "lintPassed": true,
+    "nodeProjectTypeDiagnostics": { "baseline": 140, "candidate": 140, "added": 0 },
+    "productionBundleBuilt": true,
+    "localPackageBuilt": true
+  },
+  "runtime": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "isPackaged": true,
+    "architecture": "arm64",
+    "electronSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+    "frameworkSha256": "5eb67eb3bec447d3ceaf1c21a91c10952d4ede03c4f5278d4a106c7500a7a87f",
+    "guestScriptSha256": "899e841ab9efe2ccc55c01904d80f0611797f7731ec298e736ce9fb84a2f2621",
+    "observerScriptSha256": "0e904d8e439b07becbec365e46559b9d0a5b22df7f7f27ae472c438bb3de0d05",
+    "tabCounts": [1, 30, 40, 70, 200, 500],
+    "cases": "Three foreground and three background creates per starting count, each followed by back, forward, reload-or-stop, address navigation and active close. Native fixture selection occurs before the measured active commands. Product commands use the existing product window-session subscription.",
+    "counter": "Calls to the owning BrowserWindow.getBrowserTabModelSnapshot during each awaited product command, including any interleaving product work. Not a count of all internal Chromium operations.",
+    "before": {
+      "radiusSourceCommit": "f7dc076aa5e8173b37e7b2e44a23d45c54afa460",
+      "asarSha256": "944cee7aa4b04ad2fbe82a7b230dfe9626cb841306cb6040b30e0731a63e822e",
+      "evidenceRelativePath": "tmp/packaged-space-vm-Ia3aIM/evidence",
+      "resultSha256": "6b6b76259efe8128eb510f018f012e1e0ca025338fa88f9485483a6ea918240b",
+      "startedAt": "2026-12-14T12:21:32.494Z",
+      "finishedAt": "2026-12-14T12:22:05.820Z",
+      "passed": true,
+      "commands": 180,
+      "fullModelReads": 182
+    },
+    "after": {
+      "radiusSourceCommit": "c6762d627680f47bb3cb3cdba83dd6ed2a136a53",
+      "asarSha256": "71e90ce5a34b7a1b532eebacf6422847908c89fb742a5880d2c87fa7ec557255",
+      "mainSha256": "c2551554f2f1962f78430ed7f3ffb62b964dcb5bd29a7b259776af7d10ce9100",
+      "evidenceRelativePath": "tmp/packaged-space-vm-GUzspA/evidence",
+      "resultSha256": "d1630c73ded7f7acd963a3cf5f5742827e2cafef80e8f2e8eff1ef02066bfa0c",
+      "startedAt": "2026-12-14T12:23:21.164Z",
+      "finishedAt": "2026-12-14T12:23:53.909Z",
+      "passed": true,
+      "commands": 180,
+      "fullModelReads": 2
+    },
+    "readsByCommand": [
+      { "command": "back", "samples": 36, "before": 36, "after": 0 },
+      { "command": "forward", "samples": 36, "before": 36, "after": 0 },
+      { "command": "reload-or-stop", "samples": 36, "before": 36, "after": 0 },
+      { "command": "navigate", "samples": 36, "before": 36, "after": 0 },
+      { "command": "close-active", "samples": 36, "before": 38, "after": 2 }
+    ],
+    "allCreatedAndClosedIdentitiesVerified": true,
+    "seedDecodeErrors": 0,
+    "guestCleanupReceiptsPresent": true,
+    "vmStoppedAfterBothRuns": true,
+    "invalidAttempt": "tmp/packaged-space-vm-rscp5Z failed because the fixture called the nonexistent activateBrowserTab method. Corrected to the existing selectBrowserTab API before both counted runs; failed evidence retained."
+  },
+  "limitations": [
+    "Two full-model reads remain during active close (30/70-tab foreground cases). Their interleaving source is not yet attributed; do not claim zero full snapshots across all close work.",
+    "No physical keyboard, first-correct-frame latency, p95/p99, fresh/restored restart matrix, paired video, typing or memory-bound acceptance in this probe.",
+    "These packages precede the separately committed reentrant store/session follow-up; that change requires its own exact-source runtime qualification.",
+    "Local diagnostic backend configuration, no production signing/notarization/publication. Full release verification and five-workstream gates remain open."
+  ]
+}
