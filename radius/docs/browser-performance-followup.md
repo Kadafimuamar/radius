@@ -11,6 +11,9 @@ No app-side RAM polling, victim selection or duplicate ownership model is added.
 This requires draft Electron #284, stacked on #283/#282, and must not ship against
 the older fork. All 73 focused warm/seed/boot contracts and targeted lint pass;
 the new native build/runtime and first-frame qualification are still pending.
+After correcting the new event's declaration boundary, identical-dependency
+node typechecking against `dcedd0b8` reports 140 baseline and 140 candidate
+diagnostics, zero added. The full typecheck is not green.
 
 Structural journal follow-up: the real Radius consumer fixture now requires
 create/close/reorder to arrive as coherent sparse deltas and preserve untouched

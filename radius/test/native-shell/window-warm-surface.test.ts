@@ -81,6 +81,21 @@ test('native capacity blocks optional allocation without polling, then wakes onc
   assert.equal(f.idle.length, 0)
 })
 
+test('disabled prewarm does not query native admission on unrelated budget events', () => {
+  const f = fixture()
+  let reads = 0
+  f.port.window.getBrowserPrewarmBudget = () => {
+    reads++
+    return { limit: 1, reserved: 0, retiring: 0, canCreate: true }
+  }
+  f.disable(); f.service.refresh()
+  f.budget(true); f.budget(false); f.budget(true)
+  assert.equal(reads, 0)
+  assert.equal(f.idle.length, 0)
+  assert.equal(f.guests.size, 0)
+  f.service.dispose()
+})
+
 test('native pressure cancels queued refill but does not invalidate a prepared surface', () => {
   const f = fixture(), id = f.spawn()
   f.ready(id); f.budget(false)
