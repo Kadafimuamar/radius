@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "source-work-count-regressions-pass-integrated-runtime-pending",
+  "baseline": "d31c2ea7853e95b566fbc79f25568937e1f25021",
+  "changes": [
+    "Space transition hooks refresh only source and destination product presentations, not every retained runtime or every surface readiness barrier.",
+    "RadiusWindowRuntime lets the existing adapter skip equal presentation values instead of forcing repeated native writes.",
+    "Actual registry changes retain the full refresh path and Space catalog publication remains synchronous. Native selection, presentation, focus and animation are unchanged."
+  ],
+  "ownership": "Radius owns which product presentation inputs changed. The fork still owns tab selection, observation, retained-surface presentation and focus. No alternate tab model, app-side resource reclaimer or timer was added.",
+  "regressions": {
+    "baselineFailures": 11,
+    "afterFocusedPasses": 168,
+    "workCounts": {
+      "retainedRuntimeCounts": [2, 30, 70, 500],
+      "transitionPresentationRefreshesBefore": "One per retained runtime",
+      "transitionPresentationRefreshesAfter": 2,
+      "identicalRefreshRequests": 70,
+      "extraNativeWritesBefore": 70,
+      "extraNativeWritesAfter": 0
+    },
+    "safety": [
+      "Changed profile name and dark appearance still publish.",
+      "A rejected changed native publication retries; accepted identical state does not.",
+      "Authorization revocation stops publication and reauthorization reattaches chrome.",
+      "Both stable-host and non-stable transition hooks preserve direction and refresh before native presentation.",
+      "Catalog changes still refresh all runtimes; same-window transitions deduplicate and destroyed participants are skipped.",
+      "Existing Space rapid-switch, rollback, readiness, transfer, restored-session preservation and popup tests pass."
+    ]
+  },
+  "validation": {
+    "nativeShellNavigation": { "passed": 1876, "skipped": 1 },
+    "auxiliaryNativeFixtures": { "passed": 17, "skipped": 2 },
+    "profiles": { "passed": 1020, "skipped": 2 },
+    "profileRuntimeFixtures": { "passed": 20, "skipped": 0 },
+    "fullEslint": "passed",
+    "nodeTypecheck": { "baselineDiagnostics": 140, "candidateDiagnostics": 140, "addedDiagnostics": 0 },
+    "productionElectronViteBuild": "passed with required hosted public build configuration",
+    "mainBundleSha256": "0626ae1ca5c8c73afd85136d8ba0b32e1255b8a0ccd0e2650e6577dea7752bf8",
+    "preloadBundleSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784"
+  },
+  "limitations": [
+    "Work-count assertions execute production TypeScript hooks/runtime with a real adapter and stubbed native bridge, not a packaged latency measurement.",
+    "Catalog publication still visits native shell owners; this does not claim the whole Space switch is constant-time.",
+    "The exact bdcf9af4 fork compiled but its Preview artifact upload remains pending. Integrated package verification, paired movies and the complete latency matrix are still required.",
+    "Visited Space host renderer lifetime is not bounded by this change. Restored tabs, drafts, calls and background work are not destroyed."
+  ]
+}

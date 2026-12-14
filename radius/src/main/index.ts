@@ -1736,7 +1736,7 @@ function createSpaceRuntime(spaceId: string, source: BrowserWindow, prewarmSpace
 const browserSurfaces = new BrowserSurfaceRegistry<BrowserWindow>()
 configureProfileSpacePresentation({
   present: (source, target) => {
-    refreshNativeProfileSpaces()
+    refreshNativeProfileSpaceTransition(source, target)
     const spaces = spaceRegistry.list()
     const from = spaces.findIndex(space => space.id === spaceForWindow(source)?.id)
     const to = spaces.findIndex(space => space.id === spaceForWindow(target)?.id)
@@ -1781,7 +1781,7 @@ const profileSpaces = createProfileSpaces({
   ready: window => waitForNativeBrowserSpace(window.webContents),
   documentIndependent: window => Boolean(browserWindowRuntimes.get(window.id)?.adapter),
   prepareTransition: (source, target) => {
-    refreshNativeProfileSpaces()
+    refreshNativeProfileSpaceTransition(source, target)
     const spaces = spaceRegistry.list()
     const from = spaces.findIndex(space => space.id === spaceForWindow(source)?.id)
     const to = spaces.findIndex(space => space.id === spaceForWindow(target)?.id)
@@ -2799,6 +2799,15 @@ async function loadIncognitoOptInExtensionsForPrivateProfile(
 }
 
 let publishNativeProfileSpaces = () => {}
+function refreshNativeProfileSpaceTransition(source: BrowserWindow, target: BrowserWindow): void {
+  // Both pages have passed the controller's readiness barrier. Switching does
+  // not invalidate unrelated retained runtimes or require another preparation
+  // pass over every logical surface. Registry changes still use the full path.
+  for (const window of source === target ? [source] : [source, target]) {
+    if (!window.isDestroyed()) browserWindowRuntimes.get(window.id)?.refreshPresentation()
+  }
+  publishNativeProfileSpaces()
+}
 function refreshNativeProfileSpaces(): void {
   for (const runtime of browserWindowRuntimes.values()) runtime.refreshPresentation()
   publishNativeProfileSpaces()
