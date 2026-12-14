@@ -45,6 +45,19 @@
     "reviewedFrames": [0, 19, 20, 43],
     "displayReleased": true
   },
+  "heldHydrationRuntime": {
+    "passed": true,
+    "sourceCommit": "63f34db4590e1129e557955cb4f64f1778e673b1",
+    "forkSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+    "resultSha256": "ab2f3b964b570f1fb4eaec1ba8f5d2646ab6c11afa1384a3cf8af5c04b950f07",
+    "displaySha256": "6f142ee4686efc0f1b107289322d1dff6f58f35b5359c608c2fbc33f1b75b9c4",
+    "casesPassed": ["composer", "search", "background"],
+    "draftRetained": true,
+    "inputOwnerPreserved": true,
+    "globalInput": false,
+    "displayReleased": true,
+    "scope": "Real native typing into the boot textarea while the heavy chat module request is held. Release hydration under three input owners. Initial viewport focus is explicitly established, with no focus repair after hydration; this is not zero-delay creation-input or frame-latency proof."
+  },
   "limitations": [
     "Host-side correctness only; a constrained VM correctness run overlapped. No comparative latency result.",
     "The outgoing content persists before the correct chat frame. First-frame p95/p99 acceptance remains open.",
