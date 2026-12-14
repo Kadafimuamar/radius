@@ -15,6 +15,7 @@
     "checkpointAndChatStoreRuntimeCases": "22 passed, zero skipped; two new disposal/restart cases failed before the lifecycle fence and passed afterward",
     "changedEslintAndWhitespace": "passed",
     "rendererTypecheck": "not a clean pass;98 other diagnostics, none names the added codec. This is not an equivalent-baseline comparison or a whole-renderer pass.",
+    "productWorkTypecheckComparison": "For ad1b308b and6c6dc12d only: equivalent TypeScript6.0.3/tsconfig.web.json/dependencies/source-list comparison against a74fb689 reports98baseline98current diagnostics, zero introduced/removed. This does not retroactively qualify the earlier codec or make the renderer typecheck clean.",
     "broaderSpaceAndStoreTests": "123 passed",
     "closeAndSessionRegressionTests": "105 passed after updating the exposed-backing-window test fixture to the required native preparation contract; it now asserts preparation/release only for active-member deletion. Initial run104passed/1fixture failure."
   },

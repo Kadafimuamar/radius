@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "status": "behavioral-startup-regression-qualified",
+  "scope": "Radius product authorization and lazy UI loading; no change to native browser authority or session authorization",
+  "change": "An explicitly auth-disabled session starts the native runtime directly, matching AuthGate's existing authenticated-or-authDisabled policy. It no longer imports compatibility auth UI merely for that component to return its children.",
+  "before": "Production native-host component test: three cases passed; auth-disabled mode suspended on compatibility auth instead of starting its runtime directly.",
+  "after": "Four production-component cases pass: authenticated and auth-disabled start the runtime without importing AuthGate; checking shows loading; signed-out still loads the required auth surface and does not start the runtime.",
+  "verification": {
+    "startupAuthStoreAndLegalLinkTests": "14 passed, zero skipped",
+    "changedEslint": "passed",
+    "reactDoctor": "90 changed-branch files scanned;84/100 with three JSON clone warnings only in existing protocol/VM-boundary tests. Those clones intentionally normalize JSON wire values or cross-realm objects; no production component finding and no suppression added."
+  },
+  "limits": [
+    "Tests render the production component with React server rendering and isolated dependency substitutes. They verify branch selection and lazy import invocation, not packaged startup latency or a physical first frame.",
+    "A prior production bundle emitted a9725.62kB compatibility-auth chunk; avoiding this import on one route does not mean every byte is uniquely saved or establish a measured timing improvement.",
+    "Normal signed-out authentication is unchanged and still required when the authoritative session does not explicitly disable it."
+  ]
+}

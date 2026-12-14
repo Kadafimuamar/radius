@@ -10,7 +10,8 @@
     "cancelChurnCase": "Cancelled generators retain slots until their actual promises settle. The same churn starts only two generators; one new generator starts immediately after a slot settles.",
     "synchronousFailureCase": "Three sequential synchronous failures safely report null and release their slots.",
     "lateReplies": "Cancelled and disposed generators never reply; duplicate unsettled request IDs cannot replace a producer.",
-    "checks": "47 group-title/provider regression tests passed, zero skipped. Changed-file ESLint passed."
+    "checks": "47 group-title/provider regression tests passed, zero skipped. Changed-file ESLint passed.",
+    "rendererTypecheckComparison": "TypeScript6.0.3, same tsconfig.web.json/dependencies/source list: a74fb689 baseline98diagnostics,6c6dc12d current98, zero introduced/removed by file/code/message multiset. Not a clean renderer typecheck."
   },
   "limits": [
     "Unit tests control generator lifetime; this is not a measurement of model latency, RSS or user-visible frame timing.",

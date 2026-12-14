@@ -30,7 +30,9 @@ function NativeAuthBoundary({ children }: { children: React.ReactNode }) {
     rendererAuthSessionStore.start()
   }, [])
 
-  if (auth.session.authenticated) return <>{children}</>
+  // Match AuthGate's authorization policy without importing its compatibility
+  // UI merely to return the runtime for an explicitly auth-disabled session.
+  if (auth.session.authenticated || auth.session.authDisabled) return <>{children}</>
   if (auth.checking) return <NativeAuthLoading />
   return (
     <React.Suspense fallback={<NativeAuthLoading />}>
