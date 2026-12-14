@@ -32,7 +32,7 @@
     "closes": 20,
     "remainingIdentityMatchesInitial": true,
     "resultSha256": "c28b0f8c48b13c86e95f089114320a8b99ca2aeef2dda98770d8b28273b6b709",
-    "capture": { "validated": true, "durationSeconds": 22.461666666666666, "reviewed": false, "uploaded": false }
+    "capture": { "validated": true, "durationSeconds": 22.461666666666666, "reviewed": true, "sampleSeconds": [0.5, 5, 10, 15, 18, 20, 22], "uploaded": false }
   },
   "commandMatrix": {
     "run": "e1LNpb",
@@ -47,12 +47,51 @@
     "seedDecodeErrors": 0,
     "resultSha256": "6f1cfb1f923e5eeb5177fd4ae98c8ce4f941380a00865bf26cda8ab4fb94bc51"
   },
-  "cleanup": { "allRunDirectoriesVerifiedAbsent": true, "allDeletesSynchronizedBeforeVMStop": true },
+  "restoredSessionMatrix": {
+    "complete": true,
+    "startingSavedTabs": [1, 30, 40, 70],
+    "createCloseCases": 24,
+    "activeCommands": 120,
+    "fullModelReads": 0,
+    "setup": "Separate packaged starts with BrowserTabSession version 3: one immediate selected page and remaining saved pages on-demand. Validate native restored URL set/cardinality before commands. No manually restored renderer cache or optimistic tab model.",
+    "runs": [
+      { "savedTabs": 1, "run": "vjzt5j", "passed": true, "resultSha256": "12411db6d45905f5acb2af6139c24faa03ab2c7675e0b5ee91f2b8d4ce7cd750" },
+      { "savedTabs": 30, "run": "7xNqXK", "passed": true, "resultSha256": "f16c31fdd831158831eeae90e7c201fb8e210111ebf59e24cfa7b3b95602cc61" },
+      { "savedTabs": 40, "run": "Hu1eEg", "passed": true, "resultSha256": "f001f079c147175036971088bf8963acd8617b06c04b216153160a758f193484" },
+      { "savedTabs": 70, "run": "I65dlH", "passed": true, "resultSha256": "3b2af034f114216e2f1fb3637a18792fc97b97e9a84ef877628482e12a026923" }
+    ],
+    "performanceAcceptance": false
+  },
+  "cleanup": { "allRunDirectoriesVerifiedAbsent": true, "allDeletesSynchronizedBeforeVMStop": true, "vmStopped": true },
+  "chatFlows": {
+    "cold": {
+      "run": "aISCFg", "functionalPassed": true, "initialNativeTitle": "New Chat",
+      "firstObservedEditable": "boot-textarea", "draftSurvivesHydration": true,
+      "draftAfterImmediateSwitchInput": "VM native typing survives + immediate switch input",
+      "outgoingPageReceivedNoText": true,
+      "resultSha256": "2101fe2a027016704ffcfce2d810b907c499d7a0c1fff51d0bfba91e79d71b18",
+      "video": { "durationSeconds": 6.975, "validated": true, "reviewedSamples": [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.6], "uploaded": false }
+    },
+    "warm": {
+      "run": "9fztec", "functionalPassed": true, "initialNativeTitle": "New Chat",
+      "optionExplicitlyEnabled": true, "firstObservedEditable": "hydrated-editor",
+      "initialPreparedAndFinalChatWebContentsId": 1734512580,
+      "initialPreparedAndFinalChatProcessId": 756,
+      "refilledWebContentsId": 1734512581,
+      "nativePrewarmLimitAndReserved": { "initial": [1, 1], "final": [1, 1] },
+      "draftAfterImmediateSwitchInput": "VM native typing survives + immediate switch input",
+      "outgoingPageReceivedNoText": true,
+      "resultSha256": "f33e94f062dbd005b0968ae8b8628da515e12ed1554830e965754dc2de378ed4",
+      "video": { "durationSeconds": 6.208333333333333, "validated": true, "reviewedSamples": [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6], "uploaded": false },
+      "visualIssue": "The 2.5-second sample shows a blank white transition before the chat is presented. Renderer reuse and draft checks pass, but this does not qualify a no-blank-frame handoff. Requires native presentation trace and matched input reproduction."
+    },
+    "performanceAcceptance": false
+  },
   "limitations": [
     "Latest integrated source, but locally packaged unsigned Preview; not a distributed signed Radius release.",
     "Command matrix checks native cardinality, targeting and public full-model-read counts. Background fixture tabs are lazy; this is not the fresh/restored physical-input or frame-latency matrix.",
     "Raw request duration includes async receipt/storage completion and is not presentation latency. No p95/p99 claim.",
-    "Cold/warm chat qualification, bounded visited-Space lifetime, memory-pressure and calibrated correct-frame gates remain open.",
+    "Cold/warm functional flows pass, but the warm capture contains a blank transition. Bounded visited-Space lifetime, memory-pressure and calibrated correct-frame gates remain open.",
     "The reviewed PR close movies cover the controlled main-source pair, not this integrated recording."
   ]
 }
