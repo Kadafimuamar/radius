@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "unit-qualified-runtime-and-product-restoration-incomplete",
+  "status": "unit-and-hidden-warm-consumer-qualified-cold-and-product-restoration-incomplete",
   "releaseReady": false,
   "requiredElectronImplementation": "25a5760b9b8632ea0d01198f731665095b39d0a8",
   "ownership": {
@@ -19,7 +19,19 @@
     "changedFileEslint": "passed including main/index.ts and native API declaration",
     "whitespace": "passed",
     "fullMainTypecheck": "not a clean pass:137 diagnostics remain. Equivalent compiler/config/dependency comparison against d31a7ebef940b42228b4aad0a04a53990d6058e8 reports137 baseline and137 current diagnostics, zero introduced or removed, comparing file/code/message multisets. A new missing-API declaration diagnostic was found and fixed before this comparison.",
-    "nativeRuntime": "not yet exercised with this Radius integration"
+    "nativeRuntime": "hidden real-Electron production-controller/presentation consumer passed36warm switches,3retained documents/drafts, chrome-refusal rollback, active-member unload veto and replacement; this is not cold/full-AppKit/typing/physical-frame evidence"
+  },
+  "warmConsumer": {
+    "radiusSource":"9e43ab528f9ec6ba22525e633cd062cd254ebf0b",
+    "electronSource":"25a5760b9b8632ea0d01198f731665095b39d0a8",
+    "run":"candidate-tart-zaxSFn",
+    "cpus":2,"memoryMiB":4096,
+    "bundleSha256":"dd9353c1ab90899127d262c454f9097986e7b072477bac036d4f35bc1f5bcdd0",
+    "resultSha256":"2791d2a9b8da5d41b4b48653e25bdb4a814236eb999f45a5aada7e0482fa9613",
+    "finishedAt":"2026-12-14T23:39:26.679Z",
+    "guestCleanup":{"verifiedAbsent":true,"synchronized":true,"completedAt":"2026-12-14T23:39:30.926Z"},
+    "accompanyingNativeSelectedTests":{"passed":96,"failed":0},
+    "coldLimit":"The same25a native source failed the separate cold whole-window preparation assertion. Correction175aed is still building; the warm pass cannot qualify it or claim cold recovery works."
   },
   "remaining": [
     "Exact-source native warm/cold runtime qualification and packaged Radius switching, including input, resize and failure behavior",

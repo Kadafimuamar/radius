@@ -13,7 +13,7 @@
     "checkpointCases": "6 passed, zero skipped",
     "checkpointAndChatStoreRuntimeCases": "20 passed, zero skipped",
     "changedEslintAndWhitespace": "passed",
-    "rendererTypecheck": "not a clean pass;204 log lines of other diagnostics, none names the added codec. This is not an equivalent-baseline comparison or a whole-renderer pass.",
+    "rendererTypecheck": "not a clean pass;98 other diagnostics, none names the added codec. This is not an equivalent-baseline comparison or a whole-renderer pass.",
     "broaderSpaceAndStoreTests": "123 passed",
     "closeAndSessionRegressionTests": "105 passed after updating the exposed-backing-window test fixture to the required native preparation contract; it now asserts preparation/release only for active-member deletion. Initial run104passed/1fixture failure."
   },
@@ -22,6 +22,7 @@
     "Inventory and protect all asynchronous producers, optional UI commands, group-title work and any compatibility/interactive host state.",
     "Preload-to-product binding must preserve cancellation across isolated worlds; do not assume AbortSignal is cloneable through contextBridge.",
     "Apply checkpoint product state and live extras atomically before queued commands can resume, then reconcile native ownership without re-creating tabs.",
+    "Reconcile shared durable conversation/runtime metadata against newer authoritative writes while the host was absent; do not blindly overwrite newer cross-surface settings from an older checkpoint.",
     "Add native registration only after complete product readiness and quiescence are available; no registration or Radius host eviction is enabled by this commit.",
     "Exercise real cold restore, failed/aborted preparation, private/profile isolation, drafts/attachments/background work and bounded memory in the packaged application."
   ]

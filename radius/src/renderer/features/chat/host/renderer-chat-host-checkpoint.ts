@@ -82,14 +82,22 @@ function canEncode(value: unknown, maximumBytes: number): boolean {
     if ('toJSON' in entry || (Array.isArray(entry) && entry.length > remaining)) return false
     if (Object.getOwnPropertySymbols(entry).length) return false
     ancestors.add(entry)
+    let arrayEntries = 0
     for (const key in entry) {
       if (!Object.hasOwn(entry, key)) continue
       if (key === '__proto__' || key === 'constructor' || key === 'prototype' || key === 'toJSON') return false
       remaining -= key.length + 1
       const descriptor = Object.getOwnPropertyDescriptor(entry, key)
+      if (Array.isArray(entry)) {
+        const index = Number(key)
+        if (!Number.isSafeInteger(index) || index < 0 || index >= entry.length || String(index) !== key
+          || descriptor?.value === undefined) return false
+        arrayEntries++
+      }
       if (remaining < 0 || !descriptor || !('value' in descriptor) || !visit(descriptor.value, depth + 1)) return false
     }
     ancestors.delete(entry)
+    if (Array.isArray(entry) && arrayEntries !== entry.length) return false
     return true
   }
   return visit(value, 0)

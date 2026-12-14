@@ -101,6 +101,16 @@ test('accessors, executable serialization, cycles and huge sparse arrays never r
   const sparse = state()
   sparse.pendingSeedImageAttachmentsByBrowserTabId[51] = new Array(1_000_000_000)
   assert.equal(encodeChatHostCheckpoint(scope, sparse, {}, limit), null)
+  const smallSparse = state()
+  smallSparse.pendingSeedImageAttachmentsByBrowserTabId[51].length = 2
+  assert.equal(encodeChatHostCheckpoint(scope, smallSparse, {}, limit), null)
+  const decorated = state()
+  Object.assign(decorated.pendingSeedImageAttachmentsByBrowserTabId[51], { extra: 'JSON would drop this' })
+  assert.equal(encodeChatHostCheckpoint(scope, decorated, {}, limit), null)
+  const runtimeAccessor = state()
+  Object.defineProperty(runtimeAccessor.runtimeByConversationId, 'chat-a', { enumerable: true, get() { called = true; return {} } })
+  assert.equal(encodeChatHostCheckpoint(scope, runtimeAccessor, {}, limit), null)
+  assert.equal(called, false)
 })
 
 test('invalid limits, byte envelopes and UTF-8 are rejected before applying state', () => {
