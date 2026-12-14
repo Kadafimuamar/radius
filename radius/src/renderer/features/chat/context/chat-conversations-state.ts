@@ -4,6 +4,7 @@ import type {
   BrowserShellChatConversationTitleReplacePolicy,
   BrowserShellRuntimeSelection,
 } from '@shared/chat/contracts'
+import type { ConversationRuntimeStatus } from '@shared/chat/history-contracts'
 import type { ProjectRecord } from '@shared/workspaces/project-record'
 export type { ProjectRecord } from '@shared/workspaces/project-record'
 import {
@@ -75,8 +76,6 @@ export type ChatConversationsState = {
   dismissedCurrentTabByConversationId: Record<string, true>
   displayedCurrentTabByConversationId: Record<string, { url: string; title: string; tabId?: string }>
 }
-
-export type ConversationRuntimeStatus = 'inheriting' | 'conversation-scoped'
 
 const STORAGE_KEY = 'browser-shell.chat.host.v2'
 

@@ -64,7 +64,7 @@ function findPermission(value: unknown): Record<string, unknown> | undefined {
   return undefined
 }
 
-test('pinned 0.171.0 native protocol defines addressed resume/start and durable user clientId', () => {
+test('pinned 0.177.1 native protocol defines addressed resume/start and durable user clientId', () => {
   const metadata = JSON.parse(readFileSync(new URL('./protocol-snapshot/meta.json', import.meta.url), 'utf8'))
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const schema = JSON.parse(readFileSync(new URL('./protocol-snapshot/codex_app_server_protocol.v2.schemas.json', import.meta.url), 'utf8'))

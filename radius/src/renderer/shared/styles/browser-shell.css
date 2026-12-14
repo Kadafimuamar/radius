@@ -1678,11 +1678,11 @@ html, body, #app {
 .browser-frame[data-split-active='true'] {
   --browser-pane-corner-radius: var(--browser-pane-radius-normal);
   box-sizing: border-box;
-  padding: 6px;
+  padding: 0 6px;
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .browser-split-node {
@@ -1712,8 +1712,16 @@ html, body, #app {
 /* Match native pane geometry: branches partition space without adding an
  * inset at every nesting level. Leaf margins also keep flex weights based on
  * the whole allocated slot, equally for a leaf and a nested split branch. */
+.browser-split-node[data-axis='vertical'] > .browser-split-child:not(:first-child) {
+  --split-pane-margin-top: 3px;
+}
+
+.browser-split-node[data-axis='vertical'] > .browser-split-child:not(:last-child) {
+  --split-pane-margin-bottom: 3px;
+}
+
 .browser-split-child > .browser-split-cell {
-  margin: 3px;
+  margin: var(--split-pane-margin-top, 0px) 3px var(--split-pane-margin-bottom, 0px);
 }
 
 .browser-split-cell {
@@ -2221,23 +2229,35 @@ html, body, #app {
 
 .internal-chat-surface {
   --chat-project-strip-inset: 22px;
-  --internal-chat-start-input-top: calc(50vh + 34px);
-  --internal-chat-start-logo-gap: 32px;
-  --internal-chat-start-logo-height: clamp(50px, calc(7vw * 405 / 450), 70px);
   /* The greeting fades on submit while the composer stays docked. */
   --internal-chat-start-motion-duration: var(--interaction-duration, 80ms);
   --internal-chat-start-motion-easing: cubic-bezier(0.33, 0, 0.2, 1);
-  --internal-chat-start-input-translate-y: calc(
-    var(--internal-chat-start-input-top)
-    - 100vh
-    + var(--chat-bottom-dock-height, 0px)
-    + var(--chat-input-frame-half-height, 58px)
-  );
 }
 
 [data-browser-shell-chat-presentation='fullscreen'] [data-chat-input-frame] {
   will-change: transform;
   transition: bottom var(--chat-composer-bottom-motion-duration) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keep the transcript viewport clear of the command tray and composer. The
+   tray reserves its expanded height for as long as there are tasks. */
+[data-browser-shell-chat-presentation='fullscreen'] > :has(> [data-chat-input-frame] [data-background-tasks-strip]) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--chat-bottom-dock-height, 0px);
+
+  > [data-chat-transcript-frame] {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    min-height: 0;
+    --chat-transcript-bottom-inset: 0px;
+  }
+
+  > [data-chat-input-frame] {
+    position: static;
+    flex: none;
+  }
 }
 
 [data-browser-shell-chat-presentation='fullscreen'] [data-chat-input-backing] {
@@ -2264,15 +2284,6 @@ html, body, #app {
   [data-chat-input-frame]:has(.chat-input-project-strip)
   [data-chat-input-backing] {
   display: none;
-}
-
-:root[data-internal-chat-start-transition='true']
-  [data-browser-shell-chat-presentation='fullscreen']
-  [data-chat-input-frame] {
-  transition:
-    bottom var(--chat-composer-bottom-motion-duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--internal-chat-start-motion-duration)
-      var(--internal-chat-start-motion-easing, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 /* Root-scoped because the project picker renders through a document.body portal. */
@@ -2545,14 +2556,14 @@ html, body, #app {
   /* Centered above the composer, not above the default-browser suggestion:
      the greeting must not move when that row appears or is dismissed. */
   inset: 0 24px var(--chat-start-greeting-bottom-inset, var(--chat-input-frame-height, 140px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
+  display: grid;
+  /* Keep the boot and live greeting aligned as setup prompts load or disappear. */
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
 }
 
 .internal-chat-start-greeting h1 {
+  grid-row: 2;
   margin: 0;
   color: var(--theme-fg-primary, #202020);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -2577,34 +2588,6 @@ html, body, #app {
 
 @keyframes internalChatStartGreetingExit {
   to { opacity: 0; }
-}
-
-@keyframes internalChatStartLogoEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, 150px, 0) scale(0.97);
-  }
-
-  55% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
-  }
-}
-
-@keyframes internalChatStartLogoExit {
-  0% {
-    opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, -18px, 0) scale(0.985);
-  }
 }
 
 .browser-shell-chat-input-drop-outline {
@@ -2684,9 +2667,7 @@ html, body, #app {
 
 @media (prefers-reduced-motion: reduce) {
   .internal-chat-start-screen--exiting,
-  .internal-chat-start-screen--exiting .internal-chat-start-greeting,
-  .internal-chat-start-screen:not(.internal-chat-start-screen--exiting) .internal-chat-start-logo,
-  .internal-chat-start-screen--exiting .internal-chat-start-logo {
+  .internal-chat-start-screen--exiting .internal-chat-start-greeting {
     animation: none;
   }
 
@@ -3465,49 +3446,65 @@ html, body, #app {
 }
 
 .browser-shell-chat-branch-blocked-modal {
-  width: min(430px, calc(100vw - 48px));
+  --blocked-checkout-fg: var(--theme-fg-primary);
+  --blocked-checkout-muted: var(--theme-fg-muted);
+  --blocked-checkout-border: var(--chat-surface-border);
 }
 
-.browser-shell-chat-branch-blocked-body {
+.newtab-branch-blocked-modal {
+  --blocked-checkout-fg: var(--newtab-fg);
+  --blocked-checkout-muted: var(--newtab-fg-muted);
+  --blocked-checkout-border: var(--newtab-card-border);
+}
+
+.browser-shell-chat-branch-modal.browser-shell-chat-branch-blocked-modal,
+.newtab-branch-modal.newtab-branch-blocked-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+:is(.browser-shell-chat-branch-blocked-body, .newtab-branch-blocked-body) {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 14px;
-  color: var(--theme-fg-muted);
+  color: var(--blocked-checkout-muted);
   font-size: 14px;
   line-height: 1.35;
 }
 
-.browser-shell-chat-branch-blocked-body p {
+:is(.browser-shell-chat-branch-blocked-body, .newtab-branch-blocked-body) p {
   margin: 0;
 }
 
-.browser-shell-chat-branch-blocked-file-list {
-  display: grid;
-  max-height: 210px;
+:is(.browser-shell-chat-branch-blocked-file-list, .newtab-branch-blocked-file-list) {
+  max-height: min(340px, 42dvh);
   overflow: auto;
-  gap: 5px;
-  color: var(--theme-fg-primary);
+  border: 1px solid var(--blocked-checkout-border);
+  border-radius: 10px;
+  color: var(--blocked-checkout-fg);
 }
 
-.browser-shell-chat-branch-blocked-file {
+:is(.browser-shell-chat-branch-blocked-file, .newtab-branch-blocked-file) {
   display: grid;
-  min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
+  padding: 8px 10px;
   font-family: var(--radius-font-mono);
   font-size: 12px;
+  line-height: 1.5;
 }
 
-.browser-shell-chat-branch-blocked-file span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:is(.browser-shell-chat-branch-blocked-file-list, .newtab-branch-blocked-file-list) > :not(:first-child) {
+  border-top: 1px solid var(--blocked-checkout-border);
 }
 
-.browser-shell-chat-branch-blocked-file-stats {
-  font-family: inherit;
+:is(.browser-shell-chat-branch-blocked-file, .newtab-branch-blocked-file) > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+:is(.browser-shell-chat-branch-blocked-file-stats, .newtab-branch-blocked-file-stats) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -10846,54 +10843,6 @@ diffs-container {
 
 .newtab-branch-commit-modal .newtab-branch-modal-primary {
   min-width: 150px;
-}
-
-.newtab-branch-blocked-modal {
-  width: min(430px, calc(100vw - 48px));
-}
-
-.newtab-branch-blocked-body {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 14px;
-  color: var(--newtab-fg-muted);
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.newtab-branch-blocked-body p {
-  margin: 0;
-}
-
-.newtab-branch-blocked-file-list {
-  display: grid;
-  max-height: 210px;
-  overflow: auto;
-  gap: 5px;
-  color: var(--newtab-fg);
-}
-
-.newtab-branch-blocked-file {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--radius-font-mono);
-  font-size: 12px;
-}
-
-.newtab-branch-blocked-file span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.newtab-branch-blocked-file-stats {
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .newtab-branch-blocked-file-added {

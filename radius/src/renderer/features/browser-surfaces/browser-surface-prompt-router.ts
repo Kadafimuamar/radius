@@ -23,10 +23,6 @@ import type {
   BrowserShellSecurityInterstitialRequest,
   BrowserShellSecurityInterstitialResponse,
 } from '@shared/security/contracts'
-import {
-  permissionSiteTrace,
-  summarizePromptPayload,
-} from '@renderer/shared/permission-site-trace'
 
 export type BrowserSurfacePromptRequest = Event & {
   id?: string
@@ -66,24 +62,6 @@ function payloadRecord(prompt: BrowserSurfacePromptRequest): PromptPayload {
   return prompt.payload && typeof prompt.payload === 'object'
     ? prompt.payload as PromptPayload
     : {}
-}
-
-function tracePrompt(
-  message: string,
-  prompt: BrowserSurfacePromptRequest,
-  payload: PromptPayload,
-  data: Record<string, unknown> = {},
-): void {
-  permissionSiteTrace('radius.renderer.browser-surface-prompts', message, {
-    id: prompt.id,
-    kind: prompt.kind,
-    origin: prompt.origin,
-    defaultAction: prompt.defaultAction,
-    timeoutMs: prompt.timeoutMs,
-    hasRespond: typeof prompt.respond === 'function',
-    payload: summarizePromptPayload(payload),
-    ...data,
-  })
 }
 
 function stringFromPayload(payload: PromptPayload, key: string): string {
@@ -179,7 +157,6 @@ function handleJavaScriptPrompt(
     (promptKey !== undefined && pendingJavaScriptPrompts.has(promptKey))
   handledJavaScriptPromptEvents.add(prompt)
   if (alreadyHandled) {
-    tracePrompt('duplicate JavaScript prompt ignored', prompt, payload, { ownerTabId })
     return true
   }
   if (promptKey !== undefined) pendingJavaScriptPrompts.add(promptKey)
@@ -207,9 +184,6 @@ function handleJavaScriptPrompt(
             : {}),
           keyboardActive: context.keyboardActive === true,
         }
-        tracePrompt('JavaScript prompt handled', prompt, payload, {
-          surfaceKind: kind, ownerTabId, dialogId,
-        })
         const dialogPromise = showJavaScriptDialog(request)
         try {
           stopTrackingViewport = context.trackJavaScriptDialogViewport?.(dialogId) ?? (() => {})
@@ -273,8 +247,6 @@ function handleAuthPrompt(
       password: response.password,
     }
   }
-
-  tracePrompt('auth prompt handled', prompt, payload, { surfaceKind: request.kind })
   void showAuthDialog(request)
     .then((response) => respond(prompt, toPromptResponse(response)))
     .catch((error) => {
@@ -326,10 +298,6 @@ function handleSecurityPrompt(
 
   const isMainFrameRequest = optionalBooleanFromPayload(payload, 'isMainFrameRequest')
   if (kind === 'ssl-error' && isMainFrameRequest === false) {
-    tracePrompt('background SSL prompt denied without dialog', prompt, payload, {
-      surfaceKind: kind,
-      responsePolicy: 'silent-deny-background-ssl-error',
-    })
     void respond(prompt, { proceed: false })
     return true
   }
@@ -371,8 +339,6 @@ function handleSecurityPrompt(
       ...(typeof response.persist === 'boolean' ? { persist: response.persist } : {}),
     }
   }
-
-  tracePrompt('security prompt handled', prompt, payload, { surfaceKind: kind })
   void showSecurityInterstitial(request)
     .then((response) => respond(prompt, toPromptResponse(response)))
     .catch((error) => {
@@ -401,7 +367,6 @@ function handleNavigationPrompt(
       initiatingOrigin: stringFromPayload(payload, 'initiatingOrigin'),
       browserSurface: browserSurfaceFromPayload(payload) as ExternalProtocolDialogRequest['browserSurface'],
     }
-    tracePrompt('external protocol prompt handled', prompt, payload)
     void showDialog(request)
       .then((response: ExternalProtocolDialogResponse) =>
         respond(prompt, {
@@ -439,7 +404,6 @@ function handleNavigationPrompt(
       handlers,
       browserSurface: browserSurfaceFromPayload(payload) as ProtocolHandlerPickerDialogRequest['browserSurface'],
     }
-    tracePrompt('intent picker prompt handled', prompt, payload)
     void showDialog(request)
       .then((response: ProtocolHandlerPickerDialogResponse) =>
         respond(prompt, {
@@ -464,7 +428,6 @@ function handleNavigationPrompt(
       method: 'POST',
       browserSurface: browserSurfaceFromPayload(payload) as RepostFormDialogRequest['browserSurface'],
     }
-    tracePrompt('repost form prompt handled', prompt, payload)
     void showDialog(request)
       .then((response: RepostFormDialogResponse) =>
         respond(prompt, { repost: response.action === 'repost' }))
@@ -515,10 +478,6 @@ export function respondToBrowserSurfacePrompt(
   if (handleSecurityPrompt(prompt, payload)) return true
   if (handleNavigationPrompt(prompt, payload)) return true
   if (isHandledElsewhere(kind)) return false
-
-  tracePrompt('unsupported prompt defaulted', prompt, payload, {
-    responsePolicy: 'default',
-  })
   void respond(prompt, defaultPromptResponse(kind, prompt.defaultAction))
   return true
 }

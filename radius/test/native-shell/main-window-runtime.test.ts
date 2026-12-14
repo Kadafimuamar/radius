@@ -10,6 +10,7 @@ import type { BrowserWindowCommand } from '../../src/shared/browser-runtime/wind
 import { onWindowClosed } from '../../src/main/browser-runtime/window-lifetime'
 import { WindowFaviconService } from '../../src/main/browser-runtime/window-favicons'
 import { observeCloseSelectionFocus } from '../../src/main/browser-runtime/close-selection-focus'
+import { PictureInPictureReturnHandler } from '../../src/main/browser-runtime/picture-in-picture-return'
 
 const source = readFileSync(new URL('../../src/main/browser-runtime/radius-window-runtime.ts', import.meta.url), 'utf8')
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -19,6 +20,8 @@ function fixture(restored: number[] = [], lastTabDisposition: 'none' | 'replace'
     session: BrowserWindowSession
     refreshAuthorization(): Promise<void>
     isAuthorized(): boolean
+    captureAuthorization(): () => boolean
+    subscribeAuthorization(changed: () => void): () => void
     executeWhenReady(command: BrowserWindowCommand): Promise<unknown>
     dispose(): void
   }> = {}
@@ -58,6 +61,55 @@ function fixture(restored: number[] = [], lastTabDisposition: 'none' | 'replace'
     holdAuthorization: (pending: Promise<boolean>) => { authorizationRead = () => pending; void runtime.refreshAuthorization() },
   }
 }
+
+for (const invalidate of ['refresh', 'revoke', 'dispose'] as const) {
+  test(`PiP return aborts Space preparation synchronously on authorization ${invalidate}`, async () => {
+    const f = fixture([5])
+    await f.authorize(true)
+    let release!: () => void
+    const prepared = new Promise<void>(resolve => { release = resolve })
+    let signal: AbortSignal | undefined
+    let switches = 0
+    const handler = new PictureInPictureReturnHandler({
+      id: 5, isDestroyed: () => f.window.isDestroyed(), report: error => f.errors.push(error),
+      capture: () => ({
+        isCurrent: f.runtime.captureAuthorization(),
+        observeInvalidation: changed => f.runtime.subscribeAuthorization(changed),
+        reveal: async aborted => {
+          signal = aborted
+          await prepared
+          // The Space coordinator knows the abort signal, not the caller's auth fence.
+          if (!aborted.aborted) switches++
+        },
+      }),
+    })
+    handler.handle({ type: 'document', role: 'back-to-tab', webContentsId: 5 })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(signal?.aborted, false)
+    const changed = invalidate === 'dispose' ? f.runtime.dispose() : f.authorize(invalidate === 'refresh')
+    assert.equal(signal?.aborted, true, 'revocation must cancel before authorization or Space readiness settles')
+    await changed
+    release()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(switches, 0)
+    assert.deepEqual(f.errors, [])
+    handler.dispose(); f.destroy()
+  })
+}
+
+test('authorization subscribers can unsubscribe and cannot prevent other invalidations', async () => {
+  const f = fixture([5]); await f.authorize(true)
+  const failure = new Error('observer failure')
+  const offThrowing = f.runtime.subscribeAuthorization(() => { throw failure })
+  let calls = 0
+  const off = f.runtime.subscribeAuthorization(() => { calls++ })
+  await f.authorize(false)
+  assert.equal(calls, 2)
+  assert.deepEqual(f.errors, [failure, failure])
+  off(); offThrowing()
+  await f.authorize(true); f.destroy()
+  assert.equal(calls, 2)
+})
 
 test('close focus is dispatched at native removal before a delayed undo receipt, not when it resolves', async () => {
   const focused: unknown[] = []

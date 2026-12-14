@@ -26,7 +26,7 @@ import {
   CHAT_PAGE_CONVERSATION_FAVICON_DATA_URI,
   RADIUS_INTERNAL_PAGE_DARK_FAVICON_DATA_URI,
   RADIUS_INTERNAL_PAGE_FAVICON_DATA_URI,
-  SUBAGENT_PAGE_FAVICON_DATA_URI,
+  getSubagentFaviconDataUri,
 } from '../../src/renderer/features/tabs/lib/chat-page-favicon.ts'
 
 const EMPTY_STATE = {
@@ -37,7 +37,7 @@ const EMPTY_STATE = {
 test('subagent tabs and native pane headers keep child names instead of the parent title', () => {
   const child = buildCodexSubagentPageUrl('parent', 'child', 'Output check')
   assert.equal(deriveChatTabDisplayMetadata(child, EMPTY_STATE)?.displayTitle, 'Subagent — Output check')
-  assert.equal(deriveChatTabDisplayMetadata(child, EMPTY_STATE)?.faviconOverride, SUBAGENT_PAGE_FAVICON_DATA_URI)
+  assert.equal(deriveChatTabDisplayMetadata(child, EMPTY_STATE)?.faviconOverride, getSubagentFaviconDataUri('Output check'))
   assert.equal(deriveChatAddressBarDisplayMetadata(child, EMPTY_STATE)?.displayTitle, 'Output check')
   const overview = buildCodexSubagentPageUrl('parent', null)
   assert.equal(deriveChatTabDisplayMetadata(overview, EMPTY_STATE)?.displayTitle, 'Subagents')

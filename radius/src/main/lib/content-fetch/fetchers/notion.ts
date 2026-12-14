@@ -14,7 +14,7 @@ import {
 } from './errors.ts'
 import { CONTENT_FETCH_FLAGS } from './feature-flags.ts'
 import type { ContentFetcher } from './types.ts'
-import { execInTab } from './webcontents-exec.ts'
+import { execInTab, parseTabWebContentsId } from './webcontents-exec.ts'
 
 const ANALYTICS_WAIT_TIMEOUT_MS = 2000
 const POLL_INTERVAL_MS = 50
@@ -178,12 +178,6 @@ const NOTION_DOM_SCRIPT = `
 
 function isNotionUrl(url: URL): boolean {
   return url.hostname === 'www.notion.so' || url.hostname.endsWith('.notion.site')
-}
-
-function parseTabWebContentsId(raw: string | undefined): number | undefined {
-  if (!raw) return undefined
-  const parsed = Number.parseInt(raw.trim().replace(/^tab:/, ''), 10)
-  return Number.isFinite(parsed) ? parsed : undefined
 }
 
 function parsePageResult(raw: string): PageNotionResult {

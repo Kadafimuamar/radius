@@ -12,7 +12,7 @@ export const PRODUCT_ANALYTICS_NUX_EVENTS = [
   'radius_nux_abandoned',
 ] as const
 
-export const PRODUCT_ANALYTICS_NUX_STEPS = [
+const LEGACY_NUX_STEPS = [
   'splash',
   'intro',
   'auth',
@@ -20,6 +20,24 @@ export const PRODUCT_ANALYTICS_NUX_STEPS = [
   'postcard',
   'import',
   'subscription',
+  'privacy',
+  'default-browser',
+  'stamp',
+] as const
+
+export const PRODUCT_ANALYTICS_NUX_VERSION = 2
+
+export const PRODUCT_ANALYTICS_NUX_STEPS = [
+  'splash',
+  'intro',
+  'auth',
+  'welcome',
+  'postcard',
+  'subscription',
+  'import',
+  'import-result',
+  'appearance',
+  'password-setup',
   'privacy',
   'default-browser',
   'stamp',
@@ -48,6 +66,20 @@ export const PRODUCT_ANALYTICS_NUX_ACTIONS = [
   'import_profile_picker_closed',
   'import_profile_toggled',
   'import_next_selected',
+  'import_chrome_access_requested',
+  'import_rediscovery_requested',
+  'import_result_continued',
+  'import_result_choose_source',
+  'appearance_applied',
+  'appearance_skipped',
+  'password_setup_skipped',
+  'password_setup_import_requested',
+  'password_setup_import_confirm_selected',
+  'password_setup_import_cancelled',
+  'password_setup_continue_selected',
+  'password_setup_choices_selected',
+  'password_setup_back_selected',
+  'skip_onboarding_selected',
   'import_cancelled',
   'import_passwords_skipped',
   'import_passwords_confirmed',
@@ -115,7 +147,9 @@ export type ProductAnalyticsProperties = {
 export type ProductAnalyticsNuxProperties = {
   nux_run_id: string
   nux_version: number
-  entrypoint: 'startup'
+  entrypoint: 'startup' | 'reauth'
+  event_id?: string
+  occurred_at?: string
   step?: ProductAnalyticsNuxStep
   step_index?: number
   previous_step?: ProductAnalyticsNuxStep
@@ -165,8 +199,8 @@ function normalizeNonNegativeNumber(value: unknown): number | undefined {
     : undefined
 }
 
-function normalizeNuxStep(value: unknown): ProductAnalyticsNuxStep | undefined {
-  return typeof value === 'string' && (PRODUCT_ANALYTICS_NUX_STEPS as readonly string[]).includes(value)
+function normalizeNuxStep(value: unknown, steps: readonly string[]): ProductAnalyticsNuxStep | undefined {
+  return typeof value === 'string' && steps.includes(value)
     ? value as ProductAnalyticsNuxStep
     : undefined
 }
@@ -189,14 +223,18 @@ export function normalizeProductAnalyticsProperties(
   const properties = value as Record<string, unknown>
   if (isProductAnalyticsNuxEvent(event)) {
     const nuxRunId = normalizeDimension(properties.nux_run_id)
-    const entrypoint = properties.entrypoint === 'startup' ? 'startup' : undefined
     const nuxVersion = normalizeNonNegativeNumber(properties.nux_version)
+    const entrypoint = properties.entrypoint === 'startup'
+      || (nuxVersion !== undefined && nuxVersion >= PRODUCT_ANALYTICS_NUX_VERSION && properties.entrypoint === 'reauth')
+      ? properties.entrypoint : undefined
     if (!nuxRunId || !entrypoint || nuxVersion === undefined) return undefined
 
-    const step = normalizeNuxStep(properties.step)
-    const stepIndex = step ? PRODUCT_ANALYTICS_NUX_STEPS.indexOf(step) : undefined
-    const previousStep = normalizeNuxStep(properties.previous_step)
-    const nextStep = normalizeNuxStep(properties.next_step)
+    const steps: readonly string[] = nuxVersion < PRODUCT_ANALYTICS_NUX_VERSION
+      ? LEGACY_NUX_STEPS : PRODUCT_ANALYTICS_NUX_STEPS
+    const step = normalizeNuxStep(properties.step, steps)
+    const stepIndex = step ? steps.indexOf(step) : undefined
+    const previousStep = normalizeNuxStep(properties.previous_step, steps)
+    const nextStep = normalizeNuxStep(properties.next_step, steps)
     const action = normalizeNuxAction(properties.action)
     if ((event === 'radius_nux_interaction' || event === 'radius_nux_step_failed') && (!step || !action)) {
       return undefined

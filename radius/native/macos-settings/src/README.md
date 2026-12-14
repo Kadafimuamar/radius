@@ -125,8 +125,6 @@ Additional row presentation fields:
   `shortcutDisplay` for compound controls.
 - A row pane can set `introTitle` and `introDescription` for a feature intro.
 
-See [the page-by-page audit](../DESIGN-RESEARCH.md) for measured values, binary
-findings, page mappings and explicit fidelity limits.
 
 ### Validation
 

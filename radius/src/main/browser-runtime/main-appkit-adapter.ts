@@ -77,6 +77,10 @@ export class MainAppKitAdapter {
     this.moveFences.clear()
   }
 
+  get presentedTabs(): ReadonlyArray<NativeBrowserShellState['tabs'][number]> {
+    return this.state?.tabs ?? []
+  }
+
   refresh(): void { if (this.off) this.publish() }
 
   private publish(): boolean {

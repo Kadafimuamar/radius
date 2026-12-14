@@ -3,6 +3,7 @@ import { buildActionCatalog } from '@shared/actions/catalog'
 import { TAB_SEARCH_SUBACTION, type ActionsConfiguration } from '@shared/actions/contracts'
 import type { BrowserKeybindingsSnapshot, BrowserShortcutId } from '@shared/shortcuts/contracts'
 import type { BrowserShellProfileRecord } from '@shared/profiles/contracts'
+import type { NativeBrowserShellTab } from '@shared/native-shell/contracts'
 import type { TabSearchRecentlyClosedEntry } from '@shared/tab-search/contracts'
 import type { BrowserShellListWorkspaceFilesRequest, BrowserShellListWorkspaceFilesResponse } from '@shared/files/contracts'
 import { createFilePickerSubactions, filePickerAction, openFilePickerWorkspaces } from '@shared/navigation/omnibox/file-picker'
@@ -21,6 +22,7 @@ export interface WindowActionsEnvironment {
   settings(): { configuration: ActionsConfiguration; bindings: BrowserKeybindingsSnapshot }
   observe(changed: () => void): () => void
   listFiles(request: BrowserShellListWorkspaceFilesRequest): Promise<BrowserShellListWorkspaceFilesResponse>
+  presentedTabs(): ReadonlyArray<Pick<NativeBrowserShellTab, 'tabId' | 'url' | 'favicons'>>
   recentlyClosed(): Promise<TabSearchRecentlyClosedEntry[]>
   /** Only handlers that are actually owned by main in this window. */
   mainCommands: readonly BrowserShortcutId[]
@@ -31,6 +33,7 @@ export interface WindowActionsEnvironment {
 
 export function createWindowActions(promptId: string, environment: WindowActionsEnvironment, port: {
   read(): BrowserWindowModel
+  loadPageFavicon(url: string): Promise<string | null>
   profile(): BrowserShellProfileRecord
   observe(changed: () => void): () => void
   current(): boolean
@@ -76,14 +79,17 @@ export function createWindowActions(promptId: string, environment: WindowActions
     }),
   })
   const tabs = createTabSearchSubactions(promptId, {
-    profileKey, loadRecentlyClosed: loadRecent,
+    profileKey, loadRecentlyClosed: loadRecent, loadPageFavicon: port.loadPageFavicon,
     footerActions: { history: !profile.offTheRecord && profile.allowChromeHistory !== false, bookmarks: profile.allowChromeWebUI !== false },
     readEntries: () => {
       const model = port.read(), byId = new Map(model.states.map(tab => [tab.id, tab]))
+      const presented = new Map(environment.presentedTabs().map(tab => [tab.tabId, tab]))
       return model.ids.flatMap(id => {
         const tab = byId.get(id)
+        const artwork = presented.get(id)
         return tab ? [{ tabId: id, title: getBrowserTabChromeTitle(tab), url: tab.url ?? '', active: id === model.activeTabId,
-          faviconDataUri: tab.favicons?.find(value => value.startsWith('data:image/')) }] : []
+          faviconDataUri: (artwork && artwork.url === tab.url ? artwork.favicons[0] : undefined)
+            ?? tab.favicons?.find(value => value.startsWith('data:image/')) }] : []
       })
     },
     perform: async response => {

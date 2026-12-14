@@ -198,6 +198,38 @@ final class RadiusNativeFindInPageTests: XCTestCase {
       activeMatchOrdinal: 0
     ))
   }
+
+  @MainActor
+  func testReturnAndEscapeBelongToTheInputMethodWhileComposing() throws {
+    let request = try JSONDecoder().decode(RadiusNativeFindInPageRequest.self,
+      from: Data(#"{"viewportRect":{"x":0,"y":0,"width":800,"height":600}}"#.utf8))
+    let panel = FindTestPanel(contentRect: CGRect(x: 0, y: 0, width: 300, height: 32),
+      styleMask: .borderless, backing: .buffered, defer: false)
+    panel.isReleasedWhenClosed = false
+    let view = RadiusNativeFindInPageView(request: request)
+    panel.contentView = view
+    let field = view.searchField
+    var closed = 0, next = 0
+    field.onClose = { closed += 1 }
+    field.onNext = { next += 1 }
+    field.selectText(nil)
+    let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+    func key(_ code: UInt16, _ characters: String) -> NSEvent {
+      NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: panel.windowNumber, context: nil, characters: characters,
+        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+    }
+    editor.setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0),
+      replacementRange: NSRange(location: NSNotFound, length: 0))
+    XCTAssertFalse(field.performKeyEquivalent(with: key(53, "\u{1b}")))
+    XCTAssertFalse(field.performKeyEquivalent(with: key(36, "\r")))
+    XCTAssertEqual(closed, 0, "Esc cancels the composition, not the find bar")
+    XCTAssertEqual(next, 0)
+    editor.unmarkText()
+    XCTAssertTrue(field.performKeyEquivalent(with: key(53, "\u{1b}")))
+    XCTAssertEqual(closed, 1, "Esc still closes the find bar when nothing is being composed")
+    XCTAssertFalse(panel.isVisible, "Native editor test must not show a window")
+  }
 }
 
 @MainActor

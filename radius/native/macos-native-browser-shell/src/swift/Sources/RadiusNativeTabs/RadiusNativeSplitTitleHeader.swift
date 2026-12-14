@@ -22,21 +22,25 @@ struct RadiusNativeSplitTitleHeaderGeometry: Equatable {
   }
   let favicon: CGRect
   let title: CGRect
+  let inspectorToggle: CGRect
   let sideways: CGRect
   let down: CGRect
   let close: CGRect
 
-  static func layout(in bounds: CGRect) -> Self {
+  static func layout(in bounds: CGRect, showsInspectorToggle: Bool = false) -> Self {
     let inset = min(actionOuterInset, max(0, bounds.width / 2))
     let availableWidth = max(0, bounds.width - inset * 2)
-    let size = min(controlHeight, max(0, bounds.height), availableWidth / 3)
-    let gap = min(4, max(0, (availableWidth - size * 3) / 2))
+    let count: CGFloat = showsInspectorToggle ? 4 : 3
+    let size = min(controlHeight, max(0, bounds.height), availableWidth / count)
+    let gap = min(4, max(0, (availableWidth - size * count) / (count - 1)))
     let y = bounds.midY - size / 2
     let close = CGRect(x: bounds.maxX - inset - size, y: y, width: size, height: size)
     let down = close.offsetBy(dx: -size - gap, dy: 0)
     let sideways = CGRect(x: max(bounds.minX, down.minX - size - gap), y: y, width: size, height: size)
-    let contentX = min(sideways.minX, bounds.minX + titleOuterInset + titleHorizontalPadding)
-    let contentRight = max(contentX, sideways.minX - 8 - titleHorizontalPadding)
+    let inspectorToggle = showsInspectorToggle ? sideways.offsetBy(dx: -size - gap, dy: 0) : .zero
+    let firstActionX = showsInspectorToggle ? inspectorToggle.minX : sideways.minX
+    let contentX = min(firstActionX, bounds.minX + titleOuterInset + titleHorizontalPadding)
+    let contentRight = max(contentX, firstActionX - 8 - titleHorizontalPadding)
     let available = max(0, contentRight - contentX)
     let iconSize = min(Self.iconSize, available, max(0, bounds.height))
     let favicon = CGRect(x: contentX, y: bounds.midY - iconSize / 2,
@@ -47,7 +51,7 @@ struct RadiusNativeSplitTitleHeaderGeometry: Equatable {
       // text field. Its cap-height renderer supplies the optical centering.
       title: CGRect(x: titleX, y: bounds.minY,
         width: max(0, contentRight - titleX), height: max(0, bounds.height)),
-      sideways: sideways, down: down, close: close)
+      inspectorToggle: inspectorToggle, sideways: sideways, down: down, close: close)
   }
 }
 
@@ -58,6 +62,9 @@ final class RadiusNativeSplitTitleHeader: NSView {
   let titleLabel = RadiusNativeSplitTitleLabel(labelWithString: "")
   let moveIcon = NSImageView()
   let titleHoverBackground = CALayer()
+  let inspectorToggleButton = RadiusNativeSidebarActionButton(frame: .zero)
+  private var showsInspectorToggle = false
+  var onInspectorToggle: (() -> Void)?
   let sidewaysButton = RadiusNativeSidebarActionButton(frame: .zero)
   let downButton = RadiusNativeSidebarActionButton(frame: .zero)
   let closeButton = RadiusNativeSidebarActionButton(frame: .zero)
@@ -84,8 +91,20 @@ final class RadiusNativeSplitTitleHeader: NSView {
   private var titleTextWidth: CGFloat = 0
   private var pageAppearance: RadiusNativePaneHeaderAppearance?
   private var fallbackDark = false
+  private struct Presentation: Equatable {
+    let title: String
+    let favicon: String?
+    let loading: Bool
+    let streaming: Bool
+    let cellID: String
+    let dark: Bool
+    let splitEnabled: Bool
+    let closeEnabled: Bool
+    let showsInspectorToggle: Bool
+  }
+  private var lastPresentation: Presentation?
   var titleDragRect: CGRect {
-    let geometry = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds)
+    let geometry = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds, showsInspectorToggle: showsInspectorToggle)
     guard !geometry.favicon.isEmpty else { return .zero }
     let title = CGRect(x: geometry.title.minX, y: geometry.title.minY,
       width: min(geometry.title.width, titleTextWidth), height: geometry.title.height)
@@ -115,8 +134,9 @@ final class RadiusNativeSplitTitleHeader: NSView {
     moveIcon.setAccessibilityElement(false)
     moveIcon.setAccessibilityIdentifier("radius.pane-move-icon")
     moveIcon.layer?.opacity = 0
-    for view in [favicon, moveIcon, titleLabel, sidewaysButton, downButton, closeButton, activityView] { addSubview(view) }
+    for view in [favicon, moveIcon, titleLabel, inspectorToggleButton, sidewaysButton, downButton, closeButton, activityView] { addSubview(view) }
     for (button, name, image) in [
+      (inspectorToggleButton, "Chat details", Self.inspectorToggleImage),
       (sidewaysButton, "Split Sideways", Self.sidewaysImage),
       (downButton, "Split Down", Self.downImage),
       (closeButton, "Close Split", Self.closeImage),
@@ -126,6 +146,7 @@ final class RadiusNativeSplitTitleHeader: NSView {
       button.focusRingType = .exterior; button.target = self; button.action = #selector(activate(_:))
       button.toolTip = name; button.setAccessibilityLabel(name)
     }
+    inspectorToggleButton.isHidden = true
     closeButton.onHoverChanged = { [weak self] _ in self?.updateCloseActivity() }
     closeButton.onFocusChanged = { [weak self] _ in self?.updateCloseActivity() }
     setAccessibilityRole(.group)
@@ -165,7 +186,22 @@ final class RadiusNativeSplitTitleHeader: NSView {
     _ = onBackgroundMouseDown?(self, event)
   }
 
-  func update(tab: RadiusNativeTab?, cellId: String, dark: Bool, splitEnabled: Bool, closeEnabled: Bool) {
+  func update(tab: RadiusNativeTab?, cellId: String, dark: Bool, splitEnabled: Bool, closeEnabled: Bool,
+              showsInspectorToggle: Bool = false) {
+    let next = Presentation(title: tab?.title ?? "", favicon: tab?.favicons.first,
+      loading: tab?.loading == true, streaming: tab?.faviconStatus == .streaming,
+      cellID: cellId, dark: dark, splitEnabled: splitEnabled, closeEnabled: closeEnabled,
+      showsInspectorToggle: showsInspectorToggle)
+    // Geometry changes still invalidate NSView.layout; page colors and hover
+    // have their own setters. Model/geometry echoes must not repaint every
+    // control, rewrite accessibility, or restart header layout when unchanged.
+    guard lastPresentation != next || sidewaysButton.isEnabled != splitEnabled ||
+      downButton.isEnabled != splitEnabled || closeButton.isEnabled != closeEnabled else { return }
+    lastPresentation = next
+    self.showsInspectorToggle = showsInspectorToggle
+    inspectorToggleButton.isHidden = !showsInspectorToggle
+    inspectorToggleButton.setAccessibilityIdentifier("radius.split-header.chat-details.\(cellId)")
+    inspectorToggleButton.update(dark: pageAppearance?.dark ?? dark, surface: .toolbar)
     fallbackDark = dark
     let dark = pageAppearance?.dark ?? dark
     appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -220,7 +256,7 @@ final class RadiusNativeSplitTitleHeader: NSView {
     titleHoverBackground.backgroundColor = NSColor(white: dark ? 1 : 0,
       alpha: dark ? 0.12 : 0.08).cgColor
     CATransaction.commit()
-    for button in [sidewaysButton, downButton, closeButton] {
+    for button in [inspectorToggleButton, sidewaysButton, downButton, closeButton] {
       button.update(dark: dark, surface: .toolbar)
     }
     activityView.setActivity(activityView.isStreaming ? .streaming : nil, dark: dark)
@@ -238,7 +274,7 @@ final class RadiusNativeSplitTitleHeader: NSView {
       if favicon.image !== image { favicon.image = image }
     }
     favicon.contentTintColor = favicon.image?.isTemplate == true ? foreground : nil
-    for button in [sidewaysButton, downButton, closeButton] {
+    for button in [inspectorToggleButton, sidewaysButton, downButton, closeButton] {
       button.contentTintColor = button.isEnabled ? foreground : foreground.withAlphaComponent(0.4)
     }
   }
@@ -252,10 +288,11 @@ final class RadiusNativeSplitTitleHeader: NSView {
 
   override func layout() {
     super.layout()
-    let geometry = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds)
+    let geometry = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds, showsInspectorToggle: showsInspectorToggle)
     favicon.frame = geometry.favicon; favicon.isHidden = geometry.favicon.isEmpty
     moveIcon.frame = geometry.favicon; moveIcon.isHidden = geometry.favicon.isEmpty
     titleLabel.frame = geometry.title; titleLabel.isHidden = geometry.title.isEmpty
+    inspectorToggleButton.frame = geometry.inspectorToggle
     sidewaysButton.frame = geometry.sideways; downButton.frame = geometry.down; closeButton.frame = geometry.close
     activityView.frame = geometry.close
     CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -290,7 +327,8 @@ final class RadiusNativeSplitTitleHeader: NSView {
   }
 
   func makeDragActions() -> RadiusNativePaneDragActions {
-    RadiusNativePaneDragActions(buttons: [sidewaysButton, downButton, closeButton], appearance: appearance)
+    let buttons = [inspectorToggleButton, sidewaysButton, downButton, closeButton].filter { !$0.isHidden }
+    return RadiusNativePaneDragActions(buttons: buttons, appearance: appearance)
   }
 
   override func resetCursorRects() {
@@ -339,7 +377,8 @@ final class RadiusNativeSplitTitleHeader: NSView {
   }
   @objc private func activate(_ sender: NSButton) {
     guard window != nil, !isHiddenOrHasHiddenAncestor, sender.isEnabled else { return }
-    if sender === sidewaysButton { onAction?(.sideways) }
+    if sender === inspectorToggleButton { onInspectorToggle?() }
+    else if sender === sidewaysButton { onAction?(.sideways) }
     else if sender === downButton { onAction?(.down) }
     else if sender === closeButton { onAction?(.close) }
   }
@@ -358,6 +397,23 @@ final class RadiusNativeSplitTitleHeader: NSView {
       ? Data(base64Encoded: payload) : payload.removingPercentEncoding?.data(using: .utf8)
     return data.flatMap(NSImage.init(data:))
   }
+  private static let inspectorToggleImage: NSImage = {
+    let image = NSImage(size: CGSize(width: 16, height: 16), flipped: true) { _ in
+      let path = NSBezierPath()
+      for centerY in [CGFloat(4.66), 11.34] {
+        path.appendOval(in: CGRect(x: 1.89, y: centerY - 2, width: 4, height: 4))
+        path.move(to: CGPoint(x: 8.66, y: centerY))
+        path.line(to: CGPoint(x: 14, y: centerY))
+      }
+      path.lineWidth = 1.05
+      path.lineCapStyle = .round
+      NSColor.black.setStroke()
+      path.stroke()
+      return true
+    }
+    image.isTemplate = true
+    return image
+  }()
   private static let sidewaysImage = image(glyph: .addressSplit)
   private static let downImage = image(glyph: .addressSplit, rotate: true)
   private static let closeImage = image(glyph: .groupClose)
@@ -434,10 +490,10 @@ final class RadiusNativePaneDragActions: NSView {
     frame = RadiusNativeSplitTitleHeaderGeometry.frame(in: pane)
     isHidden = !frame.intersects(root.bounds)
     if superview !== root { root.addSubview(self, positioned: .above, relativeTo: nil) }
-    let grid = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds)
-    icons[0].frame = grid.sideways
-    icons[1].frame = grid.down
-    icons[2].frame = grid.close
+    let showsInspectorToggle = icons.count == 4
+    let grid = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds, showsInspectorToggle: showsInspectorToggle)
+    let frames = (showsInspectorToggle ? [grid.inspectorToggle] : []) + [grid.sideways, grid.down, grid.close]
+    for (icon, frame) in zip(icons, frames) { icon.frame = frame }
     CATransaction.commit()
   }
 }

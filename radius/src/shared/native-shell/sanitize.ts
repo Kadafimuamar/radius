@@ -1,5 +1,6 @@
 import { parseSpaceIcon } from '../profiles/spaces'
 import { parseSpaceLook } from '../profiles/space-look'
+import type { ChatTabIndicators, PullRequestIndicator } from '../chat/inspector'
 import {
   NATIVE_BROWSER_SHELL_COMMAND_STATUSES,
   NATIVE_BROWSER_SHELL_PAGE_ZOOM_COMMANDS,
@@ -700,6 +701,29 @@ function sanitizeBookmarkBarItems(value: unknown): NativeBrowserShellBookmarkBar
   })
 }
 
+const CHAT_PR_INDICATORS: Record<PullRequestIndicator, true> = {
+  open: true, draft: true, merged: true, closed: true, pending: true,
+  failed: true, blocked: true, ready: true, queued: true, unknown: true,
+}
+
+function sanitizeChatIndicators(value: unknown): ChatTabIndicators | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const input = value as Record<string, unknown>
+  const status = input.pullRequest
+  const state = input.pullRequestState
+  return {
+    worktree: input.worktree === true,
+    pullRequest: status == null ? null
+      : typeof status === 'string' && Object.hasOwn(CHAT_PR_INDICATORS, status)
+        ? status as PullRequestIndicator : 'unknown',
+    ...(status != null && (state === 'open' || state === 'draft' || state === 'merged' || state === 'closed')
+      ? { pullRequestState: state } : {}),
+    pullRequestCount: typeof input.pullRequestCount === 'number' && Number.isSafeInteger(input.pullRequestCount)
+      ? Math.min(1_000, Math.max(0, input.pullRequestCount)) : 0,
+    tooltip: typeof input.tooltip === 'string' ? input.tooltip.slice(0, 2_000) : '',
+  }
+}
+
 export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserShellState {
   const input = value && typeof value === 'object' ? (value as Partial<NativeBrowserShellState>) : {}
   const shellId = String(input.shellId ?? '').slice(0, 256)
@@ -709,6 +733,7 @@ export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserSh
         const tabId = Number(tab?.tabId)
         if (!Number.isInteger(tabId) || tabId <= 0 || seenTabIds.has(tabId)) return []
         seenTabIds.add(tabId)
+        const chatIndicators = sanitizeChatIndicators(tab?.chatIndicators)
         return [
           {
             tabId,
@@ -721,6 +746,8 @@ export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserSh
             canGoForward: Boolean(tab?.canGoForward),
             audible: Boolean(tab?.audible),
             muted: Boolean(tab?.muted),
+            ...(tab?.chatInspectorAvailable === true ? { chatInspectorAvailable: true } : {}),
+            ...(chatIndicators ? { chatIndicators } : {}),
             ...(typeof tab?.agentControlId === 'string' && tab.agentControlId.length <= 1_000
               ? { agentControlId: tab.agentControlId } : {}),
             ...(tab?.faviconStatus === 'streaming' || tab?.faviconStatus === 'done'

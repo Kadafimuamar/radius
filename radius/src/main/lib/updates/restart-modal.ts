@@ -15,7 +15,7 @@ export function restartModalPayload(view: RestartView) {
     title: 'Restart Radius to update?',
     detail: 'Restarting will stop running tasks. Your saved workspace will reopen. Unsaved changes may be lost, and private tabs won’t be restored.',
     primaryLabel: 'Restart Radius', cancelLabel: 'Cancel', primaryEnabled: true,
-    primaryKind: 'danger', defaultAction: 'cancel',
+    primaryKind: 'danger', defaultAction: 'primary',
     actionRevision: view.revision, persistentActions: true,
     stableRestartPresentation: true,
     appearance: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
@@ -72,7 +72,7 @@ export async function prepareGlobalRestart(persist: (signal: AbortSignal) => Pro
   if (!globalRestart.active) return result
   try {
     const options = { type: 'warning' as const, message: payload.title, detail: payload.detail,
-      buttons: [payload.primaryLabel, payload.cancelLabel], defaultId: 1, cancelId: 1, noLink: true }
+      buttons: [payload.primaryLabel, payload.cancelLabel], defaultId: 0, cancelId: 1, noLink: true }
     const answer = parent && !parent.isDestroyed()
       ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options)
     globalRestart.action(answer.response === 0 ? 'accept' : 'cancel', view.revision)

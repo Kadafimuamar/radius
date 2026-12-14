@@ -55,7 +55,10 @@ const DEFAULT_VISIBLE_SKILL_IDS = new Set([
   'linear',
   'radius-cli',
   'radius-introduction',
+  'radius-personal-website',
   'radius-project-settings',
+  'radius-tabs-brief',
+  'radius-workspace-setup',
 ])
 
 function nonDefaultSkillIds(
@@ -422,7 +425,7 @@ test('browser-shell skills service exposes bundled Radius product skills as read
     const runtimeContext = await loadRadiusProductSkillRuntimeContext()
 
     assert.equal(result.success, true)
-    for (const id of ['radius-introduction', 'radius-cli', 'radius-project-settings']) {
+    for (const id of ['radius-introduction', 'radius-cli', 'radius-personal-website', 'radius-project-settings', 'radius-tabs-brief', 'radius-workspace-setup']) {
       const skill = result.skills?.find((item: { id: string }) => item.id === id)
       assert.equal(skill?.source, 'radius-bundled')
       assert.equal(skill?.readOnly, true)
@@ -449,7 +452,7 @@ test('browser-shell skills service exposes bundled Radius product skills as read
     assert.match(introduction.content ?? '', /\[Radius cookbook\]\(https:\/\/radiusbrowser\.com\/docs\/cookbook\)/)
     assert.match(introduction.content ?? '', /\[Quickstart guide\]\(https:\/\/radiusbrowser\.com\/docs\/quickstart\)/)
     assert.match(introduction.content ?? '', /\[Project setup guide\]\(https:\/\/radiusbrowser\.com\/docs\/project-settings\/setup-scripts\)/)
-    assert.match(introduction.content ?? '', /\[founders@radiusbrowser\.com\]\(mailto:founders@radiusbrowser\.com\)/)
+    assert.match(introduction.content ?? '', /\[founders@radius\.computer\]\(mailto:founders@radius\.computer\)/)
     assert.match(introduction.content ?? '', /--background/)
     assert.match(introduction.content ?? '', /RADIUS_GROUP_ID=/)
   })
@@ -488,12 +491,18 @@ test('browser-shell skills service resolves selected skill ids to trusted bundle
   await withTempSkills(async ({ skillsStatePath }) => {
     const resolved = await resolveSkillMentionPaths([
       { kind: 'skill', path: '/tmp/untrusted/SKILL.md', commandId: 'radius-cli', label: 'Radius CLI' },
+      { kind: 'skill', path: 'skill', commandId: 'radius-personal-website' },
+      { kind: 'skill', path: 'skill', commandId: 'radius-tabs-brief' },
+      { kind: 'skill', path: 'skill', commandId: 'radius-workspace-setup' },
       { kind: 'file', path: '/workspace/README.md', label: 'README.md' },
     ])
 
     const bundledPath = findDefaultSkillPath('radius-cli')
     assert.deepEqual(resolved, [
       { kind: 'skill', path: bundledPath, commandId: 'radius-cli', label: 'Radius CLI' },
+      { kind: 'skill', path: findDefaultSkillPath('radius-personal-website'), commandId: 'radius-personal-website' },
+      { kind: 'skill', path: findDefaultSkillPath('radius-tabs-brief'), commandId: 'radius-tabs-brief' },
+      { kind: 'skill', path: findDefaultSkillPath('radius-workspace-setup'), commandId: 'radius-workspace-setup' },
       { kind: 'file', path: '/workspace/README.md', label: 'README.md' },
     ])
 
@@ -549,7 +558,10 @@ test('browser-shell skills service seeds bundled Radius skills into the central 
         'linear',
         'radius-cli',
         'radius-introduction',
+        'radius-personal-website',
         'radius-project-settings',
+        'radius-tabs-brief',
+        'radius-workspace-setup',
       ],
     )
 

@@ -197,6 +197,9 @@ export interface BrowserShortcutSnapshotEntry {
   defaultDisplay: string | null
   normalizedAccelerator: string | null
   normalizedAlternateAccelerators: string[]
+  // Physical Electron bindings must not be reconstructed from comparison keys:
+  // comparison deliberately treats unshifted Equals and shifted Plus as aliases.
+  registrationAccelerators?: string[]
   remappable: boolean
   conflictPolicy: BrowserShortcutConflictPolicy
   defaultConflictPolicy: BrowserShortcutConflictPolicy
@@ -955,7 +958,9 @@ export function normalizeAcceleratorForElectron(
 ): string | null {
   const parsed = parseAccelerator(accelerator, platform)
   if (!parsed) return null
-  const canonical = canonicalizeParsedAccelerator(parsed)
+  const canonical = accelerator?.split('+').some(token => token.trim() === '=')
+    ? { ...parsed, key: '=' }
+    : canonicalizeParsedAccelerator(parsed)
   const modifierMap: Record<NormalizedModifier, (typeof ELECTRON_MODIFIER_ORDER)[number]> = {
     control: 'Control',
     alt: 'Alt',

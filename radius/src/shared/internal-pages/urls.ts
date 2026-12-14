@@ -24,13 +24,10 @@ export const FILES_URL = 'radius://files/'
 export const FILE_VIEWER_LAB_URL = 'radius://file-viewer-lab/'
 export const PROJECT_SETTINGS_URL = 'radius://project-settings/'
 export const DIALOG_PLAYGROUND_URL = 'radius://dialog-playground/'
-export const CHROME_NEWTAB_URL = 'chrome://newtab'
-export const CHROME_NEW_TAB_PAGE_URL = 'chrome://new-tab-page'
 export const CHROME_DOWNLOADS_URL = 'chrome://downloads'
 export const DOWNLOADS_URL = CHROME_DOWNLOADS_URL
 export const CHROME_HISTORY_URL = 'chrome://history'
 export const CHROME_BOOKMARKS_URL = 'chrome://bookmarks'
-export const CHROME_PRINT_URL = 'chrome://print'
 export const MAX_SPLIT_URL_LENGTH = 16_384
 
 const RADIUS_CORE_ALIAS_HOSTS = new Set([
@@ -165,6 +162,21 @@ function parseUrlWithScheme(rawUrl: string, schemes: readonly string[]): URL | n
 
 const LOCAL_FILE_REFERENCE_SCHEMES = ['file', 'chrome-extension'] as const
 const RADIUS_PAGE_SCHEMES = ['radius', 'chrome-extension'] as const
+const BROWSER_RENDERED_LOCAL_FILE_EXTENSIONS = new Set([
+  '.html',
+  '.htm',
+  '.xhtml',
+  '.mhtml',
+  '.mht',
+])
+
+export function isBrowserRenderedLocalFilePath(filePath: string): boolean {
+  const lastSlash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
+  const fileName = lastSlash >= 0 ? filePath.slice(lastSlash + 1) : filePath
+  const lastDot = fileName.lastIndexOf('.')
+  if (lastDot < 0) return false
+  return BROWSER_RENDERED_LOCAL_FILE_EXTENSIONS.has(fileName.slice(lastDot).toLowerCase())
+}
 
 export function parseLocalFileReferenceUrl(
   rawUrl: string | undefined | null,
@@ -190,18 +202,11 @@ function parseTrimmedLocalFileReference(
 
   if (!url) return null
   try {
-    if (url.protocol === 'file:') {
-      const pathPayload = parseEncodedPathLineColumnSuffix(url.pathname)
-      if (!pathPayload) return null
-      return {
-        ...pathPayload,
-        line: parsePositiveIntegerText(url.searchParams.get('line')) ?? pathPayload.line,
-        column: parsePositiveIntegerText(url.searchParams.get('column')) ?? pathPayload.column,
-      }
+    if (url.protocol !== 'file:') {
+      if (url.protocol !== 'chrome-extension:' || url.hostname !== extensionId) return null
+      const decodedPathname = decodeUrlPathname(url.pathname)
+      if (decodedPathname === '/pages' || decodedPathname.startsWith('/pages/')) return null
     }
-    if (url.protocol !== 'chrome-extension:' || url.hostname !== extensionId) return null
-    const decodedPathname = decodeUrlPathname(url.pathname)
-    if (decodedPathname === '/pages' || decodedPathname.startsWith('/pages/')) return null
     const pathPayload = parseEncodedPathLineColumnSuffix(url.pathname)
     if (!pathPayload) return null
     return {
@@ -212,6 +217,16 @@ function parseTrimmedLocalFileReference(
   } catch {
     return null
   }
+}
+
+export function shouldRenderLocalFileUrl(url: URL | null, reference: FileViewerPageUrlPayload): boolean {
+  return url?.protocol === 'file:' && !url.hostname &&
+    reference.line == null && reference.column == null && isBrowserRenderedLocalFilePath(reference.filePath)
+}
+
+function parseTrimmedFileViewerReference(input: string, url: URL | null): FileViewerPageUrlPayload | null {
+  const reference = parseTrimmedLocalFileReference(input, url)
+  return reference && !shouldRenderLocalFileUrl(url, reference) ? reference : null
 }
 
 function normalizeTerminalTabsState(value: unknown): TerminalPopoutPageTabsState | null {
@@ -342,15 +357,6 @@ export function isDownloadsUrl(rawUrl: string | undefined | null): boolean {
       return isLegacyDownloadsInternalPageUrl(url)
     }
     return isChromeDownloadsRoute(url)
-  } catch {
-    return false
-  }
-}
-
-export function isLegacyRadiusDownloadsUrl(rawUrl: string | undefined | null): boolean {
-  if (!rawUrl) return false
-  try {
-    return isLegacyDownloadsInternalPageUrl(new URL(rawUrl))
   } catch {
     return false
   }
@@ -619,9 +625,11 @@ export function parseFileViewerPageUrl(
   if (!url || parseRadiusCoreSurfaceFromUrl(url)?.kind !== 'extension') {
     // The local-file parser reads the trimmed input; `url` is its parse
     // only when trimming is a no-op.
-    const localFileReference = rawUrl.trim() === rawUrl
-      ? parseTrimmedLocalFileReference(rawUrl, url)
-      : parseLocalFileReferenceUrl(rawUrl)
+    const input = rawUrl.trim()
+    const localFileReference = parseTrimmedFileViewerReference(
+      input,
+      input === rawUrl ? url : parseUrlWithScheme(input, LOCAL_FILE_REFERENCE_SCHEMES),
+    )
     if (localFileReference) return localFileReference
   }
   if (!url || !isRadiusCoreSurfacePageUrl(url, 'files')) return null
@@ -761,7 +769,7 @@ export function resolveInternalPageAlias(rawUrl: string): string {
   if (!input) return input
 
   const url = parseUrlWithScheme(input, ['radius', 'chrome', ...LOCAL_FILE_REFERENCE_SCHEMES])
-  const localFileReference = parseTrimmedLocalFileReference(input, url)
+  const localFileReference = parseTrimmedFileViewerReference(input, url)
   if (localFileReference) return buildRadiusCoreFileViewerPageUrl(localFileReference)
   // Only radius: and chrome: URLs have aliases; everything else is preserved.
   if (!url) return input

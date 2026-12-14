@@ -1,4 +1,6 @@
 import { startChatSubmissionTrace } from '@renderer/lib/observability/chat-submission-trace'
+import { readHostChatInspector, refreshChatInspector } from '@renderer/features/chat/inspector/inspector-client'
+import { subscribeChatInspectorOpen } from '@renderer/features/chat/inspector/inspector-navigation'
 import {
   getCoronaSurfaceCapabilitySnapshot,
   getRadiusCoreHostApiRequestGroupPaths,
@@ -101,6 +103,7 @@ const chatConversationScopedPaths = new Set<string>([
   'agent.resumeTurn',
   'agent.resumeAdvice',
   'agent.getSubagents',
+  'agent.inspector',
   'agent.sendSubagentMessage',
   'agent.getBackgroundTasks',
   'agent.stopBackgroundTask',
@@ -754,6 +757,13 @@ async function invokeAgentPath(path: string, args: unknown[], scope?: RadiusCore
   if (path === 'agent.getSubagents') {
     return await browserShell.chatSubagentsGet(scopedArgs[0] as Parameters<typeof browserShell.chatSubagentsGet>[0])
   }
+  if (path === 'agent.inspector') {
+    const request = scopedArgs[0] as Parameters<typeof browserShell.chatInspector>[0]
+    const snapshot = await browserShell.chatInspector(request)
+    // The sidebar badges read this chat through this window's own client.
+    if (request.action !== 'get' && request.action !== 'open-worktree') refreshChatInspector(readHostChatInspector, request.conversationId)
+    return snapshot
+  }
   if (path === 'agent.sendSubagentMessage') {
     return await browserShell.chatSubagentMessageSend(scopedArgs[0] as Parameters<typeof browserShell.chatSubagentMessageSend>[0])
   }
@@ -1148,6 +1158,10 @@ export function subscribeRadiusCoreBrowserShellPath(
     return window.browserShell.recentWorkspaces.onChanged((payload) => emit(payload))
   }
   if (agentSubscriptionPaths.has(path) || chatSubscriptionPaths.has(path)) {
+    if (path === 'agent.inspectorOpen') {
+      const conversationId = requireChatConversationId(path, scope)
+      return subscribeChatInspectorOpen(conversationId, (target) => emit({ conversationId, target }))
+    }
     if (path === 'agent.onChanged') return () => {}
     if (path === 'agent.backgroundTasksChanged') {
       const conversationId = requireChatConversationId(path, scope)

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentEventItem, AgentRunEntry, SendSubagentMessage, SubagentDetail } from '@inspector/chat-core'
 import type { ChatComposerController } from '../../src/renderer/features/chat/components/chat-surface'
+import { getSubagentFaviconDataUri } from '../../src/shared/tabs/page-favicon'
 
 type Entry = { key: string; text: string; turnIndex: number; messageIndex: number }
 interface TranscriptProps {
@@ -27,7 +28,7 @@ vi.mock('@renderer/features/chat/components/agent-item-renderer', () => ({ Agent
 const permissions = vi.hoisted(() => ({ pending: null as AgentEventItem | null }))
 vi.mock('@renderer/features/chat/components/chat-surface.helpers', () => ({ buildPendingPermissionSurface: (runs: AgentRunEntry[]) => ({ transcriptAgentRuns: runs, pendingPermissionItem: permissions.pending }) }))
 vi.mock('@inspector/chat-ui/tools', () => ({ PermissionApprovalCard: () => <div data-permission-approval-card />, QuestionPromptCard: () => null,
-  SubagentAvatar: () => <svg />, ToolHostProvider: ({ children }: { children: React.ReactNode }) => children, useToolHostContext: () => ({}) }))
+  ToolHostProvider: ({ children }: { children: React.ReactNode }) => children, useToolHostContext: () => ({}) }))
 vi.mock('@inspector/chat-ui', () => ({
   UserMessage: ({ text }: { text: string }) => <div data-normal-user>{text}</div>,
   ChatScrollableTranscript: (p: TranscriptProps) => <div data-normal-transcript>
@@ -63,7 +64,7 @@ it('reuses normal surface, transcript, renderer and composer; only title/icon di
   await render()
   for (const part of ['surface', 'transcript', 'agent', 'composer']) expect(container.querySelector(`[data-normal-${part}]`)).not.toBeNull()
   expect(container.querySelector('header')?.textContent).toBe('Subagent — Layout review')
-  expect(container.querySelector('header svg')).not.toBeNull()
+  expect(container.querySelector('header img')?.getAttribute('src')).toBe(getSubagentFaviconDataUri(detail.name))
   expect(container.querySelector('header')?.className).toContain('bg-[var(--chat-canvas,var(--theme-bg-primary,#fff))]')
   expect(container.querySelector('.codex-subagent-detail-header')).toBeNull()
 })

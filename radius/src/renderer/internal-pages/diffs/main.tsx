@@ -187,7 +187,7 @@ function DiffsPage() {
     })
   }, [payload])
   const handleSelectionChange = React.useCallback((selection: { mode: 'branch' | 'staged' | 'unstaged' | 'last-turn'; baseBranch: string | null }) => {
-    if (!payload || payload.turnId) return
+    if (!payload) return
     const nextUrl = buildRadiusCoreProjectGitDiffPageUrl({
       ...payload,
       mode: selection.mode === 'last-turn' ? null : selection.mode,

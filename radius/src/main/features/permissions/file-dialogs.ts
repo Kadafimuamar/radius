@@ -25,13 +25,6 @@ function fileFilters(accept: readonly string[] | undefined): Electron.FileFilter
   return extensions.length ? [{ name: 'Allowed files', extensions }] : undefined
 }
 
-function tracePermissionSiteFileDialog(
-  message: string,
-  data: Record<string, unknown> = {},
-): void {
-  console.info('[permission-site-trace][radius.main.file-dialogs]', message, data)
-}
-
 export async function showFileDialog(
   sourceWindow: BrowserWindow,
   request: BrowserShellFileDialogRequest,
@@ -44,21 +37,6 @@ export async function showFileDialog(
   if (!isCurrent()) return { action: 'cancel' }
   const presentationWindow = profileSpaceHost(sourceWindow)
   if (presentationWindow.isDestroyed()) return { action: 'cancel' }
-  const senderId = sourceWindow.webContents.id
-  tracePermissionSiteFileDialog('file dialog IPC received', {
-    senderId,
-    windowId: sourceWindow.id,
-    kind: request.kind,
-    origin: request.origin,
-    mode: request.mode,
-    multiple: request.multiple,
-    acceptCount: request.accept?.length ?? 0,
-    typeCount: request.types?.length ?? 0,
-    hasDefaultFileName: Boolean(request.defaultFileName),
-    hasSuggestedName: Boolean(request.suggestedName),
-    hasStartIn: Boolean(request.startIn),
-    hasHandlePath: Boolean(request.handlePath),
-  })
 
   if (request.kind === 'fsa-write-permission') {
     const result = await showBrowserMessageBox(sourceWindow, {
@@ -73,12 +51,6 @@ export async function showFileDialog(
       noLink: true,
     })
     if (!isCurrent() || presentationWindow.isDestroyed()) return { action: 'cancel' }
-    tracePermissionSiteFileDialog('file system access permission closed', {
-      senderId,
-      windowId: sourceWindow.id,
-      responseIndex: result.response,
-      decision: result.response === 0 ? 'grant' : 'deny',
-    })
     return {
       action: 'decision',
       decision: result.response === 0 ? 'grant' : 'deny',
@@ -91,12 +63,6 @@ export async function showFileDialog(
       defaultPath: request.suggestedName || request.defaultFileName,
     })
     if (!isCurrent() || presentationWindow.isDestroyed()) return { action: 'cancel' }
-    tracePermissionSiteFileDialog('save dialog closed', {
-      senderId,
-      windowId: sourceWindow.id,
-      cancelled: result.canceled || !result.filePath,
-      selectedCount: result.canceled || !result.filePath ? 0 : 1,
-    })
     return result.canceled || !result.filePath
       ? { action: 'cancel' }
       : { action: 'select-path', path: result.filePath }
@@ -116,13 +82,6 @@ export async function showFileDialog(
     filters: request.kind === 'open' ? fileFilters(request.accept) : undefined,
   })
   if (!isCurrent() || presentationWindow.isDestroyed()) return { action: 'cancel' }
-  tracePermissionSiteFileDialog('open dialog closed', {
-    senderId,
-    windowId: sourceWindow.id,
-    kind: request.kind,
-    cancelled: result.canceled || result.filePaths.length === 0,
-    selectedCount: result.filePaths.length,
-  })
 
   if (result.canceled || result.filePaths.length === 0) return { action: 'cancel' }
   if (request.kind === 'directory') {
@@ -137,11 +96,6 @@ export function registerFileDialogHandlers(): void {
     async (event, request: BrowserShellFileDialogRequest): Promise<BrowserShellFileDialogResponse> => {
       const sourceWindow = BrowserWindow.fromWebContents(event.sender)
       if (!sourceWindow || sourceWindow.isDestroyed()) {
-        tracePermissionSiteFileDialog('file dialog IPC cancelled: missing source window', {
-          senderId: event.sender.id,
-          kind: request?.kind,
-          origin: request?.origin,
-        })
         return { action: 'cancel' }
       }
       return showFileDialog(sourceWindow, request)

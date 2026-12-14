@@ -100,6 +100,7 @@ vi.mock('../TipTapEditor', async () => {
   }
 })
 
+import { BackgroundTasksStrip } from '../../agent-items/BackgroundTasksStrip'
 import { ChatInput } from '../ChatInput'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -341,6 +342,49 @@ describe('ChatInput runtime controls', () => {
     expect(inputShellAnchor?.contains(aboveComposerStack)).toBe(false)
   })
 
+  it('previews background commands on hover and keeps clicked commands open until dismissed', async () => {
+    await act(async () => root.render(
+      <ChatInput value="" onChange={() => {}} activityContent={
+        <BackgroundTasksStrip
+          tasks={[{ key: 'render', taskId: 'render', label: 'Render video', isSubagent: false }]}
+          onStopTask={async () => 'stopped'}
+        />
+      } />,
+    ))
+    const strip = container.querySelector<HTMLElement>('[data-background-tasks-strip]')!
+    const summary = strip.querySelector<HTMLButtonElement>('button')!
+    const movePointer = (type: string, target: Element, relatedTarget: Element | null) =>
+      act(async () => target.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerType: 'mouse', relatedTarget,
+      })))
+
+    expect(summary.getAttribute('aria-expanded')).toBe('false')
+    expect(summary.textContent).toBe('1 background command')
+    expect(strip.querySelector('ol')?.closest('[inert]')).not.toBeNull()
+    await movePointer('pointerover', summary, null)
+    expect(summary.getAttribute('aria-expanded')).toBe('true')
+    expect(strip.querySelector('ol')?.closest('[inert]')).toBeNull()
+    const command = strip.querySelector<HTMLButtonElement>('ol button')!
+    expect(command.textContent).toBe('Render video')
+    expect(strip.querySelector('svg')).toBeNull()
+    await movePointer('pointerout', summary, command)
+    expect(summary.getAttribute('aria-expanded')).toBe('true')
+    await movePointer('pointerout', command, container)
+    expect(summary.getAttribute('aria-expanded')).toBe('false')
+
+    await act(async () => summary.click())
+    await movePointer('pointerover', summary, null)
+    await movePointer('pointerout', summary, container)
+    expect(summary.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => {
+      const stopButton = strip.querySelector<HTMLButtonElement>('ol button')!
+      stopButton.focus()
+      stopButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(summary.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(summary)
+  })
+
   it('shows the plan suggestion when there is no above-composer activity', async () => {
     await act(async () => {
       root.render(
@@ -362,6 +406,34 @@ describe('ChatInput runtime controls', () => {
 
     expect(container.textContent).toContain('to use Plan Mode')
     expect(container.querySelector('[data-chat-above-composer-stack]')).toBeNull()
+  })
+
+  it('keeps context before the grouped runtime controls and toggles Fast without changing model', async () => {
+    const onSpeed = vi.fn()
+    const onModel = vi.fn()
+    const options = [{ id: 'model', label: 'Model' }]
+    await act(async () => root.render(
+      <ChatInput
+        value="" onChange={() => {}}
+        projectContext={{ picker: { icon: '+', ariaLabel: 'Add context', onClick: vi.fn() } }}
+        models={{ value: 'model', options, onChange: onModel, groups: [{ id: 'provider', label: 'Provider', options }] }}
+        speed={{ value: 'standard', onChange: onSpeed, options: [
+          { id: 'standard', label: 'Standard' }, { id: 'fast', label: 'Fast' },
+        ] }}
+      />,
+    ))
+    const context = container.querySelector('.chat-input-toolbar-leading [aria-label="Add context"]')!
+    const speed = container.querySelector<HTMLButtonElement>('.chat-input-toolbar-trailing [aria-label="Fast"]')!
+    const model = container.querySelector('.chat-input-toolbar-trailing [aria-label="Select model"]')!
+    expect(context.compareDocumentPosition(speed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(speed.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(speed.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => speed.click())
+    expect(onSpeed).toHaveBeenLastCalledWith('fast')
+    expect(speed.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => speed.click())
+    expect(onSpeed).toHaveBeenLastCalledWith('standard')
+    expect(onModel).not.toHaveBeenCalled()
   })
 
   it('selects effort from the T3 menu and updates the composer label', async () => {

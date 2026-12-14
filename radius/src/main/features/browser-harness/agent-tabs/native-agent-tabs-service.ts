@@ -3,6 +3,7 @@ import { isChatPageUrl, parseChatPageUrl } from '@shared/chat/chat-url'
 import { agentTabOwnerId, type AgentTabsCommand, type AgentTabsResponse, type AgentTabSnapshot } from '@shared/tabs/agent-tabs'
 import type { AgentTabsOwnershipStore } from '@shared/tabs/agent-tabs-ownership-store'
 import { nativeAgentTabSnapshot } from './native-agent-tab-snapshot'
+import { assertBrowserHarnessControlLeaseActive } from '../rpc/browser-harness-control-lease'
 
 export interface NativeAgentTabsPorts {
   read(): BrowserWindowModel
@@ -97,8 +98,9 @@ export class NativeAgentTabsService {
       if (command.kind === 'open') {
         const result = await this.ports.execute({ type: 'open', url: command.url, active: command.background === false }) as { tabId: number }
         const title = command.groupTitle?.trim().replace(/\s+/g, ' ').slice(0, 80) || 'Agent Task'
-        this.ownership.set(result.tabId, { ownership: 'owned', controlLease: command.controlLease,
-          controlState: 'active', groupTitle: title }, ownerId)
+        this.ownership.claimControl(result.tabId, ownerId, {
+          ownership: 'owned', controlLease: command.controlLease, groupTitle: title,
+        })
         this.group(result.tabId, title)
         return respond(this.ports.read().states.find(tab => tab.id === result.tabId) ?? null)
       }
@@ -106,13 +108,15 @@ export class NativeAgentTabsService {
       if (!tab) return respond(null)
       if (command.kind === 'commitClaim') {
         if (parseChatPageUrl(tab.url)) throw new Error('Agent Tabs cannot claim the chat page target.')
+        this.ownership.assertControlAvailable(tab.id, ownerId)
         await this.ports.execute({ type: 'materialize', tabId: tab.id })
+        if (command.controlLease) assertBrowserHarnessControlLeaseActive(command.controlLease, 'Agent Tabs claim')
         // Re-resolve after the async command. A closed or transferred page cannot be claimed.
         const current = this.ports.read().states.find(candidate => candidate.id === tab.id)
         if (!current || parseChatPageUrl(current.url)) return respond(null)
-        const existing = this.ownership.get(tab.id, ownerId)
-        this.ownership.set(tab.id, { ...existing, ownership: existing?.ownership ?? 'borrowed',
-          controlState: 'active', controlLease: command.controlLease }, ownerId)
+        this.ownership.claimControl(tab.id, ownerId, {
+          ownership: 'borrowed', controlLease: command.controlLease,
+        })
         return respond(current)
       }
       if (command.kind === 'release') {

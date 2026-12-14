@@ -129,6 +129,30 @@ test('config validates action identities, URL safety, duplicates and shortcut ow
   assert.doesNotThrow(() => validateRadiusConfiguration({ actions: { custom: [{ id: 'custom.dashboard', label: 'Dashboard', command: 'browser.open-url', args: { url: 'https://example.com', target: 'new-tab' } }] }, shortcuts: { 'custom.dashboard': ['Command+Alt+J'] } }))
 })
 
+test('config rejects Equals and Plus aliases assigned to different actions', () => {
+  for (const policy of ['radius-first', 'website-first', 'prompt-after-website']) {
+    for (const alias of ['Alt+=', 'Alt+Shift+=']) {
+      assert.throws(() => validateRadiusConfiguration({
+        shortcuts: { 'page.zoom-in': [alias], 'page.zoom-out': ['Alt+Plus'] },
+        shortcut_conflicts: { 'page.zoom-in': policy, 'page.zoom-out': policy },
+      }), /Shortcut conflict/)
+    }
+  }
+})
+
+test('config checks Equals and Plus aliases against default shortcut ownership', () => {
+  for (const key of ['CommandOrControl+=', 'CommandOrControl+Shift+=', 'CommandOrControl+Plus']) {
+    assert.throws(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': [key] } }), /page.zoom-in/)
+  }
+})
+
+test('config permits physical Equals and Plus aliases for the same action without rewriting them', () => {
+  const config = { shortcuts: { 'page.zoom-in': ['Alt+=', 'Alt+Shift+=', 'Alt+Plus'] } }
+  const original = structuredClone(config)
+  assert.doesNotThrow(() => validateRadiusConfiguration(config))
+  assert.deepEqual(config, original)
+})
+
 test('retired terminal config becomes split bindings without invalidating settings or rewriting reads', t => {
   const home = mkdtempSync(join(tmpdir(), 'radius-terminal-config-'))
   t.after(() => rmSync(home, { recursive: true, force: true }))

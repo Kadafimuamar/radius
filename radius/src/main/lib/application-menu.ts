@@ -366,7 +366,47 @@ export function installApplicationMenu(deps: ApplicationMenuDeps): void {
     ],
   })
 
-  template.push({ role: 'editMenu' })
+  template.push({
+    role: 'editMenu',
+    submenu: [
+      { role: 'undo' },
+      { role: 'redo' },
+      { type: 'separator' },
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      ...(isMac ? [
+        { role: 'pasteAndMatchStyle' as const },
+        { role: 'delete' as const },
+        { role: 'selectAll' as const },
+        { type: 'separator' as const },
+        {
+          label: 'Substitutions',
+          submenu: [
+            { role: 'showSubstitutions' as const },
+            { type: 'separator' as const },
+            { role: 'toggleSmartQuotes' as const },
+            { role: 'toggleSmartDashes' as const },
+            { role: 'toggleTextReplacement' as const },
+          ],
+        },
+        {
+          label: 'Speech',
+          submenu: [{ role: 'startSpeaking' as const }, { role: 'stopSpeaking' as const }],
+        },
+      ] : [
+        { role: 'delete' as const },
+        { type: 'separator' as const },
+        { role: 'selectAll' as const },
+      ]),
+      { type: 'separator' },
+      // The guest's native unhandled-key path covers focused child frames,
+      // where the main-frame ContentView preload cannot observe keydown.
+      // Retain the standard editing roles above while exposing the registry's
+      // Find commands as menu fallbacks, not global shortcuts.
+      ...shortcutMenuItems('edit', shortcutSnapshot),
+    ],
+  })
   // View menu is fully driven by the registry — reload, navigation,
   // address bar focus, bookmark toggle, search tabs, theme toggle.
   // Electron's built-in `role: 'reload'` / `'forceReload'` would

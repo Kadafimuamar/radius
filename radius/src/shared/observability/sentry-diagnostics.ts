@@ -67,6 +67,10 @@ export function withSentryDiagnosticFilter<T extends { name: string; processEven
     ...integration,
     processEvent(...args: Parameters<EventProcessor>) {
       const event = args[0] as { tags?: Record<string, unknown> } | undefined
+      // Main has one terminal callback per run. Dedupe ignores extra.runId and
+      // would otherwise collapse consecutive runs with the same category.
+      if (integration.name === 'Dedupe' && event?.tags?.component === 'agent-harness-failure'
+        && event.tags.provider === 'claude-code') return args[0]
       const explicitChatFailure = integration.name !== 'Dedupe' && (isChatAgentFailureEvent(event) || event?.tags?.ownedOperation === 'true')
       return fullDiagnostics() || explicitChatFailure ? args[0] : processEvent.apply(integration, args)
     },

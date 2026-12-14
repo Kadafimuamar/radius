@@ -4,7 +4,7 @@ import { constants, copyFileSync, existsSync, readFileSync, statSync, watch, typ
 import { dirname, join } from 'node:path'
 import { parse } from 'smol-toml'
 import { writeUtf8Atomic } from '@main/lib/encoding/safe-utf8'
-import { BROWSER_SHORTCUTS, buildConflictList, getDefaultShortcutAccelerator, isShortcutEnabledOnPlatform, isShortcutRemappable, normalizeAcceleratorForElectron, parseAccelerator, type BrowserShortcutId } from '@shared/shortcuts/contracts'
+import { BROWSER_SHORTCUTS, buildConflictList, getDefaultShortcutAccelerator, isShortcutEnabledOnPlatform, isShortcutRemappable, normalizeAcceleratorForCompare, normalizeAcceleratorForElectron, parseAccelerator, type BrowserShortcutId } from '@shared/shortcuts/contracts'
 import { isConfigRecord, validateActionsConfiguration, type ActionsConfiguration } from '@shared/actions/contracts'
 import { patchConfigToml } from './config-toml-edit'
 import { migrateRetiredTerminalConfig } from './retired-terminal-config'
@@ -94,19 +94,20 @@ export function validateRadiusConfiguration(config: unknown): asserts config is 
     if (!Array.isArray(keys) || keys.length > 8) throw new Error(`shortcuts.${id} must be an array of up to 8 shortcuts.`)
     for (const key of keys) {
       const normalized = typeof key === 'string' ? normalizeAcceleratorForElectron(key) : null
+      const comparisonKey = normalizeAcceleratorForCompare(normalized)
       const parsed = normalized ? parseAccelerator(normalized) : null
-      if (!normalized || !parsed || (!parsed.modifiers.length && !/^F\d{1,2}$/.test(parsed.key) && !['Up', 'Down', 'Left', 'Right', 'Home', 'End', 'PageUp', 'PageDown'].includes(parsed.key))) throw new Error(`Invalid shortcut for ${id}: include a modifier key.`)
+      if (!normalized || !comparisonKey || !parsed || (!parsed.modifiers.length && !/^F\d{1,2}$/.test(parsed.key) && !['Up', 'Down', 'Left', 'Right', 'Home', 'End', 'PageUp', 'PageDown'].includes(parsed.key))) throw new Error(`Invalid shortcut for ${id}: include a modifier key.`)
       const reserved = buildConflictList(id as BrowserShortcutId, normalized, {}).find(conflict => conflict.severity === 'blocked' && conflict.kind !== 'command')
       if (reserved) throw new Error(`${normalized} is reserved for ${reserved.label}.`)
-      const conflict = used.get(normalized)
+      const conflict = used.get(comparisonKey)
       if (conflict && conflict !== id) throw new Error(`Shortcut conflict: ${id} and ${conflict} both use ${normalized}.`)
-      used.set(normalized, id)
+      used.set(comparisonKey, id)
     }
   }
   for (const action of BROWSER_SHORTCUTS) {
     if (!isShortcutEnabledOnPlatform(action) || isConfigRecord(config.shortcuts) && Object.hasOwn(config.shortcuts, action.id)) continue
     for (const defaultKey of [getDefaultShortcutAccelerator(action.id), ...(action.alternateAccelerators ?? [])]) {
-      const key = normalizeAcceleratorForElectron(defaultKey)
+      const key = normalizeAcceleratorForCompare(defaultKey)
       const conflict = key && used.get(key)
       if (conflict && conflict !== action.id) throw new Error(`Shortcut conflict: ${conflict} uses the default for ${action.id}. Rebind ${action.id} or set it to [].`)
     }

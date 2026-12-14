@@ -20,6 +20,7 @@ export interface SubagentWorkspaceProps {
   page?: { threadId: string | null }
   onOpen?: (threadId: string | null, name?: string) => void | Promise<unknown>
   onBack?: () => void
+  renderSummary?: (agents: SubagentSummary[], open: (threadId: string) => void) => React.ReactNode
   /** Hosts reuse their ordinary chat surface for a native child conversation. */
   renderDetail?: (detail: SubagentDetail) => React.ReactNode
 }
@@ -62,7 +63,7 @@ function ageLabel(timestamp: number): string {
 }
 
 /** Surface-local selection; the parent and its composer stay mounted in both views. */
-export function SubagentWorkspace({ conversationId, runs, isStreaming, read, children, page, onOpen, onBack, renderDetail }: SubagentWorkspaceProps) {
+export function SubagentWorkspace({ conversationId, runs, isStreaming, read, children, page, onOpen, onBack, renderSummary, renderDetail }: SubagentWorkspaceProps) {
   const fallback = React.useMemo(() => collectSubagents(runs), [runs])
   const [selection, setSelection] = React.useState<{ conversationId: string; threadId: string | null } | null>(null)
   const selected = conversationId ? page ?? (selection?.conversationId === conversationId ? selection : null) : null
@@ -168,9 +169,10 @@ export function SubagentWorkspace({ conversationId, runs, isStreaming, read, chi
           {stopped.length ? <><h2>Stopped · {stopped.length}</h2>{list(stopped)}</> : null}
         </div>}
       </section> : null}
-      {!page ? <div className="codex-subagent-parent" data-has-subagent-summary={hasSummary ? 'true' : undefined}>
-        {children}
-        {hasSummary ? <aside className="codex-subagent-summary-anchor"><button type="button" className="codex-subagent-summary" aria-label="Open subagents"
+      {!page ? <div className="codex-subagent-parent" data-custom-summary={renderSummary ? 'true' : undefined} data-has-subagent-summary={!renderSummary && hasSummary ? 'true' : undefined}>
+        <div className="codex-subagent-parent-content">{children}</div>
+        {renderSummary?.(agents, open)}
+        {!renderSummary && hasSummary ? <aside className="codex-subagent-summary-anchor"><button type="button" className="codex-subagent-summary" aria-label="Open subagents"
           onClick={() => open(null)}>
           <span>Subagents</span><span className="codex-subagent-summary-counts">
             <span className="codex-subagent-avatars">{(active.length ? active : done).slice(0, 3).map(child => <SubagentAvatar key={child.threadId} threadId={child.threadId} />)}</span>

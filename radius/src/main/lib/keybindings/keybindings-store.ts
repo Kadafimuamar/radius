@@ -220,6 +220,13 @@ export function getEffectiveShortcutEntries(
     const accelerator = effectiveAccelerators[shortcut.id] ?? null
     const defaultAccelerator = getDefaultShortcutAccelerator(shortcut.id, platform)
     const status = registrationStatuses.get(shortcut.id)
+    const alternateBindings = config.shortcuts?.[shortcut.id]?.slice(1)
+      ?? (accelerator === defaultAccelerator ? shortcut.alternateAccelerators ?? [] : [])
+    const registrationAccelerators = accelerator
+      ? [...new Set([accelerator, ...alternateBindings]
+        .map(key => normalizeAcceleratorForElectron(key, platform))
+        .filter((key): key is string => Boolean(key)))]
+      : []
     entries.push({
       id: shortcut.id,
       label: config.actions?.overrides?.[shortcut.id]?.label ?? shortcut.label,
@@ -230,6 +237,7 @@ export function getEffectiveShortcutEntries(
       display: accelerator ? formatShortcutForDisplay(accelerator) : null,
       defaultDisplay: defaultAccelerator ? formatShortcutForDisplay(defaultAccelerator) : null,
       normalizedAccelerator: normalizeAcceleratorForCompare(accelerator, platform),
+      registrationAccelerators,
       normalizedAlternateAccelerators: getNormalizedAlternateAccelerators(
         shortcut.id,
         accelerator,

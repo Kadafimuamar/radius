@@ -191,7 +191,7 @@ app.whenReady().then(async () => {
   assert.match(payload.detail, /Unsaved changes may be lost/)
   assert.match(payload.detail, /private tabs won’t be restored/)
   assert.doesNotMatch(payload.detail, /force close|destroy|no further confirmation/i)
-  assert.equal(payload.defaultAction, 'cancel')
+  assert.equal(payload.defaultAction, 'primary')
   assert.equal(payload.primaryKind, 'danger')
   await delay(2200)
   assert.deepEqual(globalRestart.snapshot(), view)

@@ -19,8 +19,8 @@ import { parseNativeBrowserShellIntent } from '../../src/shared/native-shell/int
 import { sanitizeNativeBrowserShellState } from '../../src/shared/native-shell/sanitize.ts'
 import {
   NATIVE_BROWSER_SHELL_PROTOCOL_VERSION,
-  type NativeBrowserShellIntent,
   type NativeBrowserShellGeometry,
+  type NativeBrowserShellIntent,
 } from '../../src/shared/native-shell/contracts.ts'
 
 test('pending group naming reaches the native projection without changing emoji-only names', () => {
@@ -125,6 +125,38 @@ test('chat activity survives the native snapshot and sanitization independently 
   assert.equal(sanitizeNativeBrowserShellState({
     tabs: [{ tabId: 1, faviconStatus: 'anything-else' }],
   }).tabs[0]?.faviconStatus, undefined)
+})
+
+test('chat indicators survive renderer projection, IPC sanitization and native JSON serialization', () => {
+  const { input } = nativeShellTestState()
+  for (const pullRequest of ['open', 'draft', 'merged', 'closed', 'pending', 'failed', 'blocked', 'ready', 'queued', 'unknown', null] as const) {
+    const chatIndicators = { worktree: true, pullRequest, pullRequestCount: pullRequest ? 1 : 0, tooltip: 'Worktree · feature\nPR #1302' }
+    const projected = selectNativeBrowserShellState({
+      ...input,
+      tabs: input.tabs.map((tab, index) => index === 1 ? { ...tab, chatIndicators } : tab),
+    })
+    const state = JSON.parse(JSON.stringify(sanitizeNativeBrowserShellState(projected)))
+    assert.deepEqual(state.tabs[1].chatIndicators, chatIndicators)
+    assert.equal(state.tabs[0].chatIndicators, undefined, 'unrelated tabs stay unannotated')
+    assert.deepEqual(state.tabs.map((tab: { tabId: number }) => tab.tabId), input.tabs.map(tab => tab.tabId))
+  }
+})
+
+test('chat indicator validation rejects malformed containers and bounds native fields', () => {
+  const sanitize = (chatIndicators: unknown) => sanitizeNativeBrowserShellState({
+    tabs: [{ tabId: 1, chatIndicators }],
+  }).tabs[0]?.chatIndicators
+  for (const value of [undefined, null, false, 'ready', 1, []]) assert.equal(sanitize(value), undefined)
+  assert.deepEqual(sanitize({ worktree: 'true', pullRequest: 'future-state', pullRequestCount: -1, tooltip: 12, extra: 'drop me' }), {
+    worktree: false, pullRequest: 'unknown', pullRequestCount: 0, tooltip: '',
+  })
+  assert.deepEqual(sanitize({ worktree: true }), { worktree: true, pullRequest: null, pullRequestCount: 0, tooltip: '' })
+  assert.equal(sanitize({ pullRequest: 'unknown', pullRequestState: 'draft' })?.pullRequestState, 'draft')
+  assert.equal(sanitize({ pullRequest: 'unknown', pullRequestState: 'ready' })?.pullRequestState, undefined)
+  assert.equal(sanitize({ pullRequestState: 'draft' })?.pullRequestState, undefined)
+  for (const count of [NaN, Infinity, 1.5, '2']) assert.equal(sanitize({ pullRequestCount: count })?.pullRequestCount, 0)
+  assert.equal(sanitize({ pullRequestCount: Number.MAX_SAFE_INTEGER })?.pullRequestCount, 1_000)
+  assert.equal(sanitize({ tooltip: 'a'.repeat(4_000) })?.tooltip.length, 2_000)
 })
 
 test('restored and navigating tabs use Chromium page-cache pixels before favicon URLs are announced', () => {
@@ -2877,8 +2909,11 @@ test('focused split toolbar actions target only the identity-fenced active pane'
     sourceNativeLayoutRevision: state.nativeLayoutRevision,
     shellId: state.shellId,
   } as const
+  const addressIntent = {
+    ...envelope, commandId: 'focused-address', action: 'focus-address', tabId: 2,
+  } satisfies NativeBrowserShellIntent
   const intents: NativeBrowserShellIntent[] = [
-    { ...envelope, commandId: 'focused-address', action: 'focus-address', tabId: 2 },
+    addressIntent,
     {
       ...envelope,
       commandId: 'focused-terminal',
@@ -2967,10 +3002,10 @@ test('focused split toolbar actions target only the identity-fenced active pane'
   ])
 
   const staleIntent = {
-    ...intents[0],
+    ...addressIntent,
     commandId: 'focused-terminal-stale',
     tabId: 3,
-  } as NativeBrowserShellIntent
+  }
   assert.equal((await dispatchNativeBrowserShellIntent({
     actions,
     effects,

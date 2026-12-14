@@ -5,8 +5,10 @@ import {
   type StatementLike,
 } from './chat-sqlite.ts'
 
+import { isPiCodexIntelligenceLevel, isPiCodexSpeed } from '@shared/pi/codex-runtime-settings'
 import type {
   BrowserShellChatConversationIndexEntry,
+  BrowserShellChatConversationRuntime,
   BrowserShellChatConversationWorkspaceKind,
   ChatConversationsUpsertRequest,
 } from '@shared/chat/history-contracts'
@@ -49,6 +51,65 @@ function rowBoolean(row: Record<string, unknown>, key: string): boolean {
   return Number(row[key]) === 1
 }
 
+// Renderer IPC and stored JSON use the same validation. Model IDs are kept
+// verbatim so discovery can resolve them once the provider catalog is ready.
+function normalizeRuntime(value: unknown): BrowserShellChatConversationRuntime | undefined {
+  if (!value || typeof value !== 'object' || !('selection' in value) || !('status' in value)) return
+  const { selection, status } = value
+  if (status !== 'inheriting' && status !== 'conversation-scoped') return
+  if (!selection || typeof selection !== 'object' || Array.isArray(selection)) return
+  const input = selection as Record<string, unknown>
+  const model = nonEmptyString(input.model)
+  if (!model) return
+  const provider = nonEmptyString(input.provider)
+  const credentialSource = nonEmptyString(input.credentialSource)
+  const intelligenceLevel = nonEmptyString(input.intelligenceLevel)
+  const speed = nonEmptyString(input.speed)
+  return {
+    status,
+    selection: {
+      model,
+      ...(provider ? { provider } : {}),
+      ...(credentialSource ? { credentialSource } : {}),
+      ...(isPiCodexIntelligenceLevel(intelligenceLevel) ? { intelligenceLevel } : {}),
+      ...(isPiCodexSpeed(speed) ? { speed } : {}),
+    },
+  }
+}
+
+function readRuntime(json: unknown): BrowserShellChatConversationRuntime | undefined {
+  if (typeof json !== 'string') return
+  try {
+    return normalizeRuntime(JSON.parse(json))
+  } catch {
+    return undefined
+  }
+}
+
+// Older conversations have no composer snapshot. Their most recent recorded
+// turn still identifies the model and provider they actually used.
+const LAST_TURN_RUNTIME = `
+  CASE WHEN runtime_json IS NULL THEN (
+    SELECT events.payload_json
+    FROM turns
+    JOIN events ON events.turn_id = turns.id AND events.seq = 1
+    WHERE turns.conversation_id = chat_conversations.conversation_id AND events.kind = 'turn.started'
+    ORDER BY turns.active_turn_index DESC, turns.created_at DESC, turns.id DESC
+    LIMIT 1
+  ) END AS last_turn_runtime
+`
+
+function readLastTurnRuntime(json: unknown): BrowserShellChatConversationRuntime | undefined {
+  if (typeof json !== 'string') return
+  try {
+    const payload = JSON.parse(json)?.payload
+    if (!nonEmptyString(payload?.provider)) return
+    return normalizeRuntime({ selection: payload, status: 'conversation-scoped' })
+  } catch {
+    return undefined
+  }
+}
+
 function toIndexEntry(row: Record<string, unknown>): BrowserShellChatConversationIndexEntry {
   const createdAt = rowTimestamp(row, 'created_at') ?? Date.now()
   const updatedAt = rowTimestamp(row, 'updated_at') ?? createdAt
@@ -58,6 +119,8 @@ function toIndexEntry(row: Record<string, unknown>): BrowserShellChatConversatio
   const projectPath = rowString(row, 'project_path')
   const projectLabel = rowString(row, 'project_label')
   const profileId = rowString(row, 'profile_id')
+  const runtime = readRuntime(row.runtime_json)
+  const lastTurnRuntime = readLastTurnRuntime(row.last_turn_runtime)
   return {
     conversationId: rowString(row, 'conversation_id') ?? '',
     sessionId: rowString(row, 'session_id') ?? rowString(row, 'conversation_id') ?? '',
@@ -75,6 +138,8 @@ function toIndexEntry(row: Record<string, unknown>): BrowserShellChatConversatio
     ...(projectLabel ? { projectLabel } : {}),
     ...(profileId ? { profileId } : {}),
     archived: rowBoolean(row, 'archived'),
+    ...(runtime ? { runtime } : {}),
+    ...(lastTurnRuntime ? { lastTurnRuntime } : {}),
   }
 }
 
@@ -99,6 +164,7 @@ function normalizeIndexEntry(
   const projectPath = nonEmptyString(entry.projectPath)
   const projectLabel = nonEmptyString(entry.projectLabel)
   const profileId = nonEmptyString(entry.profileId)
+  const runtime = normalizeRuntime(entry.runtime)
   return {
     conversationId,
     sessionId,
@@ -116,6 +182,7 @@ function normalizeIndexEntry(
     ...(projectLabel ? { projectLabel } : {}),
     ...(profileId ? { profileId } : {}),
     archived: entry.archived === true,
+    ...(runtime ? { runtime } : {}),
   }
 }
 
@@ -132,7 +199,9 @@ export class SqliteChatConversationIndexStore {
   private readonly touchConversation: StatementLike
   private readonly selectRecent: StatementLike
   private readonly selectByConversationId: StatementLike
-  private readonly writeManyTransaction: (entries: BrowserShellChatConversationIndexEntry[]) => void
+  private readonly writeManyTransaction: (
+    entries: BrowserShellChatConversationIndexEntry[], backfillRuntime: boolean,
+  ) => void
 
   constructor(db: AgentChatDatabase = openAgentChatDatabase()) {
     this.db = db
@@ -154,9 +223,10 @@ export class SqliteChatConversationIndexStore {
         project_path,
         project_label,
         profile_id,
+        runtime_json,
         archived
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(conversation_id) DO UPDATE SET
         session_id = excluded.session_id,
         scope_id = excluded.scope_id,
@@ -188,6 +258,10 @@ export class SqliteChatConversationIndexStore {
         project_path = excluded.project_path,
         project_label = excluded.project_label,
         profile_id = COALESCE(excluded.profile_id, chat_conversations.profile_id),
+        runtime_json = CASE
+          WHEN ? = 1 THEN COALESCE(chat_conversations.runtime_json, excluded.runtime_json)
+          ELSE COALESCE(excluded.runtime_json, chat_conversations.runtime_json)
+        END,
         -- Only ever promote to archived; never demote. The renderer sync path
         -- always sends archived=0, so assigning excluded.archived directly
         -- would silently un-archive rows archived through any other path.
@@ -245,6 +319,8 @@ export class SqliteChatConversationIndexStore {
         project_path,
         project_label,
         profile_id,
+        runtime_json,
+        ${LAST_TURN_RUNTIME},
         archived
       FROM chat_conversations
       WHERE archived = 0 AND last_message_at IS NOT NULL
@@ -268,15 +344,17 @@ export class SqliteChatConversationIndexStore {
         project_path,
         project_label,
         profile_id,
+        runtime_json,
+        ${LAST_TURN_RUNTIME},
         archived
       FROM chat_conversations
       WHERE conversation_id = ?
     `)
-    this.writeManyTransaction = this.db.transaction((entries: unknown) => {
+    this.writeManyTransaction = this.db.transaction((entries: unknown, backfillRuntime: unknown) => {
       for (const entry of entries as BrowserShellChatConversationIndexEntry[]) {
-        this.writeOne(entry)
+        this.writeOne(entry, backfillRuntime === true)
       }
-    }) as (entries: BrowserShellChatConversationIndexEntry[]) => void
+    }) as typeof this.writeManyTransaction
   }
 
   upsertMany(request: ChatConversationsUpsertRequest): void {
@@ -284,7 +362,7 @@ export class SqliteChatConversationIndexStore {
       .map(normalizeIndexEntry)
       .filter((entry): entry is BrowserShellChatConversationIndexEntry => entry !== null)
     if (entries.length === 0) return
-    this.writeManyTransaction(entries)
+    this.writeManyTransaction(entries, request.backfillRuntime === true)
   }
 
   getByConversationId(conversationId: string): BrowserShellChatConversationIndexEntry | null {
@@ -324,7 +402,7 @@ export class SqliteChatConversationIndexStore {
     )
   }
 
-  private writeOne(entry: BrowserShellChatConversationIndexEntry): void {
+  private writeOne(entry: BrowserShellChatConversationIndexEntry, backfillRuntime: boolean): void {
     this.upsertConversation.run(
       entry.conversationId,
       entry.sessionId,
@@ -341,7 +419,9 @@ export class SqliteChatConversationIndexStore {
       entry.projectPath ?? null,
       entry.projectLabel ?? null,
       entry.profileId ?? null,
+      entry.runtime ? JSON.stringify(entry.runtime) : null,
       entry.archived === true ? 1 : 0,
+      backfillRuntime ? 1 : 0,
     )
   }
 }

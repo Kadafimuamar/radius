@@ -1,3 +1,4 @@
+import { PRODUCT_ANALYTICS_NUX_STEPS } from '../../src/shared/product-analytics/contracts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -334,7 +335,8 @@ for (const mode of ['onboarding', 'reauth'] as const) for (const outcome of ['co
       startupNativeNuxBrowserWindow: null,
       nativeNuxAnalytics: { start: () => {}, finish: () => {}, stepFailed: () => {} },
       nativeNuxBrowserImportDiscovery: { reset: () => {}, prewarm: () => {} },
-      nativeNuxPendingHarnessConnection: null, nativeNuxPendingEmailVerification: null,
+      nativeNuxPendingHarnessConnection: null, nativeNuxPendingEmailVerification: null, nativeNuxExternalOAuthRequestId: undefined,
+      startWorkOSAuthCallbackRouting: () => { events.push('start-auth-routing') },
       disposeNativeNuxPasswordSetup: () => {},
       nativeNuxInitialColor: () => '#112233', nativeNuxInitialLook: () => defaultSpaceLook(), nativeNuxAgentHarnesses: () => [], nativeNuxAssets: () => ({}),
       nativeNuxWorkspace: () => ({ selectedSpaceID: '', spaces: [] }),
@@ -356,7 +358,7 @@ for (const mode of ['onboarding', 'reauth'] as const) for (const outcome of ['co
       assert.equal(browserPromptsSuppressed(window), false, 'failed attachment cannot leave the browser blocked')
       return
     }
-    assert.deepEqual(events, ['attach-before-load', 'load-browser', 'show-nux'])
+    assert.deepEqual(events, ['attach-before-load', 'load-browser', 'show-nux', 'start-auth-routing'])
     assert.equal(browserPromptsSuppressed(window), true)
     state.startupNativeNuxCloseRequestedAsCompletion = true
     assert.equal(browserPromptsSuppressed(window), true, 'completion click must not unblock during the fade')
@@ -384,6 +386,7 @@ for (const outcome of ['complete', 'unavailable', 'throw', 'replaced'] as const)
     const setup = { snapshot: () => ({}) }
     const state = {
       exports: {} as { replay: (section: string) => void },
+      nativeNuxExternalOAuthRequestId: undefined as string | undefined,
       console: { warn() {} }, suppressBrowserPrompts,
       nativeNuxSkip: { reset() {} },
       nativeNuxImportLifecycle: {
@@ -432,11 +435,11 @@ test('color parser only accepts full hex and appearance telemetry cannot close N
   const exports = {} as { parse: (json: string) => { type: string; color?: string; look?: SpaceLook; spaceLooks?: Record<string, SpaceLook> } }
   const code = ts.transpileModule(`${functions(bridge, ['parseNativeNuxAction'])}\nexports.parse = parseNativeNuxAction`,
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  runInNewContext(code, { exports, parseSpaceLook, requiredString: (v: unknown) => typeof v === 'string' ? v : '' })
+  runInNewContext(code, { exports, PRODUCT_ANALYTICS_NUX_STEPS, parseSpaceLook, requiredString: (v: unknown) => typeof v === 'string' ? v : '' })
   assert.equal(exports.parse(JSON.stringify({ type: 'set-nux-color', color: '#aa33ff' })).color, '#AA33FF')
   for (const color of ['red', '#fff', '#000000 extra', null, 42])
     assert.equal(exports.parse(JSON.stringify({ type: 'set-nux-color', color })).type, 'analytics-ignored')
-  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'appearance' })).type, 'analytics-ignored')
+  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'appearance' })).type, 'analytics-step-viewed')
   const look = { ...defaultSpaceLook(), colors: [{ hex: '#aabbcc', x: .2, y: .4 }, { hex: '#ddeeff', x: .8, y: .6 }], grain: .42, drawings: 'browser' }
   assert.deepEqual(exports.parse(JSON.stringify({ type: 'set-nux-color', color: '#aabbcc', look })).look, parseSpaceLook(look))
   assert.deepEqual(JSON.parse(JSON.stringify(exports.parse(JSON.stringify({ type: 'set-nux-color', color: '#aabbcc', spaceLooks: { one: look, two: look } })).spaceLooks)), { one: parseSpaceLook(look), two: parseSpaceLook(look) })
@@ -459,6 +462,14 @@ test('color commit uses the Space look and advances only after persistence succe
     exports: {} as { commit: (action: unknown) => Promise<void> },
     parseSpaceLook, defaultSpaceLook,
     console: { warn: () => {} },
+    nativeNuxAnalytics: {
+      interaction: (name: string) => { assert.equal(name, 'appearance_applied'); events.push('appearance-applied') },
+      stepFailed: (name: string, reason: string) => {
+        assert.equal(name, 'appearance_applied')
+        assert.equal(reason, 'appearance_save_failed')
+        events.push('appearance-failed')
+      },
+    },
     createMacNativeSettingsBridge: () => ({ updateNuxWindow: (value: { phase: string; nuxColorError?: string }) => {
       assert.equal(value.phase, 'appearance'); assert.ok(value.nuxColorError); events.push('error')
     } }),
@@ -486,7 +497,7 @@ test('color commit uses the Space look and advances only after persistence succe
   }
   runInNewContext(code, state)
   await state.exports.commit({ type: 'set-nux-color', color: '#aabbcc' })
-  assert.deepEqual(events, ['persist', 'show-passwords'])
+  assert.deepEqual(events, ['persist', 'appearance-applied', 'show-passwords'])
   assert.ok(patch)
   assert.equal(patch.look.grain, .4); assert.equal(patch.look.glass, false)
   assert.equal(patch.look.appearance, 'dark'); assert.equal(patch.look.colors[0].hex, '#AABBCC')
@@ -495,21 +506,21 @@ test('color commit uses the Space look and advances only after persistence succe
     colors: [{ hex: '#112233', x: .1, y: .2 }, { hex: '#445566', x: .6, y: .7 }] }
   events.length = 0
   await state.exports.commit({ type: 'set-nux-color', color: '#112233', look })
-  assert.deepEqual(events, ['persist', 'show-passwords'])
+  assert.deepEqual(events, ['persist', 'appearance-applied', 'show-passwords'])
   assert.deepEqual(patch.look, look, 'Every control from the actual Settings editor persists, including gradient positions and texture')
   events.length = 0
   await state.exports.commit({ type: 'set-nux-color', color: '#112233', spaceLooks: { 'fixture-space': look, 'second-space': look } })
-  assert.deepEqual(events, ['persist-batch', 'show-passwords'])
+  assert.deepEqual(events, ['persist-batch', 'appearance-applied', 'show-passwords'])
   events.length = 0
   await state.exports.commit({ type: 'set-nux-color', color: '#112233', spaceLooks: { 'foreign-space': look } })
-  assert.deepEqual(events, ['error'], 'Unknown spaces cannot be written or advance onboarding')
+  assert.deepEqual(events, ['appearance-failed', 'error'], 'Unknown spaces cannot be written or advance onboarding')
   events.length = 0
   await state.exports.commit({ type: 'set-nux-color', color: '#112233', look: { ...look, transparency: -1 } })
   assert.deepEqual(events, [], 'Main revalidates a full look before persistence or navigation')
   events.length = 0
   state.spaceRegistry.update = () => { throw new Error('disk full') }
   await state.exports.commit({ type: 'set-nux-color', color: '#aabbcc' })
-  assert.deepEqual(events, ['error'])
+  assert.deepEqual(events, ['appearance-failed', 'error'])
   events.length = 0
   await state.exports.commit({ type: 'set-nux-color', color: 'red' })
   assert.deepEqual(events, [])

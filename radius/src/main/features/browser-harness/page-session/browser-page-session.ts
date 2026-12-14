@@ -177,8 +177,8 @@ export class BrowserPageSession {
     this.recordingGeometryHistory.record(this.recordingGeometry)
   }
 
-  async send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<unknown> {
-    return this.transport.send(method, params, sessionId)
+  async send(method: string, params: Record<string, unknown> = {}, sessionId?: string, inputLabel?: string): Promise<unknown> {
+    return this.transport.send(method, params, sessionId, inputLabel)
   }
 
   async sendJson(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<CdpResult> {

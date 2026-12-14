@@ -188,84 +188,6 @@ app.on('browser-window-created', (_event, window) => {
   installWindowQuitCancellationHandler(window)
   // Attach before any per-window Space-close coordinator.
   installLastBrowserSurfaceCloseHandler(window)
-  const createdAt = Date.now()
-  const windowId = window.id
-  const webContentsId = window.webContents.id
-  startupDebug('global-window:created', {
-    window: startupWindowLifecycleSummary(window),
-    appQuitRequested,
-    windows: startupWindowLifecycleSnapshot(),
-  })
-  window.on('close', (event) => {
-    startupDebug('global-window:close', {
-      windowId,
-      webContentsId,
-      defaultPrevented: event.defaultPrevented,
-      appQuitRequested,
-      elapsedMs: Date.now() - createdAt,
-      window: startupWindowLifecycleSummary(window),
-      windows: startupWindowLifecycleSnapshot(),
-    })
-    queueMicrotask(() => {
-      startupDebug('global-window:close-after-dispatch', {
-        windowId,
-        webContentsId,
-        defaultPrevented: event.defaultPrevented,
-        appQuitRequested,
-        destroyed: window.isDestroyed(),
-        windows: startupWindowLifecycleSnapshot(),
-      })
-    })
-  })
-  window.on('hide', () => {
-    startupDebug('global-window:hide', {
-      windowId,
-      webContentsId,
-      appQuitRequested,
-      window: startupWindowLifecycleSummary(window),
-      windows: startupWindowLifecycleSnapshot(),
-    })
-  })
-  window.on('show', () => {
-    startupDebug('global-window:show', {
-      windowId,
-      webContentsId,
-      window: startupWindowLifecycleSummary(window),
-    })
-  })
-  window.on('focus', () => {
-    startupDebug('global-window:focus', {
-      windowId,
-      webContentsId,
-      window: startupWindowLifecycleSummary(window),
-    })
-  })
-  window.on('blur', () => {
-    startupDebug('global-window:blur', {
-      windowId,
-      webContentsId,
-      window: startupWindowLifecycleSummary(window),
-    })
-  })
-  window.webContents.once('destroyed', () => {
-    startupDebug('global-window:webcontents-destroyed', {
-      windowId,
-      webContentsId,
-      appQuitRequested,
-      elapsedMs: Date.now() - createdAt,
-      windowDestroyed: window.isDestroyed(),
-      windows: startupWindowLifecycleSnapshot(),
-    })
-  })
-  window.once('closed', () => {
-    startupDebug('global-window:closed', {
-      windowId,
-      webContentsId,
-      appQuitRequested,
-      elapsedMs: Date.now() - createdAt,
-      windows: startupWindowLifecycleSnapshot(),
-    })
-  })
 })
 
 function normalizeReadTextFileMaxBytes(value: unknown): number {
@@ -918,6 +840,7 @@ import type {
   BrowserShellAgentCredentialType,
 } from '@shared/agent-auth/contracts'
 import {
+  BROWSER_SHELL_CLIPBOARD_READ_TEXT_CHANNEL,
   BROWSER_SHELL_CLIPBOARD_WRITE_TEXT_CHANNEL,
   BROWSER_SHELL_SAVE_TEXT_FILE_CHANNEL,
   CHAT_PERMISSION_REPLY_CHANNEL,
@@ -1012,6 +935,7 @@ import {
 } from '@shared/chat/history-contracts'
 import { chatTurnService } from '@main/lib/chat/chat-turn-runtime'
 import { registerChatVisualizationHandlers } from '@main/lib/chat/chat-visualization-ipc'
+import { registerChatInspectorHandlers } from '@main/lib/chat/chat-inspector-ipc'
 import { claudeSessionRuntime, closeAllClaudeCodeSessions } from '@main/lib/claude-code/session-runtime'
 import { createBrowserShellFilePreviewUrl } from '@main/lib/files/file-preview-stream'
 import { prewarmPi, resetIdlePiSessions, hasActivePiRuns, stopPiPrewarming } from '@main/lib/pi/pi-runtime-lifecycle'
@@ -1114,6 +1038,7 @@ import { NativeAgentTabsService } from '@main/features/browser-harness/agent-tab
 import { agentTabsController } from '@main/features/browser-harness/agent-tabs/agent-tabs-controller'
 import { nativeAgentTabOwnership, registerNativeAgentTabsWindow } from '@main/features/browser-harness/agent-tabs/native-agent-tabs-registry'
 import { registerNativePopupWindowRouting } from '@main/browser-runtime/native-popup-routing'
+import { registerNativePictureInPictureRouting } from '@main/browser-runtime/native-picture-in-picture-routing'
 import { onWindowClosed } from '@main/browser-runtime/window-lifetime'
 import { resolvePinnedTabCloseShortcutTarget } from '@shared/tabs/pinned-tab-close-shortcut'
 import { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut } from '@shared/actions/window-command-ids'
@@ -1127,6 +1052,7 @@ import { registerTooltipHandlers } from '@main/features/tooltip/tooltip'
 import { registerTranslationHandlers } from '@main/features/translation/translation-offers'
 import { registerBrowserHarnessFeature } from '@main/features/browser-harness/register-browser-harness-feature'
 import { registerCloudVmHandlers, warmCloudVmRuntime, stopCloudVmRuntime } from '@main/features/cloud-agents/lazy-cloud-vm-runtime'
+import { amikaAccountChanged, startAmikaAccess, stopAmikaAccess } from '@main/features/cloud-agents/amika-access'
 import { browserSessions } from '@main/features/browser-harness/session/index'
 import { closeNativeBrowserSurfaceForWindow } from '@main/features/browser-surfaces/native-surface-coordinator'
 import { cleanupTabSwitcherSessionsForWindow, registerTabSwitcherHandlers } from '@main/features/tabs/tab-switcher'
@@ -1175,6 +1101,17 @@ import {
   observeSettingsPreferenceChanges,
   notifySettingsPreferenceChanges,
 } from '@main/features/settings/settings-preference-actions'
+import {
+  SETTINGS_OPEN_CHANNEL,
+  SETTINGS_GET_PREFERENCES_CHANNEL,
+  SETTINGS_GET_PREFERENCES_SYNC_CHANNEL,
+  SETTINGS_UPDATE_PREFERENCES_CHANNEL,
+  SETTINGS_SET_DEFAULT_CHAT_MODEL_CHANNEL,
+  SETTINGS_RECORD_CHAT_RUNTIME_USE_CHANNEL,
+  SETTINGS_SET_DEFAULT_CHAT_EFFORT_CHANNEL,
+  SETTINGS_SET_DEFAULT_CHAT_PERMISSIONS_CHANNEL,
+  SETTINGS_PREFERENCES_UPDATED_EVENT,
+} from '@shared/settings/channels'
 import { agentPermissionSettingFromPermissionMode } from '@shared/chat/agent-permission-settings'
 import { isPiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
 import {
@@ -3212,7 +3149,7 @@ function broadcastSettingsPreferencesUpdated(): void {
   notifySettingsPreferenceChanges(payload)
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
-      window.webContents.send('settings-preferences-updated', payload)
+      window.webContents.send(SETTINGS_PREFERENCES_UPDATED_EVENT, payload)
     }
   }
 }
@@ -3312,7 +3249,8 @@ const nativeNuxSkip = createNuxSkipController({
     await nativeNuxImportDrain.skip()
   },
   complete: async () => {
-    await handleNativeNuxAction({ type: 'close' })
+    nativeNuxAnalytics.markSkipped()
+    await handleNativeNuxAction({ type: 'close' }, { skipped: true })
   },
   showError: () => {
     createMacNativeSettingsBridge().showNuxConfirmation({
@@ -3361,6 +3299,19 @@ async function handleNativeNuxPasswordSetupAction(action: Extract<NativeNuxActio
   }
   const transition = setup.handle(action)
   if (transition.kind === 'ignored') return
+  if (action.operation !== 'show') {
+    const actions = {
+      'choose-file': 'password_setup_import_requested',
+      'confirm-import': 'password_setup_import_confirm_selected',
+      'cancel-import': 'password_setup_import_cancelled',
+      'show-choices': 'password_setup_choices_selected',
+      continue: 'password_setup_continue_selected',
+      back: 'password_setup_back_selected',
+      later: 'password_setup_skipped',
+      skip: 'password_setup_skipped',
+    } as const satisfies Record<typeof action.operation, ProductAnalyticsNuxAction>
+    nativeNuxAnalytics.interaction(actions[action.operation])
+  }
   const bridge = createMacNativeSettingsBridge()
   if (action.operation === 'back') {
     bridge.updateNuxWindow({ phase: 'appearance', nuxColor: nativeNuxInitialColor(), nuxLook: nativeNuxInitialLook(), nuxWorkspace: nativeNuxWorkspace() })
@@ -3382,6 +3333,7 @@ async function handleNativeNuxPasswordSetupAction(action: Extract<NativeNuxActio
     })
   } catch {
     if (nativeNuxPasswordSetup === setup && transition.fail()) {
+      nativeNuxAnalytics.stepFailed('password_setup_skipped', 'password_setup_handoff_failed')
       bridge.updateNuxWindow({ phase: 'password-setup', passwordSetup: setup.snapshot() })
     }
   }
@@ -3925,9 +3877,10 @@ function trackNativeNuxInteraction(action: Exclude<
   nativeNuxAnalytics.interaction(actionNames[action.type])
 }
 
-async function handleNativeNuxAction(action: NativeNuxAction): Promise<void> {
+async function handleNativeNuxAction(action: NativeNuxAction, options: { skipped?: boolean } = {}): Promise<void> {
   const bridge = createMacNativeSettingsBridge()
   if (action.type === 'skip-onboarding') {
+    nativeNuxAnalytics.interaction('skip_onboarding_selected')
     // Break only the owned optional native wait before async auth can yield.
     // Neither this cancellation nor the import signal grants browser access.
     nativeNuxImportDrain.cancel()
@@ -3943,7 +3896,9 @@ async function handleNativeNuxAction(action: NativeNuxAction): Promise<void> {
     return
   }
   if (action.type === 'import-result') {
-    nativeNuxImportResultPage.choose(action.resultId, action.decision)
+    if (nativeNuxImportResultPage.choose(action.resultId, action.decision)) {
+      nativeNuxAnalytics.interaction(action.decision === 'continue' ? 'import_result_continued' : 'import_result_choose_source')
+    }
     return
   }
   if (action.type === 'set-nux-color') {
@@ -3977,8 +3932,10 @@ async function handleNativeNuxAction(action: NativeNuxAction): Promise<void> {
       refreshNativeProfileSpaces()
       refreshSettingsWindow({ profileId })
       prewarmStartupNativeNuxBrowser()
+      nativeNuxAnalytics.interaction('appearance_applied')
       await handleNativeNuxPasswordSetupAction({ type: 'password-setup', operation: 'show', sessionId: setup.sessionId })
     } catch (error) {
+      nativeNuxAnalytics.stepFailed('appearance_applied', 'appearance_save_failed')
       console.warn('[browser-shell:nux] could not save Space color', error)
       if (nativeNuxPasswordSetup === setup) bridge.updateNuxWindow({
         phase: 'appearance', nuxColor: action.color, ...(action.look ? { nuxLook: action.look } : {}), nuxColorError: 'Couldn’t save this color. Try again.',
@@ -4007,7 +3964,7 @@ async function handleNativeNuxAction(action: NativeNuxAction): Promise<void> {
     return
   }
   if (action.type === 'analytics-ignored') return
-  trackNativeNuxInteraction(action)
+  if (!options.skipped) trackNativeNuxInteraction(action)
   if (action.type === 'startup-animation-complete') {
     if (startupNativeNuxInProgress) {
       scheduleStartupAgentRuntimeProvisioning('nux-initial-animation-complete')
@@ -4596,7 +4553,7 @@ async function playStartupNativeNux(
   startupNativeNuxCompletionPending = false
   startupNativeNuxGettingStartedSeeded = false
   startupNativeNuxPreparation = null
-  nativeNuxAnalytics.start()
+  nativeNuxAnalytics.start(authOnly ? 'reauth' : 'startup')
   // Only an actual onboarding session speculates on source-browser discovery.
   // Returning browser startup must not create this optional utility process.
   if (!authOnly) nativeNuxBrowserImportDiscovery.prewarm()
@@ -5212,6 +5169,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
           actions: {
             settings: () => ({ configuration: getRadiusConfig().read().actions ?? {}, bindings: getBrowserKeybindingsSnapshot() }),
             observe: onKeybindingsChanged, listFiles: listBrowserShellWorkspaceFiles,
+            presentedTabs: () => runtime.adapter?.presentedTabs ?? [],
             recentlyClosed: async () => {
               const profile = currentProfile(), authorized = runtime.captureAuthorization()
               if (!authorized() || profile.offTheRecord) return []
@@ -5507,7 +5465,10 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
       } }],
     closeTab: async (tabId, authorized, recordRecentlyClosed) => (await loadUndo()).close(tabId, authorized, recordRecentlyClosed),
     closeTabs: async (tabIds, authorized, expectedRevision, expectedModelRevision, expectedLayoutRevision, expectedGroupMetadata, closeGroupId) => (await loadUndo()).closeTabs(tabIds, authorized, expectedRevision, expectedModelRevision, expectedLayoutRevision, expectedGroupMetadata, closeGroupId),
-    authorize: async () => (await getWorkOSAuthSession({ rejectIfUnavailable: true })).authenticated === true,
+    authorize: async () => {
+      const session = await getWorkOSAuthSession({ rejectIfUnavailable: true })
+      return session.authenticated === true || session.authDisabled === true
+    },
     presentation: () => {
       const profile = currentProfile()
       return { shellId: `browser-window:${createdWindow.id}`, profileName: profile.name,
@@ -5527,6 +5488,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
       })
       setImmediate(() => { if (!appQuitRequested) browserSync.start() })
       setImmediate(() => { if (!appQuitRequested) void warmCloudVmRuntime() })
+      setImmediate(() => { if (!appQuitRequested) startAmikaAccess() })
       if (!historyImportsStarted) {
         historyImportsStarted = true
         setImmediate(() => {
@@ -5554,6 +5516,32 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
   registerNativePopupWindowRouting(nativeWindow, request => runtime.isAuthorized()
     ? openPagePopupWindow(createdWindow, request, true)
     : { opened: false, error: 'window-session-not-authorized' })
+  registerNativePictureInPictureRouting(nativeWindow, tabId => {
+    const space = spaceForWindow(createdWindow), authorized = runtime.captureAuthorization()
+    if (!space || !authorized() || nativeAgentTabOwnership.get(tabId)) return null
+    const isCurrent = () => authorized() && !createdWindow.isDestroyed()
+      && !appQuitRequested && !profileSpaceIsClosing(createdWindow)
+      && spaceForWindow(createdWindow)?.id === space.id
+      && !deletingSpaceIds.has(space.id) && !nativeAgentTabOwnership.get(tabId)
+    return {
+      isCurrent,
+      observeInvalidation: changed => {
+        const offSession = runtime.session.subscribe(changed)
+        const offAuthorization = runtime.subscribeAuthorization(changed)
+        return () => { offSession(); offAuthorization() }
+      },
+      reveal: async (signal, current) => {
+        if (!current()) return
+        await selectBrowserSpace(activeProfileSpaceWindow(createdWindow), space.id, signal)
+        if (!current() || activeProfileSpaceWindow(createdWindow) !== createdWindow) return
+        await runtime.session.execute({ type: 'select', target: { kind: 'tab', tabId } })
+        if (current() && activeProfileSpaceWindow(createdWindow) === createdWindow
+          && nativeWindow.getBrowserTabModelSnapshot().activeTabId === tabId) {
+          showWindowRespectingActivationMode(profileSpaceHost(createdWindow))
+        }
+      },
+    }
+  })
   const releaseAgents = agentTabsController.registerWindow(createdWindow.webContents, agents,
     () => !createdWindow.isDestroyed() && isBrowserWindowHostDocument(createdWindow.webContents.getURL()))
   onWindowClosed(createdWindow, releaseAgents)
@@ -7584,11 +7572,11 @@ async function deleteBrowserSpace(spaceId: string): Promise<void> {
 }
 
 function registerSettingsHandlers(): void {
-  ipcMain.handle('browser-shell:settings:open', (_event, options) => {
+  ipcMain.handle(SETTINGS_OPEN_CHANNEL, (_event, options) => {
     return openSettingsWindow(options)
   })
 
-  ipcMain.handle('browser-shell:settings:get-preferences', () => {
+  ipcMain.handle(SETTINGS_GET_PREFERENCES_CHANNEL, () => {
     return getSettingsPreferencesPayload()
   })
 
@@ -7597,7 +7585,7 @@ function registerSettingsHandlers(): void {
   // (default model/effort/permissions) never flashes the hardcoded
   // fallback while the async payload is in flight. returnValue must be
   // set on every path or the sending renderer blocks forever.
-  ipcMain.on('browser-shell:settings:get-preferences-sync', (event) => {
+  ipcMain.on(SETTINGS_GET_PREFERENCES_SYNC_CHANNEL, (event) => {
     try {
       event.returnValue = getSettingsPreferencesPayload()
     } catch {
@@ -7605,13 +7593,13 @@ function registerSettingsHandlers(): void {
     }
   })
 
-  ipcMain.handle('browser-shell:settings:update-preferences', async (_event, updates) => {
+  ipcMain.handle(SETTINGS_UPDATE_PREFERENCES_CHANNEL, async (_event, updates) => {
     const result = await applySettingsPreferenceUpdates(updates)
     const payload = getSettingsPreferencesPayload()
     notifySettingsPreferenceChanges(payload)
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed()) {
-        window.webContents.send('settings-preferences-updated', payload)
+        window.webContents.send(SETTINGS_PREFERENCES_UPDATED_EVENT, payload)
         // The macOS traffic-light position is owned by AppKit, so we
         // can't move it from the renderer. Push the new layout's
         // origin into every live window here so toggling Settings →
@@ -7623,24 +7611,24 @@ function registerSettingsHandlers(): void {
     return payload
   })
 
-  ipcMain.handle('browser-shell:settings:set-default-chat-model', (_event, model) => {
+  ipcMain.handle(SETTINGS_SET_DEFAULT_CHAT_MODEL_CHANNEL, (_event, model) => {
     if (typeof model !== 'string') return getSettingsPreferencesPayload()
     setNativeDefaultChatModel(model)
     return getSettingsPreferencesPayload()
   })
 
-  ipcMain.handle('browser-shell:settings:record-chat-runtime-use', (_event, payload) => {
+  ipcMain.handle(SETTINGS_RECORD_CHAT_RUNTIME_USE_CHANNEL, (_event, payload) => {
     const projectPath = typeof payload?.projectPath === 'string' ? payload.projectPath : null
     recordNativeChatRuntimeUse(projectPath, payload?.selection)
     return getSettingsPreferencesPayload()
   })
 
-  ipcMain.handle('browser-shell:settings:set-default-chat-effort', (_event, effort) => {
+  ipcMain.handle(SETTINGS_SET_DEFAULT_CHAT_EFFORT_CHANNEL, (_event, effort) => {
     if (isPiCodexIntelligenceLevel(effort)) setNativeDefaultChatEffort(effort)
     return getSettingsPreferencesPayload()
   })
 
-  ipcMain.handle('browser-shell:settings:set-default-chat-permissions', (_event, permissionMode) => {
+  ipcMain.handle(SETTINGS_SET_DEFAULT_CHAT_PERMISSIONS_CHANNEL, (_event, permissionMode) => {
     const setting = agentPermissionSettingFromPermissionMode(permissionMode)
     if (setting) setNativeDefaultChatPermissions(setting)
     return getSettingsPreferencesPayload()
@@ -7868,8 +7856,11 @@ function extractWorkOSAuthCallbackUrlsFromArgv(argv: readonly string[]): string[
 }
 
 function registerBrowserShellDebugLogHandlers(): void {
+  // The buffer is only readable through the dev-only debug-log server, so skip
+  // it otherwise instead of retaining up to 1000 payloads nobody reads.
+  const bufferDebugLogs = !app.isPackaged && BROWSER_SHELL_DEBUG_LOG_PORT > 0
   ipcMain.handle(DEBUG_LOG_RECORD_CHANNEL, (_event, payload: BrowserShellDebugLogPayload): boolean => {
-    recordBrowserShellDebugLog(payload)
+    if (bufferDebugLogs) recordBrowserShellDebugLog(payload)
     return true
   })
 }
@@ -8421,6 +8412,7 @@ app.whenReady().then(async () => {
     openAuthWindow: openWorkOSAuthPagePopup,
     onChanged: () => {
       browserSync.accountChanged()
+      amikaAccountChanged()
       for (const runtime of browserWindowRuntimes.values()) void runtime.refreshAuthorization()
       workOSAuthDebug('main:on-changed:start', {
         startupNativeNuxInProgress,
@@ -8718,6 +8710,25 @@ app.whenReady().then(async () => {
       subscribe: onBrowserShellUpdateStateChanged,
       run: expectedAction => runBrowserShellNativeUpdateAction({ expectedAction }),
     },
+    warmSpace: async (source, spaceId) => {
+      const stillAdjacent = () => {
+        if (source.isDestroyed() || activeProfileSpaceWindow(source) !== source || deletingSpaceIds.has(spaceId)) return false
+        const spaces = spaceRegistry.list()
+        const sourceId = spaceForWindow(source)?.id
+        const index = spaces.findIndex(space => space.id === sourceId)
+        return index >= 0 && (spaces[index - 1]?.id === spaceId || spaces[index + 1]?.id === spaceId)
+      }
+      if (!stillAdjacent()) return
+      const target = profileSpaces.retainedWindow(source, spaceId) ?? await profileSpaces.prepareSpace(source, spaceId)
+      // A retained shell can accept per-tab demand before its viewport is ready.
+      await waitForNativeBrowserShell(target.webContents)
+      if (!stillAdjacent() || profileSpaces.retainedWindow(source, spaceId) !== target) return
+      // The native active flag includes the other visible cells of a split.
+      // Per-tab demand avoids requesting a restore of unrelated background tabs.
+      for (const tab of target.getBrowserTabs()) {
+        if (tab.active) target.materializeBrowserTab(tab.id)
+      }
+    },
     selectSpace: async (source, spaceId) => { await selectBrowserSpace(source, spaceId) },
     createSpace: async (source, input, draftId, signal) => { await createBrowserSpace(source, input, draftId, signal) },
     spaceSwipeHaptics: () => getNativeSettingsPreferences().spaceSwipeHaptics,
@@ -8752,6 +8763,7 @@ app.whenReady().then(async () => {
   registerBookmarkHandlers()
   browserSync.subscribe(refreshSyncSettingsWindow)
   registerChatVisualizationHandlers(chatStorage)
+  registerChatInspectorHandlers()
   // Chat history saves fire frequently during an active turn, and each one
   // would otherwise rebuild the entire native menu via Menu.setApplicationMenu.
   // The menu's visible content doesn't change between saves within a turn, so
@@ -8793,6 +8805,7 @@ app.whenReady().then(async () => {
   registerBrowserHarnessFeature((request) => chatTurnService.cancelTurn(request))
   registerCloudVmHandlers()
   app.once('will-quit', stopCloudVmRuntime)
+  app.once('will-quit', stopAmikaAccess)
   startupDebug('main:feature-ipc-registered')
   installContentFetchIpcBridge()
   // Current attached-page reads use the separate memory-only tab cache. The
@@ -8805,7 +8818,7 @@ app.whenReady().then(async () => {
   // requiring a manual refresh.
   getReplayController().onStateChanged(() => refreshApplicationMenu())
   await applyReplayEnvAtStartup()
-  ipcMain.handle('browser-shell:clipboard:read-text', () => electronClipboard.readText())
+  ipcMain.handle(BROWSER_SHELL_CLIPBOARD_READ_TEXT_CHANNEL, () => electronClipboard.readText())
   ipcMain.handle(BROWSER_SHELL_CLIPBOARD_WRITE_TEXT_CHANNEL, async (_event, text: string) => {
     await electronClipboard.writeText(String(text ?? ''))
     return true
@@ -9575,6 +9588,9 @@ async function prepareAppQuit(): Promise<void> {
 }
 
 async function runAppQuitCleanup(): Promise<void> {
+  // All windows have agreed to quit. Record the end even if the native close
+  // callback was bypassed; finish is a no-op once a run is settled.
+  nativeNuxAnalytics.finish(false)
   quitDiagnostics.setPhase('cleaning')
   stopPiPrewarming()
   recentChatMenu.stop()

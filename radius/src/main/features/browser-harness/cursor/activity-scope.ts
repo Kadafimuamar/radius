@@ -11,17 +11,22 @@ export type BrowserCursorActivity = {
 type ActivityScope = {
   active: boolean
   publish: (targetId: number, activity: BrowserCursorActivity) => unknown
-  validateInput?: () => void
+  validateInput?: (targetId?: number) => void
   shouldAnimateInput?: (targetId: number) => boolean
 }
 const activityScope = new AsyncLocalStorage<ActivityScope>()
+const inputTarget = new AsyncLocalStorage<number>()
+
+export function withBrowserInputTarget<T>(targetId: number, run: () => T): T {
+  return inputTarget.run(targetId, run)
+}
 
 export function hasBrowserCursorActivityScope(): boolean { return activityScope.getStore()?.active === true }
 
 /** Scope input to its actual tool call, even when agents operate concurrently. */
 export async function withBrowserCursorActivity<T>(
   publish: ActivityScope['publish'], run: () => Promise<T>,
-  validateInput?: () => void,
+  validateInput?: (targetId?: number) => void,
   shouldAnimateInput?: (targetId: number) => boolean,
 ): Promise<T> {
   const scope = { active: true, publish, validateInput, shouldAnimateInput }
@@ -29,10 +34,10 @@ export async function withBrowserCursorActivity<T>(
   finally { scope.active = false }
 }
 
-export function validateBrowserCursorInput(): void {
+export function validateBrowserCursorInput(targetId = inputTarget.getStore()): void {
   const scope = activityScope.getStore()
   if (scope && !scope.active) throw new Error('Browser input scope ended')
-  scope?.validateInput?.()
+  scope?.validateInput?.(targetId)
 }
 
 export function shouldAnimateBrowserCursorInput(targetId: number): boolean {
@@ -53,7 +58,7 @@ export async function beforeBrowserCursorInput(targetId: number, method: string,
   // Read-only RPCs deliberately work without a control lease. The transport
   // also passes Runtime/DOM/Accessibility commands here; validate only input.
   if (!method.startsWith('Input.')) return
-  validateBrowserCursorInput()
+  validateBrowserCursorInput(targetId)
   const scope = activityScope.getStore()
   if (!scope?.active) return
   const mouse = method === 'Input.dispatchMouseEvent'
@@ -75,7 +80,7 @@ export async function beforeBrowserCursorInput(targetId: number, method: string,
   } catch { /* An unavailable overlay must not prevent browser input. */ }
   // A turn can be stopped while awaiting arrival. Validate outside the visual
   // fallback catch; revoked control must not become a delayed click.
-  validateBrowserCursorInput()
+  validateBrowserCursorInput(targetId)
   if (pressed) publishBrowserCursorActivity(targetId, { action: 'click', point: { x, y }, pressed: true })
 }
 

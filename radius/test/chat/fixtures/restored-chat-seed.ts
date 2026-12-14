@@ -27,7 +27,12 @@ export async function seedRestoredChat(home: string) {
     ] } })
   index.upsertMany({ conversations: [{ conversationId: RESTORE_CHAT_ID, sessionId: RESTORE_CHAT_ID,
     scopeId, persistenceRootPath: home, label: 'Restored chat regression', profileId: 'default',
-    createdAt: now, updatedAt: now + 10_000, lastUsedAt: now + 10_000, lastMessageAt: now + 10_000, workspaceKind: 'scratch' }] })
+    createdAt: now, updatedAt: now + 10_000, lastUsedAt: now + 10_000, lastMessageAt: now + 10_000, workspaceKind: 'scratch',
+    runtime: {
+      status: 'conversation-scoped',
+      selection: { provider: 'codex-bridge', model: 'codex-bridge/gpt-5.4', credentialSource: 'codex-config' },
+    },
+  }] })
   const insert = db.prepare('INSERT INTO events (turn_id, seq, event_id, kind, created_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)')
   for (let turn = 0; turn < 2; turn++) {
     const turnId = `restore-turn-${turn}`

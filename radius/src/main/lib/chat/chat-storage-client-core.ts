@@ -63,6 +63,10 @@ export function createChatStorageClient(spawn: () => WorkerPort, timeoutMs = 60_
     listRecent: limit => call('listRecent', limit),
     loadVisualization: identity => call('loadVisualization', identity),
     saveVisualization: request => call('saveVisualization', request),
+    readInspectorState: id => call('readInspectorState', id),
+    saveInspectorSnapshot: (...args) => call('saveInspectorSnapshot', ...args),
+    setInspectorPreferences: (...args) => call('setInspectorPreferences', ...args),
+    deleteInspectorAttachments: id => call('deleteInspectorAttachments', id),
   }
   return {
     service,

@@ -15,7 +15,7 @@ final class RadiusNativeSplitHeaderWindowDragTests: XCTestCase {
   }
 
   private func withShell(axis: RadiusNativeSplitAxis = .horizontal, collapsed: Bool = false,
-    dark: Bool = false,
+    dark: Bool = false, chatInspectorAvailable: Bool = false,
     _ body: (RadiusNativeBrowserShellController, DragWindow, NSView, () -> [[String: Any]]) throws -> Void
   ) throws {
     _ = NSApplication.shared
@@ -28,7 +28,7 @@ final class RadiusNativeSplitHeaderWindowDragTests: XCTestCase {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
     var intents: [[String: Any]] = []
     let tabs: [RadiusNativeTab] = [
-      .init(tabId: 11, title: "New Chat", url: "radius://chat"),
+      .init(tabId: 11, title: "New Chat", url: "radius://chat", chatInspectorAvailable: chatInspectorAvailable),
       .init(tabId: 12, title: "Home", url: "radius://terminal", active: true)
     ]
     let state = RadiusNativeBrowserShellState(nativeLayoutRevision: 4,
@@ -137,6 +137,20 @@ final class RadiusNativeSplitHeaderWindowDragTests: XCTestCase {
         left.mouseDown(with: down)
       }
       XCTAssertTrue(window.dragEvents.isEmpty, "Disabled buttons are not draggable background")
+    }
+  }
+
+  func testChatInspectorToggleEmitsADistinctCommandForEachClick() throws {
+    try withShell(chatInspectorAvailable: true) { controller, _, _, intents in
+      let header = try XCTUnwrap(controller.debugSplitTitleHeader(tabId: 11))
+      XCTAssertFalse(header.inspectorToggleButton.isHidden)
+      header.inspectorToggleButton.performClick(nil)
+      header.inspectorToggleButton.performClick(nil)
+
+      let toggles = intents().filter { $0["command"] as? String == "open-chat-inspector" }
+      XCTAssertEqual(toggles.compactMap { $0["value"] as? String }, ["toggle", "toggle"])
+      XCTAssertEqual(toggles.compactMap { $0["tabId"] as? Int }, [11, 11])
+      XCTAssertEqual(Set(toggles.compactMap { $0["commandId"] as? String }).count, 2)
     }
   }
 

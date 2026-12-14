@@ -12,8 +12,9 @@ import {
 } from '../../src/renderer/features/chat/host/renderer-chat-conversation-service.ts'
 import type { BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state.ts'
 import type { BrowserShellChatConversationIndexEntry } from '../../src/shared/chat/history-contracts.ts'
-import type {
-  RendererChatHostStateUpdate,
+import {
+  RendererChatHostStore,
+  type RendererChatHostStateUpdate,
 } from '../../src/renderer/features/chat/host/renderer-chat-host-store.ts'
 import type {
   BrowserShellTabExtras,
@@ -166,6 +167,86 @@ test('restored chat recovers its durable identity and original scope in a new ta
   assert.equal(service.selectConversationForTab(request)?.conversation.id, durableEntry.conversationId)
 })
 
+test('a changed model survives a fresh renderer and reopening from History', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'chat-model-recovery-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const dbPath = join(dir, 'chat.sqlite')
+  const db = openAgentChatDatabase({ dbPath })
+  const index = new SqliteChatConversationIndexStore(db)
+  const initialRuntime = {
+    status: 'conversation-scoped',
+    selection: { provider: 'codex-bridge', model: 'codex-bridge/gpt-5.5', credentialSource: 'codex-config' },
+  } as const
+  const selectedRuntime = {
+    status: 'conversation-scoped',
+    selection: {
+      provider: 'codex-bridge', model: 'codex-bridge/gpt-5.4', credentialSource: 'codex-config',
+      intelligenceLevel: 'high', speed: 'fast',
+    },
+  } as const
+  index.upsertMany({ conversations: [{ ...durableEntry, runtime: initialRuntime }] })
+  index.upsertMany({ conversations: [{ ...durableEntry, runtime: selectedRuntime }] })
+  index.upsertMany({ conversations: [{ ...durableEntry, runtime: initialRuntime }], backfillRuntime: true })
+  index.upsertMany({ conversations: [{ ...durableEntry, label: 'Renamed' }] })
+  index.touchFromHistorySave({
+    scopeId: durableEntry.scopeId, sessionId: durableEntry.conversationId,
+    persistenceRootPath: durableEntry.persistenceRootPath, updatedAt: 40,
+  })
+
+  const reopened = new SqliteChatConversationIndexStore(openAgentChatDatabase({ dbPath }))
+  const entry = reopened.getByConversationId(durableEntry.conversationId)
+  assert.ok(entry)
+  assert.deepEqual(entry.runtime, selectedRuntime)
+  assert.deepEqual(reopened.listRecent()[0]?.runtime, selectedRuntime)
+
+  // A second window saved this older model and conversation to localStorage.
+  const state = new RendererChatHostStore(chatState({
+    runtimeByConversationId: { [entry.conversationId]: { ...initialRuntime.selection, permissionMode: 'ask' } },
+    conversationsByScopeId: { [entry.scopeId]: [{
+      id: entry.conversationId, label: entry.label, createdAt: 1, lastUsedAt: 20,
+    }] },
+  }))
+  const service = new RendererChatConversationService(state, new MutableTabExtras({}))
+  const request = { browserTabId: 7, profileId: 'profile-1', conversationId: entry.conversationId }
+  const restored = await service.recoverConversationForTab(request, () => true, async () => entry)
+  assert.equal(restored?.scopeId, entry.scopeId)
+  assert.deepEqual(state.getSnapshot().runtimeByConversationId[entry.conversationId], {
+    ...selectedRuntime.selection, permissionMode: 'ask',
+  })
+  assert.equal(state.getSnapshot().runtimeStatusByConversationId[entry.conversationId], selectedRuntime.status)
+})
+
+test('a legacy chat recovers the model from its last recorded turn if its pick is missing', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'chat-legacy-model-recovery-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const db = openAgentChatDatabase({ dbPath: join(dir, 'chat.sqlite') })
+  const index = new SqliteChatConversationIndexStore(db)
+  index.upsertMany({ conversations: [durableEntry] })
+  const provider = 'codex-bridge'
+  const insertTurn = db.prepare(`
+    INSERT INTO turns (id, request_id, conversation_id, model, status, active_turn_index, created_at)
+    VALUES (?, ?, ?, ?, 'completed', ?, ?)
+  `)
+  const insertEvent = db.prepare(`
+    INSERT INTO events (turn_id, seq, event_id, kind, created_at, payload_json)
+    VALUES (?, 1, ?, 'turn.started', ?, ?)
+  `)
+  for (const [ordinal, model] of ['codex-bridge/gpt-5.5', 'codex-bridge/gpt-5.4'].entries()) {
+    const id = `turn-${ordinal}`
+    insertTurn.run(id, id, durableEntry.conversationId, model, ordinal, 100 + ordinal)
+    insertEvent.run(id, id, 100 + ordinal, JSON.stringify({ payload: { provider, model } }))
+  }
+
+  const state = new MutableChatState(chatState())
+  const service = new RendererChatConversationService(state, new MutableTabExtras({}))
+  const request = { browserTabId: 7, profileId: 'profile-1', conversationId: durableEntry.conversationId }
+  service.createConversationWithId(request)
+  await service.recoverConversationForTab(request, () => true, async id => index.getByConversationId(id))
+  assert.deepEqual(state.getSnapshot().runtimeByConversationId[request.conversationId], {
+    provider, model: 'codex-bridge/gpt-5.4',
+  })
+})
+
 test('restored project chat recovers its folder from an index entry created by history save', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'chat-project-recovery-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -214,6 +295,27 @@ test('late restore lookup cannot rebind a navigated, reloaded or disposed surfac
   resolve(durableEntry)
   assert.equal(await result, null)
   assert.equal(state.getSnapshot(), before)
+})
+
+test('a model picked while a durable lookup is pending wins over its response', async () => {
+  const id = durableEntry.conversationId
+  const state = new RendererChatHostStore(chatState({
+    runtimeByConversationId: { [id]: { model: 'cursor/stale', provider: 'cursor' } },
+  }))
+  const service = new RendererChatConversationService(state, new MutableTabExtras({}))
+  const request = { browserTabId: 7, profileId: 'profile-1', conversationId: id }
+  const entry = { ...durableEntry, runtime: {
+    status: 'conversation-scoped' as const, selection: { model: 'cursor/saved', provider: 'cursor' },
+  } }
+  let finish!: (entry: BrowserShellChatConversationIndexEntry) => void
+  assert.equal(service.shouldRestoreRuntime(id), true)
+  const restore = service.recoverConversationForTab(request, () => true, () => new Promise(done => { finish = done }))
+  state.dispatch({ kind: 'setRuntimeSelection', conversationId: id, patch: { provider: 'cursor', model: 'cursor/live' } })
+  finish(entry)
+  await restore
+  await service.recoverConversationForTab(request, () => true, async () => entry)
+  assert.equal(service.shouldRestoreRuntime(id), false)
+  assert.equal(state.getSnapshot().runtimeByConversationId[id].model, 'cursor/live')
 })
 
 test('restore lookup preserves a live conversation created while the index read was pending', async () => {

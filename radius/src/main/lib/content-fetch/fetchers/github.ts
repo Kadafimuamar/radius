@@ -6,7 +6,7 @@ import type { ContentFetchErrorCategory } from './errors.ts'
 import { ContentFetchError, parsingError, validationError } from './errors.ts'
 import { CONTENT_FETCH_FLAGS } from './feature-flags.ts'
 import type { ContentFetcher } from './types.ts'
-import { execInTab } from './webcontents-exec.ts'
+import { execInTab, parseTabWebContentsId } from './webcontents-exec.ts'
 
 type PageGitHubResult =
   | {
@@ -76,12 +76,6 @@ const GITHUB_FALLBACK_DOM_SCRIPT = `
 
 function isIssueOrPullRequestUrl(url: URL): boolean {
   return /^\/[^/]+\/[^/]+\/(issues|pull)\/\d+/.test(url.pathname)
-}
-
-function parseTabWebContentsId(raw: string | undefined): number | undefined {
-  if (!raw) return undefined
-  const parsed = Number.parseInt(raw.trim().replace(/^tab:/, ''), 10)
-  return Number.isFinite(parsed) ? parsed : undefined
 }
 
 function parsePageResult(raw: string): PageGitHubResult {

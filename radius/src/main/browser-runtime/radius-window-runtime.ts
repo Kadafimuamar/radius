@@ -43,6 +43,7 @@ export class RadiusWindowRuntime {
   private disposed = false
   private initialized = false
   private authorizationPending: Promise<void> = Promise.resolve()
+  private readonly authorizationListeners = new Set<() => void>()
   private rejectClosed: (error: Error) => void = () => {}
   private readonly closed = new Promise<never>((_resolve, reject) => { this.rejectClosed = reject })
   private readonly host: BrowserWindow['webContents']
@@ -172,6 +173,13 @@ export class RadiusWindowRuntime {
     return () => this.isAuthorized() && generation === this.generation
   }
 
+  /** Invalidate asynchronous presentation work at the start of every auth refresh. */
+  subscribeAuthorization(changed: () => void): () => void {
+    if (this.disposed) { changed(); return () => {} }
+    this.authorizationListeners.add(changed)
+    return () => { this.authorizationListeners.delete(changed) }
+  }
+
   /** Main intents may arrive before initial auth settles, with no UI mounted. */
   async executeWhenReady(command: BrowserWindowCommand): Promise<unknown> {
     if (this.isAuthorized()) return this.session.execute(command)
@@ -225,6 +233,9 @@ export class RadiusWindowRuntime {
 
   refreshPresentation(): void { this.adapter?.refresh() }
   private notifyAuthorization(): void {
+    for (const changed of [...this.authorizationListeners]) {
+      try { changed() } catch (error) { this.report(error) }
+    }
     this.terminal?.refresh()
     try { this.policy.authorizationChanged?.(this.isAuthorized()) }
     catch (error) { this.report(error) }
@@ -237,6 +248,7 @@ export class RadiusWindowRuntime {
     this.generation++
     this.authorized = false
     this.notifyAuthorization()
+    this.authorizationListeners.clear()
     this.host.removeListener('did-start-navigation', this.navigation)
     this.host.removeListener('render-process-gone', this.detached)
     this.host.removeListener('browser-tab-close-requested' as never, this.pageClose)

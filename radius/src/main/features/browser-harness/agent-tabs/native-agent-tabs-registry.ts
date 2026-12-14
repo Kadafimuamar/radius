@@ -1,14 +1,14 @@
 import { app, webContents, type BrowserWindow, type WebContents } from 'electron'
-import { AgentTabsOwnershipStore } from '@shared/tabs/agent-tabs-ownership-store'
+import { nativeAgentTabOwnership } from './native-agent-tab-ownership.ts'
 import type { NativeAgentTabsService } from './native-agent-tabs-service'
 import type { NativeSessionWindow } from '@main/browser-runtime/electron-window-driver'
 import type { EventEmitter } from 'node:events'
 import { onWindowClosed } from '@main/browser-runtime/window-lifetime'
 
+export { nativeAgentTabOwnership }
+
 type NativeAgentWindow = BrowserWindow & NativeSessionWindow
 
-/** One application-policy owner. Native ids survive window transfer and host reload. */
-export const nativeAgentTabOwnership = new AgentTabsOwnershipStore()
 const windows = new Map<NativeAgentWindow, NativeAgentTabsService>()
 const listeners = new Set<() => void>()
 let revision = 0

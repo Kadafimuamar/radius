@@ -5,6 +5,7 @@ import { getBrowserShellConversationScopeId } from '../../src/shared/chat/conver
 import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state.ts'
 import {
   RendererChatHostStore,
+  type RendererChatHostPersistenceHost,
 } from '../../src/renderer/features/chat/host/renderer-chat-host-store.ts'
 import type { ProjectTabBindingEvent } from '../../src/renderer/features/tabs/runtime/project-tab-binding-service.ts'
 import type { BrowserShellTabExtrasState } from '../../src/renderer/features/tabs/state/tab-extras-store.ts'
@@ -79,6 +80,60 @@ test('chat host store starts once and publishes synchronous state updates outsid
   assert.equal(store.dispose(), true)
   assert.equal(projectListeners.size, 0)
   assert.equal(store.dispose(), false)
+})
+
+test('changing the composer publishes the model without a turn or a metadata change', async () => {
+  const state = initialState()
+  const conversation = { id: 'chat:model', label: 'Chat', createdAt: 1, lastUsedAt: 1 }
+  state.conversationsByScopeId.scope = [conversation]
+  const published: Array<Parameters<RendererChatHostPersistenceHost['publishConversationIndex']>> = []
+  const store = new RendererChatHostStore(
+    state,
+    undefined,
+    { subscribe: () => () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => {}, publishConversationIndex: async (...args) => { published.push(args) } },
+    emptyTabIds,
+  )
+  store.start()
+  const provider = 'codex-bridge'
+  const model = 'codex-bridge/gpt-5.4'
+  store.dispatch({ kind: 'setRuntimeSelection', conversationId: conversation.id, patch: { provider, model } })
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.equal(published[1]?.[0][0]?.runtime?.selection.model, model)
+  assert.equal(published[1]?.[1], false)
+  store.setState(previous => ({
+    ...previous, conversationsByScopeId: { scope: [{ ...conversation, label: 'Renamed' }] },
+  }))
+  assert.equal(published[2]?.[0][0]?.runtime, undefined)
+  store.dispose()
+})
+
+test('a rename queued during a failed model save retries the model with the latest metadata', async () => {
+  const state = initialState()
+  const chat = { id: 'chat:one', label: 'New chat', createdAt: 1, lastUsedAt: 1 }
+  state.conversationsByScopeId.scope = [chat]
+  const failedWrite = deferred<void>()
+  const batches: Array<Parameters<RendererChatHostPersistenceHost['publishConversationIndex']>> = []
+  const store = new RendererChatHostStore(state, undefined,
+    { subscribe: () => () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => {}, publishConversationIndex: async (...args) => {
+      batches.push(args)
+      if (batches.length === 2) await failedWrite.promise
+    } }, emptyTabIds)
+  store.start()
+  await new Promise<void>(resolve => setImmediate(resolve))
+  const model = 'codex-bridge/gpt-5.4'
+  store.dispatch({ kind: 'setRuntimeSelection', conversationId: chat.id, patch: { provider: 'codex-bridge', model } })
+  store.setState(previous => ({ ...previous, conversationsByScopeId: { scope: [{ ...chat, label: 'Renamed' }] } }))
+  assert.equal(batches.length, 2)
+  failedWrite.reject(new Error('temporary storage failure'))
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.equal(batches[2]?.[0][0]?.label, 'Renamed')
+  assert.equal(batches[2]?.[0][0]?.runtime?.selection.model, model)
+  assert.equal(batches[2]?.[1], false)
+  store.dispose()
 })
 
 test('chat host store applies committed project binding events without changing unrelated chat tabs', () => {

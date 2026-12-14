@@ -8,6 +8,7 @@ import type { NewtabPresentationSeed } from '@shared/internal-pages/newtab-prese
 import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
 import type { DialogPlaygroundRequest, DialogPlaygroundResult } from '@shared/dialogs/playground'
 import type { ChatVisualizationApi } from '@shared/chat/visualization-contracts'
+import type { ChatInspectorApi } from '@shared/chat/inspector'
 
 declare module '*?worker&url' {
   const workerUrl: string
@@ -582,8 +583,6 @@ declare global {
     readonly VITE_INSPECTOR_PROJECT_GIT_AUTO_RELOAD?: string
     readonly VITE_SIDEBAR_DRAG_DEBUG?: string
     readonly VITE_SIDEBAR_DRAG_DEBUG_ALWAYS?: string
-    readonly VITE_RADIUS_TAB_CLOSE_GROUP_DEBUG?: string
-    readonly VITE_RADIUS_TAB_CLOSE_GROUP_DEBUG_URL?: string
     readonly VITE_RADIUS_TAB_FLICKER_DEBUG?: string
     readonly VITE_RADIUS_TAB_FLICKER_DEBUG_URL?: string
     readonly VITE_RADIUS_NATIVE_SHELL?: string
@@ -1728,7 +1727,6 @@ declare global {
       deferredLoadOnlyIfHighlighted?: boolean
       detached?: boolean
       initiallyHidden?: boolean
-      readAnythingSource?: BrowserShellElectronWebContentsRef
       muted?: boolean
       audioSuppressedUntilPresented?: boolean
       metadata?: unknown
@@ -2816,6 +2814,7 @@ declare global {
       chatTurnResumeAdvice: (request: BrowserShellChatResumeAdviceRequest) => Promise<BrowserShellChatResumeAdviceResponse>
       chatResumeWarningDismiss: (request: BrowserShellChatResumeWarningDismissRequest) => Promise<BrowserShellChatResumeWarningDismissResponse>
       chatSubagentsGet: (request: BrowserShellChatSubagentsGetRequest) => Promise<SubagentsResponse>
+      chatInspector: ChatInspectorApi
       chatSubagentMessageSend: SendSubagentMessage
       chatBackgroundTasksGet: (request: BrowserShellChatBackgroundTasksGetRequest) => Promise<BrowserShellChatBackgroundTasksGetResponse>
       chatBackgroundTaskStop: (request: BrowserShellChatBackgroundTaskStopRequest) => Promise<BrowserShellChatBackgroundTaskStopResponse>

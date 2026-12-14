@@ -100,6 +100,16 @@ export function TerminalToolPresentation({
   )
   const needsCollapse = outputLines.length > COLLAPSED_VISIBLE_LINES
 
+  // The "+N lines" button unmounts once the output is expanded, so hand focus
+  // to the output toggle instead of letting it fall back to the document body.
+  const outputToggleRef = React.useRef<HTMLButtonElement>(null)
+  const focusOutputToggleRef = React.useRef(false)
+  React.useEffect(() => {
+    if (!outputExpanded || !focusOutputToggleRef.current) return
+    focusOutputToggleRef.current = false
+    outputToggleRef.current?.focus()
+  }, [outputExpanded])
+
   const renderIcon = () => {
     if (isHovered && isExpanded) {
       return <ChevronDown className="size-3.5 shrink-0 text-current opacity-75" />
@@ -126,6 +136,7 @@ export function TerminalToolPresentation({
     >
       <button
         type="button"
+        aria-expanded={isExpanded}
         className="inline-flex w-fit max-w-full cursor-pointer items-center gap-1 self-start text-left leading-5"
         onClick={() => setIsExpanded(!isExpanded)}
       >
@@ -181,13 +192,17 @@ export function TerminalToolPresentation({
                     ))}
 
                     {showEllipsis && (
-                      <div
-                        onClick={() => setOutputExpanded(true)}
-                        className="flex cursor-pointer items-center gap-2 py-0.5 text-(--browser-chrome-icon) hover:text-(--browser-chrome-icon-hover)"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          focusOutputToggleRef.current = true
+                          setOutputExpanded(true)
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2 py-0.5 text-left text-(--browser-chrome-icon) hover:text-(--browser-chrome-icon-hover)"
                       >
                         <span>+{omittedCount} lines</span>
-                        <div className="h-px flex-1 bg-(--chat-surface-border)" />
-                      </div>
+                        <span className="h-px flex-1 bg-(--chat-surface-border)" />
+                      </button>
                     )}
 
                     {showEllipsis &&
@@ -201,12 +216,16 @@ export function TerminalToolPresentation({
               </div>
 
               {needsCollapse && (
-                <div
-                  className="flex cursor-pointer items-center justify-center py-0.5"
+                <button
+                  ref={outputToggleRef}
+                  type="button"
+                  aria-expanded={outputExpanded}
+                  aria-label={outputExpanded ? 'Collapse output' : 'Expand output'}
+                  className="flex w-full cursor-pointer items-center justify-center py-0.5"
                   onClick={() => setOutputExpanded(!outputExpanded)}
                 >
                   <ChevronDown className={`size-3 text-(--browser-chrome-icon) ${outputExpanded ? 'rotate-180' : ''}`} />
-                </div>
+                </button>
               )}
             </div>
           )}

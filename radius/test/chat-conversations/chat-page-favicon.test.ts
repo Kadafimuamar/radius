@@ -13,6 +13,7 @@ import {
   RADIUS_INTERNAL_PAGE_FAVICON_DATA_URI,
   TERMINAL_PAGE_FAVICON_DATA_URI,
   SUBAGENT_PAGE_FAVICON_DATA_URI,
+  getSubagentFaviconDataUri,
   getBrowserTabFaviconsForUrl,
   getFilePageFaviconDataUri,
   isRadiusInternalPageFavicon,
@@ -24,6 +25,11 @@ test('native child chats keep a distinct subagent icon regardless of parent acti
       [], null, status, null, null, theme), [SUBAGENT_PAGE_FAVICON_DATA_URI])
   }
   assert.notEqual(SUBAGENT_PAGE_FAVICON_DATA_URI, CHAT_PAGE_CONVERSATION_FAVICON_DATA_URI)
+  const atlas = getSubagentFaviconDataUri('Atlas')
+  assert.notEqual(atlas, getSubagentFaviconDataUri('Lyra'))
+  assert.equal(atlas, getSubagentFaviconDataUri(' atlas '))
+  assert.deepEqual(getBrowserTabFaviconsForUrl('radius://chat/?id=parent&subagent=child&subagentName=Atlas',
+    [], null), [atlas])
 })
 
 test('Radius internal page URLs use the full Radius logomark favicon', () => {

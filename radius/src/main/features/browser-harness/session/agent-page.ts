@@ -1,3 +1,4 @@
+import { validateBrowserCursorInput } from '../cursor/activity-scope.ts'
 import { recordBrowserMetric } from '../telemetry/scope.ts'
 import { acquireBackgroundRendering, hasOtherBackgroundRenderingUsers } from './background-rendering.ts'
 import { javaScriptDialogs, readOrNativeDialog } from '../../dialogs/javascript-dialog-registry.ts'
@@ -449,6 +450,7 @@ export class AgentPage {
 
   /** Resolves when `loadURL` finishes, or earlier once the document reaches `waitUntil`. */
   private async awaitNavigation(url: string, waitUntil: AgentPageNavigationWaitUntil, progress: NavigationProgress): Promise<void> {
+    validateBrowserCursorInput(this.wc.id)
     const loadPromise = this.wc.loadURL(url)
     if (waitUntil === 'load') {
       await loadPromise

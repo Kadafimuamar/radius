@@ -93,6 +93,7 @@ export function buildChatConversationIndexEntries(
   state: Pick<
     BrowserShellChatHostState,
     'conversationsByScopeId' | 'conversationHistoryByScopeId' | 'projectsById'
+    | 'runtimeByConversationId' | 'runtimeStatusByConversationId'
   >,
   tabExtrasById: Record<number, BrowserShellChatTabExtras | undefined>,
 ): BrowserShellChatConversationIndexEntry[] {
@@ -103,6 +104,14 @@ export function buildChatConversationIndexEntries(
       if (!entry) continue
       const existing = byConversationId.get(entry.conversationId)
       if (!existing || entry.updatedAt >= existing.updatedAt) {
+        const { model, provider, credentialSource, intelligenceLevel, speed } =
+          state.runtimeByConversationId[entry.conversationId] ?? {}
+        if (model) {
+          entry.runtime = {
+            selection: { model, provider, credentialSource, intelligenceLevel, speed },
+            status: state.runtimeStatusByConversationId[entry.conversationId] ?? 'inheriting',
+          }
+        }
         byConversationId.set(entry.conversationId, entry)
       }
     }

@@ -6,6 +6,8 @@ import { nativeSplitResizeTargetAvailable } from '@shared/native-shell/split-res
 import type { ProjectWorkspaceCommandResult } from '@renderer/features/tabs/runtime/project-workspace-command'
 import type { RendererProjectCommandPort } from '@renderer/features/tabs/runtime/renderer-project-command-service'
 import type { NativeBrowserShellTabsSourceSnapshot } from './native-browser-shell-tabs-source'
+import { parseChatPageUrl } from '@shared/chat/chat-url'
+import { requestChatInspectorOpen } from '@renderer/features/chat/inspector/inspector-navigation'
 
 export type NativeBrowserShellCommandActions = Pick<
   NativeBrowserShellTabsSourceSnapshot,
@@ -665,6 +667,8 @@ export async function dispatchNativeBrowserShellIntent({
     case 'open-profile-menu':
       effects.openProfileMenu(intent)
       return accepted()
+    case 'warm-space':
+      return rejected('Space prewarming belongs to the native window.')
     case 'select-space':
       if (!state.spaces?.some(space => space.id === intent.spaceId) || !effects.selectSpace) {
         return rejected('The requested Space is no longer available.')
@@ -724,6 +728,13 @@ export async function dispatchNativeBrowserShellIntent({
         case 'rename-tab':
           if (!intent.value?.trim()) return rejected('A tab title is required.')
           return await actions.setTabTitleOverride(intent.tabId, intent.value) ? accepted() : rejected('The tab title could not be changed.')
+        case 'open-chat-inspector': {
+          const conversationId = parseChatPageUrl(actions.tabs[tabIndex].url)
+          if (!conversationId) return rejected('This tab is not a chat.')
+          await actions.setActiveTab(intent.tabId, { forceFocus: true })
+          requestChatInspectorOpen(conversationId, intent.value === 'toggle' ? 'toggle' : 'panel')
+          return accepted()
+        }
         case 'pin':
           actions.setTabPinned(intent.tabId, true)
           return accepted()

@@ -1,10 +1,12 @@
 import { BrowserWindow, webContents, type WebContents } from 'electron'
 
-import type { RadiusAgentHostBrowserHarnessContext } from '@shared/agent-runtime/agent-host-contracts'
+import type { RadiusAgentHostBrowserHarnessContext, RadiusAgentHostBrowserHarnessControlLease } from '@shared/agent-runtime/agent-host-contracts'
 import type { AgentTabSnapshot } from '@shared/tabs/agent-tabs'
 import { agentTabOwnerId } from '@shared/tabs/agent-tabs'
 
 import { agentTabsController } from '../agent-tabs/agent-tabs-controller.ts'
+import { browserTabControlId, nativeAgentTabOwnership } from '../agent-tabs/native-agent-tab-ownership.ts'
+import { assertBrowserHarnessControlLeaseActive } from '../rpc/browser-harness-control-lease.ts'
 import { getBrowserPageSession } from '../page-session/browser-page-session.ts'
 import { getBrowserHarnessTurn } from '../rpc/browser-harness-turn-registry.ts'
 
@@ -169,6 +171,18 @@ function wireVisibilityEmulation(page: AgentPage): void {
   })
 }
 
+export function assertBrowserTabControlHeld(
+  webContentsId: number,
+  lease: RadiusAgentHostBrowserHarnessControlLease | undefined,
+): void {
+  const wc = webContents.fromId(webContentsId)
+  if (!wc || wc.isDestroyed()) throw new Error('The browser input target is gone.')
+  const ownerId = agentTabOwnerId(lease)
+  if (!ownerId || nativeAgentTabOwnership.get(browserTabControlId(wc), ownerId)?.controlState !== 'active') {
+    throw new Error('This agent no longer controls the browser tab. Claim it again before interacting with it.')
+  }
+}
+
 function createSessionDeps(): AgentBrowserSessionDeps {
   // The renderer shell that hosts this conversation's tab strip. Refreshed on
   // every leased call; session disposal runs after the lease is gone and falls
@@ -271,9 +285,25 @@ function createSessionDeps(): AgentBrowserSessionDeps {
       return `Claimable tabs right now (pass one browserTabId to browser_claim_tab): ${lines.join('; ')}.`
     },
 
+    claimControl(page, context): void {
+      const lease = context?.controlLease
+      const ownerId = agentTabOwnerId(lease)
+      if (!ownerId) return
+      assertBrowserHarnessControlLeaseActive(lease, 'Browser interaction')
+      const tabId = browserTabControlId(page.wc)
+      nativeAgentTabOwnership.claimControl(tabId, ownerId, { ownership: 'borrowed', controlLease: lease })
+      page.rendererManaged = true
+      page.rendererOwnerId = ownerId
+    },
+
     async releaseRendererPage(page, options, context): Promise<void> {
       noteShell(context)
-      if (!page.rendererTab) return
+      const nativeId = browserTabControlId(page.wc)
+      const ownerId = page.rendererOwnerId
+      if (!page.rendererTab || !options.closeOwned) {
+        if (ownerId) nativeAgentTabOwnership.delete(nativeId, ownerId)
+        return
+      }
       const input = {
         tabId: page.rendererTab.tabId,
         browserTabId: page.rendererTab.browserTabId,

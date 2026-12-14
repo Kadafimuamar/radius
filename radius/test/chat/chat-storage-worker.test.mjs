@@ -54,6 +54,15 @@ test('built storage worker persists ordered history, restores after restart, and
   await assert.rejects(call('saveVisualization', { conversationId: 'worker-chat', artifactId: 'a'.repeat(64) }), /does not belong/)
   assert.equal((await call('listRecent', 45))[0].conversationId, 'worker-chat')
 
+  const attachment = { kind: 'link', key: 'https://example.org/', target: 'https://example.org/', label: 'Reference', createdAt: 1 }
+  const inspectorState = {
+    attachments: [attachment], preferences: { primary: null, dismissed: ['ignored-pr'] },
+    syncedThread: 'native-thread', owedRemovals: [],
+  }
+  await call('saveInspectorSnapshot', 'worker-chat', [attachment], inspectorState.syncedThread)
+  await call('setInspectorPreferences', 'worker-chat', null, inspectorState.preferences.dismissed)
+  assert.deepEqual(await call('readInspectorState', 'worker-chat'), inspectorState)
+
   const db = new DatabaseSync(join(dir, 'state', 'agent-chat.sqlite'))
   const visualization = { conversationId: 'worker-chat', sourceId: 'completed-run', path: join(dir, 'fragment.html') }
   try {
@@ -76,6 +85,11 @@ test('built storage worker persists ordered history, restores after restart, and
   assert.equal((await call('lookupConversation', 'worker-chat')).label, 'Saved after lock')
   assert.deepEqual((await call('loadHistory', identity)).messages, messages)
   assert.deepEqual((await call('loadVisualization', visualization)).designState, { note: 'retained' })
+  assert.deepEqual(await call('readInspectorState', 'worker-chat'), inspectorState)
+  await call('deleteInspectorAttachments', 'worker-chat')
+  assert.deepEqual(await call('readInspectorState', 'worker-chat'), {
+    attachments: [], preferences: { primary: null, dismissed: [] }, syncedThread: null, owedRemovals: [],
+  })
   exit = once(worker, 'exit')
   await call('close')
   assert.equal((await exit)[0], 0)

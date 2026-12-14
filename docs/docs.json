@@ -100,7 +100,10 @@
       {
         "group": "Cookbook",
         "pages": [
-          "cookbook/worktree-workspace"
+          "cookbook/index",
+          "cookbook/worktree-workspace",
+          "cookbook/linear-task",
+          "cookbook/widget-skill"
         ]
       },
       {

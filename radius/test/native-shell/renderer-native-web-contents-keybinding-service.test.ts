@@ -6,6 +6,10 @@ import {
 } from '../../src/renderer/lib/shortcuts/renderer-native-web-contents-keybinding-service.ts'
 import type { WebsiteKeybindingEventDetail } from '../../src/renderer/lib/shortcuts/keybindings-state.ts'
 import { PAGE_WINDOW_DRAG_CHANNEL, type WindowDragBeginRequest } from '../../src/shared/window/contracts'
+import {
+  clearSyntheticInputFor,
+  recordSyntheticInputEvent,
+} from '../../src/renderer/features/contentview/lib/synthetic-input-gate.ts'
 
 class FakeWebContents extends EventTarget {
   readonly isDestroyed = false
@@ -101,4 +105,31 @@ test('page drag requests use the bound visible handle, reject bad coordinates, a
   service.release()
   send({ screenX: 10, screenY: 20 })
   assert.equal(requests.length, 1)
+})
+
+// Harness keys arrive through CDP, so the page forwards them like user keys.
+// The native path must honor the same synthetic-input gate as the DOM host.
+test('native WebContents keybindings drop shortcuts while the harness is typing into that tab', () => {
+  const dispatched: WebsiteKeybindingEventDetail[] = []
+  const service = new RendererNativeWebContentsKeybindingService({
+    dispatch: (detail) => dispatched.push(detail),
+  })
+  const driven = new FakeWebContents(31)
+  const other = new FakeWebContents(32)
+  service.updateTargets([target(driven), target(other)])
+
+  try {
+    recordSyntheticInputEvent({ targetWebContentsId: 31, kind: 'key', holdMs: 60_000 })
+    driven.emit({ accelerator: 'Esc' })
+    other.emit({ accelerator: 'Command+F' })
+    assert.deepEqual(dispatched, [{ accelerator: 'Command+F', defaultPrevented: false }])
+
+    clearSyntheticInputFor(31)
+    driven.emit({ accelerator: 'Esc' })
+    assert.deepEqual(dispatched.at(-1), { accelerator: 'Esc', defaultPrevented: false })
+    assert.equal(dispatched.length, 2)
+  } finally {
+    clearSyntheticInputFor(31)
+    service.release()
+  }
 })

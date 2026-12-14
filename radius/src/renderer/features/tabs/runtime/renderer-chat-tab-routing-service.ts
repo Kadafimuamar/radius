@@ -123,6 +123,7 @@ type ChatTabRoutingConversations = Pick<
   | 'createConversation'
   | 'getBrowserTabExtras'
   | 'openConversationForSurface'
+  | 'recoverConversationForTab'
   | 'selectConversationForTab'
   | 'setPendingSeedForBrowserTab'
   | 'updateConversationLabel'
@@ -508,7 +509,8 @@ export class RendererChatTabRoutingService {
     options: OpenOrFocusChatTabOptions,
   ): Promise<number | null> => {
     const normalizedChatId = options.chatId.trim()
-    const snapshot = this.source?.getSnapshot()
+    const source = this.source
+    const snapshot = source?.getSnapshot()
     const sourceTabId = options.browserTabId ?? snapshot?.activeTabId ?? null
     if (
       !normalizedChatId ||
@@ -539,11 +541,17 @@ export class RendererChatTabRoutingService {
       persistenceRootPath: historyItem?.persistenceRootPath ?? extras?.persistenceRootPath,
       label: historyItem?.label?.trim() || DEFAULT_CHAT_CHROME_TITLE,
     }
-    const identity = this.conversations.openConversationForSurface({
-      ...request,
-      conversationId: normalizedChatId,
-    })
-    const existingTab = snapshot.tabs.find(
+    const selectionRequest = { ...request, conversationId: normalizedChatId }
+    const profileAtOpen = this.profiles.getSnapshot().currentProfile?.id
+    const isCurrent = () => this.source === source
+      && this.profiles.getSnapshot().currentProfile?.id === profileAtOpen
+      && Boolean(source?.getSnapshot().tabs.some(tab => tab.tabId === sourceTabId))
+    const identity = historyItem
+      ? await this.conversations.recoverConversationForTab(selectionRequest, isCurrent,
+          id => window.browserShell.lookupChatConversation({ conversationId: id }).catch(() => historyItem))
+      : this.conversations.openConversationForSurface(selectionRequest)
+    if (!identity || !isCurrent()) return null
+    const existingTab = source?.getSnapshot().tabs.find(
       (tab) => !parseSubagentPageUrl(tab.url) && parseChatPageUrl(tab.url) === identity.conversation.id,
     )
     if (existingTab) {

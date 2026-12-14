@@ -180,6 +180,14 @@ function inputFilesFor(addonDir) {
       ...walkSync(path.resolve(nativeRoot, '../../packages/chat-core/src')),
       ...['project-folder-picker-light.png', 'project-folder-picker-dark.png'].map((file) =>
         path.resolve(nativeRoot, '../assets/settings/nux', file)),
+      // Artwork and sources the NUX preview build copies or evaluates
+      // (build-nux-preview.sh, prepare-resources.py). A restored release cache
+      // would otherwise ship stale images after an artwork-only change.
+      ...walkSync(path.resolve(nativeRoot, '../assets/settings/browser-import')),
+      path.resolve(nativeRoot, '../assets/app-icons/default.png'),
+      path.resolve(nativeRoot, '../../packages/brand/src/assets/logos/logomark-solid.png'),
+      path.resolve(nativeRoot, '../src/renderer/features/tabs/lib/chat-page-favicon.ts'),
+      path.resolve(nativeRoot, '../tsconfig.web.json'),
       path.resolve(nativeRoot, '../src/renderer/features/navigation/services/renderer-omnibox-default-actions.ts'),
       path.resolve(nativeRoot, '../src/shared/navigation/omnibox/default-actions.ts'),
       path.resolve(nativeRoot, '../src/shared/shortcuts/contracts.ts'),

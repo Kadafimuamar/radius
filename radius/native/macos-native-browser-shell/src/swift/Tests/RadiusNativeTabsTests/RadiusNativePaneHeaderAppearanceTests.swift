@@ -5,6 +5,21 @@ import XCTest
 
 @MainActor
 final class RadiusNativePaneHeaderAppearanceTests: XCTestCase {
+  func testInternalPagesNeverUseScrollingContentAsHeaderColor() {
+    for url in ["radius://chat/?id=example", "radius://newtab/", "radius://settings/",
+      "RADIUS://chat/", "chrome://newtab/", "chrome-extension://example/chat.html",
+      "about:blank", "data:text/html,chat", "", "not a URL"] {
+      XCTAssertFalse(RadiusNativePaneHeaderAppearance.supportsPageColor(url: url), url)
+    }
+  }
+
+  func testWebAndFilePanesKeepTheirSampledHeaders() {
+    for url in ["https://example.com/chat", "http://localhost:3000/", "HTTPS://example.com/",
+      "file:///tmp/document.pdf"] {
+      XCTAssertTrue(RadiusNativePaneHeaderAppearance.supportsPageColor(url: url), url)
+    }
+  }
+
   func testForegroundHasContrastAcrossTheSRGBCube() {
     for r in stride(from: 0, through: 255, by: 17) {
       for g in stride(from: 0, through: 255, by: 17) {

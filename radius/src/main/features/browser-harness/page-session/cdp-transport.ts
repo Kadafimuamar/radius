@@ -1,6 +1,6 @@
 import { assertBrowserOperationActive, noteBrowserInputDispatch } from './operation-scope.ts'
 import type { WebContents } from 'electron'
-import { beforeBrowserCursorInput } from '../cursor/activity-scope.ts'
+import { beforeBrowserCursorInput, validateBrowserCursorInput } from '../cursor/activity-scope.ts'
 import { DragInput } from '../cursor/drag-input.ts'
 import { javaScriptDialogs } from '../../dialogs/javascript-dialog-registry.ts'
 
@@ -157,7 +157,10 @@ export class CdpTransport {
     const dispatch = async (input: Record<string, unknown>) => {
       await beforeBrowserCursorInput(this.wc.id, method, cursorParams ?? input)
       assertBrowserOperationActive()
-      if (inputLabel || method.startsWith('Input.')) noteBrowserInputDispatch(inputLabel ?? method)
+      if (inputLabel || method.startsWith('Input.')) {
+        validateBrowserCursorInput(this.wc.id)
+        noteBrowserInputDispatch(inputLabel ?? method)
+      }
       return this.debugger.sendCommand(method, input, sessionId)
     }
     return method === 'Input.dispatchMouseEvent' && !sessionId

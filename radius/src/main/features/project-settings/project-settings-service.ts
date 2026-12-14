@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -41,6 +41,7 @@ const SHARED_SETTINGS_FILE = 'settings.toml'
 const LOCAL_SETTINGS_FILE = 'settings.local.toml'
 const SETTINGS_VERSION = 1
 const WATCH_DEBOUNCE_MS = 150
+const GIT_EXCLUDE_TIMEOUT_MS = 5_000
 
 const SETTINGS_FILE_HEADER = `"$schema" = "${PROJECT_SETTINGS_SCHEMA_URL}"
 version = ${SETTINGS_VERSION}`
@@ -85,13 +86,21 @@ type ProjectSettingsWatchFactory = (
   listener: (eventType: string, fileName: string | Buffer | null) => void,
 ) => ProjectSettingsWatcher
 type ProjectSettingsWatchEntry = { debounce: NodeJS.Timeout | null; watcher: ProjectSettingsWatcher }
+type ProjectSettingsGitExec = (
+  file: string,
+  args: readonly string[],
+  options: ExecFileSyncOptionsWithStringEncoding,
+) => string
 
 const defaultProjectSettingsWatchFactory: ProjectSettingsWatchFactory = (directory, listener) =>
   watch(directory, listener)
+const defaultProjectSettingsGitExec: ProjectSettingsGitExec = (file, args, options) =>
+  execFileSync(file, args, options)
 
 const watchers = new Map<string, ProjectSettingsWatchEntry>()
 const changeListeners = new Set<(projectPath: string) => void>()
 let createProjectSettingsWatcher = defaultProjectSettingsWatchFactory
+let runProjectSettingsGit = defaultProjectSettingsGitExec
 
 function cloneDefaults(): ProjectSettingsState {
   return structuredClone(DEFAULT_PROJECT_SETTINGS)
@@ -533,10 +542,14 @@ function settingsTomlObject(
 
 function ensureLocalSettingsExcluded(projectPath: string): void {
   try {
-    const rawPath = execFileSync(
+    const rawPath = runProjectSettingsGit(
       'git',
       ['-C', projectPath, 'rev-parse', '--git-path', 'info/exclude'],
-      { encoding: 'utf8' },
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: GIT_EXCLUDE_TIMEOUT_MS,
+      },
     ).trim()
     if (!rawPath) return
     const excludePath = path.isAbsolute(rawPath) ? rawPath : path.resolve(projectPath, rawPath)
@@ -547,7 +560,7 @@ function ensureLocalSettingsExcluded(projectPath: string): void {
     const next = `${existing.replace(/\s*$/, '')}${existing.trim() ? '\n' : ''}${ignoreRule}\n`
     writeUtf8Atomic(excludePath, next)
   } catch {
-    // Non-Git projects can still use local settings.
+    // Non-Git projects and failed or timed-out git lookups can still use local settings.
   }
 }
 
@@ -646,6 +659,12 @@ export function _setProjectSettingsWatchFactoryForTests(
 ): void {
   shutdownProjectSettingsWatchers()
   createProjectSettingsWatcher = factory ?? defaultProjectSettingsWatchFactory
+}
+
+export function _setProjectSettingsGitExecForTests(
+  executor: ProjectSettingsGitExec | null,
+): void {
+  runProjectSettingsGit = executor ?? defaultProjectSettingsGitExec
 }
 
 export function _getProjectSettingsWatcherCountForTests(): number {

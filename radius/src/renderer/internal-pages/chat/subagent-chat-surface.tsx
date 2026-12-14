@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { getSubagentFaviconDataUri } from '@shared/tabs/page-favicon'
 import type { SendSubagentMessage, SubagentDetail } from '@inspector/chat-core'
 import { ChatScrollableTranscript, UserMessage } from '@inspector/chat-ui'
 import { ChatComposerCore, type ChatComposerController } from '@renderer/features/chat/components/chat-surface'
@@ -6,7 +7,7 @@ import { ChatSurfaceLayout } from '@renderer/features/chat/components/chat-surfa
 import { AgentItemRenderer } from '@renderer/features/chat/components/agent-item-renderer'
 import { ChatLinkNavigationBoundary } from '@renderer/features/chat/components/chat-link-navigation-boundary'
 import { buildPendingPermissionSurface } from '@renderer/features/chat/components/chat-surface.helpers'
-import { PermissionApprovalCard, QuestionPromptCard, SubagentAvatar, ToolHostProvider, useToolHostContext } from '@inspector/chat-ui/tools'
+import { PermissionApprovalCard, QuestionPromptCard, ToolHostProvider, useToolHostContext } from '@inspector/chat-ui/tools'
 
 /** A native child is not a Radius parent conversation. Only the explicit child
  * transport below may submit; normal parent chat commands must never run here. */
@@ -128,7 +129,7 @@ export function SubagentChatSurface({ conversationId, detail, send }: {
   }
   return <ToolHostProvider value={childHost}><div className="flex h-full min-h-0 flex-1 flex-col" data-subagent-chat={detail.threadId}>
     <header className="flex min-w-0 shrink-0 items-center gap-2 bg-[var(--chat-canvas,var(--theme-bg-primary,#fff))] px-5 py-3 text-[13px]">
-      <SubagentAvatar threadId={detail.threadId} size={18} />
+      <img src={getSubagentFaviconDataUri(detail.name)} width={18} height={18} alt="" className="shrink-0" draggable={false} />
       <span className="truncate" title={`Subagent — ${detail.name}`}>Subagent — {detail.name}</span>
     </header>
     <div className="min-h-0 flex-1">
@@ -140,7 +141,7 @@ export function SubagentChatSurface({ conversationId, detail, send }: {
             providerOptions={[]} modelOptions={[]} enableEditing={false} visualStyle="inline-start" /> : null}
           renderAgentItem={(item, isLast) => <AgentItemRenderer item={item} isStreaming={isLast && running} />}
           isStreaming={running} isAwaitingAgentEvent={running && detail.runs.every(run => !run.items.length)}
-          visualStyle="inline-start" stickyUserMessage={false} suppressEmptyState
+          visualStyle="inline-start" suppressEmptyState
           scrollToBottomOnMount containOffscreenTurnGroups={false} /></ChatLinkNavigationBoundary>}
         errorBanner={error ? <div role="alert" className="px-3 py-2 text-sm">{error}</div> : null}
         inputContent={<ChatComposerCore controller={controller} />} />

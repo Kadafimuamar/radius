@@ -6,7 +6,7 @@
 import type { ContentFetchErrorCategory } from './errors.ts'
 import { ContentFetchError, parsingError, validationError } from './errors.ts'
 import type { ContentFetcher } from './types.ts'
-import { execInTab } from './webcontents-exec.ts'
+import { execInTab, parseTabWebContentsId } from './webcontents-exec.ts'
 
 type PageRedditResult =
   | {
@@ -54,12 +54,6 @@ const REDDIT_DOM_SCRIPT = `
   }
 })();
 `
-
-function parseTabWebContentsId(raw: string | undefined): number | undefined {
-  if (!raw) return undefined
-  const parsed = Number.parseInt(raw.trim().replace(/^tab:/, ''), 10)
-  return Number.isFinite(parsed) ? parsed : undefined
-}
 
 function parsePageResult(raw: string): PageRedditResult {
   try {

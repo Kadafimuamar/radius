@@ -1,5 +1,6 @@
 import {
   classifyNavigationInput,
+  looksLikeHostWithPort,
   type NavigationIntentOptions,
 } from '../intent.ts'
 
@@ -167,7 +168,10 @@ export function normalizeAddressBarInput(
   const intent = classifyNavigationInput(trimmed, options)
   if (!trimmed || intent.direct || intent.reason === 'unsafe-chrome-command') return intent.url
 
-  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+  // A scheme the classifier did not open is passed through as typed, but
+  // `example.com:99999` is a host with an invalid port, not a scheme: it stays
+  // the search the classifier chose.
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) && !looksLikeHostWithPort(trimmed)) {
     return trimmed
   }
 

@@ -41,7 +41,7 @@ test('sidebar shortcuts use immediate main delivery and deduplicate the website 
         commands: [{
           ...definition,
           display: '⌘S',
-          normalizedAccelerator: normalizeAcceleratorForCompare('CommandOrControl+S'),
+          normalizedAccelerator: normalizeAcceleratorForCompare('CommandOrControl+S', 'darwin'),
           normalizedAlternateAccelerators: [],
           conflictPolicy: 'radius-first',
         }],

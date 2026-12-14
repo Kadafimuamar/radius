@@ -1,5 +1,5 @@
 {
-  "_comment": "Test files that need macOS: they launch the Electron fork (no Linux build), use macOS-only native addons or tools, or skip themselves off macOS. CI runs them in the radius-tests-macos job and skips them on Linux (test/helpers/test-scope.mjs).",
+  "_comment": "Test files that need macOS: they launch the Electron fork (no Linux build), use macOS-only native addons or tools, or skip themselves off macOS. The Linux CI test job skips them via test/helpers/test-scope.mjs.",
   "files": [
     "test/agent-runtime/macho-architecture.test.ts",
     "test/antigravity/cli-macos.test.ts",
@@ -210,5 +210,5 @@
     "test/windows/retained-space-quit-electron.test.mjs",
     "test/windows/terminal-space-quit-radius-e2e.test.mjs"
   ],
-  "_comment_e2e": "End-to-end files no suite script lists; scripts/run-macos-e2e.mjs runs them, sharded, in the radius-e2e-macos workflow, started by hand (workflow_dispatch)."
+  "_comment_e2e": "End-to-end files not listed in a suite script; scripts/run-macos-e2e.mjs runs them in balanced shards when invoked manually."
 }

@@ -56,7 +56,8 @@ function childProcessGroupIsAlive() {
     process.kill(-child.pid, 0)
     return true
   } catch (error) {
-    if (error?.code === 'ESRCH') return false
+    // On macOS the group probe can return EPERM while exited processes await reaping.
+    if (error?.code === 'ESRCH' || error?.code === 'EPERM') return false
     throw error
   }
 }

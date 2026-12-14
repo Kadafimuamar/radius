@@ -1,3 +1,4 @@
+import { toChatPageCommand } from '../../src/renderer/features/tabs/hooks/chat-page-command.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -5,6 +6,7 @@ import { join } from 'node:path'
 
 import { buildCodexSubagentPageUrl } from '../../src/shared/chat/chat-url.ts'
 import {
+  resolveChatFileNavigationTarget,
   resolveChatLinkNavigationTarget,
   type ChatLinkNavigationTarget,
 } from '../../src/shared/chat/link-navigation.ts'
@@ -43,6 +45,43 @@ test('chat link routing converts local file references into internal file viewer
     column: 4,
     workspacePath: '/repo',
   })
+})
+
+test('HTML artifact links resolve to browser pages in chat and Markdown', () => {
+  const workspacePath = '/repo/my project'
+  for (const [href, url] of [
+    ['file:///repo/my%20project/report.html?theme=dark#chart', 'file:///repo/my%20project/report.html?theme=dark#chart'],
+    ['/repo/my%20project/report.html?theme=dark#chart', 'file:///repo/my%20project/report.html?theme=dark#chart'],
+    ['./report.html?theme=dark#chart', 'file:///repo/my%20project/report.html?theme=dark#chart'],
+    ['archive.MHT', 'file:///repo/my%20project/archive.MHT'],
+  ] as const) {
+    const expected = { kind: 'web', url }
+    assert.deepEqual(resolveChatFileNavigationTarget(href, { workspacePath }), expected, href)
+    assert.deepEqual(resolveChatLinkNavigationTarget(href, { workspacePath }), expected, href)
+    assert.deepEqual(resolveChatLinkNavigationTarget(url), expected, href)
+    assert.equal(resolveInternalPageAlias(url), url, href)
+  }
+})
+
+test('HTML links with source locations keep opening the file viewer', () => {
+  const workspacePath = '/repo/project'
+  for (const [href, line, column] of [
+    ['file:///repo/project/report.html#L12C4', 12, 4],
+    ['/repo/project/report.html:12:4', 12, 4],
+    ['/repo/project/report.html?line=12', 12, null],
+    ['report.html:12:4', 12, 4],
+    ['report.html#L12C4', 12, 4],
+    ['report.html?column=4', null, 4],
+  ] as const) {
+    const target = resolveChatLinkNavigationTarget(href, { workspacePath })
+    assert.equal(target?.kind, 'internal-split', href)
+    assert.deepEqual(parseFileViewerPageUrl(target?.url), {
+      filePath: '/repo/project/report.html',
+      line,
+      column,
+      workspacePath,
+    }, href)
+  }
 })
 
 test('workspace-relative file links never resolve against the chat page origin', () => {
@@ -425,14 +464,18 @@ test('chat link routing is wired through chat surfaces, internal chat pages, and
   const routingService = readSource('src/renderer/features/tabs/runtime/renderer-chat-link-navigation-service.ts')
 
   assert.match(chatSurface, /<ChatLinkNavigationBoundary>/)
-  assert.match(chatSurface, /onOpenLink: handleOpenLink/)
+  assert.match(internalChat, /onOpenLink: handleOpenLink/)
   assert.match(toolHost, /resolveChatLinkNavigationTarget\(href, \{ workspacePath \}\)/)
   assert.match(toolHost, /const normalizeMarkdownHref[\s\S]*?resolveChatFileReference\(href, \{ workspacePath \}\)/)
   assert.match(toolHost, /const fileLinkFromMarkdownHref[\s\S]*?resolveChatFileReference\(href, \{ workspacePath \}\)/)
   assert.match(toolHost, /buildRadiusCoreFileViewerPageUrl\(\{[\s\S]*?filePath,[\s\S]*?workspacePath:/)
-  assert.match(internalChat, /type: 'open-link'/)
+  assert.match(readSource('src/renderer/internal-pages/chat/use-chat-page-bridge.ts'), /type: 'open-link'/)
+  assert.match(readSource('src/renderer/internal-pages/chat/subagent-internal-page.tsx'), /type: 'open-link'/)
   assert.match(bridge, /const sourceTabId = getTab\(\)\?\.tabId \?\? null/)
-  assert.match(bridge, /resolveChatLinkNavigationTarget\(url\)/)
+  const url = 'https://example.com/docs'
+  assert.deepEqual(toChatPageCommand({ type: 'open-link', target: { kind: 'web', url } }),
+    { type: 'open-link', target: resolveChatLinkNavigationTarget(url) })
+  assert.equal(toChatPageCommand({ type: 'open-link', target: { kind: 'internal-split', url } }), null)
   assert.match(tabsContext, /rendererChatLinkNavigationService\.openChatLink/)
   assert.match(routingService, /openChatLinkInTabs\(request/)
   assert.match(routingService, /binding\.source\.getSnapshot\(\)\.splitLayout\.slots/)

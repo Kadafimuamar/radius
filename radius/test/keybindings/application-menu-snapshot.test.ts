@@ -20,7 +20,7 @@ test('all application submenus use one coherent shortcut snapshot per rebuild', 
     if (name.endsWith('/browser-shortcuts')) return { runBrowserShortcut: (id: string) => dispatched.push(id) }
     if (name.endsWith('/keybindings-store')) return { getEffectiveShortcutEntries: () => {
       reads++
-      return [...['app', 'file', 'view', 'history', 'developer'].map(menuId => ({
+      return [...['app', 'file', 'edit', 'view', 'history', 'developer'].map(menuId => ({
         id: menuId, label: `${menuId}-${reads}`, accelerator: null, menu: { menuId, order: 1 },
       })), { id: 'help.shortcuts', label: 'Keyboard Shortcuts', accelerator: reads === 1 ? 'Command+Shift+/' : 'F8',
         menu: { menuId: 'help', order: 10 } }, { id: 'pane', label: 'Focus Next Split Pane', accelerator: 'Control+Alt+Right',
@@ -35,8 +35,16 @@ test('all application submenus use one coherent shortcut snapshot per rebuild', 
   }
   exports.installApplicationMenu(deps)
   assert.equal(reads, 1)
-  for (const name of ['app', 'file', 'view', 'history', 'developer']) assert(JSON.stringify(menus[0]).includes(`${name}-1`))
+  for (const name of ['app', 'file', 'edit', 'view', 'history', 'developer']) assert(JSON.stringify(menus[0]).includes(`${name}-1`))
   assert.equal(menus.length, 2, 'application and Dock menus are still installed')
+  const edit = (menus[0] as Array<{ role?: string; submenu?: Array<{ role?: string; label?: string; click?: () => void }> }>)
+    .find(item => item.role === 'editMenu')!.submenu!
+  assert.deepEqual(Array.from(edit.flatMap(item => item.role ? [item.role] : [])),
+    ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'])
+  assert.ok(edit.some(item => item.label === 'Substitutions'))
+  assert.ok(edit.some(item => item.label === 'Speech'))
+  edit.find(item => item.label === 'edit-1')!.click!()
+  assert.deepEqual(dispatched.splice(0), ['edit'])
   const view = (menus[0] as Array<{ submenu?: Array<{ label: string; accelerator?: string }> }>)
     .flatMap(item => item.submenu ?? []).find(item => item.label === 'Focus Next Split Pane')
   assert.ok(view)

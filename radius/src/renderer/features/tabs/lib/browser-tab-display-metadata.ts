@@ -9,6 +9,7 @@ import type { BrowserTabDisplayTitleSource } from '@shared/tabs/browser-tab-disp
 export type { BrowserTabDisplayTitleSource } from '@shared/tabs/browser-tab-display-types'
 
 export type BrowserTabDisplayMetadata = {
+  chatIndicators?: import('@shared/chat/inspector').ChatTabIndicators | null
   displayTitle?: string | null
   displayTitleSource?: BrowserTabDisplayTitleSource | null
   faviconOverride?: string | null

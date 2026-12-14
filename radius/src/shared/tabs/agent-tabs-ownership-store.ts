@@ -73,6 +73,25 @@ export class AgentTabsOwnershipStore {
     return lease ? `${lease.requestId}:${lease.turnId}` : undefined
   }
 
+  hasOtherController(tabId: number, ownerId: string | null): boolean {
+    const owners = this.records.get(tabId)
+    // A stale owner keeps its reservation so reconnecting cannot create a second controller.
+    return Boolean(owners && owners.size > (ownerId && owners.has(ownerId) ? 1 : 0))
+  }
+
+  assertControlAvailable(tabId: number, ownerId: string): void {
+    if (this.hasOtherController(tabId, ownerId)) {
+      throw new Error('Another browser-use agent controls this tab. Use browser_observe to inspect it, open your own background tab, or retry after the tab is released if you need this exact page.')
+    }
+  }
+
+  claimControl(tabId: number, ownerId: string, record: AgentTabRecord): void {
+    this.assertControlAvailable(tabId, ownerId)
+    const existing = this.get(tabId, ownerId)
+    if (existing?.controlState === 'active') return
+    this.set(tabId, { ...record, ...existing, controlState: 'active' }, ownerId)
+  }
+
   set(tabId: number, record: AgentTabRecord, ownerId = 'legacy'): void {
     const owners = this.records.get(tabId) ?? new Map<string, AgentTabRecord>()
     owners.set(ownerId, { ...record, controlState: record.controlState ?? 'active' })

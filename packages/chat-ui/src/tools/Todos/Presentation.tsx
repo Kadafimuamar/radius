@@ -87,27 +87,12 @@ function TodoPopup({ todos, anchorRef }: { todos: SharedTodoItem[]; anchorRef: R
 }
 
 function TodosCreationView({ active, todos, totalCount }: { active: boolean; todos: SharedTodoItem[]; totalCount: number }) {
-  const [isHovered, setIsHovered] = React.useState(false)
   const [isExpanded, setIsExpanded] = React.useState(false)
 
   const inProgressTodo = todos.find((t) => isInProgress(t.status))
 
-  const renderCountIcon = () => {
-    if (isHovered && isExpanded) {
-      return <ChevronDown className="size-3 shrink-0 text-(--browser-chrome-icon)" />
-    }
-    if (isHovered && !isExpanded) {
-      return <ChevronRight className="size-3 shrink-0 text-(--browser-chrome-icon)" />
-    }
-    return <Circle className="size-3 shrink-0 text-(--browser-chrome-icon)" />
-  }
-
   return (
-    <div
-      className="overflow-hidden rounded-lg border border-(--chat-surface-border) text-xs"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
+    <div className="group/todos-card overflow-hidden rounded-lg border border-(--chat-surface-border) text-xs">
       <div className="flex items-center gap-1.5 rounded-b-lg border-b border-(--chat-surface-border) px-2 py-1.5">
         {active ? (
           <GradientSpinner size={14} className="shrink-0 text-(--browser-chrome-icon)" />
@@ -119,16 +104,27 @@ function TodosCreationView({ active, todos, totalCount }: { active: boolean; tod
         </span>
       </div>
 
-      <div
-        className="flex cursor-pointer items-center gap-1.5 px-2 py-1"
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        className="group/todos-toggle flex w-full cursor-pointer items-center gap-1.5 px-2 py-1 text-left"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        {renderCountIcon()}
+        <span className="grid size-3 shrink-0 place-items-center">
+          <Circle className="col-start-1 row-start-1 size-3 shrink-0 text-(--browser-chrome-icon) group-hover/todos-card:opacity-0 group-focus-visible/todos-toggle:opacity-0" />
+          <span className="col-start-1 row-start-1 flex items-center justify-center opacity-0 group-hover/todos-card:opacity-100 group-focus-visible/todos-toggle:opacity-100">
+            {isExpanded ? (
+              <ChevronDown className="size-3 shrink-0 text-(--browser-chrome-icon)" />
+            ) : (
+              <ChevronRight className="size-3 shrink-0 text-(--browser-chrome-icon)" />
+            )}
+          </span>
+        </span>
         <span className="text-(--browser-chrome-icon)">
           {totalCount} {totalCount === 1 ? 'todo' : 'todos'}
           {inProgressTodo ? ` · ${inProgressTodo.content}` : ''}
         </span>
-      </div>
+      </button>
 
       {isExpanded && (
         <div className="px-2 pb-1">

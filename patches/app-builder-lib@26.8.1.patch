@@ -1,0 +1,44 @@
+diff --git a/out/node-module-collector/pnpmNodeModulesCollector.js b/out/node-module-collector/pnpmNodeModulesCollector.js
+index 602599280ab621d078748187bb6b4ae9431c1739..ef5d565a205a11e7f967aa8791031ac91b1b93cb 100644
+--- a/out/node-module-collector/pnpmNodeModulesCollector.js
++++ b/out/node-module-collector/pnpmNodeModulesCollector.js
+@@ -53,19 +53,26 @@ class PnpmNodeModulesCollector extends nodeModulesCollector_1.NodeModulesCollect
+         this.productionGraph[dependencyId] = { dependencies: collectedDependencies };
+     }
+     async collectAllDependencies(tree) {
+-        var _a, _b;
+-        // Collect regular dependencies
+-        for (const [key, value] of Object.entries(tree.dependencies || {})) {
+-            const pkg = await this.cache.locatePackageVersion({ pkgName: key, parentDir: this.rootDir, requiredRange: value.version });
+-            this.allDependencies.set(`${key}@${value.version}`, { ...value, path: (_a = pkg === null || pkg === void 0 ? void 0 : pkg.packageDir) !== null && _a !== void 0 ? _a : value.path });
+-            await this.collectAllDependencies(value);
+-        }
+-        // Collect optional dependencies if they exist
+-        for (const [key, value] of Object.entries(tree.optionalDependencies || {})) {
+-            const pkg = await this.cache.locatePackageVersion({ pkgName: key, parentDir: this.rootDir, requiredRange: value.version });
+-            this.allDependencies.set(`${key}@${value.version}`, { ...value, path: (_b = pkg === null || pkg === void 0 ? void 0 : pkg.packageDir) !== null && _b !== void 0 ? _b : value.path });
+-            await this.collectAllDependencies(value);
+-        }
++        // Radius patch: `pnpm list --depth Infinity` repeats a package's whole
++        // subtree everywhere it is depended on (about 21,000 nodes for 500
++        // packages), and each visit resolves the package on disk. One installed
++        // directory always has the same dependencies, so walk each once per
++        // name: an npm alias (string-width-cjs) shares its target's directory
++        // but is recorded, and hoisted, under its own name.
++        const visited = new Set();
++        const walk = async (node) => {
++            for (const deps of [node.dependencies, node.optionalDependencies]) {
++                for (const [key, value] of Object.entries(deps || {})) {
++                    const id = `${key}\0${value.path || value.version}`;
++                    if (visited.has(id)) continue;
++                    visited.add(id);
++                    const pkg = await this.cache.locatePackageVersion({ pkgName: key, parentDir: this.rootDir, requiredRange: value.version });
++                    this.allDependencies.set(`${key}@${value.version}`, { ...value, path: pkg?.packageDir ?? value.path });
++                    await walk(value);
++                }
++            }
++        };
++        await walk(tree);
+     }
+     parseDependenciesTree(jsonBlob) {
+         // pnpm returns an array of dependency trees

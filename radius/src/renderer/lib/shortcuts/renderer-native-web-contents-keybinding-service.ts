@@ -1,3 +1,4 @@
+import { isSyntheticInputActiveFor } from '@renderer/features/contentview/lib/synthetic-input-gate'
 import type { WebContentsHandle } from '@renderer/features/tabs/runtime/tab-manager'
 import { PAGE_WINDOW_DRAG_CHANNEL, type WindowDragBeginRequest } from '@shared/window/contracts'
 import {
@@ -83,6 +84,16 @@ export class RendererNativeWebContentsKeybindingService {
         }
         const detail = keybindingDetailFromEvent(event)
         if (!detail) return
+        // Same rule as the DOM host in content-viewport.tsx: a shortcut forwarded
+        // while the harness is injecting CDP keys into this tab is the agent's.
+        if (isSyntheticInputActiveFor(id)) {
+          logShortcutDebug('native-viewport.keybinding-event.synthetic-suppressed', {
+            webContentsId: id,
+            accelerator: detail.accelerator,
+            defaultPrevented: detail.defaultPrevented,
+          })
+          return
+        }
         if (shouldLogShortcutAcceleratorDebug(detail.accelerator)) {
           logShortcutDebug('native-viewport.keybinding-event', {
             webContentsId: id,

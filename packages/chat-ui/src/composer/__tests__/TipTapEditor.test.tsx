@@ -4,8 +4,10 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Editor } from '@tiptap/react'
+import { Editor as CoreEditor, type AnyExtension } from '@tiptap/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createChatInputExtensions } from '../createChatInputExtensions'
 import {
   composerFileLinkFromHref,
   getEditorTextWithMarkdownLinks,
@@ -41,6 +43,7 @@ const mockUseEditor = vi.hoisted(() => vi.fn<(options: unknown) => typeof mockEd
 
 vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
+  ReactNodeViewRenderer: vi.fn(),
   useEditor: mockUseEditor,
 }))
 
@@ -99,6 +102,40 @@ describe('TipTapEditor', () => {
       { from: 4, to: 12, href: 'https://example.com/docs' },
       { from: 16, to: 34, href: 'https://radius.dev/' },
     ])
+  })
+
+  it('keeps balanced closing parens in pasted raw URLs', () => {
+    const url = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
+
+    expect(parsePastedLinkContent(url).ranges).toEqual([
+      { from: 0, to: url.length, href: url },
+    ])
+    expect(parsePastedLinkContent(`Read ${url}.`).ranges).toEqual([
+      { from: 5, to: 5 + url.length, href: url },
+    ])
+  })
+
+  it('drops unbalanced trailing parens and punctuation from pasted raw URLs', () => {
+    const wrapped = parsePastedLinkContent('(see https://radius.dev/docs).')
+    expect(wrapped.ranges).toEqual([
+      { from: 5, to: 28, href: 'https://radius.dev/docs' },
+    ])
+
+    const nested = parsePastedLinkContent('(https://en.wikipedia.org/wiki/Rust_(programming_language))')
+    expect(nested.ranges).toEqual([
+      {
+        from: 1,
+        to: 58,
+        href: 'https://en.wikipedia.org/wiki/Rust_(programming_language)',
+      },
+    ])
+  })
+
+  it('trims a long run of trailing parens from a pasted URL in linear time', () => {
+    const url = 'https://radius.dev/docs'
+    const content = parsePastedLinkContent(`${url}${')'.repeat(100_000)}`)
+
+    expect(content.ranges).toEqual([{ from: 0, to: url.length, href: url }])
   })
 
   it('does not create links for unsafe Markdown destinations', () => {
@@ -349,5 +386,59 @@ describe('TipTapEditor', () => {
     options.onUpdate({ editor: mockEditor })
     expect(onChange).toHaveBeenCalledWith('')
     expect(onContentChange).toHaveBeenCalledWith({ text: '', html: '<p></p>' })
+  })
+
+  it('does not autolink typed filenames while still autolinking explicit web URLs', async () => {
+    await act(async () => {
+      root.render(<TipTapEditor value="" onChange={() => {}} />)
+    })
+    const defaultOptions = mockUseEditor.mock.calls.at(-1)?.[0] as {
+      extensions: AnyExtension[]
+    }
+
+    const extensionConfigs = [
+      { label: 'TipTapEditor default extensions', extensions: defaultOptions.extensions },
+      { label: 'createChatInputExtensions', extensions: createChatInputExtensions() },
+    ]
+
+    for (const { label, extensions } of extensionConfigs) {
+      const element = document.createElement('div')
+      document.body.append(element)
+      const coreEditor = new CoreEditor({ element, extensions })
+      try {
+        const typeOneCharacterAtATime = (text: string) => {
+          for (const character of text) {
+            coreEditor.view.dispatch(coreEditor.state.tr.insertText(character))
+          }
+        }
+        const collectLinks = () => {
+          const links: Array<{ text: string; href: string }> = []
+          coreEditor.state.doc.descendants((node) => {
+            if (!node.isText || !node.text) return
+            const linkMark = node.marks.find((mark) => mark.type.name === 'link')
+            if (linkMark && typeof linkMark.attrs.href === 'string') {
+              links.push({ text: node.text, href: linkMark.attrs.href })
+            }
+          })
+          return links
+        }
+
+        const typedPlainText = 'fix README.md setup.py main.rs open example.com '
+        typeOneCharacterAtATime(typedPlainText)
+        expect(collectLinks(), label).toEqual([])
+        expect(getEditorTextWithMarkdownLinks(coreEditor as unknown as Editor), label).toBe(typedPlainText)
+
+        coreEditor.commands.clearContent()
+        const typedUrls = 'visit https://example.com/x and www.example.com '
+        typeOneCharacterAtATime(typedUrls)
+        expect(collectLinks(), label).toEqual([
+          { text: 'https://example.com/x', href: 'https://example.com/x' },
+          { text: 'www.example.com', href: 'http://www.example.com' },
+        ])
+      } finally {
+        coreEditor.destroy()
+        element.remove()
+      }
+    }
   })
 })

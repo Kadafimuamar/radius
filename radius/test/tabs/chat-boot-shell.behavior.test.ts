@@ -123,6 +123,7 @@ test('boot shell permission control reflects the seeded permission mode', () => 
 test('the start surface renders the settled start screen; a conversation surface does not', () => {
   const start = mount({ startSurface: true, presentationSeed: seed() })
   assert.ok(start.querySelector('.internal-chat-start-screen.internal-chat-start-screen--settled'))
+  assert.equal(start.querySelector('.internal-chat-start-logo'), null)
   const conversation = mount({ startSurface: false, presentationSeed: seed() })
   assert.equal(conversation.querySelector('.internal-chat-start-screen'), null)
 })

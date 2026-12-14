@@ -13,18 +13,27 @@ const executable = ts.transpileModule(readFileSync(new URL(
 test('production RPC scopes live input and tool titles independently of action recording, including failures', async () => {
   const updates: unknown[][] = [], labels: unknown[][] = [], previews: unknown[] = []
   let fail = false
+  let controlsTab = true
   const lease = { requestId: 'r', turnId: 't', token: 'test' }
   const dependencies: Record<string, unknown> = {
     '../telemetry/production.ts': { observeBrowserTool: (_method: string, _context: unknown, _input: unknown, run: (admitted: () => void) => Promise<unknown>) => traceBrowserTool({ tool: 'browser_run', provider: 'codex', app_version: '1.0.0', build_sha: 'unknown', release_channel: 'nightly', environment: 'development', timeout_ms: 30000, unresolved_after_ms: 90000 }, () => {}, run) },
     '../operations/browser-harness-constants.ts': { READ_ONLY_BROWSER_HARNESS_METHODS: new Set() },
     '../operations/index.ts': { browserHarnessOperations: { runCode: async () => {
       assert.equal(activity.hasBrowserCursorActivityScope(), true)
+      activity.validateBrowserCursorInput(42)
       activity.publishBrowserCursorInput(42, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: 80, y: 90, button: 'none' })
       if (fail) throw new Error('page failure')
       return 'done'
     } } },
     '../operations/run.ts': { resolveBrowserRunActionTraceMode: () => 'off', resolveFailureSnapshotDirForMode: () => null },
-    '../session/index.ts': { browserSessions: { peek: () => ({ activePage: { isLive: () => true, wc: { id: 42 } } }) } },
+    '../session/index.ts': {
+      browserSessions: { peek: () => ({ activePage: { isLive: () => true, wc: { id: 42 } } }) },
+      assertBrowserTabControlHeld: (id: number, value: unknown) => {
+        assert.equal(id, 42)
+        assert.equal(value, lease)
+        if (!controlsTab) throw new Error('This agent no longer controls the browser tab.')
+      },
+    },
     '../page-session/index.ts': {},
     '../user-runtime/failure-snapshot.ts': {},
     './browser-harness-control-lease.ts': { assertBrowserHarnessControlLeaseActive: (value: unknown) => assert.equal(value, lease) },
@@ -56,4 +65,7 @@ test('production RPC scopes live input and tool titles independently of action r
   assert.equal(previews.length, 4, 'a failed call still refreshes the preview')
   assert.deepEqual(labels, [[lease, 'Inspect page controls'], [lease, 'Inspect page controls']])
   assert.equal(activity.hasBrowserCursorActivityScope(), false)
+  controlsTab = false
+  await assert.rejects(exports.browserHarnessService.handleRpc(payload), /no longer controls/)
+  assert.equal(updates.length, 5, 'the final rejected call publishes no input activity')
 })

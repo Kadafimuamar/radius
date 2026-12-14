@@ -63,6 +63,8 @@ export {
   NATIVE_BROWSER_SHELL_VIEWPORT_DIAGNOSTICS_CHANNEL,
 }
 export interface NativeBrowserShellTab {
+  chatInspectorAvailable?: boolean
+  chatIndicators?: import('@shared/chat/inspector').ChatTabIndicators | null
   tabId: number
   title: string
   url: string
@@ -528,6 +530,7 @@ export type NativeBrowserShellIntent = NativeBrowserShellIntentEnvelope & (
   | { action: 'run-app-update'; updateAction: 'download-update' | 'install-update' }
   | { action: 'open-space-context-menu'; spaceId: string; anchorRect: NativeBrowserShellAnchorRect }
   | { action: 'reorder-spaces'; spaceIds: string[] }
+  | { action: 'warm-space'; spaceId: string }
   | { action: 'select-space'; spaceId: string }
   | { action: 'create-space'; draftId: string; profileId: string; name: string; color: string }
   | { action: 'cancel-space-creation'; draftId: string }

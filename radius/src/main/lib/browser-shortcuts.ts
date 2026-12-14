@@ -285,6 +285,7 @@ function getRegistrationAccelerators(
   entry: BrowserShortcutSnapshotEntry,
 ): string[] {
   if (!entry.accelerator) return []
+  if (entry.registrationAccelerators) return entry.registrationAccelerators
   const accelerators = [entry.accelerator]
   const shortcut = getShortcut(entry.id)
   if (entry.normalizedAlternateAccelerators) {

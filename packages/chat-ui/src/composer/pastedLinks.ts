@@ -1,7 +1,16 @@
 import type { Editor } from '@tiptap/react'
 
 const PASTED_LINK_PATTERN = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi
-const TRAILING_LINK_PUNCTUATION_PATTERN = /[),.;:!?]+$/
+const EXPLICIT_WEB_LINK_PREFIX_PATTERN = /^(?:https?:\/\/|www\.)/i
+const TRAILING_LINK_PUNCTUATION_PATTERN = /[),.;:!?]$/
+
+/**
+ * Only autolink typed tokens with an explicit web prefix so bare filenames
+ * like `README.md`, `setup.py`, or `main.rs` are not turned into `http://` links.
+ */
+export function shouldAutoLinkComposerUrl(url: string): boolean {
+  return EXPLICIT_WEB_LINK_PREFIX_PATTERN.test(url)
+}
 
 type PastedLinkRange = {
   from: number
@@ -115,8 +124,28 @@ export function getEditorTextWithMarkdownLinks(editor: Editor): string {
   })
 }
 
+function countCharacter(value: string, character: string): number {
+  let count = 0
+  for (const current of value) {
+    if (current === character) count += 1
+  }
+  return count
+}
+
+// Strips sentence punctuation that trails a pasted URL, but keeps a closing
+// paren that balances one inside the URL, so `https://en.wikipedia.org/wiki/Rust_(programming_language)`
+// stays intact while `(see https://radius.dev)` still drops the outer paren.
 function trimPastedLinkText(value: string): string {
-  return value.replace(TRAILING_LINK_PUNCTUATION_PATTERN, '')
+  let text = value
+  let unmatchedClosingParens = countCharacter(text, ')') - countCharacter(text, '(')
+  while (TRAILING_LINK_PUNCTUATION_PATTERN.test(text)) {
+    if (text.at(-1) === ')') {
+      if (unmatchedClosingParens <= 0) break
+      unmatchedClosingParens -= 1
+    }
+    text = text.slice(0, -1)
+  }
+  return text
 }
 
 function findPastedLinkRanges(text: string): PastedLinkRange[] {

@@ -30,6 +30,7 @@ interface RendererChatRuntimeStateSource {
 interface RendererChatRuntimeSettingsSource {
   getSnapshot: () => {
     declaredChatDefaults: DeclaredRuntimeDefaults | null
+    hydrated?: boolean
     chatLastUsedRuntime?: ChatLastUsedRuntimeMemory | null
   }
   subscribe: (listener: () => void) => () => void
@@ -100,12 +101,25 @@ export class RendererChatRuntimeService {
       : 'inheriting'
     // A conversation never re-reads the remembered pick: it was seeded with it
     // at birth (`getNewChatSeed`), so a pick made elsewhere cannot change it.
-    return resolveRuntimeSelectionForConversation(
+    const settings = this.settings.getSnapshot()
+    const resolved = resolveRuntimeSelectionForConversation(
       patch,
-      this.settings.getSnapshot().declaredChatDefaults,
+      settings.declaredChatDefaults,
       status,
       { agentAuthStatuses: this.auth.getSnapshot().statuses },
     )
+    // The bundled catalog can be missing an account-specific model until
+    // settings arrive. Keep the chat's own choice in the first snapshot.
+    if (settings.hydrated === false && patch?.model && patch.provider === resolved.provider) {
+      return {
+        ...resolved,
+        model: patch.model,
+        credentialSource: patch.credentialSource,
+        intelligenceLevel: patch.intelligenceLevel ?? resolved.intelligenceLevel,
+        speed: patch.speed ?? resolved.speed,
+      }
+    }
+    return resolved
   }
 
   /** Declared defaults under the last composer pick for that project, or for chats outside projects. */

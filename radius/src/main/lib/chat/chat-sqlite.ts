@@ -160,9 +160,11 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
       active_turn_index INTEGER,
       created_at INTEGER NOT NULL,
       completed_at INTEGER,
-      error TEXT
+      error TEXT,
+      reported_run_id TEXT
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_chat_turns_request_id ON turns(request_id);
+    CREATE INDEX IF NOT EXISTS idx_agent_chat_turns_chronological ON turns(conversation_id, created_at DESC, id DESC);
 
     CREATE TABLE IF NOT EXISTS events (
       turn_id TEXT NOT NULL,
@@ -231,6 +233,7 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
       project_path TEXT,
       project_label TEXT,
       profile_id TEXT,
+      runtime_json TEXT,
       archived INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_agent_chat_conversations_updated_at
@@ -246,6 +249,11 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     );
     CREATE INDEX IF NOT EXISTS idx_agent_chat_codex_bridge_threads_updated_at
       ON codex_bridge_threads(updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS codex_bridge_thread_homes (
+      codex_thread_id TEXT PRIMARY KEY,
+      home_path TEXT NOT NULL
+    );
 
     CREATE TABLE IF NOT EXISTS codex_bridge_thread_recoveries (
       conversation_id TEXT PRIMARY KEY,
@@ -280,6 +288,13 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_agent_chat_cursor_agent_threads_updated_at
       ON cursor_agent_threads(updated_at DESC);
   `)
+  if (!hasColumn(db, 'chat_conversations', 'runtime_json')) {
+    db.transaction(() => {
+      if (!hasColumn(db, 'chat_conversations', 'runtime_json')) {
+        db.exec('ALTER TABLE chat_conversations ADD COLUMN runtime_json TEXT')
+      }
+    })()
+  }
   if (!hasColumn(db, 'codex_bridge_thread_recoveries', 'reason')) {
     db.transaction(() => {
       if (!hasColumn(db, 'codex_bridge_thread_recoveries', 'reason')) {
@@ -302,6 +317,9 @@ export function ensureAgentChatSchema(db: AgentChatDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_agent_chat_turn_file_changes_project ON turn_file_changes(project_path, turn_id);
   `)
   ensureSubagentThreadIndex(db)
+  if (!hasColumn(db, 'turns', 'reported_run_id')) {
+    db.exec('ALTER TABLE turns ADD COLUMN reported_run_id TEXT')
+  }
   if (!hasColumn(db, 'turns', 'active_turn_index')) {
     db.exec('ALTER TABLE turns ADD COLUMN active_turn_index INTEGER')
   }

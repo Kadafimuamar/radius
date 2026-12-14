@@ -44,11 +44,13 @@ export function buildChatPageVisibilityPayload(
   tab: BrowserTab,
   wc: ChatVisibilityWebContents,
   activeTabId: number | null,
+  inSplitPane = false,
 ): ChatPageVisibilityStatePayload {
   const active = tab.tabId === activeTabId
   const nativePageVisible = readBoolean(wc.pageVisible)
   return {
     browserTabId: tab.tabId,
+    inSplitPane,
     active,
     pageVisible: nativePageVisible ?? active,
     viewportVisible: readBoolean(wc.viewportVisible),
@@ -66,6 +68,7 @@ export function buildChatPageVisibilityPayload(
 function visibilityPayloadSignature(payload: ChatPageVisibilityStatePayload): string {
   return [
     payload.browserTabId,
+    payload.inSplitPane,
     payload.active,
     payload.pageVisible,
     payload.viewportVisible,
@@ -162,7 +165,10 @@ export class RendererChatPageVisibilityService {
       return
     }
 
-    const payload = buildChatPageVisibilityPayload(tab, wc, snapshot.activeTabId)
+    const inSplitPane = snapshot.tabSlots.some((slot) =>
+      slot.split && slot.leaves.some((leaf) => leaf.tabId === browserTabId),
+    )
+    const payload = buildChatPageVisibilityPayload(tab, wc, snapshot.activeTabId, inSplitPane)
     const signature = visibilityPayloadSignature(payload)
     if (!force && this.lastSentSignatureByTabId.get(tab.tabId) === signature) return
     this.lastSentSignatureByTabId.set(tab.tabId, signature)

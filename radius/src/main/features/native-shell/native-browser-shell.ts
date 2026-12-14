@@ -656,6 +656,7 @@ export function registerNativeBrowserShellHandlers(options: {
   spaceAccentForSender?: (sender: WebContents) => string | null
   openSpaceMenu?: (source: BrowserWindow, spaceId: string, anchor: { x: number; y: number; width: number; height: number }) => void
   reorderSpaces?: (source: BrowserWindow, spaceIds: string[]) => Promise<void>
+  warmSpace?: (source: BrowserWindow, spaceId: string) => Promise<void>
   selectSpace?: (source: BrowserWindow, spaceId: string) => Promise<void>
   updates?: {
     getState: () => BrowserShellUpdateState
@@ -867,6 +868,7 @@ export function registerNativeBrowserShellHandlers(options: {
       const spaceCommands = selectSpace ? new NativeSpaceCommandRouter({
         current: () => owners.get(state.shellId) === owner && !sender.isDestroyed() &&
           !sourceWindow.isDestroyed() && sourceWindow.webContents === sender ? owner.state : null,
+        warm: id => options.warmSpace?.(sourceWindow, id),
         select: spaceId => selectSpace(sourceWindow, spaceId),
         reorder: reorderSpaces ? ids => reorderSpaces(sourceWindow, ids) : undefined,
         create: createSpace ? (input, draftId, signal) => createSpace(sourceWindow, input, draftId, signal) : undefined,
@@ -921,7 +923,7 @@ export function registerNativeBrowserShellHandlers(options: {
               void updateCommands?.dispatch(intent)
               return
             }
-            if ((intent.action === 'select-space' || intent.action === 'create-space' || intent.action === 'cancel-space-creation' || intent.action === 'reorder-spaces') && spaceCommands) {
+            if ((intent.action === 'warm-space' || intent.action === 'select-space' || intent.action === 'create-space' || intent.action === 'cancel-space-creation' || intent.action === 'reorder-spaces') && spaceCommands) {
               void spaceCommands.dispatch(intent)
               return
             }

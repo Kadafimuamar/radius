@@ -47,7 +47,7 @@ export interface RendererBrowserShortcutTransportHost {
 
 export interface RendererBrowserShortcutKeybindings {
   ensureSubscription: () => void
-  findWebsiteEntry: (accelerator: string) => BrowserShortcutSnapshotEntry | null
+  findWebsiteEntry: (accelerator: string, defaultPrevented: boolean) => BrowserShortcutSnapshotEntry | null
 }
 
 /**
@@ -107,7 +107,7 @@ export class RendererBrowserShortcutTransport {
     detail: WebsiteKeybindingEventDetail,
   ): void => {
     if (!detail?.accelerator) return
-    const entry = this.keybindings.findWebsiteEntry(detail.accelerator)
+    const entry = this.keybindings.findWebsiteEntry(detail.accelerator, detail.defaultPrevented)
     const resolution = entry?.target === 'main'
       ? null
       : entry

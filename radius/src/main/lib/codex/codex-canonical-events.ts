@@ -243,6 +243,8 @@ const IGNORED_CODEX_NOTIFICATION_METHODS = new Set([
   'thread/project/updated',
   'thread/queue/changed',
   'thread/readState/changed',
+  // Sampling previews belong to the caller of thread/sample.
+  'thread/sample/textDelta',
   // Native search results and sidebar sections do not affect the transcript.
   'thread/search/partial',
   'thread/section/changed',

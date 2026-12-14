@@ -356,7 +356,6 @@ export function useProjectGitDiffData({
     requestedBaseBranch?.projectPath === projectPath ? requestedBaseBranch.branch : null
   const inputConversationId = conversationId?.trim() || null
   const inputTurnId = turnId?.trim() || null
-  const [clearedTurnScopeId, setClearedTurnScopeId] = React.useState<string | null>(null)
   const normalizedTurnFallbackFiles = React.useMemo(
     () => normalizeTurnFallbackFiles(turnFiles, projectPath),
     [projectPath, turnFiles],
@@ -368,6 +367,9 @@ export function useProjectGitDiffData({
   const fallbackTurnScopeId = normalizedTurnFallbackSignature
     ? `fallback:${normalizedTurnFallbackSignature}`
     : null
+  const [clearedTurnScopeId, setClearedTurnScopeId] = React.useState<string | null>(() =>
+    initialDiffMode ? inputTurnId ?? fallbackTurnScopeId : null,
+  )
   const hasJournalTurnIdentity = Boolean(inputConversationId && inputTurnId)
   const normalizedTurnId = hasJournalTurnIdentity && clearedTurnScopeId !== inputTurnId ? inputTurnId : null
   const turnFallbackActive = !hasJournalTurnIdentity &&
