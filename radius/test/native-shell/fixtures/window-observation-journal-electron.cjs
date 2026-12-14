@@ -68,9 +68,27 @@ app.whenReady().then(async () => {
   assert.deepEqual(observations.at(-1), { kind: 'delta', states: [ids[2]], layout: false });
   assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
   assert.equal(session.getSnapshot().model.states[69], before.states[69]);
+  const retained = session.getSnapshot().model.states[69];
   assert.equal(window.closeBrowserTab(ids[4]), true);
   session.synchronize();
-  assert.equal(observations.at(-1).kind, 'snapshot', 'Structural changes require coherent recovery');
+  assert.equal(observations.at(-1).kind, 'delta', 'Known close edges must not serialize the full window');
+  assert.ok(observations.at(-1).states.length <= 2);
+  assert.equal(session.getSnapshot().model.states.find(tab => tab.id === ids[69]), retained);
+  assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
+  const created = window.createBrowserTab({ url: 'about:blank', partition: 'journal-radius-consumer', active: false });
+  session.synchronize();
+  assert.equal(observations.at(-1).kind, 'delta', 'Known create edges must use a structural envelope');
+  assert.ok(observations.at(-1).states.includes(created.id));
+  assert.ok(observations.at(-1).states.length <= 3);
+  assert.equal(session.getSnapshot().model.states.find(tab => tab.id === ids[69]), retained);
+  assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
+  assert.equal(window.applyBrowserTabModelTransaction({
+    operations: [{ type: 'moveTabs', wcIds: [ids[69]], toIndex: 1 }]
+  }).success, true);
+  session.synchronize();
+  assert.equal(observations.at(-1).kind, 'delta', 'Reordering must not force full metadata recovery');
+  assert.equal(session.getSnapshot().model.ids[1], ids[69]);
+  assert.equal(session.getSnapshot().model.states[1], retained);
   assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
   adapter.dispose(); session.dispose(); window.destroy();
   writeFileSync(join(process.env.PERF_OUTPUT, 'switch-consumer.json'), JSON.stringify({ passed: true, reads, writes,
