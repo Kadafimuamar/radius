@@ -4,6 +4,8 @@ import vm from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
 import { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut } from '../../src/shared/actions/window-command-ids'
+import { FOCUSED_NEWTAB_URL } from '../../src/shared/internal-pages/urls'
+import { BROWSER_SHORTCUT_TRIGGER_CHANNEL } from '../../src/shared/shortcuts/contracts'
 
 const source = ts.createSourceFile('main.ts', readFileSync(new URL('../../src/main/index.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true)
 let resolver: ts.Expression | undefined
@@ -19,13 +21,19 @@ const executable = ts.transpileModule('(' + resolver.getText(source) + ')', { co
 
 for (const managed of [true, false]) for (const terminal of [true, false]) {
   test(`configured/native Action shortcuts: managed=${managed}, terminal=${terminal}`, async () => {
-    const owner = { id: 7 }, calls: unknown[] = []
-    let custom = true
+    const calls: unknown[] = []
+    const owner = { id: 7, webContents: { send: (channel: string, event: { id: string; handledByMain: boolean }) => {
+      assert.equal(channel, BROWSER_SHORTCUT_TRIGGER_CHANNEL)
+      assert.equal(event.handledByMain, true)
+      calls.push(['handled-by-main', event.id])
+    } } }
+    let custom = true, activeTabId: number | null = 11
     const resolve = vm.runInNewContext(executable, { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut,
+      FOCUSED_NEWTAB_URL, BROWSER_SHORTCUT_TRIGGER_CHANNEL,
       getRadiusConfig: () => ({ read: () => ({ actions: { custom: custom ? [{ id: 'custom.docs' }] : [] } }) }),
       focusedBrowserShellWindowForShortcut: (options: { targetWindow: unknown }) => options.targetWindow,
       browserWindowRuntimes: new Map(managed ? [[7, { session: {
-        synchronize: () => { calls.push('sync'); return { model: { activeTabId: 11 } } },
+        synchronize: () => { calls.push('sync'); return { model: { activeTabId, revision: 31, layoutRevision: 13 } } },
         // A queued native selection may be newer than the cached UI snapshot.
         // Action context must use the synchronized result, not this stale tab.
         getSnapshot: () => ({ model: { activeTabId: 99 } }),
@@ -39,8 +47,13 @@ for (const managed of [true, false]) for (const terminal of [true, false]) {
       calls.length = 0
       resolve(id)({ targetWindow: owner, source: 'keyboard' })
       await new Promise(resolve => setImmediate(resolve))
-      assert.deepEqual(calls, managed && !terminal ? ['sync', { type: 'capability', capability: 'omnibox', command: 'perform-action',
-        argument: { actionId: id, tabId: 11 } }] : [['renderer', id]])
+      assert.deepEqual(calls, managed && !terminal
+        ? id === 'tabs.split-right'
+          ? ['sync', ['handled-by-main', id], { type: 'capability', capability: 'splits', command: 'open-url',
+              argument: { tabId: 11, direction: 'right', url: FOCUSED_NEWTAB_URL, expectedRevision: 31, expectedLayoutRevision: 13 } }]
+          : ['sync', { type: 'capability', capability: 'omnibox', command: 'perform-action',
+              argument: { actionId: id, tabId: 11 } }]
+        : [['renderer', id]])
     }
     for (const id of ['tabs.next', 'tabs.previous', 'tabs.select-1', 'tabs.select-9'] as const) {
       calls.length = 0
@@ -51,6 +64,14 @@ for (const managed of [true, false]) for (const terminal of [true, false]) {
         : [['renderer', id]], 'managed selection must not load the palette or wait for a renderer')
     }
     assert.equal(resolve('chat.attach-project'), undefined)
+    if (managed && !terminal) for (const stale of [true, false]) {
+      calls.length = 0
+      if (!stale) activeTabId = null
+      resolve('tabs.split-right')({ targetWindow: owner, source: 'keyboard', ...(stale ? { targetTabId: 99 } : {}) })
+      await new Promise(resolve => setImmediate(resolve))
+      assert.deepEqual(calls, ['sync', ['handled-by-main', 'tabs.split-right']],
+        'Stale page and empty-window shortcuts acknowledge ownership without opening a split')
+    }
     custom = false
     assert.equal(resolve('custom.docs'), undefined, 'Removed custom bindings cannot keep a stale main handler')
   })
