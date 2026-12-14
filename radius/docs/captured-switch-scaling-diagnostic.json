@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "status": "semantic-matching-pass-clock-qualification-failed",
+  "scope": "80 paced app-local native row clicks between loaded red/blue synthetic pages. Background tabs are lazy. No typing, physical input, fresh/restored create-close matrix or performance acceptance in this scenario.",
+  "package": {
+    "radiusCommit": "82ef71abe2b825b831b66651f75666995603def7",
+    "electronCommit": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+    "integratedLatestSource": false
+  },
+  "environment": { "cpus": 2, "memoryBytes": 4294967296, "display": "1920x1080 pooled virtual display" },
+  "evidence": "tmp/packaged-space-vm-Okx1zN/evidence/result.json",
+  "resultSha256": "4c2b8f18f6a07b889133fff9cd1c70346bb09004b56413ea1fa09c1330977fe6",
+  "finishedAt": "2026-12-14T14:21:50.148Z",
+  "matching": {
+    "method": "Require outgoing fixture pixels before dispatch and a correct destination sample before the next command; reject mixed colors. Subtract exact Mach ticks before floating-point conversion.",
+    "tabCounts": [2, 30, 40, 70],
+    "commandsPerCount": 20,
+    "commandsMatched": 80,
+    "commandsUnmatched": 0,
+    "completeSamples": 1207,
+    "captureValid": true
+  },
+  "clock": {
+    "qualified": false,
+    "displayAheadOfCallbackSamples": 143,
+    "maximumDisplayAheadMs": 4.199583333333333,
+    "performanceAcceptance": false,
+    "reason": "Strict display-clock check remains failed. Do not promote computed diagnostic distributions to measured product latency."
+  },
+  "verification": [
+    "Six focused analyzer/Swift recorder tests pass; targeted ESLint passes.",
+    "Tests reject absent outgoing frames, mixed/late destinations, reordered timestamps, imprecise tick encoding, incompatible clocks and invalid timebases.",
+    "VM guest cleanup receipt is present and the runner stopped the dedicated VM. Movie is diagnostic, unreviewed and not uploaded."
+  ],
+  "limitations": [
+    "The original report's generic visual.scope text mentions typing; that inherited label is incorrect for this mode. Its switchScaleScope and commands describe the actual scenario. Future reports use a corrected mode-specific label; original evidence remains unchanged.",
+    "This checks synthetic fixture color identity, not correctness of arbitrary web pages or full display cadence.",
+    "No speedup, completed performance matrix or qualification of newer Radius/fork source is claimed."
+  ]
+}

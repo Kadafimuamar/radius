@@ -8,6 +8,13 @@ struct FrameTiming {
   let displayTicks: UInt64?
   let callbackTicks: UInt64
   let presentationTime: CMTime
+  var fixtureColorCounts: [Int] = [0, 0]
+
+  static func fixtureColor(blue: UInt8, green: UInt8, red: UInt8) -> Int? {
+    if red > 190 && green < 80 && blue < 80 { return 0 }
+    if blue > 190 && green < 80 && red < 80 { return 1 }
+    return nil
+  }
 
   static func qualifies(_ frames: [FrameTiming]) -> Bool {
     guard !frames.isEmpty else { return false }
@@ -38,7 +45,7 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
           let rawStatus = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: rawStatus) == .complete else { return }
     // Apple's SCStream.h defines displayTime as WindowServer display time in
     // mach_absolute_time ticks. Never use callback arrival as presentation time.
-    let timing = FrameTiming(displayTicks: attachments.first?[.displayTime] as? UInt64,
+    var timing = FrameTiming(displayTicks: attachments.first?[.displayTime] as? UInt64,
       callbackTicks: mach_absolute_time(), presentationTime: CMSampleBufferGetPresentationTimeStamp(buffer))
     CVPixelBufferLockBaseAddress(pixels, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
@@ -51,6 +58,9 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
         let i = y * strideBytes + x * 4
         for c in 0..<3 { hash = (hash ^ UInt64(bytes[i+c])) &* 1099511628211 }
         if max(bytes[i], max(bytes[i+1], bytes[i+2])) > 12 { bright += 1 }
+        if let color = FrameTiming.fixtureColor(blue: bytes[i], green: bytes[i+1], red: bytes[i+2]) {
+          timing.fixtureColorCounts[color] += 1
+        }
       }
     }
     lock.lock(); times.append(ProcessInfo.processInfo.systemUptime); hashes.insert(hash)
@@ -71,7 +81,8 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
           "callbackMachTicks": String(frame.callbackTicks),
           "presentationTimeValue": String(frame.presentationTime.value),
           "presentationTimeScale": frame.presentationTime.timescale,
-          "presentationTimeValid": frame.presentationTime.isValid]
+          "presentationTimeValid": frame.presentationTime.isValid,
+          "fixtureColorCounts": frame.fixtureColorCounts]
         result["displayMachTicks"] = frame.displayTicks.map { String($0) } ?? NSNull() as Any
         return result
       },
@@ -85,6 +96,11 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
   }
   static func main() async throws {
     if CommandLine.arguments == [CommandLine.arguments[0], "--self-test-frame-timing"] {
+      precondition(FrameTiming.fixtureColor(blue: 30, green: 30, red: 230) == 0)
+      precondition(FrameTiming.fixtureColor(blue: 230, green: 30, red: 30) == 1)
+      precondition(FrameTiming.fixtureColor(blue: 255, green: 255, red: 255) == nil)
+      precondition(FrameTiming.fixtureColor(blue: 0, green: 0, red: 0) == nil)
+      precondition(FrameTiming.fixtureColor(blue: 128, green: 30, red: 128) == nil)
       let valid = FrameTiming(displayTicks: 10, callbackTicks: 20, presentationTime: .zero)
       precondition(!FrameTiming.qualifies([]))
       precondition(FrameTiming.qualifies([valid]))
