@@ -5070,8 +5070,11 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
     const surface = new WindowWarmSurface({
       window: requireNativeWarmSurfaceWindow(nativeWindow),
       observePrewarmBudget: changed => {
-        app.on('browser-prewarm-budget-changed', changed)
-        return () => { app.removeListener('browser-prewarm-budget-changed', changed) }
+        // Native API presence is required above; the installed package's
+        // declarations can precede this fork event during dependency rollout.
+        const events: Pick<NodeJS.EventEmitter, 'on' | 'removeListener'> = app
+        events.on('browser-prewarm-budget-changed', changed)
+        return () => { events.removeListener('browser-prewarm-budget-changed', changed) }
       },
       enabled: () => !isWarmNewtabSurfaceDisabled() && parseRadiusCoreSurfaceUrl(target())?.surfaceName === 'chat',
       authorized: () => !appQuitRequested && runtime.isAuthorized(), target, seed: policy.seed,

@@ -125,7 +125,7 @@ export class WindowWarmSurface {
     this.keeper.ensureWarmSurface()
   }
   private refreshBudget(): void {
-    if (this.disposed || this.port.window.isDestroyed()) return
+    if (this.disposed || !this.keeper || this.port.window.isDestroyed()) return
     // The fork owns RAM/pressure policy and deferred destruction accounting.
     // A hold stops refill only; it must not invalidate an already-ready page.
     if (this.port.window.getBrowserPrewarmBudget().canCreate) {
