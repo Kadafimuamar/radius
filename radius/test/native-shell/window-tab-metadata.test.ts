@@ -9,9 +9,15 @@ function fixture() {
     groups: [], layout: { slots: [], activeSlotId: null, focusedCellId: null } }
   const plans: Parameters<WindowTabMetadataPort['transaction']>[0][] = []
   let allowed = true
-  const port: WindowTabMetadataPort = { read: () => structuredClone(model), authorize: () => () => allowed, profileId: () => 'owned',
+  const reads: number[] = []
+  const port: WindowTabMetadataPort = { read: tabId => {
+    reads.push(tabId)
+    const tab = model.states.find(tab => tab.id === tabId)
+    return tab && model.ids.includes(tabId) ? { revision: model.revision, tab: structuredClone(tab),
+      groupMetadataJson: model.groups.find(group => group.id === tab.groupId)?.metadataJson ?? '' } : null
+  }, authorize: () => () => allowed, profileId: () => 'owned',
     transaction: plan => { plans.push(plan); model.states[0].metadata = plan.operations[0].metadata; return { success: true, error: '' } } }
-  return { model, port, plans, service: new WindowTabMetadataService(port), revoke: () => { allowed = false } }
+  return { model, port, reads, plans, service: new WindowTabMetadataService(port), revoke: () => { allowed = false } }
 }
 
 test('title policy normalizes and patches only current native metadata in one transaction', () => {
@@ -24,6 +30,20 @@ test('title policy normalizes and patches only current native metadata in one tr
   f.service.execute('set-title', { tabId: 1, title: null })
   assert.deepEqual(f.model.states[0].metadata, { opaque: 'kept', radius: { tabExtras: { projectPath: '/repo' } } })
   assert.equal(f.model.states[0].title, 'Page', 'page title is never replaced')
+  assert.deepEqual(f.reads, [1, 1, 1], 'each command reads only its native target context')
+})
+
+test('single-tab context reads do not depend on unrelated tab or layout projections', () => {
+  const f = fixture()
+  f.port.read = id => {
+    assert.equal(id, 1)
+    return { revision: 23, tab: { id, metadata: { opaque: 'current' } }, groupMetadataJson: '' }
+  }
+  assert.deepEqual(f.service.execute('set-title', { tabId: 1, title: 'New', expectedRevision: 23 }),
+    { tabId: 1, accepted: true, title: 'New' })
+  assert.equal(f.plans[0].expectedRevision, 23)
+  assert.throws(() => f.service.execute('set-title', { tabId: 1, title: 'Stale', expectedRevision: 22 }), /stale/)
+  assert.equal(f.plans.length, 1)
 })
 
 test('foreign, malformed, stale, disposed and unauthorized title requests never mutate', () => {

@@ -1,11 +1,17 @@
-import type { BrowserWindowModel, BrowserTabObservation } from '@inspector/browser-runtime'
+import type { BrowserTabObservation } from '@inspector/browser-runtime'
 import { metadataWithTabTitleOverride, normalizeTabTitleOverride, tabTitleOverrideFromMetadata } from '@shared/tabs/tab-title-override-metadata'
 import { browserShellMetadataWithTabExtras, browserShellTabExtrasFromMetadata, persistedTabExtras } from '@shared/tabs/tab-extras'
 import { chatRestoreMetadataFromNativeMetadata, normalizePersistedTabChatRestoreMetadata, tabMetadataWithChatRestore } from '@shared/tabs/chat-restore-metadata'
 import { jsonValueSignature } from '@shared/state/json-value-signature'
 
+export interface WindowTabMetadataContext {
+  revision: number
+  tab: BrowserTabObservation
+  groupMetadataJson: string
+}
+
 export interface WindowTabMetadataPort {
-  read(): BrowserWindowModel
+  read(tabId: number): WindowTabMetadataContext | null
   authorize(): () => boolean
   profileId?(): string
   transaction(plan: { expectedRevision: number; operations: Record<string, unknown>[] }): { success: boolean; error: string }
@@ -25,21 +31,23 @@ export class WindowTabMetadataService {
       : ['tabId', 'baseExtras', 'extras', 'baseChat', 'chat', 'expectedRevision']
     if (Object.keys(value).some(key => !allowed.includes(key))
       || !Number.isSafeInteger(value.tabId) || Number(value.tabId) <= 0) throw Error('Invalid tab metadata command')
-    const model = this.port.read(), tab = model.states.find(tab => tab.id === value.tabId)
-    if (!tab || !model.ids.includes(tab.id)) throw Error('The tab is no longer owned')
-    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== model.revision)) throw Error('The tab metadata command is stale')
-    if (command === 'sync-context') return this.syncContext(value, model, tab)
+    const context = this.port.read(Number(value.tabId))
+    if (!context || context.tab.id !== value.tabId) throw Error('The tab is no longer owned')
+    const { tab, revision } = context
+    if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== revision)) throw Error('The tab metadata command is stale')
+    if (command === 'sync-context') return this.syncContext(value, context)
     if (value.title !== null && (typeof value.title !== 'string' || value.title.length > 4096)) throw Error('Invalid tab title command')
     const title = normalizeTabTitleOverride(value.title as string | null)
     if (tabTitleOverrideFromMetadata(tab.metadata) !== title) {
-      const result = this.port.transaction({ expectedRevision: model.revision, operations: [{ type: 'setTabMetadata', wcId: tab.id,
+      const result = this.port.transaction({ expectedRevision: revision, operations: [{ type: 'setTabMetadata', wcId: tab.id,
         metadata: metadataWithTabTitleOverride(tab.metadata, title) ?? {} }] })
       if (!result.success) throw Error(result.error)
     }
     return { tabId: tab.id, accepted: true, title }
   }
 
-  private syncContext(value: Record<string, unknown>, model: BrowserWindowModel, tab: BrowserTabObservation) {
+  private syncContext(value: Record<string, unknown>, context: WindowTabMetadataContext) {
+    const { tab, revision } = context
     if (!Object.hasOwn(value, 'baseExtras') || !Object.hasOwn(value, 'extras')
       || Object.hasOwn(value, 'chat') !== Object.hasOwn(value, 'baseChat')
       || jsonValueSignature(value).length > 65536) throw Error('Invalid tab context command')
@@ -68,13 +76,12 @@ export class WindowTabMetadataService {
         !== jsonValueSignature(chatRestoreMetadataFromNativeMetadata(tab.metadata) ?? null)) {
       return { tabId: tab.id, accepted: false, reason: 'context-changed' }
     }
-    const group = model.groups.find(group => group.id === tab.groupId)
-    const annotation = JSON.parse(group?.metadataJson ?? '{}')?.radius?.group
+    const annotation = JSON.parse(context.groupMetadataJson || '{}')?.radius?.group
     let metadata: unknown = browserShellMetadataWithTabExtras(tab.metadata, { ...desired, profileId }, Boolean(tab.pinned),
       annotation?.pinned === true && typeof annotation.id === 'string' ? annotation.id : undefined)
     if (Object.hasOwn(value, 'chat')) metadata = tabMetadataWithChatRestore(metadata, desiredChat) ?? {}
     if (jsonValueSignature(metadata) !== jsonValueSignature(tab.metadata ?? {})) {
-      const result = this.port.transaction({ expectedRevision: model.revision,
+      const result = this.port.transaction({ expectedRevision: revision,
         operations: [{ type: 'setTabMetadata', wcId: tab.id, metadata }] })
       if (!result.success) throw Error(result.error)
     }

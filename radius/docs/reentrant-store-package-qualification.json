@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "exact-source-package-verifier-passed-native-and-product-runtime-qualification-pending",
+  "status": "exact-source-package-verifier-native-and-packaged-command-regressions-passed",
   "builtRadiusCheckout": "82ef71abe2b825b831b66651f75666995603def7",
   "radiusImplementationCommit": "dbcce7141273994997ceb0c272c1476ac2f9bfe5",
   "radiusVersion": "0.1.109-nightly.2",
@@ -41,7 +41,7 @@
   },
   "limitations": [
     "This supersedes the missing-hosted-config failure for this new package only; older diagnostic packages remain attributed to their original configuration.",
-    "The native reentrant-store and real Radius consumer regressions have not yet run against this exact binary.",
+    "This exact binary subsequently passed 262 selected native regressions, both real Radius consumers and the AppKit bridge in 2 CPU / 4 GiB. The same package passed 36 product create/close cases and 180 active commands; see reentrant-store-packaged-runtime-qualification.json. The later single-tab context API is not included.",
     "A static/package verifier and Sharp smoke do not prove GUI behavior, production login, first-frame/typing performance or memory bounds.",
     "x64 is build-tested, not runtime-tested. No stable publication or release-readiness claim.",
     "Full five-workstream gates, fresh/restored constrained-machine matrix and paired videos remain open."

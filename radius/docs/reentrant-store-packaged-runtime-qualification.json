@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-packaged-command-regression",
+  "radiusSource": "82ef71abe2b825b831b66651f75666995603def7",
+  "radiusImplementation": "dbcce7141273994997ceb0c272c1476ac2f9bfe5",
+  "electronSource": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+  "artifactIdentity": {
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+    "mainSha256": "d2808535ef9707b5febef2b6af079b5325cb89e6e95418ece862790ffe22263e",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784"
+  },
+  "environment": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "isPackaged": true
+  },
+  "evidenceRelativePath": "tmp/packaged-space-vm-i0A6kt/evidence/",
+  "resultSha256": "983ebe585eacfd5fcf7a45d81079c303389383a61e1f46e6dbe53cfe1727a7bb",
+  "guestScriptSha256": "082c44295b36b429b649d25bd4701cc773ded27196da7d01fa84b81cd87e25ca",
+  "startedAt": "2026-12-14T13:03:15.669Z",
+  "finishedAt": "2026-12-14T13:03:46.629Z",
+  "createCloseCases": 36,
+  "activeCommands": 180,
+  "startingTabs": [
+    1,
+    30,
+    40,
+    70,
+    200,
+    500
+  ],
+  "fullModelReads": {
+    "create": 0,
+    "activeCommands": 2
+  },
+  "seedDecodeErrors": 0,
+  "cleanupReceipt": {
+    "removed": "/Users/admin/radius-package-test-sfXcS0",
+    "completedAt": "2026-12-14T13:03:49.026Z"
+  },
+  "limitations": [
+    "Exact source 1cab99fc; the later single-tab context API and Radius consumer are not included.",
+    "Real packaged product capability dispatch with an ephemeral fixture authority. Not production login or physical keyboard-to-frame latency.",
+    "No before/after latency, p95/p99, typing, pressure or bounded visited-Space acceptance.",
+    "Full hosted package verifier passes separately; no production signing, notarization or publication."
+  ]
+}
