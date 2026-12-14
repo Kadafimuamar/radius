@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "status": "local-package-built-release-verifier-failed-runtime-ui-pending",
+  "checkoutCommit": "f05aa7ad776d00c42334a363975f700e48fd0f4d",
+  "productionImplementationCommit": "63f34db4590e1129e557955cb4f64f1778e673b1",
+  "radiusVersion": "0.1.109-nightly.2",
+  "electronVersion": "45.7.0-sandbox.2.0.62",
+  "electronSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+  "electronCandidateId": "candidate_i7l_zKbBrOs0qsu0Cn9uetQn",
+  "architecture": "arm64",
+  "packagePathRelativeToCheckout": "tmp/performance-packaged-ba6/mac-arm64/Radius.app",
+  "artifactIdentity": {
+    "frameworkSha256": "5eb67eb3bec447d3ceaf1c21a91c10952d4ede03c4f5278d4a106c7500a7a87f",
+    "mainSha256": "3e1a1e473edb912b4777f616ea388ff7decff645b79b60d7299fe362cfbd48cc",
+    "asarSha256": "1f0644b95ee4b0b4f8a2f001a1571cb9f8752d93cdf72e86e224183ed0c027d5"
+  },
+  "build": {
+    "builderVersion": "26.8.1",
+    "built": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "nativeRebuild": false,
+    "inputs": "Previously qualified complete production app output and native addons; exact checksum-verified Electron Preview. Packaging does not substitute the released npm artifact."
+  },
+  "verification": {
+    "releaseVerifierPassed": false,
+    "failure": "MAIN_VITE_INSPECTOR_API_BASE_URL must be baked as https://radius.computer",
+    "checksBeforeFailure": ["native addon packaging", "Radius CLI presence", "Sharp architecture", "core extension", "WebUI resources", "agent manifest", "packaging hygiene", "size budgets"],
+    "logicalSizeMiB": { "app": 733.1, "asar": 163.7, "unpacked": 149.3, "sharedUnpacked": 106.5, "nativeOnnx": 42.8 },
+    "separateNodeModeSmoke": {
+      "passed": true,
+      "sharp": "0.34.5",
+      "vips": "8.17.3",
+      "mainBytesMatchBuild": true,
+      "frameworkBytesMatchPreview": true
+    }
+  },
+  "ciAtCheckoutCommit": {
+    "linuxTestShardsPassed": 4,
+    "macBuildAndUnitTests": "passed",
+    "chatSurfaceTests": "passed",
+    "eslint": "passed",
+    "swiftCodeAnalysis": "pending-at-observation"
+  },
+  "limitations": [
+    "This is a local diagnostic-backend package, not a signed or downloaded Radius release.",
+    "Release verifier failure is preserved; no verifier guard was relaxed.",
+    "Node-mode smoke does not exercise packaged GUI, authentication, chat hydration or tab/Space performance.",
+    "Full constrained product matrix, visited-Space runtime bounds and paired before/after videos remain open."
+  ]
+}
