@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
@@ -10,6 +11,38 @@ const source = readFileSync(new URL('../../src/main/features/profiles/window-man
 const executable = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
+
+test('Space selection is immediately readable before deferred persistence and stays scoped to user data', () => {
+  let root = '/isolated/work', reads = 0
+  const scheduled: Array<{ path: string; value: { version: number; activeSpaceId: string } }> = []
+  const selections: string[] = []
+  const exports = {} as {
+    readLastActiveSpace(): string | undefined
+    createProfileSpaces(deps: { selected(id: string): void }): { selected(id: string): void }
+  }
+  vm.runInNewContext(executable, { exports, console, require: (name: string) => {
+    if (name === 'electron') return { app: { getPath: () => root } }
+    if (name === 'node:path') return { join }
+    if (name === 'node:fs') return { readFileSync: () => { reads++; return '{"version":2,"activeSpaceId":"saved"}' } }
+    if (name.endsWith('/deferred-json-file')) return {
+      scheduleJsonWrite: (path: string, value: { version: number; activeSpaceId: string }) => scheduled.push({ path, value }),
+    }
+    if (name === './profile-spaces-controller') return { ProfileSpacesController: class { constructor(host: object) { return host } } }
+    return {}
+  } })
+  const host = exports.createProfileSpaces({ selected: id => selections.push(id) })
+  assert.equal(exports.readLastActiveSpace(), 'saved')
+  host.selected('research'); host.selected('personal')
+  assert.equal(exports.readLastActiveSpace(), 'personal')
+  assert.equal(reads, 1, 'selection reads must not hit the old on-disk value')
+  assert.deepEqual(selections, ['research', 'personal'])
+  assert.deepEqual(scheduled.map(item => [item.path, item.value.version, item.value.activeSpaceId]), [
+    ['/isolated/work/browser-shell-spaces.json', 2, 'research'],
+    ['/isolated/work/browser-shell-spaces.json', 2, 'personal'],
+  ])
+  root = '/isolated/other'
+  assert.equal(exports.readLastActiveSpace(), 'saved', 'a different data root must not inherit the in-memory selection')
+})
 
 class Window extends EventEmitter {
   id = 1

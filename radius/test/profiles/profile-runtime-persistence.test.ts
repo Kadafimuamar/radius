@@ -7,13 +7,15 @@ import test from 'node:test'
 import { parse } from 'smol-toml'
 
 type RegistryModule = typeof import('../../src/main/features/profiles/registry/profile-registry')
+  & Pick<typeof import('../../src/main/lib/persistence/deferred-json-file'), 'flushDeferredJsonWrites'>
 
 // Bundle the real registry, store and config modules; only Electron's app path is faked.
 async function loadRegistry(userData: string): Promise<RegistryModule> {
   const root = resolve(import.meta.dirname, '../..')
   const esbuild = createRequire(import.meta.resolve('vite'))('esbuild')
   const bundle = await esbuild.build({
-    stdin: { contents: `export * from './src/main/features/profiles/registry/profile-registry'`, resolveDir: root },
+    stdin: { contents: `export * from './src/main/features/profiles/registry/profile-registry';
+      export { flushDeferredJsonWrites } from './src/main/lib/persistence/deferred-json-file'`, resolveDir: root },
     bundle: true, write: false, platform: 'node', format: 'cjs', tsconfig: join(root, 'tsconfig.node.json'), logLevel: 'silent',
     plugins: [{ name: 'test-electron', setup(build: { onResolve: (options: { filter: RegExp }, callback: (args: { path: string }) => unknown) => void; onLoad: (options: { filter: RegExp; namespace: string }, callback: (args: { path: string }) => unknown) => void }) {
       build.onResolve({ filter: /^(electron|@sentry\/.*)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
@@ -39,10 +41,15 @@ test('markOpened persists runtime metadata without synchronizing profile prefere
     { id: 'work', name: 'Old cached name', avatar: '', partition: 'persist:work', createdAtMs: 1 },
     { id: 'personal', name: 'Personal', avatar: '', partition: 'persist:personal', createdAtMs: 2 },
   ] }))
-  const registry = (await loadRegistry(userData)).createProfileRegistry()
+  const module = await loadRegistry(userData)
+  const registry = module.createProfileRegistry()
   const config = readFileSync(configPath, 'utf8')
+  const before = readFileSync(storePath, 'utf8')
 
+  for (let i = 1; i < 123; i++) registry.markOpened('work', i)
   assert.equal(registry.markOpened('work', 123)?.name, 'Current config name')
+  assert.equal(readFileSync(storePath, 'utf8'), before, 'selection performs no synchronous filesystem write')
+  await module.flushDeferredJsonWrites()
   assert.equal(readFileSync(configPath, 'utf8'), config, 'opening a profile must not rewrite preferences')
   const stored = JSON.parse(readFileSync(storePath, 'utf8')) as { profiles: Array<Record<string, unknown>> }
   assert.equal(stored.profiles.find(profile => profile.id === 'work')?.lastOpenedAtMs, 123)
@@ -53,7 +60,11 @@ test('markOpened persists runtime metadata without synchronizing profile prefere
   registry.markOpened('work', 123)
   assert.equal(readFileSync(storePath, 'utf8'), 'sentinel', 'unchanged metadata needs no write')
 
+  registry.markOpened('work', 456)
   registry.renameProfile('work', 'New name')
+  const renamed = readFileSync(storePath, 'utf8')
+  await module.flushDeferredJsonWrites()
+  assert.equal(readFileSync(storePath, 'utf8'), renamed, 'queued metadata must not undo a newer explicit edit')
   const profiles = parse(readFileSync(configPath, 'utf8')).profiles as Record<string, { name?: string }>
   assert.equal(profiles.work?.name, 'New name', 'actual preference edits retain the normal save path')
 })

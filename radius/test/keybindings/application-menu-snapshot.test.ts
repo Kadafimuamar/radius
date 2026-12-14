@@ -5,17 +5,64 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { getNativeUpdatePresentation } from '../../src/shared/updates/native-update-presentation'
 
+test('Space selection changes existing application/Dock radios and future actions without rebuilding menus', () => {
+  type Item = { id?: string; checked?: boolean; label?: string; submenu?: NativeMenu; click?: () => void }
+  type NativeMenu = { items: Item[] }
+  type Template = Array<Omit<Item, 'submenu'> & { submenu?: Template }>
+  let applicationMenu: NativeMenu | null = null, dockMenu: NativeMenu | null = null
+  let reads = 0, builds = 0, traversals = 0
+  const build = (template: Template): NativeMenu => {
+    const items = template.map(item => ({ ...item, submenu: item.submenu ? build(item.submenu) : undefined }))
+    return { get items() { traversals++; return items } }
+  }
+  const source = readFileSync(new URL('../../src/main/lib/application-menu.ts', import.meta.url), 'utf8')
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const exports = {} as { installApplicationMenu(deps: object): void; syncApplicationProfileSelection(id: string): void }
+  vm.runInNewContext(code, { exports, process: { platform: 'darwin', env: {} }, require: (name: string) => {
+    if (name === 'electron') return { app: { getName: () => 'Radius', dock: { setMenu: (menu: NativeMenu) => { dockMenu = menu } } },
+      Menu: { buildFromTemplate: (template: Parameters<typeof build>[0]) => { builds++; return build(template) },
+        setApplicationMenu: (menu: NativeMenu) => { applicationMenu = menu }, getApplicationMenu: () => applicationMenu } }
+    if (name.endsWith('/keybindings-store')) return { getEffectiveShortcutEntries: () => { reads++; return [] } }
+    if (name.endsWith('/native-update-presentation')) return { getNativeUpdatePresentation }
+    return {}
+  } })
+  let settingsProfile: string | undefined
+  exports.installApplicationMenu({ getFocusedProfileId: () => 'work', isDefaultBrowser: () => true,
+    listProfiles: () => [{ id: 'work', name: 'Work' }, { id: 'personal', name: 'Personal' }],
+    getUpdateState: () => ({ status: 'idle', updateChecksEnabled: true, channel: 'nightly', requestedChannel: 'nightly' }),
+    openSettings: (options: { profileId?: string }) => { settingsProfile = options.profileId },
+  })
+  const flatten = (menu: NativeMenu | null): Item[] => (menu?.items ?? []).flatMap(item => [item, ...flatten(item.submenu ?? null)])
+  for (const id of ['personal', 'personal', 'work', 'personal']) {
+    const before = traversals
+    exports.syncApplicationProfileSelection(id)
+    assert.equal(traversals, before, 'selection must use the profile index, not walk either native menu')
+    for (const menu of [applicationMenu, dockMenu]) {
+      const radios = flatten(menu).filter(item => item.id?.startsWith('radius-profile:'))
+      assert.deepEqual(Array.from(radios.filter(item => item.checked), item => item.id), [`radius-profile:${id}`])
+    }
+  }
+  flatten(applicationMenu).find(item => item.label === 'Manage Profiles...')!.click!()
+  assert.equal(settingsProfile, 'personal', 'menu actions must not retain the pre-switch profile')
+  assert.equal(reads, 1)
+  assert.equal(builds, 2, 'only initial application and Dock menu builds')
+})
+
 test('all application submenus use one coherent shortcut snapshot per rebuild', () => {
   const source = readFileSync(new URL('../../src/main/lib/application-menu.ts', import.meta.url), 'utf8')
   const executable = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   let reads = 0
   const menus: unknown[] = []
+  type NativeItem = { id?: string; submenu?: NativeItem[] }
+  const nativeMenu = (items: NativeItem[]): object => ({ items: items.map(item => ({
+    ...item, id: item.id ?? '', submenu: item.submenu ? nativeMenu(item.submenu) : undefined,
+  })) })
   const dispatched: string[] = []
   const exports = {} as { installApplicationMenu: (deps: object) => void }
   vm.runInNewContext(executable, { exports, process: { platform: 'darwin', env: {} }, require: (name: string) => {
     if (name === 'electron') return {
       app: { getName: () => 'Radius', dock: { setMenu: () => {} } },
-      Menu: { buildFromTemplate: (template: unknown) => { menus.push(template); return template }, setApplicationMenu: () => {} },
+      Menu: { buildFromTemplate: (template: NativeItem[]) => { menus.push(template); return nativeMenu(template) }, setApplicationMenu: () => {} },
     }
     if (name.endsWith('/browser-shortcuts')) return { runBrowserShortcut: (id: string) => dispatched.push(id) }
     if (name.endsWith('/keybindings-store')) return { getEffectiveShortcutEntries: () => {

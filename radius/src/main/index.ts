@@ -677,7 +677,8 @@ import {
   type BrowserShellExtensionInstallConfirmRequest,
   type BrowserShellExtensionInstallConfirmResponse,
 } from '@shared/browser-extensions/install-contracts'
-import { installApplicationMenu, syncApplicationUpdateMenu, type DevNuxReplaySection } from '@main/lib/application-menu'
+import { installApplicationMenu, syncApplicationProfileSelection, syncApplicationUpdateMenu, type DevNuxReplaySection } from '@main/lib/application-menu'
+import { flushDeferredJsonWrites } from '@main/lib/persistence/deferred-json-file'
 import { ensureRadiusCommandForCurrentApp } from '@main/features/cli/command-line-tool'
 import {
   extractDefaultBrowserUrlsFromArgv,
@@ -1803,7 +1804,7 @@ const profileSpaces = createProfileSpaces({
   selected: spaceId => {
     const space = spaceRegistry.get(spaceId)
     if (space) profileRegistry.markOpened(space.profileId)
-    refreshApplicationMenu()
+    syncApplicationProfileSelection(space?.profileId ?? null)
   },
 }, browserSurfaces)
 
@@ -7309,6 +7310,8 @@ async function flushTabSessionForWindow(window: BrowserWindow, trigger?: 'quit' 
 
 async function prepareUpdateRestartBrowserRestore(targetVersion?: string, signal?: AbortSignal): Promise<void> {
   signal?.throwIfAborted()
+  await flushDeferredJsonWrites()
+  signal?.throwIfAborted()
   recordUpdateRestartReadiness('prepare', { targetVersion })
   clearUpdateRestartRestoreIntent()
   const windows = BrowserWindow.getAllWindows()
@@ -9602,6 +9605,7 @@ app.on('window-all-closed', () => {
 
 async function prepareAppQuit(): Promise<void> {
   quitDiagnostics.setPhase('saving')
+  await quitDiagnostics.step('runtime-metadata', flushDeferredJsonWrites)
   // Drain the existing native-session acknowledgement before any teardown can
   // destroy the renderer or cancel its debounced final tab/layout save.
   await flushBrowserSessionsBeforeQuit(BrowserWindow.getAllWindows(), {

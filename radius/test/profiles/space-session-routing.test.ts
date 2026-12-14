@@ -266,7 +266,9 @@ test('quit and update flush prepared Spaces so a pending background mutation can
   const flushed: number[] = []
   const failures: string[] = []
   const restartPhases: string[] = []
+  let metadataFlushes = 0
   Object.assign(f.context, {
+    flushDeferredJsonWrites: async () => { metadataFlushes++ },
     recordUpdateRestartReadiness: (phase: string) => restartPhases.push(phase),
     quitDiagnostics: { setPhase() {}, record() {}, step<T>(_name: string, work: () => T) { return work() } },
     flushTabSessionForWindow: async (window: { id: number }) => { flushed.push(window.id); return true },
@@ -276,10 +278,12 @@ test('quit and update flush prepared Spaces so a pending background mutation can
     flushSessionsStorage() {}, liveWindowSessions: () => [],
   })
   await f.api.prepareUpdateRestartBrowserRestore('next')
+  assert.equal(metadataFlushes, 1, 'update restart must persist the latest selected Space')
   assert.deepEqual(restartPhases, ['prepare', 'flushed', 'intent-written'])
   assert(flushed.includes(prepared.id), 'Update flush must not skip a pending prepared-space mutation')
   flushed.length = 0
   await f.api.prepareAppQuit()
+  assert.equal(metadataFlushes, 2, 'ordinary quit must flush runtime metadata too')
   assert(flushed.includes(prepared.id), 'Ordinary quit must flush the same pending mutation')
   assert.equal(failures.length, 0)
 })

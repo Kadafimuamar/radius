@@ -1,15 +1,17 @@
 import { app, type BrowserWindow } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeJsonAtomic } from '@main/lib/encoding/safe-utf8'
+import { scheduleJsonWrite } from '@main/lib/persistence/deferred-json-file'
 import { showWindowRespectingActivationMode, testWindowsMustRemainHidden } from '@main/windows/agent-window-mode'
 import { NativeShellAttachTimeoutError, NativeShellNotRequestedError } from '@main/features/native-shell/native-shell-readiness'
 import { ProfileSpaceReadinessDeferredError, ProfileSpacesController, type ProfileSpacesHost } from './profile-spaces-controller'
 import type { BrowserSurfaceRegistry } from './browser-surface-registry'
 
 const statePath = () => join(app.getPath('userData'), 'browser-shell-spaces.json')
+let lastSelection: { path: string; id: string } | undefined
 
 export function readLastActiveSpace(): string | undefined {
+  if (lastSelection?.path === statePath()) return lastSelection.id
   try {
     const value = JSON.parse(readFileSync(statePath(), 'utf8'))
     if (value?.version === 2 && typeof value.activeSpaceId === 'string') return value.activeSpaceId
@@ -168,7 +170,9 @@ export function createProfileSpaces(deps: {
     selected: id => {
       // Tabs/layout remain in the existing engine session store; this is only
       // a launch preference, not another tab/profile database.
-      try { writeJsonAtomic(statePath(), { version: 2, activeSpaceId: id }, { space: 2 }) }
+      const path = statePath()
+      lastSelection = { path, id }
+      try { scheduleJsonWrite(path, { version: 2, activeSpaceId: id }) }
       catch (error) { console.warn('[spaces] Could not save active Space', error) }
       deps.selected(id)
     },

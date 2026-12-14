@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { writeJsonAtomic } from '@main/lib/encoding/safe-utf8'
+import { replaceDeferredJsonFile, scheduleJsonWrite } from '@main/lib/persistence/deferred-json-file'
 import type { ProfileStoreData } from './types'
 import { configuredProfile, PROFILE_PREFERENCE_FIELDS, writeProfilePreferences } from '@main/features/settings/profile-config'
 import { getRadiusConfig } from '@main/features/settings/radius-config'
@@ -44,9 +44,16 @@ export function saveProfiles(data: ProfileStoreData): void {
 
 /** Runtime metadata changes must not reparse or synchronize user preferences. */
 export function saveProfileRuntimeState(data: ProfileStoreData): void {
-  const path = getProfileStorePath()
+  replaceDeferredJsonFile(getProfileStorePath(), runtimeData(data))
+}
+
+export function scheduleProfileRuntimeState(data: ProfileStoreData): void {
+  scheduleJsonWrite(getProfileStorePath(), runtimeData(data))
+}
+
+function runtimeData(data: ProfileStoreData) {
   const profiles = data.profiles.map(profile => Object.fromEntries(
     Object.entries(profile).filter(([key]) => !Object.hasOwn(PROFILE_PREFERENCE_FIELDS, key)),
   ))
-  writeJsonAtomic(path, { version: data.version, profiles }, { space: 2 })
+  return { version: data.version, profiles }
 }
