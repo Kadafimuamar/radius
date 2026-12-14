@@ -347,7 +347,7 @@ test('a cell close preserves the native layout fence across lazy application pol
 })
 
 test('semantic close rejects missing, foreign and malformed native plans without a fallback', () => {
-  const base = { getBrowserTabModelSnapshot: () => { throw Error('Must not derive targets from a snapshot') } }
+  const base = { getActiveBrowserTabId: () => { throw Error('An explicit close target must not query selection') } }
   assert.throws(() => resolveCloseCommand(base, { type: 'close-other', tabId: 5 }), /getBrowserTabClosePlan/)
   for (const plan of [null, {}, { tabIds: [5], expectedRevision: 1 }, { tabIds: [8, 8], expectedRevision: 1 },
     { tabIds: [-1], expectedRevision: 1 }, { tabIds: [8], expectedRevision: -1 }]) {
@@ -387,6 +387,8 @@ test('active close resolves fresh native selection once before asynchronous appl
   await f.authorize(true)
   const read = f.window.getBrowserTabModelSnapshot
   let active = 8
+  let activeReads = 0
+  f.window.getActiveBrowserTabId = () => { activeReads++; return active }
   f.window.getBrowserTabModelSnapshot = () => ({ ...read(), activeTabId: active })
   assert.equal(f.runtime.session.getSnapshot().model.activeTabId, 5, 'cached observation is intentionally behind native')
   const closing = f.runtime.session.execute({ type: 'close-active' })
@@ -394,6 +396,7 @@ test('active close resolves fresh native selection once before asynchronous appl
   resume()
   assert.deepEqual(await closing, { closed: true })
   assert.deepEqual(targets, [8])
+  assert.equal(activeReads, 1, 'native selection is captured once before asynchronous close policy')
   assert.deepEqual(f.runtime.session.getSnapshot().model.ids, [5])
   assert.equal(f.opens(), 0)
   f.destroy()

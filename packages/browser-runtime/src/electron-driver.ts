@@ -14,6 +14,7 @@ export interface NativeSessionWindow {
   on(event: string, listener: (...args: unknown[]) => void): unknown
   removeListener(event: string, listener: (...args: unknown[]) => void): unknown
   getBrowserTabModelSnapshot(): BrowserWindowModel
+  getActiveBrowserTabId(): number | null
   createBrowserTabStore(options?: { onError?: (error: Error) => void }): BrowserTabStore
   getBrowserTabClosePlan?(tabId: number, mode: 'other' | 'right'): { tabIds: number[]; expectedModelRevision: string } | null
   getBrowserTabGroupClosePlan?(groupId: number, mode: 'other' | 'right' | 'members'): NativeClosePlan | null
@@ -61,18 +62,27 @@ export interface WindowSessionPolicy {
   requestFocus?(tabId: number, focus: 'default' | 'content' | 'preserve'): void
 }
 
+/** Read Chromium's singular selection without serializing every tab, group or
+ * layout. Do not infer it from a delayed observation or highlighted split pane. */
+function nativeActiveTabId(window: Pick<NativeSessionWindow, 'getActiveBrowserTabId'>): number | null {
+  if (typeof window.getActiveBrowserTabId !== 'function') throw Error('The Electron fork must provide BrowserWindow.getActiveBrowserTabId()')
+  const id = window.getActiveBrowserTabId()
+  if (id === null) return null
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 0x7fff_ffff) throw Error('Invalid native active tab identity')
+  return id
+}
+
 /** Resolve the active close once, on main, before asynchronous close policy. */
-export function resolveActiveCloseCommand(window: Pick<NativeSessionWindow, 'getBrowserTabModelSnapshot'>,
+export function resolveActiveCloseCommand(window: Pick<NativeSessionWindow, 'getActiveBrowserTabId'>,
   command: BrowserWindowCommand): Exclude<BrowserWindowCommand, { type: 'close-active' }> | null {
   if (command.type !== 'close-active') return command
-  const tabId = window.getBrowserTabModelSnapshot().activeTabId
+  const tabId = nativeActiveTabId(window)
   if (tabId === null) return null
-  if (!Number.isSafeInteger(tabId) || tabId <= 0) throw Error('Invalid native active tab identity')
   return { type: 'close', tabId }
 }
 
 /** Resolve native semantic targets once before any asynchronous application policy. */
-export function resolveCloseCommand(window: Pick<NativeSessionWindow, 'getBrowserTabModelSnapshot' | 'getBrowserTabClosePlan' | 'getBrowserTabGroupClosePlan' | 'getBrowserTabCellClosePlan'>,
+export function resolveCloseCommand(window: Pick<NativeSessionWindow, 'getActiveBrowserTabId' | 'getBrowserTabClosePlan' | 'getBrowserTabGroupClosePlan' | 'getBrowserTabCellClosePlan'>,
   intent: BrowserWindowCommand): Exclude<BrowserWindowCommand, { type: 'close-active' | 'close-other' | 'close-right' | 'close-outside-group' | 'close-right-of-group' | 'close-group' | 'close-cell' }> | null {
   const command = resolveActiveCloseCommand(window, intent)
   if (!command) return command
@@ -148,9 +158,8 @@ export function electronWindowDriver(window: NativeSessionWindow, policy: Window
           || command.expectedRevision !== window.getBrowserTabModelSnapshot().revision) throw Error('The native command is stale')
       }
       if (command.type === 'navigate-active') {
-        const tabId = window.getBrowserTabModelSnapshot().activeTabId
+        const tabId = nativeActiveTabId(window)
         if (tabId === null) return { accepted: false, reason: 'empty-window' }
-        if (!Number.isSafeInteger(tabId) || tabId <= 0) throw Error('Invalid native active tab identity')
         command = command.action === 'reload-or-stop'
           ? { type: command.action, tabId, ignoreCache: command.ignoreCache }
           : { type: command.action, tabId }
@@ -242,7 +251,7 @@ export function electronWindowDriver(window: NativeSessionWindow, policy: Window
       // Fork holder ids and browser tab ids share the native SessionID. Read
       // only the target, not a serialized list of every tab on every command.
       const targetId = command.type === 'navigate' && command.tabId === undefined
-        ? window.getBrowserTabModelSnapshot().activeTabId : command.tabId
+        ? nativeActiveTabId(window) : command.tabId
       if (targetId === null) return { accepted: false, reason: 'empty-window' }
       if (!Number.isSafeInteger(targetId) || targetId === undefined || targetId <= 0) throw Error('Invalid native tab identity')
       const tab = window.getBrowserTab(targetId)

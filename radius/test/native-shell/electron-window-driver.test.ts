@@ -12,6 +12,7 @@ function fixture() {
   const window = {
     isDestroyed: () => destroyed,
     createBrowserTabStore: createNativeSnapshotStore,
+    getActiveBrowserTabId: (): number | null => 42,
     getBrowserTabModelSnapshot: () => { throw Error('No full-window reads on a target command') },
     getBrowserTab(id: number) { calls.push(['lookup', id]); return id === 42 ? { id, webContentsHandleId: id, loading } : null },
     getBrowserTabGroups() { calls.push(['groups']); return [{ id: 7, collapsed }] },
@@ -75,7 +76,6 @@ test('missing fork store fails explicitly instead of shipping a Radius reconcili
 test('address navigation resolves the active target on main and uses native replacement without replay', async () => {
   const f = fixture(), native: NativeSessionWindow = f.window, focus: unknown[] = []
   let selected = true
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: 42 }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
   native.getBrowserTab = id => id === 42 ? { id, webContentsHandleId: id, focused: selected } : null
   native.navigateBrowserTab = (...args) => { f.calls.push(['navigate', ...args]); return true }
   native.navigateBrowserTabWithOptions = native.navigateBrowserTab
@@ -96,7 +96,7 @@ test('address navigation resolves the active target on main and uses native repl
   delete native.navigateBrowserTabWithOptions
   await assert.rejects(driver.execute({ type: 'navigate', tabId: 42, url: 'about:blank', replaceCurrentEntry: true }), /must provide.*navigateBrowserTabWithOptions/)
   assert.equal(f.calls.length, count + 1, 'an older fork cannot silently turn replace into push')
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: null }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  native.getActiveBrowserTabId = () => null
   assert.deepEqual(await driver.execute({ type: 'navigate', url: 'about:blank' }), { accepted: false, reason: 'empty-window' })
 })
 
@@ -331,36 +331,50 @@ test('target commands perform one native identity lookup, never a full-window re
   assert.deepEqual(f.calls.at(-1), ['focus', 42])
 })
 
-test('active navigation resolves Chromium selection once without trusting a UI projection', async () => {
+test('active navigation reads only the native active ID, once, without a full window snapshot', async () => {
   const f = fixture(), native: NativeSessionWindow = f.window
-  native.getBrowserTabModelSnapshot = () => {
-    f.calls.push(['active-snapshot'])
-    return { activeTabId: 42 } as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  native.getActiveBrowserTabId = () => {
+    f.calls.push(['active-id'])
+    return 42
   }
   f.setLoading(true)
   assert.deepEqual(await f.driver.execute({ type: 'navigate-active', action: 'reload-or-stop', ignoreCache: true }), { accepted: true, action: 'stop' })
-  assert.deepEqual(f.calls, [['active-snapshot'], ['lookup', 42], ['stop', 42]])
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: null }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  assert.deepEqual(f.calls, [['active-id'], ['lookup', 42], ['stop', 42]])
+  native.getActiveBrowserTabId = () => null
   assert.deepEqual(await f.driver.execute({ type: 'navigate-active', action: 'back' }), { accepted: false, reason: 'empty-window' })
   assert.equal(f.calls.length, 3)
 })
 
-test('active close reads the native target once and preserves native cancellation', async () => {
+test('active close reads only the native active ID, once, and preserves native cancellation', async () => {
   const f = fixture()
   const native = f.window as NativeSessionWindow
-  native.getBrowserTabModelSnapshot = () => {
-    f.calls.push(['active-snapshot'])
-    return { activeTabId: 42 } as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  native.getActiveBrowserTabId = () => {
+    f.calls.push(['active-id'])
+    return 42
   }
   assert.deepEqual(await f.driver.execute({ type: 'close-active' }), { closed: false })
-  assert.deepEqual(f.calls, [['active-snapshot'], ['lookup', 42]])
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: null }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  assert.deepEqual(f.calls, [['active-id'], ['lookup', 42]])
+  native.getActiveBrowserTabId = () => null
   assert.deepEqual(await f.driver.execute({ type: 'close-active' }), { closed: false })
   assert.equal(f.calls.length, 2)
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: 99 }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  native.getActiveBrowserTabId = () => 99
   await assert.rejects(f.driver.execute({ type: 'close-active' }), /not owned/)
-  native.getBrowserTabModelSnapshot = () => ({ activeTabId: -1 }) as ReturnType<NativeSessionWindow['getBrowserTabModelSnapshot']>
+  native.getActiveBrowserTabId = () => -1
   await assert.rejects(f.driver.execute({ type: 'close-active' }), /Invalid native active/)
+})
+
+test('active commands reject missing and malformed native identity without a snapshot fallback', async () => {
+  for (const command of [{ type: 'close-active' }, { type: 'navigate-active', action: 'back' },
+    { type: 'navigate', url: 'https://example.test/' }] as BrowserWindowCommand[]) {
+    const f = fixture(), native: NativeSessionWindow = f.window
+    Object.assign(native, { getActiveBrowserTabId: undefined })
+    await assert.rejects(f.driver.execute(command), /must provide.*getActiveBrowserTabId/)
+    for (const invalid of [undefined, NaN, 0, -1, 0.5, 0x8000_0000, '42', {}]) {
+      native.getActiveBrowserTabId = () => invalid as number
+      await assert.rejects(f.driver.execute(command), /Invalid native active/)
+    }
+    assert.deepEqual(f.calls, [])
+  }
 })
 
 test('foreign tabs and destroyed windows are rejected before mutation', async () => {
