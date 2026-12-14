@@ -918,7 +918,7 @@ target = "new-tab"
         const {e,w,p,probe}=globalThis.__headlessProduct;
         const created=[],acks=new Set(),promoted=[],cold=[];
         const create=w.createDetachedBrowserSurface,promote=w.promoteDetachedWebContents,plain=w.createBrowserTab;
-        w.createDetachedBrowserSurface=options=>{const surface=create.call(w,options);if(surface)created.push({...surface,url:options.url});return surface;};
+        w.createDetachedBrowserSurface=options=>{const surface=create.call(w,options);if(surface)created.push({...surface,url:options.url,disposablePrewarm:options.disposablePrewarm});return surface;};
         w.promoteDetachedWebContents=(id,options)=>{promoted.push(id);return promote.call(w,id,options);};
         w.createBrowserTab=options=>{const result=plain.call(w,options);cold.push(result);return result;};
         w.on('browser-surface-message',(_event,value)=>{if(value.message?.channel==='newtab:adopt-ack')acks.add(value.webContentsHandleId);});
@@ -938,6 +938,9 @@ target = "new-tab"
       report.warm.promotion = await inspector.evaluate(`(async () => {
         const {w,p,probe}=globalThis.__headlessProduct,{created,cold,promoted}=globalThis.__headlessWarm;
         const surface=created.find(value=>value.webContentsHandleId===${warmId});
+        const budget=w.getBrowserPrewarmBudget();
+        if(surface.disposablePrewarm!==true||budget.reserved<1||budget.reserved>budget.limit)
+          throw Error('Product prewarm did not participate in the bounded native allowance');
         const seed=JSON.parse(new URL(surface.url).searchParams.get('radiusPresentationSeed'));
         if(!seed||seed.profile.id!=='default'||seed.runtime.selection.intelligenceLevel!==${JSON.stringify(report.warm.effort)})throw Error('Hidden page did not use main defaults');
         if(await surface.webContents.executeJavaScript('document.visibilityState')!=='hidden')throw Error('Prewarm was visible');
@@ -966,8 +969,10 @@ target = "new-tab"
         await wait(()=>w.getBrowserTabModelSnapshot().activeTabId===${warmId});
         if(cold.length!==0||promoted.length!==1||w.getBrowserTabModelSnapshot().ids.length!==before.length+1)throw Error('Warm adoption created a second tab');
         await wait(async()=>await surface.webContents.executeJavaScript('Boolean(document.querySelector("[contenteditable=true]"))'));
-        await surface.webContents.executeJavaScript('document.querySelector("[contenteditable=true]").focus()');
-        if(!w.focusBrowserTabViewport(${warmId}))throw Error('Warm page focus refused');
+        // Observe the product handoff; do not repair DOM/native focus in the
+        // fixture before typing. This checks natural focus, not zero-delay input.
+        await wait(async()=>await surface.webContents.executeJavaScript(
+          'document.hasFocus()&&document.activeElement?.isContentEditable===true'));
         probe.run(p.getNativeWindowHandle(),'type','native warm input');
         await wait(async()=>await surface.webContents.executeJavaScript('document.querySelector("[contenteditable=true]").textContent.includes("native warm input")'));
         if(w.webContents.getURL()!==''||!w.webContents.isLoadingMainFrame())throw Error('Host was released');
@@ -979,7 +984,7 @@ target = "new-tab"
         if(visible.some(frame=>!frame.text.includes(seed.runtime.modelLabel)
           ||seed.runtime.showIntelligence&&!frame.text.includes(seed.runtime.intelligenceLabel)))
           throw Error('Visible warm controls disagreed with the main presentation seed');
-        return {id:${warmId},seed,frames,visible,oneNativePromotion:true,typed:true,hostBlocked:true};
+        return {id:${warmId},seed,budget,frames,visible,oneNativePromotion:true,naturalFocus:true,typed:true,hostBlocked:true};
         } finally {
           capture.stdin.end('\\n');await stopped;
           if(!JSON.parse(fs.readFileSync(path.join(frames,'frames.json'),'utf8')).length)throw Error('Warm promotion had no captured frame');
