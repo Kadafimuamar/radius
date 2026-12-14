@@ -90,9 +90,31 @@ app.whenReady().then(async () => {
   assert.equal(session.getSnapshot().model.ids[1], ids[69]);
   assert.equal(session.getSnapshot().model.states[1], retained);
   assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
+  // Exercise both delivery layers with the built-in fork store, not a mocked
+  // projection: native command -> reentrant fresh read -> ordered AppKit events.
+  const baseRevision = session.getSnapshot().revision;
+  const reentrantRevisions = [];
+  let reentrantActiveId, reentrantRan = false;
+  const target = session.getSnapshot().model.activeTabId === ids[0] ? ids[1] : ids[0];
+  const offCommand = session.subscribe(event => {
+    if (event.type !== 'change' || reentrantRan) return;
+    reentrantRan = true;
+    assert.equal(window.selectBrowserTab({ kind: 'tab', tabId: target }).success, true);
+    reentrantActiveId = session.synchronize().model.activeTabId;
+  });
+  const offOrder = session.subscribe(event => {
+    if (event.type === 'change') reentrantRevisions.push(event.change.revision);
+  });
+  window.setBrowserTabMuted(ids[3], true);
+  session.synchronize();
+  assert.equal(reentrantActiveId, target, 'Subscriber synchronization must not return the pre-command native selection');
+  assert.deepEqual(reentrantRevisions, [baseRevision + 1, baseRevision + 2]);
+  assert.equal(state.activeTabId, target);
+  assert.deepEqual(session.getSnapshot().model, window.getBrowserTabModelSnapshot());
+  offCommand(); offOrder();
   adapter.dispose(); session.dispose(); window.destroy();
   writeFileSync(join(process.env.PERF_OUTPUT, 'switch-consumer.json'), JSON.stringify({ passed: true, reads, writes,
-    observations, selectionDeltaCount: selection.length, echoReads: 0, versions: process.versions,
+    observations, selectionDeltaCount: selection.length, echoReads: 0, reentrantActiveId, reentrantRevisions, versions: process.versions,
     radiusSource: process.env.PERF_RADIUS_SOURCE, scope: 'Native journal through Radius session and AppKit projection; no native AppKit paint measurement' }, null, 2));
   console.log('SWITCH_RADIUS_CONSUMER passed', JSON.stringify({ reads, writes }));
   app.exit(0);
