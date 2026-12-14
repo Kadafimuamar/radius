@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "63f34db4590e1129e557955cb4f64f1778e673b1",
+  "change": "Defer profile runtime projection and JSON serialization, not only disk I/O. Coalesce latest-state producers while preserving eager value snapshots, explicit synchronous edits, revision fencing, retry and quit/update flush semantics.",
+  "tests": {
+    "profilePassed": 1030,
+    "profileSkipped": 2,
+    "keybindingPassed": 63,
+    "updatePassed": 134,
+    "updateSkipped": 2,
+    "failed": 0,
+    "lint": "passed",
+    "typecheck": { "baselineCommit": "10e537257ab2551e5181952d5a332dbfc02d9ccf", "baselineDiagnostics": 140, "candidateDiagnostics": 140, "addedDiagnostics": 0 },
+    "algorithmicEvidence": "123 queued changes execute no snapshot producers or JSON serialization on the input stack, then execute one latest producer and one serialization at flush. Real profile/config/store integration, superseding explicit edits, reentrant producers and failed-producer retry are covered."
+  },
+  "build": {
+    "command": "pnpm --dir radius build:app",
+    "exitCode": 0,
+    "fileCount": 2858,
+    "bytes": 157084924,
+    "treeSha256": "6a9b1b8d852f3f0e270e10335dcb134cacb96cdc507997ab6fd75d33c53a368b",
+    "treeHashAlgorithm": "SHA256 of localeCompare-sorted repository-relative-path, byte-size, file-SHA256 tab-separated rows joined by newline; regular files in radius/out",
+    "mainSha256": "3e1a1e473edb912b4777f616ea388ff7decff645b79b60d7299fe362cfbd48cc",
+    "rendererIndexSha256": "1c69ffbe90acb2ed8ea839bdb460d9af2deb6d049dcb85164601e75aa412d519"
+  },
+  "runtime": {
+    "forkSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+    "candidateId": "candidate_i7l_zKbBrOs0qsu0Cn9uetQn",
+    "frameworkSha256": "5eb67eb3bec447d3ceaf1c21a91c10952d4ede03c4f5278d4a106c7500a7a87f",
+    "nodeHeadersSha256": "f7b850593b72708254cb990e8dd57811071f9a30bacdf65e89f5a9a65948bc04",
+    "passed": true,
+    "resultSha256": "b7ef35228b1c0211a7d5d5fd2338ad9c5e7238857d7e60b4b43f9a6eac3d5fee",
+    "displaySha256": "a586d71a5647e151c9faf143d50a1fc43021c2de1f508aea3a77c63573523ad0",
+    "frameManifestSha256": "96afb56945d8f6777fca6f6e3df6cf07ef1c212e596b10adb176e25f065b935b",
+    "hostMemoryGiB": 96,
+    "hostLogicalCPUs": 28,
+    "displayRefreshHz": 100,
+    "globalInput": false,
+    "hostDocumentHeld": true,
+    "oneNativePromotion": true,
+    "naturalFocus": true,
+    "typed": true,
+    "coldFallbackPassed": true,
+    "capturedFrames": 44,
+    "reviewedFrames": [0, 19, 20, 43],
+    "displayReleased": true
+  },
+  "limitations": [
+    "Host-side correctness only; a constrained VM correctness run overlapped. No comparative latency result.",
+    "The outgoing content persists before the correct chat frame. First-frame p95/p99 acceptance remains open.",
+    "The fixture waits for natural focus before typing; it does not prove immediate typing preservation.",
+    "Fork retained-source reclamation and the corrected WebRTC fixture are being qualified separately.",
+    "Current PR video remains pinned to earlier source. No new video or whole-product performance completion claim."
+  ]
+}
