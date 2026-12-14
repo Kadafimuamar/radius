@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
@@ -11,6 +13,7 @@ import { observeWindowSessionRetention } from '../../src/main/windows/window-clo
 import { registerWindowCloseDeferral } from '../../src/main/windows/window-close-deferral'
 import { observeWindowCloseDiagnostics } from '../../src/main/windows/window-close-diagnostics'
 import { QuitDiagnostics } from '../../src/main/lib/observability/quit-diagnostics'
+import { flushDeferredJsonWrites, scheduleJsonSnapshot } from '../../src/main/lib/persistence/deferred-json-file'
 
 const source = readFileSync(new URL('../../src/main/index.ts', import.meta.url), 'utf8')
 const tree = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true)
@@ -91,7 +94,7 @@ function fixture() {
     startupDebug() {}, startupWindowLifecycleSummary() {}, startupWindowLifecycleSnapshot() {}, refreshApplicationMenu() {},
     cancelBrowserShellUpdateRestart: () => { counts.updateCancelled++; context.updateRestartWindowCloseGuarded = false },
     showWindowRespectingActivationMode: (window: TestWindow) => { shown.push(window.id); window.showInactive() },
-    flushBrowserSessionsBeforeQuit,
+    flushBrowserSessionsBeforeQuit, flushDeferredJsonWrites,
     shouldPersistWindowTabSession: (window: TestWindow) => spaces.has(window.id),
     profileIdShouldPersistBrowserState: (id: string) => !id.startsWith('private'),
     flushTabSessionForWindow: async (window: TestWindow) => { flushed.push(window.id); return true },
@@ -125,6 +128,21 @@ function fixture() {
 test('ordinary and private constructors both start the independent native runtime', () => {
   const f=fixture(), ordinary=f.ordinaryWindow(), privateWindow=f.privateWindow()
   assert.deepEqual(f.runtimeWindows,[ordinary.id,privateWindow.id])
+})
+
+test('quit preparation commits pending runtime metadata before native close voting', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'radius-quit-metadata-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const path = join(directory, 'selection.json')
+  const f = fixture()
+  f.ordinaryWindow()
+  let snapshots = 0
+  scheduleJsonSnapshot(path, () => { snapshots++; return { activeSpaceId: 'research' } })
+  assert.equal(snapshots, 0)
+  await f.context.prepareAppQuit()
+  assert.equal(snapshots, 1)
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { activeSpaceId: 'research' })
+  assert.equal(f.counts.storageFlush, 1)
 })
 
 test('a late coordinated close reply cannot cancel a newer update restart generation', async () => {

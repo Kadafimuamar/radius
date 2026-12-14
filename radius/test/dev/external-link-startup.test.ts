@@ -88,7 +88,10 @@ function harness() {
     isProfileSpacePresentationHost: (window: TestWindow) => window.mode === 'presentation',
     waitForSpaceWindow: async () => {},
     waitForNativeBrowserShell: async () => {},
-    profileSpaces: { prepareAllSpaces: async () => {} },
+    profileSpaces: {
+      prepareSurface: async (window: TestWindow) => { assert.equal(window.destroyed, false) },
+      prepareAllSpaces: async () => assert.fail('External navigation must not prepare unrelated Spaces'),
+    },
     showWindowRespectingActivationMode: (window: TestWindow) => window.showInactive(),
     selectBrowserSpace: async (source: TestWindow, spaceId: string): Promise<void> => {
       throw new Error(`Unexpected Space switch from ${source.id} to ${spaceId}`)
@@ -215,19 +218,26 @@ test('a presented Space receives the link while only its physical host is shown'
   assert.equal(h.created(), 0)
 })
 
-test('a cold link waits for Space preparation before showing or delivering to its renderer', async () => {
+test('a cold link prepares only its target before showing or delivering to its renderer', async () => {
   const h = harness()
   const window = h.register(new TestWindow(1, 'research'))
   let prepared!: () => void
-  h.context.profileSpaces.prepareAllSpaces = () => new Promise<void>(resolve => { prepared = resolve })
+  h.register(new TestWindow(2, 'personal'), 'personal')
+  const preparedWindows: number[] = []
+  h.context.profileSpaces.prepareSurface = target => {
+    preparedWindows.push(target.id)
+    return new Promise<void>(resolve => { prepared = resolve })
+  }
   const pending = h.route().openUrlInProfile('work', 'https://example.test/cold')
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(window.visible, false)
   assert.equal(window.sent.length, 0)
+  assert.deepEqual(preparedWindows, [window.id])
   prepared()
   await pending
   assert.equal(window.visible, true)
   assert.equal(window.sent.length, 1)
+  assert.deepEqual(preparedWindows, [window.id])
 })
 
 test('a retained Space is presented through the existing Space controller before URL delivery', async () => {
