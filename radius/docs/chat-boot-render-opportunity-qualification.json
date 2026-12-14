@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "status": "controlled-chat-resource-experiment-passed-integrated-qualification-pending",
+  "sourceBase": "8936ab6ab7a92a0fae41dc8ad6c3066d86e61677",
+  "owningLayer": "Radius chat boot entry; Electron lifecycle, seed generation and focus policy unchanged",
+  "change": "Visible boot shells yield one rendering opportunity and a zero-delay task before heavy app evaluation. Hidden pages load immediately, including when visibility changes before the queued work. No fixed delay or focus repair.",
+  "sourceFileSha256": {
+    "boot-app-load.ts": "c1e301622d22a0ccfa6639a4f9250955baeb3adcfd16a07e832959d28ffd75bf",
+    "boot.ts": "9bc26d305be3a4a07bbdddb0a7cb24382ad9f8095363ab0a7ff053486e01ba57"
+  },
+  "package": {
+    "method": "Only generated chat WebUI resources replaced in an owned clone; immutable baseline main, preload, ASAR and fork preserved",
+    "radiusMainSource": "82ef71abe2b825b831b66651f75666995603def7",
+    "electronSource": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+    "baselineChatTreeSha256": "5eb0d09dd73332df60f55a0fb165e39ca3f0116bea454271a0b8841fc46c9fa6",
+    "candidateChatTreeSha256": "ea53ebc853f6ec067936129f5dcc096a5a02bb85ee56aabddb9485ca3d6dd90c"
+  },
+  "environment": { "cpus": 2, "memoryBytes": 4294967296, "globalInput": false },
+  "coldBefore": {
+    "evidence": "tmp/packaged-space-vm-TxHUjG/evidence/",
+    "resultSha256": "1bfb702ab61010a703b3717b40156f0f0df1ed86330f31af2f1a3a39bb5b1e39",
+    "firstObservedEditableKind": "hydrated-editor",
+    "firstObservedEditableNavigationMs": 1646.2,
+    "hydrationObservedNavigationMs": 1705.4,
+    "movieSha256": "36fa4ebde9d45da3a0352e78bdde84f574aa3130e0ade3f7b2ce605bc101974c",
+    "durationSeconds": 11.31,
+    "reviewedSeconds": [1, 3, 5, 6, 7, 8, 10],
+    "finishedAt": "2026-12-14T13:44:55.745Z"
+  },
+  "coldAfter": {
+    "evidence": "tmp/packaged-space-vm-3dh8Iu/evidence/",
+    "resultSha256": "5ce2ecc6465be27ae60eefcc80a2883b1bc5c8a40682c1df01706f8fc4545aac",
+    "firstObservedEditableKind": "boot-textarea",
+    "firstObservedEditableNavigationMs": 1101.5,
+    "hydrationObservedNavigationMs": 1389.4,
+    "movieSha256": "7c67a42af111601dc86b9612532143b8b605cb0964b9e053e03d5dbc1b3d9883",
+    "durationSeconds": 6.828333333333333,
+    "reviewedSeconds": [0.5, 1.5, 2.2, 2.8, 3.4, 4.2, 5.7],
+    "review": "Outgoing page retained; boot composer contains typed draft at 2.8s; hydrated controls at 3.4s preserve draft; return at 5.7s includes queued switch input.",
+    "finishedAt": "2026-12-14T13:49:17.093Z"
+  },
+  "warmAfter": {
+    "evidence": "tmp/packaged-space-vm-q3EVsf/evidence/",
+    "resultSha256": "312341909297b463bf4a4a3179f2ee4f8a4be12cb57fe0d0be3995192d9f0da6",
+    "prewarmExplicitlyEnabled": true,
+    "promotedExistingWebContentsId": 1052713702,
+    "preservedRendererPid": 760,
+    "replacementWarmWebContentsId": 1052713703,
+    "nativePrewarmLimit": 1,
+    "movieSha256": "6895f2247c66138e59eb07b2a79b10f39ff687c7e7966f30ec9a3227a4d1e6ab",
+    "durationSeconds": 8.201666666666666,
+    "reviewedSeconds": [0.5, 2, 3, 4, 5, 6, 7.5],
+    "finishedAt": "2026-12-14T13:54:31.309Z"
+  },
+  "checks": [
+    "All three functional scenarios pass; final destination draft includes immediately queued switch text, outgoing input remains empty.",
+    "Cold candidate accepts text before hydration and preserves it through hydration without a second focus handoff.",
+    "Hidden warm loading completes; native promotion reuses the existing page and process.",
+    "All three 1920x1080 movies validate, fully decode and have seven visually reviewed transition frames, with no foreign windows or black complete frames.",
+    "All guest cleanup and independent display teardown receipts pass; VMs stopped.",
+    "18 focused tests pass; full tab suite 1423 pass, 202 explicit skips, zero failures; targeted ESLint passes.",
+    "Renderer typecheck comparison: 99 baseline, 99 candidate, zero added diagnostics. Production chat and WebUI-resource builds pass."
+  ],
+  "limitations": [
+    "One controlled cold pair plus one warm correctness run, not a latency distribution or repeatable speedup claim.",
+    "Editable observations are polling upper bounds, not physical-input-to-first-correct-frame timestamps. Movie lengths include different setup and polling overhead and must not be compared as latency.",
+    "Warm navigation time starts while hidden and is not promotion latency.",
+    "This resource overlay is not the integrated latest Radius/fork build. Later native metadata and cold-title changes remain pending exact-source qualification.",
+    "No new private/profile seed behavior; existing seed parity and partition tests remain unchanged.",
+    "No production login, model request, signing, notarization, release publication or video upload. Full performance and visited-Space memory gates remain open."
+  ]
+}

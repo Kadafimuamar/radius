@@ -41,6 +41,7 @@ import { readChatRuntimePresentation } from '@shared/chat/chat-runtime-presentat
 import type { ChatBootRuntime } from './chat-boot-runtime'
 
 import { mountChatBootShell } from './boot-shell'
+import { loadChatAppAfterBoot } from './boot-app-load'
 import { initialProjectAttachmentSource, parseProjectAttachmentFromQuery } from '../newtab/project-attachment-seed'
 import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { chatPageContextBootstrap } from './page-context-bootstrap'
@@ -201,10 +202,9 @@ if (!isSubagentPage) {
   connectBootstrapSnapshot()
 }
 
-// Start fetching/parsing the app immediately behind first paint. The build
-// also emits a <link rel="modulepreload"> for this chunk so the fetch begins
-// during HTML parse.
-import('./main')
+// Mounted DOM is not a painted frame. Let a visible boot shell render before
+// evaluating the heavy app; hidden prewarm pages continue loading immediately.
+loadChatAppAfterBoot(() => { void import('./main')
   .then(() => {
     window.setTimeout(() => {
       if (isPrelaunchBootShellDismissed()) return
@@ -216,3 +216,4 @@ import('./main')
     console.error('[radius-chat-boot] failed to load the chat app module', error)
     dismissPrelaunchBootShell()
   })
+})
