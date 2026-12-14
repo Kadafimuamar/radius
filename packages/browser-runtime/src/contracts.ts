@@ -73,6 +73,8 @@ export type BrowserWindowChange = {
   removed: number[]
   groups?: BrowserGroupObservation[]
   layout?: BrowserWindowLayout
+  /** Native journal certifies that record order/membership was retained. */
+  tabOrderUnchanged?: true
 }
 export type BrowserWindowEvent =
   | { type: 'snapshot'; snapshot: BrowserWindowSnapshot }

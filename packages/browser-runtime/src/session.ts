@@ -313,6 +313,7 @@ export class BrowserWindowSession {
       revision: snapshot.revision, previousRevision: previous.revision,
       nativeRevision: model.revision, layoutRevision: model.layoutRevision,
       activeTabId: model.activeTabId, upserted, removed: [],
+      tabOrderUnchanged: true,
       ...(layoutChanged ? { layout } : {}),
     } })
     const targets = [...this.listeners]

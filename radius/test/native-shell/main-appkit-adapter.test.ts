@@ -3,20 +3,71 @@ import { nativeTabMoveStructure } from '../../src/main/browser-runtime/tab-move-
 import test from 'node:test'
 import { BrowserWindowSession } from '../../src/main/browser-runtime/window-session'
 import { MainAppKitAdapter } from '../../src/main/browser-runtime/main-appkit-adapter'
-import { projectAppKitWindow } from '../../src/shared/browser-runtime/appkit-projection'
+import { AppKitProjectionCache, projectAppKitWindow } from '../../src/shared/browser-runtime/appkit-projection'
 import { sanitizeNativeBrowserShellState } from '../../src/shared/native-shell/sanitize'
 import { buildRadiusCoreExtensionSurfaceUrl } from '../../src/shared/radius-core-surfaces'
 import {
   getChatPageConversationFaviconDataUri,
   getChatPageDoneFaviconDataUri,
 } from '../../src/shared/tabs/page-favicon'
-import type { BrowserWindowCommand, BrowserWindowModel } from '../../src/shared/browser-runtime/window-session'
+import type { BrowserWindowCommand, BrowserWindowModel, BrowserWindowObservation } from '../../src/shared/browser-runtime/window-session'
 import type { NativeBrowserShellCommandResult, NativeBrowserShellIntent, NativeBrowserShellState } from '../../src/shared/native-shell/contracts'
 import type { TabContextMenuShowResponse } from '../../src/shared/tabs/tab-context-menu'
 
 import { getChatAppFavicon } from '../../src/shared/tabs/chat-app-favicon'
 
 const presentation = { shellId: 'main', profileName: 'Test', accentColor: '#4285f4', dark: false, privateWindow: false }
+
+test('the journal drives sparse AppKit projection and failed publications retain all pending row changes', () => {
+  const model: BrowserWindowModel = { revision: 1, layoutRevision: 1, activeTabId: 1,
+    ids: Array.from({ length: 500 }, (_, index) => index + 1),
+    states: Array.from({ length: 500 }, (_, index) => ({ id: index + 1, title: 'original', url: 'https://example.test/' })),
+    groups: [], layout: { slots: [], activeSlotId: null, focusedCellId: null } }
+  let observation: BrowserWindowObservation = { kind: 'snapshot', cursor: 'initial', snapshot: model }
+  let changed = () => {}, accept = true, rows = 0
+  const attempts: NativeBrowserShellState[] = [], accepted: NativeBrowserShellState[] = []
+  const session = new BrowserWindowSession({
+    read: () => { throw Error('No full read on journal path') }, readObservation: () => observation,
+    observe: change => { changed = change; return () => {} }, execute: async () => {},
+  })
+  session.start()
+  const publish = (state: NativeBrowserShellState) => {
+    attempts.push(state)
+    if (accept) accepted.push(state)
+    return accept
+  }
+  const adapter = new MainAppKitAdapter(session, { show: publish, update: publish, hide: () => true,
+    acknowledge: () => true, forward: () => {} }, () => presentation)
+  const row = AppKitProjectionCache.prototype.row
+  AppKitProjectionCache.prototype.row = function (...args) { rows++; return row.apply(this, args) }
+  try {
+    adapter.start()
+    rows = 0
+    const send = (id: number, title: string) => {
+      observation = { kind: 'delta', previousCursor: observation.cursor, cursor: observation.cursor + ':next',
+        revision: 1, layoutRevision: 1, activeTabId: 1, states: [{ ...model.states[id - 1], title }] }
+      changed()
+    }
+    send(500, 'last row')
+    assert.equal(rows, 1)
+    assert.equal(accepted.at(-1)?.tabs[499].title, 'last row')
+    rows = 0; accept = false
+    send(1, 'pending first')
+    assert.equal(rows, 1)
+    assert.equal(accepted.at(-1)?.tabs[0].title, 'original')
+    assert.equal(attempts.at(-1)?.tabs[0].title, 'pending first')
+    rows = 0; accept = true
+    send(2, 'second')
+    assert.equal(rows, 1, 'A failed bridge write does not invalidate unrelated projection inputs')
+    assert.equal(accepted.at(-1)?.tabs[0].title, 'pending first')
+    assert.equal(accepted.at(-1)?.tabs[1].title, 'second')
+    assert.equal(accepted.at(-1)?.tabs[499].title, 'last row')
+    assert.equal(accepted.length, 3)
+  } finally {
+    AppKitProjectionCache.prototype.row = row
+    adapter.dispose(); session.dispose()
+  }
+})
 
 test('fresh renderer envelopes retain equal owned rows without aliasing caller input', () => {
   const f = setup()

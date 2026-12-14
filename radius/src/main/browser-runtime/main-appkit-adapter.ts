@@ -1,6 +1,6 @@
 import { equalBrowserWireValue } from './window-session'
 import { AppKitProjectionCache, freezeAppKitProjection, projectAppKitWindow, projectNativeGroups, type WindowPresentation } from '@shared/browser-runtime/appkit-projection'
-import type { BrowserWindowCommand, BrowserWindowCloseBatchResult } from '@shared/browser-runtime/window-session'
+import type { BrowserWindowCommand, BrowserWindowCloseBatchResult, BrowserWindowChange, BrowserWindowSnapshot } from '@shared/browser-runtime/window-session'
 import type { NativeBrowserShellCommandResult, NativeBrowserShellIntent, NativeBrowserShellState } from '@shared/native-shell/contracts'
 import type { BrowserWindowSession } from './window-session'
 import { basicGroupMenu, basicSectionMenu, basicTabCommand, basicTabMenu } from './basic-tab-menu'
@@ -26,6 +26,7 @@ export class MainAppKitAdapter {
   private shown = false
   private revision = 0
   private publishedContent: NativeBrowserShellState | undefined
+  private projectedSnapshot: BrowserWindowSnapshot | undefined
   private readonly projection = new AppKitProjectionCache()
   private supplemental: NativeBrowserShellState | null = null
   private state: NativeBrowserShellState | null = null
@@ -41,7 +42,7 @@ export class MainAppKitAdapter {
 
   start(): void {
     if (this.off) return
-    this.off = this.session.subscribe(() => { this.publish() })
+    this.off = this.session.subscribe(event => { this.publish(false, event.type === 'change' ? event.change : undefined) })
     if (!this.shown) { this.off(); this.off = null; throw Error('Main-owned native shell failed to attach') }
   }
 
@@ -89,6 +90,7 @@ export class MainAppKitAdapter {
     this.shown = false
     this.state = null
     this.publishedContent = undefined
+    this.projectedSnapshot = undefined
     this.seen.clear()
     this.splitResize.reset()
     this.moveFences.clear()
@@ -101,15 +103,23 @@ export class MainAppKitAdapter {
 
   refresh(force = false): void { if (this.off) this.publish(force) }
 
-  private publish(force = false): boolean {
-    const model = this.session.getSnapshot().model
-    const next = projectAppKitWindow(model, this.presentation(), this.revision + 1, this.supplemental, this.projection)
+  private publish(force = false, change?: BrowserWindowChange): boolean {
+    const snapshot = this.session.getSnapshot(), model = snapshot.model
+    const observation = change?.tabOrderUnchanged && change.revision === snapshot.revision
+      && change.previousRevision === this.projectedSnapshot?.revision
+      ? { previousModel: this.projectedSnapshot.model, changedTabs: change.upserted } : undefined
+    const next = projectAppKitWindow(model, this.presentation(), this.revision + 1, this.supplemental, this.projection, observation)
+    this.projectedSnapshot = snapshot
     Object.assign(next, this.sidebar)
     // Ignore counters synthesized by projectAppKitWindow for each publication.
     const content = freezeAppKitProjection({ ...next, revision: 0,
       singlePaneLayout: { ...next.singlePaneLayout, layoutRevision: 0 },
       splitPaneToolbars: next.splitPaneToolbars.map(toolbar => ({ ...toolbar, presentationRevision: 0, layoutRevision: 0 })) })
-    if (!force && this.shown && equalBrowserWireValue(content, this.publishedContent)) return true
+    // The cache retains the row array iff projected row values and order match.
+    // A different array is already evidence of a change; do not scan all rows
+    // again just to rediscover a changed title near the end of a large window.
+    if (!force && this.shown && content.tabs === this.publishedContent?.tabs
+      && equalBrowserWireValue(content, this.publishedContent)) return true
     const accepted = this.shown ? this.port.update(next) : this.port.show(next, this.dispatch)
     if (accepted) {
       this.revision = next.revision

@@ -123,6 +123,31 @@ That fixture awaits the new binary.
 
 ## Full effort still open
 
+### Incremental AppKit projection (new runtime check pending)
+
+The session marks native-journal updates whose tab order/membership is unchanged.
+The main adapter fences that hint by both delivery revisions and the exact
+previous model. The projection cache then updates state indexes and structural
+metadata keys only for changed records, and reprojects only dirty rows plus the
+old/new active rows. Unknown bases and full snapshots rebuild normally; mutable
+favicon maps are checked by value, not trusted by object identity.
+
+Unchanged visible rows and complete row arrays retain identity, including when
+nonvisual metadata changes. A changed row array no longer needs a second
+whole-array equality scan before publishing. Rejected bridge updates preserve
+pending row changes for the next accepted publication.
+
+The focused projection/session suite passes 83 tests. A 500-tab test rejects
+whole-state traversal on a metadata delta and verifies one checked/projected
+row; selection projects exactly two. Independent full projection matches the
+incremental results, including stale-base recovery and in-place favicon edits.
+This is an algorithmic cardinality check, not a measured input-to-frame gain.
+
+Remaining costs include array-reference copies, mutable favicon-map scans,
+group presentation and active-layout lookup, native-shell sanitization/diff,
+native layout work and the older native aggregate emitter. No end-to-end
+O(changes) or complete first-frame/memory qualification is claimed.
+
 1. Revisioned incremental native observations, Radius fold and AppKit updates.
 2. Native ownership validation reuse, including exact-source compiled runtime
    checks for transfer, hosted surfaces, destruction and live restore. The

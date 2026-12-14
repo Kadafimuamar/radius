@@ -80,6 +80,11 @@ test('a failed clone does not consume an observation token', () => {
 
 test('500-tab selection reuses 498 immutable rows and refreshes theme/favicon inputs', async () => {
   const f = fixture(500), cache = new AppKitProjectionCache()
+  // A theme change must recompute theme-sensitive artwork, not manufacture a
+  // new identity for an ordinary website row whose visible values are equal.
+  f.patch({ states: f.session.getSnapshot().model.states.map((state, index) =>
+    index === 3 ? { ...state, url: 'radius://terminal/?scopeId=theme-test' } : state) }, 'theme-seed')
+  f.notify()
   const before = projectAppKitWindow(f.session.getSnapshot().model, presentation, 1, null, cache)
   await f.session.execute({ type: 'select', target: { kind: 'tab', tabId: 2 } })
   const model = f.session.getSnapshot().model
@@ -147,5 +152,96 @@ test('cached structures update for same-revision metadata, groups, removals and 
   f.patch({ ids: [], states: [], groups: [] }, 'removed'); f.notify()
   const empty = projectAppKitWindow(f.session.getSnapshot().model, presentation, 3, null, cache)
   assert.deepEqual(empty.tabs, []); assert.deepEqual(empty.tabSections, [])
+  f.session.dispose()
+})
+
+test('a 500-tab native metadata delta visits and projects only its changed row', () => {
+  const f = fixture(500), cache = new AppKitProjectionCache(), before = f.session.getSnapshot().model
+  const first = projectAppKitWindow(before, presentation, 1, null, cache)
+  const states = before.states.slice()
+  const changed = freezeAppKitProjection({ ...states[499], title: 'last row changed' })
+  states[499] = changed
+  Object.freeze(states)
+  const expected = projectAppKitWindow({ ...before, states }, presentation, 2)
+  let reads = 0, rows = 0
+  const guarded = new Proxy(states, { get(target, property, receiver) {
+    if (property === 'map' || property === Symbol.iterator) throw Error('Unexpected whole-state traversal')
+    if (typeof property === 'string' && /^\d+$/.test(property)) reads++
+    return Reflect.get(target, property, receiver)
+  } })
+  const next = Object.freeze({ ...before, states: guarded })
+  const row = cache.row.bind(cache)
+  cache.row = (...args) => { rows++; return row(...args) }
+  const actual = projectAppKitWindow(next, presentation, 2, null, cache,
+    { previousModel: before, changedTabs: [changed] })
+  assert.deepEqual(actual, expected)
+  assert.equal(reads, 1, 'Only the changed-record identity is checked against the next snapshot')
+  assert.equal(rows, 1)
+  for (let index = 0; index < 499; index++) assert.equal(actual.tabs[index], first.tabs[index])
+  assert.notEqual(actual.tabs[499], first.tabs[499])
+  assert.ok(Object.isFrozen(actual.tabs))
+  rows = 0
+  assert.equal(projectAppKitWindow(next, presentation, 3, null, cache).tabs, actual.tabs)
+  assert.equal(rows, 0, 'Repeated presentation must not rediscover changes')
+  f.session.dispose()
+})
+
+test('selection-only native observation projects exactly the old and new active rows', () => {
+  const f = fixture(500), cache = new AppKitProjectionCache(), before = f.session.getSnapshot().model
+  const first = projectAppKitWindow(before, presentation, 1, null, cache)
+  const next = Object.freeze({ ...before, activeTabId: 500 })
+  let rows = 0
+  const row = cache.row.bind(cache)
+  cache.row = (...args) => { rows++; return row(...args) }
+  const actual = projectAppKitWindow(next, presentation, 2, null, cache,
+    { previousModel: before, changedTabs: [] })
+  assert.deepEqual(actual, projectAppKitWindow(next, presentation, 2))
+  assert.equal(rows, 2)
+  assert.equal(actual.tabs[0].active, false)
+  assert.equal(actual.tabs[499].active, true)
+  assert.equal(actual.tabs[250], first.tabs[250])
+  f.session.dispose()
+})
+
+test('nonvisual metadata retains the whole row array and mutable favicon changes invalidate only their row', () => {
+  const f = fixture(70), cache = new AppKitProjectionCache(), before = f.session.getSnapshot().model
+  const first = projectAppKitWindow(before, presentation, 1, null, cache)
+  const changed = freezeAppKitProjection({ ...before.states[69], metadata: { nonvisual: true } })
+  const next = freezeAppKitProjection({ ...before, states: [...before.states.slice(0, 69), changed] })
+  const after = projectAppKitWindow(next, presentation, 2, null, cache,
+    { previousModel: before, changedTabs: [changed] })
+  assert.equal(after.tabs, first.tabs)
+  const images = new Map<number, string>()
+  const withImages = { ...presentation, favicons: images }
+  let rows = 0
+  const row = cache.row.bind(cache)
+  cache.row = (...args) => { rows++; return row(...args) }
+  images.set(70, 'data:image/png;base64,AA==')
+  const image = projectAppKitWindow(next, withImages, 3, null, cache)
+  assert.equal(rows, 1)
+  assert.equal(image.tabs[69].favicons[0], images.get(70))
+  rows = 0
+  images.delete(70)
+  const cleared = projectAppKitWindow(next, withImages, 4, null, cache)
+  assert.equal(rows, 1)
+  assert.deepEqual(cleared.tabs[69].favicons, first.tabs[69].favicons)
+  f.session.dispose()
+})
+
+test('a stale sparse base rebuilds indexes and reordered native state precedence', () => {
+  const f = fixture(), cache = new AppKitProjectionCache(), before = f.session.getSnapshot().model
+  projectAppKitWindow(before, presentation, 1, null, cache)
+  const states = before.states.slice().reverse()
+  states[0] = freezeAppKitProjection({ ...states[0], title: 'recovered' })
+  const recovered = freezeAppKitProjection({ ...before, states })
+  const actual = projectAppKitWindow(recovered, presentation, 2, null, cache,
+    { previousModel: { ...before }, changedTabs: [] })
+  assert.deepEqual(actual, projectAppKitWindow(recovered, presentation, 2))
+  const changed = freezeAppKitProjection({ ...states[0], title: 'after recovery' })
+  const next = freezeAppKitProjection({ ...recovered, states: [changed, ...states.slice(1)] })
+  const after = projectAppKitWindow(next, presentation, 3, null, cache,
+    { previousModel: recovered, changedTabs: [changed] })
+  assert.deepEqual(after, projectAppKitWindow(next, presentation, 3))
+  assert.equal(after.tabs[2].title, 'after recovery')
   f.session.dispose()
 })
