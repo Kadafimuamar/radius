@@ -44,6 +44,7 @@ import { RollingDiffStats } from '../components/RollingDiffStats'
 import { shimmerTextStyles } from '../styles/shimmerStyles'
 import { commandOutputToString, fileContentFromToolContent, getFileName, mergeToolResultDetails, toolContentToString } from '../helpers/toolViewUtils'
 import { isMemoryFilePath, isMemoryReadShellCommand } from '../helpers/memoryDisplay'
+import { isDocumentHidden } from '../helpers/isDocumentHidden'
 import { useToolHostContext } from '../tools/ToolHostContext'
 import { BrowserActivityIcon } from './BrowserActivityIcon'
 import { MeasuredDisclosure } from '../components/MeasuredDisclosure'
@@ -1510,6 +1511,61 @@ function CommandShellPanel({
   )
 }
 
+function canPaceActivity(detail: WorkDetail): boolean {
+  const tool = detail.tool
+  if (!tool || isFileChangeDetail(detail) || detail.stoppedFileChange || detail.verb === 'asked') return false
+  if (tool.permissionRequest || tool.planProposal) return false
+  if (detail.isRunning) return true
+  if (tool.status !== 'completed') return false
+  const payload = tool.payload as {
+    error?: unknown
+    result?: { error?: unknown; success?: { exitCode?: number } }
+  } | undefined
+  return !payload?.error && !payload?.result?.error && !payload?.result?.success?.exitCode
+}
+
+// Hold only the identity of a routine call. Its status, icon and content always
+// come from the live model, so finishing a call removes its shimmer immediately.
+function useActivityDetail(details: WorkDetail[], isActive: boolean, intervalMs: number) {
+  // Parallel calls can finish out of order. An open group alone says nothing
+  // about whether the last call is still running.
+  const runningIndex = isActive ? details.findLastIndex(detail => detail.isRunning) : -1
+  const currentIndex = runningIndex < 0 ? details.length - 1 : runningIndex
+  const current = details[currentIndex]
+  const key = isActive && current && canPaceActivity(current) ? current.key : undefined
+  const [shownKey, setShownKey] = React.useState(key)
+  const shownAt = React.useRef(0)
+  const changed = key !== shownKey
+  // Only hold back newer calls. When a parallel call ends, immediately
+  // return to the remaining earlier call.
+  const shownIndex = changed && key && shownKey ? details.findLastIndex(detail => detail.key === shownKey) : -1
+  const waiting = shownIndex >= 0 && shownIndex < currentIndex
+  const showLatest = React.useEffectEvent(() => setShownKey(key))
+
+  React.useLayoutEffect(() => {
+    if (shownKey) shownAt.current = performance.now()
+  }, [shownKey])
+
+  // One deadline per visible label. A burst replaces the pending selection
+  // without postponing that deadline or queueing intermediate calls.
+  React.useLayoutEffect(() => {
+    if (!changed) return
+    const remaining = intervalMs - (performance.now() - shownAt.current)
+    if (!waiting || remaining <= 0 || isDocumentHidden()) {
+      showLatest()
+      return
+    }
+    const timer = window.setTimeout(showLatest, Math.ceil(remaining))
+    document.addEventListener('visibilitychange', showLatest)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', showLatest)
+    }
+  }, [changed, waiting, intervalMs, shownKey])
+
+  return waiting ? details[shownIndex] : current
+}
+
 export interface SharedInterleavedExploreViewProps {
   item: InterleavedExploreItem
   isStreaming: boolean
@@ -1524,7 +1580,9 @@ export function SharedInterleavedExploreView({
   const { items, isActive: itemIsActive } = item
   const isActive = itemIsActive && isStreaming
   const [expanded, setExpanded] = React.useState(false)
-  const { openInEditor, workspacePath: hostWorkspacePath, preloadBrowserActivityIcons } = useToolHostContext()
+  const {
+    openInEditor, workspacePath: hostWorkspacePath, preloadBrowserActivityIcons, activityLabelIntervalMs = 1000,
+  } = useToolHostContext()
   const virtualRowGeometry = React.useContext(ChatVirtualRowGeometryContext)
 
   const workModel = React.useMemo(() => buildWorkModel(items), [items])
@@ -1541,10 +1599,7 @@ export function SharedInterleavedExploreView({
   const toolSummary = React.useMemo(() => generateWorkSummary(workModel), [workModel])
 
   const summary = toolSummary || taskDescription || ''
-  // Parallel calls can finish out of order. An open group alone says nothing
-  // about whether the last call is still running.
-  const runningDetail = isActive ? workModel.details.findLast(detail => detail.isRunning) : undefined
-  const currentDetail = runningDetail ?? workModel.details.at(-1)
+  const currentDetail = useActivityDetail(workModel.details, isActive, activityLabelIntervalMs)
   const latestDetail = currentDetail && fileChangeSummaryDetail(currentDetail)
   const workspacePath = latestDetail?.workspacePath ?? hostWorkspacePath
   const singleFileChangeDetail = workModel.details.length === 1 && isFileChangeDetail(latestDetail)
@@ -1664,7 +1719,7 @@ export function SharedInterleavedExploreView({
       <span
         data-streaming-style-part="interleaved-header"
         className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm leading-5"
-        style={runningDetail ? shimmerTextStyles : undefined}
+        style={isActive && currentDetail?.isRunning ? shimmerTextStyles : undefined}
         title={titlePrefix}
       >
         {summaryTitleContent}

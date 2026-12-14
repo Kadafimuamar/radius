@@ -92,6 +92,8 @@ export interface ToolHostContextValue {
   visualization?: VisualizationHost
   /** True while the agent is actively streaming. Drives spinner / shimmer. */
   isGlobalStreaming: boolean
+  /** Minimum time between routine tool labels. Hosts can opt into slower sampling. */
+  activityLabelIntervalMs?: 1000 | 3500
   /**
    * Brand mark id for a harness provider (from the harness runtime catalog's
    * `brand` field) — drives the mark on subagent/question rows. Hosts that

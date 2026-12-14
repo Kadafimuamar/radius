@@ -31,7 +31,8 @@ it.each(['reasoning.completed', 'turn.completed', 'turn.error'] as const)('clear
   }
 })
 
-it('hands a completed read off to silent thinking, then to the preview filename and reply', async () => {
+it.each([false, true])('hands a read off to thinking, the preview filename and reply (preceding command: %s)', async precedingCommand => {
+  vi.useFakeTimers()
   const adapter = new ClaudeCodeCanonicalEventNormalizer('run', true, '/project')
   const reducer = new RadiusAgentEventReducer()
   const container = document.createElement('div')
@@ -54,16 +55,32 @@ it('hands a completed read off to silent thinking, then to the preview filename 
   try {
     await stream(thinking)
     expect(container.textContent).toBe('Thinking')
+    // Replay a short command followed by a 35 ms image read in the same group.
+    if (precedingCommand) {
+      await render({ type: 'assistant', message: { content: [
+        { type: 'tool_use', name: 'Bash', id: 'b', input: { command: 'printf hello' } },
+      ] } })
+      expect(header()?.textContent).toBe('Running printf hello')
+      await act(async () => { vi.advanceTimersByTime(57) })
+      await render({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b', content: 'hello' }] } })
+      await act(async () => { vi.advanceTimersByTime(395) })
+    }
     await render({ type: 'assistant', message: { content: [
       { type: 'tool_use', name: 'Read', id: 'r', input: { file_path: '/project/photo.png' } },
     ] } })
-    expect(header()?.textContent).toBe('Reading photo.png')
+    expect(header()?.textContent).toBe(precedingCommand ? 'Ran printf hello' : 'Reading photo.png')
     expect(shimmers()).toHaveLength(0)
+    await act(async () => { vi.advanceTimersByTime(35) })
     await render({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'r', content: 'done' }] } })
-    expect(header()?.textContent).toBe('Read photo.png')
+    expect(header()?.textContent).toBe(precedingCommand ? 'Ran printf hello' : 'Read photo.png')
     expect(header()?.getAttribute('style')).toBeFalsy()
     await render({ type: 'system', subtype: 'status', status: 'requesting', uuid: 'after-read' })
     expect(shimmers()).toHaveLength(1)
+    if (precedingCommand) {
+      expect(header()?.textContent).toBe('Explored 1 file, ran 1 command')
+      await act(async () => { vi.advanceTimersByTime(1000) })
+      expect(header()?.textContent).toBe('Explored 1 file, ran 1 command')
+    }
     const pending = shimmers()[0]
     await stream({ type: 'message_start', message: { id: 'next' } })
     await stream(thinking)
@@ -79,6 +96,7 @@ it('hands a completed read off to silent thinking, then to the preview filename 
     await act(async () => history.click())
     expect(history.getAttribute('aria-expanded')).toBe('true')
     expect(container.textContent).toContain('photo.png')
+    if (precedingCommand) expect(container.textContent).toContain('printf hello')
     await fragment('ort.md","content":"')
     expect(container.querySelector('button[aria-expanded]')).toBe(history)
     expect(history.getAttribute('aria-expanded')).toBe('true')
@@ -96,6 +114,7 @@ it('hands a completed read off to silent thinking, then to the preview filename 
     expect(shimmers()).toHaveLength(0)
   } finally {
     await act(async () => root.unmount())
+    vi.useRealTimers()
   }
 })
 

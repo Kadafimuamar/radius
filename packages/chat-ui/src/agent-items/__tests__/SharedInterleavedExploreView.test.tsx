@@ -314,6 +314,93 @@ describe('SharedInterleavedExploreView', () => {
     container.remove()
   })
 
+  describe('live activity pacing', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    const first = commandTool()
+    const done = commandTool({ status: 'completed' })
+    const read = commandTool({
+      key: 'read', callId: 'read', toolName: 'Read',
+      tool: { kind: 'read', protocol: 'native', isExploreLike: true },
+      payload: { args: { file_path: 'photo.png' } },
+    })
+    const header = () => container.querySelector('[data-streaming-style-part="interleaved-header"]')!
+    const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    const render = (items: ToolItem[], activityLabelIntervalMs?: 3500) => act(() => {
+      root.render(
+        <ToolHostProvider value={{ isGlobalStreaming: true, approvalMode: 'run_everything', pendingMcpToolCalls: [], activityLabelIntervalMs }}>
+          <SharedInterleavedExploreView item={{ ...activeExploreItem(first), items }} isStreaming />
+        </ToolHostProvider>,
+      )
+    })
+
+    it.each([1000, 3500] as const)('shows the latest call after %i ms without restarting the clock for each arrival', interval => {
+      const show = (...items: ToolItem[]) => render(items, interval === 3500 ? 3500 : undefined)
+      show(first)
+      expect(header().textContent).toBe('Running printf hello')
+      advance(57)
+      show(done)
+      expect(header().textContent).toBe('Ran printf hello')
+      expect(header().getAttribute('style')).toBeFalsy()
+      advance(395)
+      show(done, read)
+      expect(header().textContent).toBe('Ran printf hello')
+      advance(35)
+      const last = commandTool({ key: 'last', callId: 'last', payload: { args: { command: 'printf latest' } } })
+      show(done, { ...read, status: 'completed' }, last)
+      advance(interval - 488)
+      expect(header().textContent).toBe('Ran printf hello')
+      expect(header().getAttribute('style')).toBeFalsy()
+      advance(1)
+      expect(header().textContent).toBe('Running printf latest')
+      expect(header().getAttribute('style')).toBeTruthy()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('returns to the still-running parallel call when the newer one finishes', () => {
+      render([first, read])
+      expect(header().textContent).toBe('Reading photo.png')
+      render([first, { ...read, status: 'completed' }])
+      expect(header().textContent).toBe('Running printf hello')
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('shows file changes immediately and never replays a queued read over them', () => {
+      render([first])
+      render([done, read])
+      expect(header().textContent).toBe('Ran printf hello')
+      render([done, { ...read, status: 'completed' }, liveEditTool(3, 2)])
+      expect(header().textContent).toContain('index.html')
+      advance(1000)
+      expect(header().textContent).toContain('index.html')
+    })
+
+    it('flushes a failed call and clears the pending timer', () => {
+      render([first])
+      render([done, read])
+      render([done, { ...read, status: 'completed', payload: {
+        args: { file_path: 'photo.png' }, result: { error: { message: 'Missing file' } },
+      } }])
+      expect(header().textContent).toContain('photo.png')
+      expect(header().getAttribute('style')).toBeFalsy()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('catches up on visibility changes and cancels the clock on unmount', () => {
+      render([first])
+      render([done, read])
+      expect(vi.getTimerCount()).toBe(1)
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(header().textContent).toBe('Reading photo.png')
+      expect(vi.getTimerCount()).toBe(0)
+      render([done, read, commandTool({ key: 'next', callId: 'next' })])
+      expect(vi.getTimerCount()).toBe(1)
+      act(() => root.render(null))
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
   it.each(['printf sample', 'cat sample.txt', 'rg sample .', 'ls .', 'find . -name sample'])('opens archived output only inside expanded command output: %s', async (command) => {
     const openInEditor = vi.fn()
     const tool = commandTool({
