@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BrowserWindowModel } from '@inspector/browser-runtime'
-import { WindowTabMetadataService, type WindowTabMetadataPort } from '../../src/main/browser-runtime/window-tab-metadata'
+import { requireNativeTabMetadataContextWindow, WindowTabMetadataService, type WindowTabMetadataPort } from '../../src/main/browser-runtime/window-tab-metadata'
+
+test('native context capability is required through a guarded boundary, including prototype methods', () => {
+  for (const missing of [{}, { getBrowserTabContext: null }, { getBrowserTabContext: true }]) {
+    assert.throws(() => requireNativeTabMetadataContextWindow(missing), /must provide.*getBrowserTabContext/)
+  }
+  class Window {
+    id = 7
+    getBrowserTabContext(tabId: number) { return { revision: 1, tab: { id: tabId, title: String(this.id) }, groupMetadataJson: '' } }
+  }
+  const candidate: object = new Window()
+  const window = requireNativeTabMetadataContextWindow(candidate)
+  assert.equal(window, candidate)
+  assert.equal(window.getBrowserTabContext(8)?.tab.title, '7')
+})
 
 function fixture() {
   const model: BrowserWindowModel = { revision: 4, layoutRevision: 3, ids: [1], activeTabId: 1,

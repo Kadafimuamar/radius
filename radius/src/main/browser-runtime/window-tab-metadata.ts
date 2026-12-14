@@ -10,6 +10,21 @@ export interface WindowTabMetadataContext {
   groupMetadataJson: string
 }
 
+interface NativeTabMetadataContextWindow {
+  getBrowserTabContext(tabId: number): WindowTabMetadataContext | null
+}
+
+function hasNativeTabMetadataContext(window: object): window is NativeTabMetadataContextWindow {
+  return 'getBrowserTabContext' in window && typeof window.getBrowserTabContext === 'function'
+}
+
+export function requireNativeTabMetadataContextWindow<T extends object>(window: T): T & NativeTabMetadataContextWindow {
+  if (!hasNativeTabMetadataContext(window)) {
+    throw Error('The Electron fork must provide BrowserWindow.getBrowserTabContext()')
+  }
+  return window
+}
+
 export interface WindowTabMetadataPort {
   read(tabId: number): WindowTabMetadataContext | null
   authorize(): () => boolean

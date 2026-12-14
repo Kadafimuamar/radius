@@ -5315,11 +5315,8 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
       { descriptor: { id: 'tab-metadata', title: 'Tab annotations', commands: [
         { id: 'set-title', title: 'Set tab title' }, { id: 'sync-context', title: 'Update tab context' },
       ] }, load: async () => {
-        const { WindowTabMetadataService } = await import('./browser-runtime/window-tab-metadata')
-        const window = nativeWindow as unknown as import('./browser-runtime/electron-window-driver').NativeSessionWindow & {
-          getBrowserTabContext(tabId: number): import('./browser-runtime/window-tab-metadata').WindowTabMetadataContext | null
-        }
-        if (typeof window.getBrowserTabContext !== 'function') throw Error('The Electron fork must provide BrowserWindow.getBrowserTabContext()')
+        const { WindowTabMetadataService, requireNativeTabMetadataContextWindow } = await import('./browser-runtime/window-tab-metadata')
+        const window = requireNativeTabMetadataContextWindow(nativeWindow)
         return new WindowTabMetadataService({ read: tabId => window.getBrowserTabContext(tabId),
           authorize: () => runtime.captureAuthorization(), profileId: () => currentProfile().id,
           transaction: plan => window.applyBrowserTabModelTransaction(plan) })
