@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "status": "startup-seed-fixed-memory-acceptance-still-open",
+  "radiusImplementationCommit": "043a490334f8f911b2917211efd2ec08d7db69f7",
+  "electronSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+  "electronCandidateId": "candidate_i7l_zKbBrOs0qsu0Cn9uetQn",
+  "environment": { "architecture": "arm64", "cpus": 2, "memoryBytes": 4294967296, "isPackaged": true },
+  "package": {
+    "relativePath": "tmp/performance-packaged-seed-fixed/mac-arm64/Radius.app",
+    "asarSha256": "09054a563f9e960176b62331c845c0c36d2045bb18f7b92b367764e7dc456066",
+    "frameworkSha256": "5eb67eb3bec447d3ceaf1c21a91c10952d4ede03c4f5278d4a106c7500a7a87f",
+    "mainSha256": "3e1a1e473edb912b4777f616ea388ff7decff645b79b60d7299fe362cfbd48cc",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784",
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "releaseVerifierPassed": false,
+    "releaseVerifierFailure": "MAIN_VITE_INSPECTOR_API_BASE_URL must be baked as https://radius.computer"
+  },
+  "scenario": {
+    "description": "Restore one synthetic local tab, create/select six Spaces through real main IPC, then create one local native tab in each with its explicit profile partition. Keep each Space's default chat. Sample process metrics and WebContents ownership; wait 15 seconds for an additional idle sample.",
+    "authentication": "Ephemeral signed fixture authority through the existing packaged VM-token path, no real user credentials.",
+    "earlySchemeEnvironmentInjected": false,
+    "physicalInput": false,
+    "measureInputOrPaintLatency": false,
+    "forceGarbageCollectionOrDiscard": false
+  },
+  "startupSeedRegression": {
+    "beforeImplementation": "63f34db4590e1129e557955cb4f64f1778e673b1",
+    "beforeResultSha256": "9906e9b9a8ed90740e00973ed12ca008fedd00d193dd285193ea605d9e85a05a",
+    "beforeSeedDecodeErrors": 1,
+    "afterSeedDecodeErrors": 0,
+    "unitTests": "Actual production decoding functions execute without Buffer/require; UTF-8 titles, missing and invalid seeds covered. Red before fix, green after.",
+    "focusedTestsPassed": 55,
+    "lintPassed": true,
+    "electronViteBuildPassed": true,
+    "localPackageBuildPassed": true
+  },
+  "runtime": {
+    "startedAt": "2026-12-14T11:48:41.903Z",
+    "finishedAt": "2026-12-14T11:49:07.361Z",
+    "scenarioCompleted": true,
+    "memoryBoundQualified": false,
+    "resultSha256": "6c2d33f06049de008b20ec305a739c9f69872672631f56f2e4e699a81ae18dba",
+    "appLogSha256": "5cc6163e539ce8cbec51bf46a312db8327cc61f487c55727eb5c373c963edc1e",
+    "evidenceRelativePath": "tmp/packaged-space-vm-aAXPgz/evidence",
+    "samples": [
+      { "label": "initial", "hostRenderers": 1, "sumWorkingSetMiB": 576.421875 },
+      { "label": "visited-1", "hostRenderers": 2, "sumWorkingSetMiB": 941.03125 },
+      { "label": "visited-2", "hostRenderers": 3, "sumWorkingSetMiB": 1232.765625 },
+      { "label": "visited-3", "hostRenderers": 4, "sumWorkingSetMiB": 1618.953125 },
+      { "label": "visited-4", "hostRenderers": 5, "sumWorkingSetMiB": 1986.6875 },
+      { "label": "visited-5", "hostRenderers": 6, "sumWorkingSetMiB": 2197.984375 },
+      { "label": "visited-6", "hostRenderers": 7, "sumWorkingSetMiB": 2433.71875 },
+      { "label": "idle-15s", "hostRenderers": 7, "sumWorkingSetMiB": 2160.3125 }
+    ],
+    "idleSumWorkingSetMiBByRole": {
+      "hostDocuments": 713.796875,
+      "localFixturePages": 509.578125,
+      "defaultChatPages": 628.03125,
+      "browser": 202.390625,
+      "gpu": 63.984375,
+      "utility": 42.53125
+    },
+    "cleanupReceiptPresent": true,
+    "vmStopped": true
+  },
+  "limitations": [
+    "Summed process working sets can double-count shared pages; they are not unique physical memory or a hard resource bound.",
+    "Startup and 15-second idle samples do not wait out Chromium's normal ten-minute discard grace period.",
+    "This scenario creates new tabs as well as visiting Spaces. It does not attribute all memory growth to Space switching alone.",
+    "No A/B performance claim: the change repairs initial seed decoding, not the retained-host memory finding.",
+    "Full fresh/restored input/frame/typing matrix, paired videos and bounded visited-Space runtime lifecycle remain open.",
+    "Local diagnostic backend package, not signed or downloaded release validation."
+  ],
+  "nextOwningBoundary": {
+    "finding": "Every visited Space loads a full host document despite native tabs and core chrome operating without it.",
+    "safetyConstraint": "Do not destroy a visited window or blank its document to satisfy a count. MainAppKitAdapter still delegates optional capabilities to that document; pending work and product state require explicit protection/restoration.",
+    "fork": "Generic eligibility, native ownership, protection leases and safe resource reclamation/presentation.",
+    "radius": "Product-specific restorable UI state, capability readiness and protection declarations."
+  }
+}
