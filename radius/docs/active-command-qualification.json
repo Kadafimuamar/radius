@@ -60,8 +60,20 @@
     "vmStoppedAfterBothRuns": true,
     "invalidAttempt": "tmp/packaged-space-vm-rscp5Z failed because the fixture called the nonexistent activateBrowserTab method. Corrected to the existing selectBrowserTab API before both counted runs; failed evidence retained."
   },
+  "remainingReadAttribution": {
+    "evidenceRelativePath": "tmp/packaged-space-vm-KeiAJ6/evidence",
+    "resultSha256": "422fa4f17dc4784861340340e1f7fc824fdb30d6bb654f2422419f9e2d4240d1",
+    "startedAt": "2026-12-14T12:28:48.854Z",
+    "finishedAt": "2026-12-14T12:29:22.017Z",
+    "passed": true,
+    "reads": 2,
+    "owner": "WindowTabMetadataService.execute through a concurrent product window-session capability, while the measured close awaits completion.",
+    "scope": "Same c6762d62 package and ba6d7772 runtime, separate stack-attribution probe; not a latency sample or replacement for the matched A/B scripts.",
+    "safety": "Context synchronization reads current tab/group metadata and revision fences. Do not eliminate it with a stale renderer projection or an unconditional no-op shortcut.",
+    "guestCleanupReceiptPresent": true
+  },
   "limitations": [
-    "Two full-model reads remain during active close (30/70-tab foreground cases). Their interleaving source is not yet attributed; do not claim zero full snapshots across all close work.",
+    "Two interleaving metadata-context full-model reads remain during active close (30/70-tab foreground cases); do not claim zero full snapshots across all product work.",
     "No physical keyboard, first-correct-frame latency, p95/p99, fresh/restored restart matrix, paired video, typing or memory-bound acceptance in this probe.",
     "These packages precede the separately committed reentrant store/session follow-up; that change requires its own exact-source runtime qualification.",
     "Local diagnostic backend configuration, no production signing/notarization/publication. Full release verification and five-workstream gates remain open."
