@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "status": "functional-flow-passed-visual-cold-title-regression-reproduced",
+  "radiusSource": "82ef71abe2b825b831b66651f75666995603def7",
+  "electronSource": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+  "packageIdentity": {
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+    "mainSha256": "d2808535ef9707b5febef2b6af079b5325cb89e6e95418ece862790ffe22263e",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784"
+  },
+  "environment": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "isPackaged": true,
+    "advertisedRefreshHz": 100,
+    "globalInput": false
+  },
+  "startedAt": "2026-12-14T13:11:23.312Z",
+  "finishedAt": "2026-12-14T13:11:53.885Z",
+  "evidenceRelativePath": "tmp/packaged-space-vm-DproUe/evidence/",
+  "resultSha256": "f2ddef830e798d7433517f67ce4a288800f895dc2843ff9416a1e5b7322a17ff",
+  "guestSha256": "2383735c6884fe439385419d13392fc6ff9ea1bfe71d4593b4041879a0ee612b",
+  "recording": {
+    "relativePath": "tmp/packaged-space-vm-DproUe/evidence/visual-capture/video/segment-000.mov",
+    "sha256": "af23a8135263ed6e5e2753e9f81f55e9bb7d67c9cf3571bf2edb29e8595412f8",
+    "manifestSha256": "7546ab508aad0ef4752e626e6b780364fdef5e0f4498253f766297bc3499afdd",
+    "durationSeconds": 7.088333333333333,
+    "width": 1920,
+    "height": 1080,
+    "deliveredFrames": 115,
+    "visuallyUniqueFrames": 47,
+    "blackCompleteFrames": 0,
+    "validatorPassed": true,
+    "fullFfmpegDecodePassed": true,
+    "reviewedSeconds": [
+      0.4,
+      1.4,
+      2.7,
+      3.9,
+      4.5,
+      5.2,
+      6.4
+    ]
+  },
+  "findings": [
+    "Native New Tab -> New Chat -> natural editor focus -> unsent typed draft -> native switch away/back. Exact draft survives; no DOM/native focus repair after chat creation.",
+    "At 2.7 seconds the selected native tab label exposes the radius://chat URL and presentation-seed query while the outgoing green page remains painted.",
+    "At 3.9 seconds the label is New Chat but outgoing pixels remain. At 4.5 seconds the correct chat and typed draft are visible.",
+    "At 5.2 seconds the original green page is visible; at 6.4 seconds the chat and unchanged draft are visible again.",
+    "Cold native creation policy omitted the existing fork title option supplied by the legacy shortcut path; the Radius policy fix is not present in this recording."
+  ],
+  "limitations": [
+    "This is before-fix evidence for the observed cold-title flash, not an after video or first-correct-frame performance pass.",
+    "Configured 100Hz does not imply 100 delivered or unique frames per second. Capture uses sparse compositor callbacks; no p95/p99 or physical-input latency claim.",
+    "No production account, provider/model call, global input or security-setting change. The recorder includes only the exact app-owned windows.",
+    "The optional picker state was not established in reviewed sampled frames; do not claim it is visibly demonstrated.",
+    "VM stopped and guest cleanup receipt exists; this run records wrapper exit but not an independent post-lease display inventory. That check is added for the next run.",
+    "No upload yet; retain for a matched before/after pair."
+  ],
+  "cleanup": {
+    "removed": "/Users/admin/radius-package-test-XJNiRF",
+    "completedAt": "2026-12-14T13:11:56.463Z"
+  }
+}

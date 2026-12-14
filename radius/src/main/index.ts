@@ -44,7 +44,7 @@ import { registerRadiusWebUiSchemeBeforeReady } from '@main/features/radius-webu
 import { startRadiusAutomationServer, stopRadiusAutomationServer } from '@main/features/automation/automation-server'
 import { replyToChatPermission } from '@main/lib/chat/chat-permission-reply'
 import { localElectronDisabledBlinkFeatures } from '@main/lib/local-electron-blink-workarounds'
-import { metadataForNativeTabCreation } from './browser-runtime/tab-creation-policy'
+import { metadataForNativeTabCreation, nativeTabInitialTitle } from './browser-runtime/tab-creation-policy'
 import { focusSelectedSpaceTab } from './features/profiles/window-manager/focus-selected-space-tab'
 
 // Before app readiness or session creation: direct dev launches must not read
@@ -5046,7 +5046,8 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
       const metadata = placement ? metadataForNativeTabCreation(
         model ?? (() => (nativeWindow as import('./browser-runtime/electron-window-driver').NativeSessionWindow).getBrowserTabModelSnapshot()),
         placement, baseMetadata) : baseMetadata
-      return { active: true, highlighted: true, resultMode: 'details', url,
+      const title = nativeTabInitialTitle(url)
+      return { active: true, highlighted: true, resultMode: 'details', url, ...(title ? { title } : {}),
         partition: profile.partition, preloadPath: getContentViewKeybindingsPreloadPath(),
         allowChromeHistory: profile.allowChromeHistory !== false,
         allowChromeSettings: profile.allowChromeSettings !== false,

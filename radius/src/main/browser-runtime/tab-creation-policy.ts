@@ -4,6 +4,14 @@ import { tabGroupProjectContext, tabProjectFromExtras } from '@shared/tabs/tab-p
 import type { TabGroup } from '@shared/tabs/tab-group-observation'
 import { projectIdForRootPath } from '@shared/workspaces/project-record'
 import { nativeProductGroups as projectNativeProductGroups } from '@shared/tabs/native-product-groups'
+import { DEFAULT_CHAT_CHROME_TITLE } from '@shared/tabs/browser-tab-title'
+import { parseRadiusCoreSurfaceUrl } from '@shared/radius-core-surfaces/urls'
+
+/** Product label supplied before native publication, not a later sidebar
+ * override. The fork replaces this initial observation with document titles. */
+export function nativeTabInitialTitle(url: string): string | undefined {
+  return parseRadiusCoreSurfaceUrl(url)?.surfaceName === 'chat' ? DEFAULT_CHAT_CHROME_TITLE : undefined
+}
 
 export function nativeProductGroups(model: BrowserWindowModel): TabGroup[] {
   return projectNativeProductGroups(model, { rejectMalformedMetadata: true })

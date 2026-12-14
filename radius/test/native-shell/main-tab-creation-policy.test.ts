@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { metadataForNativeTabCreation, nativeGroupProject, nativeProductGroups } from '../../src/main/browser-runtime/tab-creation-policy'
+import { metadataForNativeTabCreation, nativeGroupProject, nativeProductGroups, nativeTabInitialTitle } from '../../src/main/browser-runtime/tab-creation-policy'
 import { browserShellTabExtrasFromMetadata } from '../../src/shared/tabs/tab-extras'
 import { projectIdForRootPath } from '../../src/shared/workspaces/project-record'
 import type { BrowserWindowModel } from '@inspector/browser-runtime'
+
+test('native chat creation starts with its product title, never its implementation or seed URL', () => {
+  for (const url of ['radius://chat/', 'radius://chat/?radiusPresentationSeed=opaque&initialComposerFocus=1']) {
+    assert.equal(nativeTabInitialTitle(url), 'New Chat')
+  }
+  for (const url of ['https://example.test/', 'https://example.test/radius://chat/', 'radius://settings/', 'about:blank', 'not a URL']) {
+    assert.equal(nativeTabInitialTitle(url), undefined, 'ordinary documents retain native title policy')
+  }
+})
 
 function model(): BrowserWindowModel {
   return { revision: 7, layoutRevision: 3, ids: [11], activeTabId: 11,
