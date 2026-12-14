@@ -11,6 +11,7 @@ import * as profileChannels from '../../src/shared/profiles/channels'
 import * as chatText from '../../src/shared/appearance/chat-text'
 import * as chatBubble from '../../src/shared/appearance/chat-bubble'
 import * as sanitize from '../../src/shared/native-shell/sanitize'
+import { freezeAppKitProjection } from '../../src/shared/browser-runtime/appkit-projection'
 import * as chatCreationSeed from '../../src/shared/chat/chat-creation-seed'
 import * as geometry from '../../src/shared/native-shell/viewport-geometry-controller'
 import * as viewportGeometry from '../../src/main/features/native-shell/native-browser-shell-viewport-geometry'
@@ -218,8 +219,11 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
       sourceNativeLayoutRevision: 0, action: 'run-app-update', updateAction: 'download-update' }),
     update: (spaces: contracts.NativeBrowserShellSpace[]) => handlers.get(contracts.NATIVE_BROWSER_SHELL_UPDATE_CHANNEL)!({ sender }, { shellId: 'lifecycle-test', spaces }),
     show: () => handlers.get(contracts.NATIVE_BROWSER_SHELL_SHOW_CHANNEL)!({ sender }, { shellId: 'lifecycle-test' }),
-    showMain: (intent: (value: contracts.NativeBrowserShellIntent) => void) => exports.getMainNativeShellPort().show(
-      sender as unknown as Electron.WebContents, sanitize.sanitizeNativeBrowserShellState({ shellId: 'lifecycle-test' }), intent),
+    showMain: (intent: (value: contracts.NativeBrowserShellIntent) => void,
+      state = sanitize.sanitizeNativeBrowserShellState({ shellId: 'lifecycle-test' })) => exports.getMainNativeShellPort().show(
+      sender as unknown as Electron.WebContents, state, intent),
+    updateMain: (state: contracts.NativeBrowserShellState) => exports.getMainNativeShellPort().update(
+      sender as unknown as Electron.WebContents, state),
     emitIntent: (intent: contracts.NativeBrowserShellIntent) => intentListener?.(intent),
     hide: () => handlers.get(contracts.NATIVE_BROWSER_SHELL_HIDE_CHANNEL)!({ sender }, 'lifecycle-test'),
     owner: () => exports.getNativeBrowserShellIdForWebContents(sender as unknown as Electron.WebContents),
@@ -235,6 +239,29 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
     destroy: () => { destroyed = true; sender.emit('destroyed') },
   }
 }
+
+test('main-owned frozen rows retain identity through the actual shell boundary and failed updates', () => {
+  const fixture = setup()
+  const initial = sanitize.sanitizeNativeBrowserShellState({ shellId: 'lifecycle-test', revision: 1,
+    activeTabId: 1, tabs: Array.from({ length: 500 }, (_, index) => ({ tabId: index + 1, title: `Tab ${index}` })) })
+  freezeAppKitProjection(initial.tabs)
+  assert.equal(fixture.showMain(() => {}, initial), true)
+  const accepted = fixture.published.at(-1)!
+  const next = { ...initial, revision: 2, activeTabId: 2,
+    tabs: initial.tabs.map(tab => tab.tabId <= 2 ? freezeAppKitProjection({ ...tab, active: tab.tabId === 2 }) : tab) }
+  fixture.setUpdateAccepted(false)
+  assert.equal(fixture.updateMain(next), false)
+  fixture.setUpdateAccepted(true)
+  assert.equal(fixture.updateMain({ ...next, revision: 3 }), true)
+  const latest = fixture.published.at(-1)!
+  assert.equal(fixture.updateBases.at(-1), accepted)
+  assert.equal(latest.tabs.filter((tab, index) => tab === accepted.tabs[index]).length, 498)
+  assert.deepEqual(latest.tabs.map(tab => tab.active), latest.tabs.map(tab => tab.tabId === 2))
+  // Renderer IPC input is revalidated even if a test passes the same identity.
+  assert.equal(fixture.updateState({ ...next, revision: 4 }), true)
+  assert.notEqual(fixture.published.at(-1)!.tabs[2], latest.tabs[2])
+  fixture.destroy()
+})
 
 test('delta cursor is the last accepted owned state, including after a failed update', () => {
   const fixture = setup()

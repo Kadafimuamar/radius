@@ -3,6 +3,21 @@
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 
+The main-owned native-shell boundary now reuses sanitized, recursively frozen
+tab rows. A 500-tab selection preserves 498 output row identities instead of
+reallocating every title/icon/indicator record before the delta writer. Mutable
+inputs, shallow-frozen children, getters, custom prototypes and coercible values
+stay on the ordinary validation path; renderer IPC retains fresh ownership.
+Active flags still derive from the current authoritative active ID, and native
+rejection keeps the last accepted delta base. Weak keys do not retain closed
+tabs or old revisions. This removes repeated row allocation/normalization, not
+the remaining order/layout scans, so it is not an end-to-end O(changes) claim.
+Five focused cache cases and the actual shell-boundary integration pass. The
+broad native-shell suite passes 1,664 tests with one existing skip; targeted
+ESLint passes. Node typechecking against `9feefdca` remains 140 baseline/140
+candidate diagnostics, zero added. The production app must be rebuilt and
+runtime-qualified again after this source change.
+
 Native prewarm follow-up: the app now marks only its pristine warm-newtab
 surface disposable and consumes `getBrowserPrewarmBudget()` plus the coalesced
 native admission event. It stops optional refill when denied, resumes when

@@ -724,7 +724,67 @@ function sanitizeChatIndicators(value: unknown): ChatTabIndicators | undefined {
   }
 }
 
+type ShellTab = NativeBrowserShellState['tabs'][number]
+
+/** Only inert, recursively frozen own data can be memoized. Object.freeze on
+ * an accessor, shallow-frozen icons, or a custom prototype is not sufficient.
+ * Bound inspection to the small row shape; unknown large graphs take the
+ * ordinary sanitizer path instead of adding traversal to every update. */
+function isImmutableRowData(value: unknown, budget = { remaining: 96 }, depth = 0): boolean {
+  if (value === null || typeof value !== 'object') return typeof value !== 'function'
+  if (depth > 3 || !Object.isFrozen(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== null && prototype !== Object.prototype && !(Array.isArray(value) && prototype === Array.prototype)) return false
+  for (const key of Reflect.ownKeys(value)) {
+    if (--budget.remaining < 0) return false
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (!descriptor || !Object.hasOwn(descriptor, 'value')
+      || !isImmutableRowData(descriptor.value, budget, depth + 1)) return false
+  }
+  return true
+}
+
+function sanitizeShellTab(tab: ShellTab, tabId: number): ShellTab {
+  const chatIndicators = sanitizeChatIndicators(tab?.chatIndicators)
+  return {
+    tabId,
+    title: String(tab?.title ?? '').slice(0, 1_000),
+    url: String(tab?.url ?? '').slice(0, 16_384),
+    active: Boolean(tab?.active),
+    pinned: Boolean(tab?.pinned),
+    loading: Boolean(tab?.loading),
+    canGoBack: Boolean(tab?.canGoBack),
+    canGoForward: Boolean(tab?.canGoForward),
+    audible: Boolean(tab?.audible),
+    muted: Boolean(tab?.muted),
+    ...(tab?.chatInspectorAvailable === true ? { chatInspectorAvailable: true } : {}),
+    ...(chatIndicators ? { chatIndicators } : {}),
+    ...(typeof tab?.agentControlId === 'string' && tab.agentControlId.length <= 1_000
+      ? { agentControlId: tab.agentControlId } : {}),
+    ...(tab?.faviconStatus === 'streaming' || tab?.faviconStatus === 'done'
+      ? { faviconStatus: tab.faviconStatus } : {}),
+    favicons: Array.isArray(tab?.favicons)
+      ? tab.favicons.slice(0, 8).map((favicon) => String(favicon).slice(0, 16_384))
+      : [],
+  }
+}
+
+/** Main-owned immutable projections reuse sanitized rows by identity. Weak keys
+ * do not retain closed tabs or older revisions. The IPC/default sanitizer keeps
+ * returning fresh mutable values, preserving its existing ownership contract. */
+export class NativeBrowserShellStateSanitizer {
+  private readonly rows = new WeakMap<object, ShellTab>()
+
+  sanitize(value: unknown): NativeBrowserShellState {
+    return sanitizeShellState(value, this.rows)
+  }
+}
+
 export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserShellState {
+  return sanitizeShellState(value)
+}
+
+function sanitizeShellState(value: unknown, rows?: WeakMap<object, ShellTab>): NativeBrowserShellState {
   const input = value && typeof value === 'object' ? (value as Partial<NativeBrowserShellState>) : {}
   const shellId = String(input.shellId ?? '').slice(0, 256)
   const seenTabIds = new Set<number>()
@@ -733,30 +793,16 @@ export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserSh
         const tabId = Number(tab?.tabId)
         if (!Number.isInteger(tabId) || tabId <= 0 || seenTabIds.has(tabId)) return []
         seenTabIds.add(tabId)
-        const chatIndicators = sanitizeChatIndicators(tab?.chatIndicators)
-        return [
-          {
-            tabId,
-            title: String(tab?.title ?? '').slice(0, 1_000),
-            url: String(tab?.url ?? '').slice(0, 16_384),
-            active: Boolean(tab?.active),
-            pinned: Boolean(tab?.pinned),
-            loading: Boolean(tab?.loading),
-            canGoBack: Boolean(tab?.canGoBack),
-            canGoForward: Boolean(tab?.canGoForward),
-            audible: Boolean(tab?.audible),
-            muted: Boolean(tab?.muted),
-            ...(tab?.chatInspectorAvailable === true ? { chatInspectorAvailable: true } : {}),
-            ...(chatIndicators ? { chatIndicators } : {}),
-            ...(typeof tab?.agentControlId === 'string' && tab.agentControlId.length <= 1_000
-              ? { agentControlId: tab.agentControlId } : {}),
-            ...(tab?.faviconStatus === 'streaming' || tab?.faviconStatus === 'done'
-              ? { faviconStatus: tab.faviconStatus } : {}),
-            favicons: Array.isArray(tab?.favicons)
-              ? tab.favicons.slice(0, 8).map((favicon) => String(favicon).slice(0, 16_384))
-              : [],
-          },
-        ]
+        const cached = rows?.get(tab)
+        if (cached) return [cached]
+        const row = sanitizeShellTab(tab, tabId)
+        if (rows && isImmutableRowData(tab)) {
+          Object.freeze(row.favicons)
+          if (row.chatIndicators) Object.freeze(row.chatIndicators)
+          Object.freeze(row)
+          rows.set(tab, row)
+        }
+        return [row]
       })
     : []
   const knownTabIds = new Set(tabs.map((tab) => tab.tabId))
@@ -964,7 +1010,12 @@ export function sanitizeNativeBrowserShellState(value: unknown): NativeBrowserSh
           : 'newtab',
       items: sanitizeBookmarkBarItems(bookmarkBar?.items),
     },
-    tabs: tabs.map((tab) => ({ ...tab, active: tab.tabId === activeTabId })),
+    tabs: tabs.map(tab => {
+      const active = tab.tabId === activeTabId
+      if (tab.active === active) return tab
+      const normalized = { ...tab, active }
+      return rows && Object.isFrozen(tab) ? Object.freeze(normalized) : normalized
+    }),
     tabGroups,
     tabSections: (() => {
       const seenSectionIds = new Set<string>()

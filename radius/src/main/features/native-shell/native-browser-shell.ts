@@ -52,6 +52,7 @@ import {
   type NativeBrowserShellViewportsReady,
 } from '@shared/native-shell/contracts'
 import {
+  NativeBrowserShellStateSanitizer,
   sanitizeNativeBrowserShellCommandResult,
   sanitizeNativeBrowserShellState,
 } from '@shared/native-shell/sanitize'
@@ -791,6 +792,7 @@ export function registerNativeBrowserShellHandlers(options: {
     return hide ? bridge.hide(shellId) : owner !== undefined
   }
 
+  const mainStateSanitizer = new NativeBrowserShellStateSanitizer()
   const attachNativeBrowserShell = (event: Pick<IpcMainInvokeEvent, 'sender'>, rawState: NativeBrowserShellState,
     mainIntent?: (intent: NativeBrowserShellIntent) => void): boolean => {
       const sourceWindow = BrowserWindow.fromWebContents(event.sender)
@@ -807,7 +809,8 @@ export function registerNativeBrowserShellHandlers(options: {
       diagnostic('native-shell:attach-request')
       shellReadiness.markRequested(event.sender)
       if (!sourceWindow || sourceWindow.isDestroyed() || !bridge.isAvailable()) return refuse('source-unavailable')
-      const state = projectSpaces(sanitizeNativeBrowserShellState(rawState), event.sender)
+      const state = projectSpaces(mainIntent ? mainStateSanitizer.sanitize(rawState)
+        : sanitizeNativeBrowserShellState(rawState), event.sender)
       if (!state.shellId) return refuse('missing-shell-id')
       const nativeSourceWindow = sourceWindow as NativeShellBrowserWindow
       if (typeof nativeSourceWindow.getBrowserTabs !== 'function'
@@ -1027,8 +1030,10 @@ export function registerNativeBrowserShellHandlers(options: {
     }
   })
 
-  const updateNativeBrowserShell = (event: Pick<IpcMainInvokeEvent, 'sender'>, rawState: NativeBrowserShellState): boolean => {
-      const state = projectSpaces(sanitizeNativeBrowserShellState(rawState), event.sender)
+  const updateNativeBrowserShell = (event: Pick<IpcMainInvokeEvent, 'sender'>, rawState: NativeBrowserShellState,
+    mainOwned = false): boolean => {
+      const state = projectSpaces(mainOwned ? mainStateSanitizer.sanitize(rawState)
+        : sanitizeNativeBrowserShellState(rawState), event.sender)
       if (!state.shellId) return false
       const owner = owners.get(state.shellId)
       if (
@@ -1059,7 +1064,7 @@ export function registerNativeBrowserShellHandlers(options: {
 
   mainShellPort = {
     show: (sender, state, intent) => attachNativeBrowserShell({ sender }, state, intent),
-    update: (sender, state) => updateNativeBrowserShell({ sender }, state),
+    update: (sender, state) => updateNativeBrowserShell({ sender }, state, true),
     hide: (sender, shellId) => owners.get(shellId)?.sender === sender && releaseOwner(shellId, true),
     acknowledge: result => bridge.acknowledgeCommand(result.shellId, result),
     showContextMenu: (sender, shellId, request) => owners.get(shellId)?.sender === sender
