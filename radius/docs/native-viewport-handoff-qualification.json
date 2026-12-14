@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "status": "paired-implementation-built-native-qualified-product-visual-pending",
+  "radiusImplementation": "d5843bd1db610b61fdcf249ad65b4f9fe3861eec",
+  "electronImplementation": "536696899db422b2c0ac6a3e18910bdda369a5f5",
+  "electronCandidateId": "candidate_dt1SI3P6OR2auUWn-NIbVP-r",
+  "ownership": {
+    "fork": "Preserve the actual native viewport across geometry reconciliation and keep transition coverage until reveal. Native-owned panes do not await optional renderer-shell paint.",
+    "radius": "Request focus against authoritative native attachment immediately. Keep one pending request when the native target is not attached; preserve authorization and close/split-collapse fences.",
+    "pairing": "Do not ship the Radius early-focus change without the native viewport durability fix. The released package with the same version string does not contain it."
+  },
+  "before": {
+    "radius": "f25c2987c49f840472d2190abfab69f955fec1c8",
+    "electron": "bdcf9af4e60960ed527e238276848a4cf84ecac8",
+    "inputFixture": "6dd4da9e73f8122e60d9281b3890ed1560e78823",
+    "run": "packaged-space-vm-5q1KdD",
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "resultSha256": "951d0d6ac6f0054971bacdd01b109710c1b16c290f8834ff0ab338d1f91da8b5",
+    "failure": "Queued native row click followed by immediate typing delivers keys to RadiusNativeTabRowView; destination draft assertion times out.",
+    "trace": "Viewport destroyed under its stale map key after promotion, then rebound to the same incoming holder. This releases transition coverage and resigns focus.",
+    "scope": "Native-main queued pointer/keys, outside inspector evaluation; no focus repair or pretyping focus wait. Diagnostic movie retained, not an accepted before/after latency measurement."
+  },
+  "verification": {
+    "focusedRadiusPassed": 91,
+    "broadRadiusPassed": 1907,
+    "broadRadiusSkipped": 1,
+    "broadRadiusFailed": 0,
+    "fullESLint": "passed",
+    "nodeTypes": {"baseline": 140, "candidate": 140, "added": 0},
+    "productionHostedBuild": "passed",
+    "completePackageVerifier": "passed",
+    "nativeRun": "candidate-tart-Z2ZZfl",
+    "nativePassed": 93,
+    "nativeFailed": 0,
+    "nativeResultSha256": "8dd277ffac19d0faf6aef4138fede6294e586240457669539a7b742307ff0198",
+    "nativeAdditionalFixtures": ["Radius consumer", "observation journal", "AppKit delta bridge"],
+    "nativeScope": "Exact compiled fork source, 2 CPU / 4 GiB; native consumer inputs pinned to Radius 6dd4da9e. This is not the paired d5843bd1 product visual run."
+  },
+  "package": {
+    "asarSha256": "d57c725074af6616751f33cc38efc2cb78b88907ff07e2da88960feb1a132405",
+    "frameworkSha256": "dc14b4478e18672b43dd49f9356495c9f250f8f97b88fe255cae2cb0f2090567",
+    "mainSha256": "3351007b532585b79d082ef853dfb19f7907c72ae7a00bc656399a199e7fbe96",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784",
+    "chatResourcesSha256": "ea53ebc853f6ec067936129f5dcc096a5a02bb85ee56aabddb9485ca3d6dd90c",
+    "productionSigned": false,
+    "published": false
+  },
+  "afterVisualAttempt": {
+    "run": "packaged-space-vm-3obh3a",
+    "status": "stopped before Radius launch",
+    "reason": "Display-lab ColorSync preflight found 21 stale entries. Root cleanup requires user action under the skill; the guard was not bypassed.",
+    "passed": false,
+    "cleanup": "Owned guest payload removed, absence verified and synchronized before VM stop at 2026-12-14T16:20:31.003Z."
+  },
+  "limits": [
+    "Paired immediate-input and no-blank visual acceptance is pending.",
+    "The display recorder clock remains unqualified for p95/p99 claims.",
+    "Safe bounded visited-Space host lifetime and the remaining full performance matrix are unfinished.",
+    "Keep Radius PR456 and fork PR284 draft; no release or default-prewarm enablement."
+  ]
+}
