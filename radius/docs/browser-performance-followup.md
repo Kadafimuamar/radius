@@ -6,10 +6,11 @@ The remaining work and runtime gates must not be inferred from passing unit test
 Structural journal follow-up: the real Radius consumer fixture now requires
 create/close/reorder to arrive as coherent sparse deltas and preserve untouched
 record identity through the session/AppKit projection. It depends on Electron
-source `7567ffa02e3f7ba8fe7d348da13915e3ec0e9fdc`; its new Preview is building.
-Syntax checking passes, but this extended native consumer test is not yet
-runtime-qualified. Earlier receipts below remain scoped to their recorded input
-and artifact hashes.
+source `7567ffa02e3f7ba8fe7d348da13915e3ec0e9fdc`. That exact ARM64 Preview now
+passes the extended consumer and 33 native tests in the 2-CPU/4-GiB VM. See
+`native-structural-observation-qualification.json`. This is not full-product
+frame/typing/RSS qualification. Earlier receipts below remain scoped to their
+recorded input and artifact hashes.
 
 ## Current checkpoint: consume the fork-owned store
 
