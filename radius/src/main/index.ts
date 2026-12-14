@@ -1203,7 +1203,7 @@ import { createProfileSpaces, readLastActiveSpace, waitForSpaceWindow } from '@m
 import { BrowserSurfaceRegistry } from '@main/features/profiles/window-manager/browser-surface-registry'
 import {
   activeProfileSpaceWindow, attachProfileSpacePresentation, configureProfileSpacePresentation,
-  forgetProfileSpacePresentation, presentProfileSpace, profileSpaceHost, stableProfileWindowEnabled,
+  forgetProfileSpacePresentation, presentProfileSpace, prepareProfileSpacePresentation, profileSpaceHost, stableProfileWindowEnabled,
   installProfileSurfaceCloseHandler, profileSpaceIsClosing, closeProfileSpaceMember,
   createProfileSpaceSurface, isProfileSpacePresentationHost, focusActiveProfileSpace, cancelProfileSurfaceClosePasses,
   installBackingWindowExposureGuard,
@@ -1774,9 +1774,10 @@ const profileSpaces = createProfileSpaces({
   beginOperation: beginSpaceOperation,
   diagnostic: (phase, window, source) => recordStartupReadiness(phase, { windowId: window.id, webContentsId: window.webContents.id, sourceWindowId: source?.id,
     surface: browserSurfaces.snapshot(window) }),
-  ...(stableProfileWindowEnabled ? { present: async (source: BrowserWindow, target: BrowserWindow) => {
-    presentProfileSpace(source, target)
-  } } : {}),
+  ...(stableProfileWindowEnabled ? {
+    preparePresentation: prepareProfileSpacePresentation,
+    present: async (source: BrowserWindow, target: BrowserWindow) => { presentProfileSpace(source, target) },
+  } : {}),
   spaceId: window => spaceForWindow(window)?.id ?? null,
   hasSpace: id => Boolean(spaceRegistry.get(id)),
   ready: window => waitForNativeBrowserSpace(window.webContents),

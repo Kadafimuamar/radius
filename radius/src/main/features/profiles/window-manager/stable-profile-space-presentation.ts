@@ -1,11 +1,14 @@
 import { traceClose, traceCloseWait } from '../../../windows/close-diagnostic-events'
 import { BrowserSurfaceRegistry, type BrowserSurface } from './browser-surface-registry'
+import type { SpacePresentationPreparation } from './profile-spaces-controller'
 /** Presentation identity only. Tab/session ownership stays in Electron. */
 export interface StableSpaceWindow {
   id: number
   isDestroyed(): boolean
   setBrowserWindowPresentationHost(host: StableSpaceWindow | null): boolean
   presentBrowserViewportSource(source: StableSpaceWindow): boolean
+  prepareBrowserWindowPresentation(source: StableSpaceWindow): Promise<boolean>
+  cancelBrowserWindowPresentationPreparation(): void
 }
 
 export interface StableSpaceLifecycle<W> {
@@ -137,6 +140,38 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
     this.commitPresentation(source, target)
   }
 
+  /** The fork owns restoration, frame fences and resource protection. Product
+   * selection/chrome/focus remain unchanged until the synchronous commit. */
+  prepare(source: W, target: W): SpacePresentationPreparation {
+    if (this.isClosing(source)) throw new Error('The browser surface is closing.')
+    return this.preparePresentation(source, target)
+  }
+
+  private preparePresentation(source: W, target: W): SpacePresentationPreparation {
+    const surface = this.surfaces.get(source.id)
+    if (!surface || this.surfaces.get(target.id) !== surface || surface.active !== source
+      || surface.host.isDestroyed() || source.isDestroyed() || target.isDestroyed()) {
+      throw new Error('The Space presentation is no longer available.')
+    }
+    const host = surface.host
+    if (typeof host.prepareBrowserWindowPresentation !== 'function'
+      || typeof host.cancelBrowserWindowPresentationPreparation !== 'function') {
+      throw new Error('Same-window Spaces require the Electron window preparation API.')
+    }
+    return {
+      ready: host.prepareBrowserWindowPresentation(target),
+      cancel: () => { if (!host.isDestroyed()) host.cancelBrowserWindowPresentationPreparation() },
+    }
+  }
+
+  private async prepareAndCommit(source: W, target: W): Promise<void> {
+    const preparation = this.preparePresentation(source, target)
+    try {
+      if (!await preparation.ready) throw new Error('Electron cancelled the Space preparation.')
+      this.commitPresentation(source, target)
+    } finally { preparation.cancel() }
+  }
+
   private commitPresentation(source: W, target: W): void {
     const surface = this.surfaces.get(source.id)
     if (!surface || this.surfaces.get(target.id) !== surface || surface.active !== source
@@ -255,14 +290,14 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
         const next = [...surface.members].find(member => member !== window && !member.isDestroyed())
         if (!next) throw new Error('Close the browser surface to close its last Space.')
         await traceCloseWait('replacement-ready', next.id, () => lifecycle.ready(next))
-        this.commitPresentation(previous, next)
+        await traceCloseWait('replacement-presentation', next.id, () => this.prepareAndCommit(previous, next))
       }
       this.removingMembers.add(window.id)
       this.allowedCloses.add(window.id)
       try {
         const accepted = await traceCloseWait('member-close', window.id, () => lifecycle.requestClose(window))
         if (!accepted && surface.neutral && previous === window && !window.isDestroyed()) {
-          this.commitPresentation(surface.active, window)
+          await this.prepareAndCommit(surface.active, window)
         }
         return accepted
       }

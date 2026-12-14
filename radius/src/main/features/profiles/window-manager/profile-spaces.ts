@@ -135,6 +135,7 @@ export function createProfileSpaces(deps: {
   prewarm?: ProfileSpacesHost<BrowserWindow>['prewarm']
   prepareTransition?: (source: BrowserWindow, target: BrowserWindow) => void
   present?: (source: BrowserWindow, target: BrowserWindow) => Promise<void>
+  preparePresentation?: ProfileSpacesHost<BrowserWindow>['preparePresentation']
 }, surfaces?: BrowserSurfaceRegistry<BrowserWindow>): ProfileSpacesController<BrowserWindow> {
   return new ProfileSpacesController({ ...deps,
     ready: async window => {

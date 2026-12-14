@@ -180,6 +180,11 @@ export function presentProfileSpace(source: BrowserWindow, target: BrowserWindow
   presentation.present(source as SpacePresentationWindow, target as SpacePresentationWindow)
 }
 
+export function prepareProfileSpacePresentation(source: BrowserWindow, target: BrowserWindow) {
+  if (!presentation) throw new Error('Same-window Spaces are not enabled.')
+  return presentation.prepare(source as SpacePresentationWindow, target as SpacePresentationWindow)
+}
+
 export async function closeProfileSpaceMember(window: BrowserWindow): Promise<boolean> {
   if (!presentation) return requestProfileWindowClose(window)
   const host = presentation.host(window as SpacePresentationWindow)

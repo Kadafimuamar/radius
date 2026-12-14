@@ -7,6 +7,12 @@ import { BrowserSurfaceRegistry, type BrowserSurface } from './browser-surface-r
  * Separate logical surfaces never steal each other's Space windows. */
 export interface ProfileSpaceWindow { id: number; isDestroyed(): boolean }
 
+export interface SpacePresentationPreparation {
+  ready: Promise<boolean>
+  /** Releases native preparation and settles ready without selecting a Space. */
+  cancel(): void
+}
+
 /** Bound simultaneous shell/native-page startup, not the number of ready Spaces. */
 export const SPACE_PREPARATION_CONCURRENCY = 6
 
@@ -27,6 +33,8 @@ export interface ProfileSpacesHost<W extends ProfileSpaceWindow> {
   hasSpace(spaceId: string): boolean
   create(spaceId: string, source: W): W
   ready(window: W): Promise<void>
+  /** Native restoration/frame readiness, outside the serialized commit. */
+  preparePresentation?(source: W, target: W): SpacePresentationPreparation
   present(source: W, target: W): Promise<void>
   selected(spaceId: string): void
   diagnostic?: (phase: string, window: W, source?: W) => void
@@ -59,6 +67,7 @@ type Surface<W extends ProfileSpaceWindow> = {
   presentation: Promise<void> | null
   presentingTarget: W | null
   requestedSpaceId: string | null
+  cancelPresentationPreparation?: () => void
   cancelPrewarm?: () => void
   prewarmed: Set<W>
   published: Set<string>
@@ -437,6 +446,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
       throw new Error('Switch Spaces from the visible browser window.')
     }
     const generation = ++surface.generation
+    surface.cancelPresentationPreparation?.()
     surface.cancelPrewarm?.(); surface.cancelPrewarm = undefined
     surface.requestedSpaceId = spaceId
     try {
@@ -463,6 +473,43 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
       }
       throw error
     }
+    // A previous short commit must finish before acquiring a native preparation
+    // lease. Slow restoration itself never occupies surface.presentation.
+    if (surface.presentation) await surface.presentation.catch(() => {})
+    signal?.throwIfAborted()
+    if (surface.generation !== generation || source.isDestroyed() || target.isDestroyed()
+      || !this.host.hasSpace(spaceId)) throw new ProfileSpaceSwitchCancelledError()
+    let cancelPreparation: (() => void) | undefined
+    try {
+      if (this.host.preparePresentation && surface.identity.active !== target) {
+        const preparation = this.host.preparePresentation(surface.identity.active, target)
+        cancelPreparation = () => {
+          // An obsolete continuation must never cancel a newer native request.
+          if (surface.cancelPresentationPreparation !== cancelPreparation) return
+          surface.cancelPresentationPreparation = undefined
+          preparation.cancel()
+        }
+        surface.cancelPresentationPreparation = cancelPreparation
+        signal?.addEventListener('abort', cancelPreparation, { once: true })
+        if (signal?.aborted || surface.generation !== generation) cancelPreparation()
+        const prepared = await preparation.ready
+        signal?.throwIfAborted()
+        if (!prepared || surface.generation !== generation) throw new ProfileSpaceSwitchCancelledError()
+      }
+      return await this.commitSwitch(source, spaceId, target, created, surface, generation, signal)
+    } catch (error) {
+      if (!(error instanceof ProfileSpaceSwitchCancelledError) && !signal?.aborted) attributes.failureReason = 'present-failed'
+      throw error
+    } finally {
+      if (cancelPreparation) {
+        signal?.removeEventListener('abort', cancelPreparation)
+        cancelPreparation()
+      }
+    }
+  }
+
+  private async commitSwitch(source: W, spaceId: string, target: W, created: boolean,
+    surface: Surface<W>, generation: number, signal?: AbortSignal): Promise<{ window: W; created: boolean }> {
     // Serialize OS ownership changes, not user intent. A newer request may
     // prepare while an earlier handoff is running; only the latest proceeds.
     // A failed handoff rolls back in the host and does not poison the next one.
@@ -475,6 +522,8 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     if (from === target) { this.host.selected(spaceId); return { window: target, created } }
     const presentation = Promise.resolve().then(() => {
       signal?.throwIfAborted()
+      if (surface.generation !== generation || from.isDestroyed() || target.isDestroyed()
+        || !this.host.hasSpace(spaceId)) throw new ProfileSpaceSwitchCancelledError()
       surface.presentingTarget = target
       if (surface.prewarmed.delete(target)) {
         (this.host.collection ?? this.host.prewarm)?.claimed?.(target)
@@ -487,9 +536,6 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
       this.identities.select(surface.identity, target)
       if (surface.generation === generation) this.host.selected(spaceId)
       return { window: target, created }
-    } catch (error) {
-      if (!(error instanceof ProfileSpaceSwitchCancelledError)) attributes.failureReason = 'present-failed'
-      throw error
     } finally {
       if (surface.presentation === presentation) {
         surface.presentation = null; surface.presentingTarget = null
@@ -503,6 +549,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     if (!surface || surface.presentation || window.isDestroyed()) return []
     const changed = surface.identity.active !== window
     surface.generation++
+    surface.cancelPresentationPreparation?.()
     surface.cancelPrewarm?.(); surface.cancelPrewarm = undefined
     if (surface.prewarmed.delete(window)) {
       (this.host.collection ?? this.host.prewarm)?.claimed?.(window)
@@ -519,6 +566,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     const surface = this.surfaces.get(windowId)
     if (!surface || (spaceId !== undefined && surface.requestedSpaceId !== spaceId)) return
     surface.generation++
+    surface.cancelPresentationPreparation?.()
     surface.requestedSpaceId = null
     surface.preparing?.cancel()
     surface.cancelPrewarm?.(); surface.cancelPrewarm = undefined
@@ -546,6 +594,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     this.readiness.delete(windowId)
     this.pageRevisions.delete(windowId)
     if (!surface) return
+    surface.cancelPresentationPreparation?.()
     surface.preparing?.cancel()
     surface.cancelPrewarm?.(); surface.cancelPrewarm = undefined
     for (const target of surface.prewarmed) if (target.id === windowId) surface.prewarmed.delete(target)

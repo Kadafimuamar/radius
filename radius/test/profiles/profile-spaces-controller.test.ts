@@ -6,6 +6,7 @@ import {
   ProfileSpaceSwitchCancelledError,
   ProfileSpacesController,
   SPACE_PREPARATION_CONCURRENCY,
+  type ProfileSpacesHost,
 } from '../../src/main/features/profiles/window-manager/profile-spaces-controller.ts'
 
 class Window {
@@ -17,7 +18,8 @@ class Window {
   isDestroyed() { return this.destroyed }
 }
 
-function fixture(prewarming = false, order = ['a', 'b', 'c'], beginOperation?: BeginSpaceOperation) {
+function fixture(prewarming = false, order = ['a', 'b', 'c'], beginOperation?: BeginSpaceOperation,
+  preparePresentation?: ProfileSpacesHost<Window>['preparePresentation']) {
   const profiles = new Set(order)
   const windows = [new Window(1, 'a')]
   windows[0].visible = true
@@ -30,6 +32,7 @@ function fixture(prewarming = false, order = ['a', 'b', 'c'], beginOperation?: B
   const create = (id: string) => { const window = new Window(windows.length + 1, id); windows.push(window); return window }
   const controller = new ProfileSpacesController({
     beginOperation,
+    preparePresentation,
     spaceId: (window: Window) => window.profile,
     hasSpace: id => profiles.has(id),
     create,
@@ -56,6 +59,131 @@ function fixture(prewarming = false, order = ['a', 'b', 'c'], beginOperation?: B
     runIdle: async () => { const jobs = [...idle]; idle.clear(); jobs.forEach(work => work()); await new Promise(resolve => setImmediate(resolve)) },
     fail: () => { failure = true } }
 }
+
+function preparationFixture() {
+  const requests: Array<{ source: Window; target: Window; cancelled: number;
+    resolve(value: boolean): void; reject(error: Error): void }> = []
+  const f = fixture(false, ['a', 'b', 'c'], undefined, (source, target) => {
+    let resolve!: (value: boolean) => void, reject!: (error: Error) => void
+    const ready = new Promise<boolean>((yes, no) => { resolve = yes; reject = no })
+    const request = { source, target, resolve, reject, cancelled: 0 }
+    requests.push(request)
+    return { ready, cancel: () => { request.cancelled++; resolve(false) } }
+  })
+  return { ...f, requests, tick: () => new Promise<void>(resolve => setImmediate(resolve)) }
+}
+
+test('cold native preparation never blocks a newer switch or presents partial product state', async () => {
+  const f = preparationFixture(), a = f.windows[0]
+  const old = assert.rejects(f.controller.switchTo(a, 'b'), /cancelled/)
+  await f.tick()
+  assert.deepEqual(f.presentations, [])
+  assert.equal(f.controller.activeWindowFor(a), a)
+  const current = f.controller.switchTo(a, 'c')
+  await f.tick(); await old
+  assert.equal(f.requests[0].cancelled, 1)
+  assert.equal(f.requests[1].cancelled, 0, 'old finally must not cancel the latest native request')
+  f.requests[1].resolve(true)
+  const { window: c } = await current
+  assert.deepEqual(f.presentations, ['a->c'])
+  assert.deepEqual(f.selected, ['c'])
+  assert.equal(f.controller.activeWindowFor(a), c)
+  assert.equal(f.requests[1].cancelled, 1, 'release the consumed preparation lease')
+})
+
+test('reselecting the visible Space cancels native preparation without waiting for restoration', async () => {
+  const f = preparationFixture(), a = f.windows[0]
+  const old = assert.rejects(f.controller.switchTo(a, 'b'), /cancelled/)
+  await f.tick()
+  assert.equal((await f.controller.switchTo(a, 'a')).window, a)
+  await old
+  assert.equal(f.requests[0].cancelled, 1)
+  assert.deepEqual(f.presentations, [])
+})
+
+test('aborting native preparation releases only that request and removes the signal listener', async () => {
+  const f = preparationFixture(), a = f.windows[0], abort = new AbortController()
+  const old = assert.rejects(f.controller.switchTo(a, 'b', abort.signal), { name: 'AbortError' })
+  await f.tick(); abort.abort(); await old
+  const current = f.controller.switchTo(a, 'c')
+  await f.tick()
+  assert.deepEqual(f.requests.map(request => request.cancelled), [1, 0])
+  f.requests[1].resolve(true); await current
+  assert.deepEqual(f.presentations, ['a->c'])
+})
+
+test('failed or invalidated native readiness never changes selection and is released', async () => {
+  for (const fail of ['false', 'reject', 'deleted'] as const) {
+    const f = preparationFixture(), a = f.windows[0]
+    const pending = assert.rejects(f.controller.switchTo(a, 'b'))
+    await f.tick()
+    if (fail === 'reject') f.requests[0].reject(new Error('restore failed'))
+    else {
+      if (fail === 'deleted') f.profiles.delete('b')
+      f.requests[0].resolve(fail !== 'false')
+    }
+    await pending
+    assert.equal(f.requests[0].cancelled, 1)
+    assert.equal(f.controller.activeWindowFor(a), a)
+    assert.deepEqual(f.presentations, [])
+    assert.deepEqual(f.selected, [])
+  }
+})
+
+test('aborting a completed switch cannot cancel a later native preparation', async () => {
+  const f = preparationFixture(), a = f.windows[0], abort = new AbortController()
+  const first = f.controller.switchTo(a, 'b', abort.signal)
+  await f.tick(); f.requests[0].resolve(true)
+  const { window: b } = await first
+  const second = f.controller.switchTo(b, 'c')
+  await f.tick(); abort.abort()
+  assert.equal(f.requests[1].cancelled, 0)
+  f.requests[1].resolve(true); await second
+  assert.deepEqual(f.presentations, ['a->b', 'b->c'])
+})
+
+test('close cancellation, explicit activation and teardown release pending native preparation', async () => {
+  for (const invalidate of ['cancel', 'activate', 'forget'] as const) {
+    const f = preparationFixture(), a = f.windows[0]
+    const pending = assert.rejects(f.controller.switchTo(a, 'b'), /cancelled/)
+    await f.tick()
+    if (invalidate === 'cancel') f.controller.cancelPending(a.id)
+    else if (invalidate === 'activate') f.controller.activate(a)
+    else f.controller.forget(a.id)
+    await pending
+    assert.equal(f.requests[0].cancelled, 1)
+    assert.deepEqual(f.presentations, [])
+  }
+})
+
+test('independent surfaces cannot cancel each other\'s native preparation', async () => {
+  const f = preparationFixture(), a = f.windows[0], other = new Window(101, 'a')
+  const first = assert.rejects(f.controller.switchTo(a, 'b'), /cancelled/)
+  const second = f.controller.switchTo(other, 'c')
+  await f.tick()
+  f.controller.cancelPending(a.id)
+  await first
+  assert.equal(f.requests[1].cancelled, 0)
+  f.requests[1].resolve(true)
+  await second
+  assert.deepEqual(f.presentations, ['a->c'])
+})
+
+test('native preparation begins after the prior commit settles, not inside its ownership transaction', async () => {
+  const f = preparationFixture(), a = f.windows[0]
+  let release!: () => void
+  f.presentationWaits.set('b', new Promise(resolve => { release = resolve }))
+  const first = f.controller.switchTo(a, 'b')
+  await f.tick(); f.requests[0].resolve(true); await f.tick()
+  const second = f.controller.switchTo(a, 'c')
+  await f.tick()
+  assert.equal(f.requests.length, 1)
+  release(); await first; await f.tick()
+  assert.equal(f.requests.length, 2)
+  assert.equal(f.requests[1].source.profile, 'b')
+  f.requests[1].resolve(true); await second
+  assert.deepEqual(f.presentations, ['a->b', 'b->c'])
+})
 
 test('idle prewarm is bounded, hidden, unselected and reused by an actual switch', async () => {
   const f = fixture(true), a = f.windows[0]

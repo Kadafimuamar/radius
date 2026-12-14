@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "unit-qualified-runtime-and-product-restoration-incomplete",
+  "releaseReady": false,
+  "requiredElectronImplementation": "25a5760b9b8632ea0d01198f731665095b39d0a8",
+  "ownership": {
+    "fork": ["restoration and bounded wake mailbox", "one native preparation per physical host", "document, geometry and frame validation", "temporary rendering and activity protection", "native cancellation and destruction cleanup"],
+    "radius": ["Space selection intent and cancellation", "product chrome and focus after native commit", "opaque product state and restored-service readiness"]
+  },
+  "implementation": [
+    "Prepare the native source before acquiring the short serialized presentation commit. A held product restore must not serialize later user input behind it.",
+    "A newer selection, explicit activation, cancellation, abort or teardown releases the current native preparation. An obsolete finally handler cannot cancel a newer request.",
+    "Keep engine selection, product chrome and focus in the existing synchronous transaction. Preparation resolving does not select the Space.",
+    "Preparing a replacement on active-member deletion must succeed before closing the old member. Unload veto prepares the old member again before restoring it.",
+    "Stable presentation requires the paired native APIs and fails clearly when absent. The temporary declaration matches their generated fork contract; remove it when the published dependency includes the declarations. No application frame polling or eviction implementation is added."
+  ],
+  "checks": {
+    "focusedUnitTests": {"passed":104,"failed":0,"skipped":0,"files":["radius/test/profiles/profile-spaces-controller.test.ts","radius/test/profiles/stable-profile-space-presentation.test.ts"]},
+    "changedFileEslint": "passed including main/index.ts and native API declaration",
+    "whitespace": "passed",
+    "fullMainTypecheck": "not a clean pass:137 diagnostics remain. Equivalent compiler/config/dependency comparison against d31a7ebef940b42228b4aad0a04a53990d6058e8 reports137 baseline and137 current diagnostics, zero introduced or removed, comparing file/code/message multisets. A new missing-API declaration diagnostic was found and fixed before this comparison.",
+    "nativeRuntime": "not yet exercised with this Radius integration"
+  },
+  "remaining": [
+    "Exact-source native warm/cold runtime qualification and packaged Radius switching, including input, resize and failure behavior",
+    "Complete versioned product checkpoint/quiescence and restored-capability readiness, including drafts, attachments, pending seeds and background work",
+    "Cold replacement after unexpected active-runtime destruction: the existing synchronous survivor path is not extended by this change",
+    "Published fork dependency containing the required APIs before this app branch can ship",
+    "Constrained-memory measurements, full interaction matrix, first-correct-frame p95/p99 and visual evidence"
+  ],
+  "notClaimed": ["visited-host eviction enabled in Radius", "all five workstreams complete", "physical-display acknowledgement from preparation readiness", "measured application speedup or memory savings"]
+}
