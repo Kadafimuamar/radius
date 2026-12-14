@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-command-work-reduction-verified-full-performance-matrix-open",
+  "implementationCommit": "f7dc076aa5e8173b37e7b2e44a23d45c54afa460",
+  "typeOnlyFollowupCommit": "866b87357d8a16f007a57d22e2e19116d6b3f0b2",
+  "change": {
+    "owner": "Radius creation policy; native creation, placement, selection and revision authority remain in the fork.",
+    "ordinaryCreation": "No full window snapshot or missing-anchor scan merely to resolve product defaults.",
+    "contextualCreation": "Lazy native reads for explicit revision fences, anchors, groups and source-page attachments. Re-read across asynchronous workspace resolution and preserve authorization/profile/target checks.",
+    "placementPolicy": "Reuse the already validated model; after-tab metadata does not read an unrelated group or project."
+  },
+  "tests": {
+    "regression": "Two new snapshot-prohibition tests fail before the change; pass afterward. Source-page attachment validation passes before and after.",
+    "focusedPassed": 54,
+    "nativeShellUnitSuite": { "passed": 1667, "skipped": 1, "failed": 0 },
+    "lintPassed": true,
+    "nodeProjectTypeDiagnostics": { "baseline": 140, "candidate": 140, "added": 0 },
+    "typeComparisonBase": "767cd07bacb8b7308a8a7108cf17e3ed76dab758",
+    "productionBundleBuilt": true,
+    "localPackageBuilt": true
+  },
+  "runtime": {
+    "environment": { "cpus": 2, "memoryBytes": 4294967296, "architecture": "arm64", "isPackaged": true },
+    "electronSourceCommit": "ba6d7772e83569521f0ecbc179ec32360e69847b",
+    "frameworkSha256": "5eb67eb3bec447d3ceaf1c21a91c10952d4ede03c4f5278d4a106c7500a7a87f",
+    "sameGuestScriptSha256": "68d63988517f8406d20f80ffe233c1dd3c202f601dc239c13318379816499d4a",
+    "sameObserverScriptSha256": "0e904d8e439b07becbec365e46559b9d0a5b22df7f7f27ae472c438bb3de0d05",
+    "tabCounts": [1, 30, 40, 70, 200, 500],
+    "casesPerCount": "Three foreground creates and three background creates, each followed by a product close; fixed starting cardinality per sample.",
+    "dispatch": "Existing product window-session subscription and its real main capability handler; no synthetic competing client.",
+    "fixture": "Local deterministic page; native lazy bulk creation grows background topology between cases. No user credentials or physical/global input.",
+    "counter": "Calls to the owning BrowserWindow.getBrowserTabModelSnapshot during the awaited product creation command. Close calls and fixture setup are outside this counter.",
+    "before": {
+      "radiusSourceCommit": "043a490334f8f911b2917211efd2ec08d7db69f7",
+      "asarSha256": "09054a563f9e960176b62331c845c0c36d2045bb18f7b92b367764e7dc456066",
+      "startedAt": "2026-12-14T12:02:45.175Z",
+      "finishedAt": "2026-12-14T12:03:14.314Z",
+      "evidenceRelativePath": "tmp/packaged-space-vm-Y3IgIl/evidence",
+      "resultSha256": "d0fa5c5025ea0eebeb01b263df552534732048b8aba5c7d89dfded723c409676",
+      "passed": true,
+      "creates": 36,
+      "closes": 36,
+      "fullModelReadsDuringCreate": 36,
+      "everyCreateReads": 1
+    },
+    "after": {
+      "radiusSourceCommit": "f7dc076aa5e8173b37e7b2e44a23d45c54afa460",
+      "asarSha256": "944cee7aa4b04ad2fbe82a7b230dfe9626cb841306cb6040b30e0731a63e822e",
+      "mainSha256": "a532d0b97bc339b054f744926080c8cd152bde6edf390023cd2c865ce2548f57",
+      "startedAt": "2026-12-14T12:05:19.756Z",
+      "finishedAt": "2026-12-14T12:05:49.692Z",
+      "evidenceRelativePath": "tmp/packaged-space-vm-yPGDid/evidence",
+      "resultSha256": "b3741d85212c8ad30db60561577b6b4cdb99906c3f82ccf08cf2b0e91f46e2c9",
+      "passed": true,
+      "creates": 36,
+      "closes": 36,
+      "fullModelReadsDuringCreate": 0,
+      "everyCreateReads": 0,
+      "seedDecodeErrors": 0
+    },
+    "cardinalityAndCreatedIdentityVerified": true,
+    "guestCleanupReceiptsPresent": true,
+    "vmStoppedAfterBothRuns": true
+  },
+  "limitations": [
+    "This proves removal of an application-requested full native model read, not absence of every internal Chromium operation or a complete constant-time create.",
+    "Recorded durations span capability dispatch, not isolated native ACK or first correct frame. Three samples per cell and bulk-setup backlog are insufficient for latency percentiles or a speedup claim.",
+    "No physical keyboard, paired video, fresh/restored restart matrix, warm/cold chat frame comparison, typing or memory-bound acceptance in these two runs.",
+    "The type-only followup restores an existing explicit API type cast; the runtime package remains attributed to its actual implementation commit.",
+    "Package size checks pass; release verifier still fails missing production backend configuration. No production signing, notarization or publication.",
+    "Bounded visited-Space host lifecycle and the full five-workstream acceptance gates remain open."
+  ]
+}
