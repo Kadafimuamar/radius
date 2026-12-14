@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "status": "codec-only-not-connected-to-host-retirement",
+  "releaseReady": false,
+  "implementation": [
+    "Versioned window/profile/Space/partition/privacy-scoped product checkpoint.",
+    "Exhaustive compile-time classification of every BrowserShellChatHostState field. Preserve pending prompt, mention, HTML and image maps, product bindings, conversation state and the separate live tab-extras owner.",
+    "Preserve cached-versus-saved runtime ownership metadata across serialization. Do not replay native tab selection, order, browser-view context or derived caches.",
+    "Refuse unsupported, cyclic, accessor-backed or oversized state without trimming attachments. Bound preflight traversal and reject huge sparse arrays before encoding; enforce the final UTF-8 byte cap.",
+    "Validate version/scope/product categories/runtime ownership before returning a new state. This does not mutate the live store or establish whole-host quiescence."
+  ],
+  "checks": {
+    "checkpointCases": "6 passed, zero skipped",
+    "checkpointAndChatStoreRuntimeCases": "20 passed, zero skipped",
+    "changedEslintAndWhitespace": "passed",
+    "rendererTypecheck": "not a clean pass;204 log lines of other diagnostics, none names the added codec. This is not an equivalent-baseline comparison or a whole-renderer pass.",
+    "broaderSpaceAndStoreTests": "123 passed",
+    "closeAndSessionRegressionTests": "105 passed after updating the exposed-backing-window test fixture to the required native preparation contract; it now asserts preparation/release only for active-member deletion. Initial run104passed/1fixture failure."
+  },
+  "remaining": [
+    "Wire the codec to complete product service quiescence and restore readiness; a codec is not a lifecycle owner.",
+    "Inventory and protect all asynchronous producers, optional UI commands, group-title work and any compatibility/interactive host state.",
+    "Preload-to-product binding must preserve cancellation across isolated worlds; do not assume AbortSignal is cloneable through contextBridge.",
+    "Apply checkpoint product state and live extras atomically before queued commands can resume, then reconcile native ownership without re-creating tabs.",
+    "Add native registration only after complete product readiness and quiescence are available; no registration or Radius host eviction is enabled by this commit.",
+    "Exercise real cold restore, failed/aborted preparation, private/profile isolation, drafts/attachments/background work and bounded memory in the packaged application."
+  ]
+}

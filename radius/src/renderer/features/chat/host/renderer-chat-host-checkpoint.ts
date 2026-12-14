@@ -1,0 +1,146 @@
+import { conversationRuntimePersistence, type BrowserShellChatHostState } from './browser-shell-chat-host-state'
+
+export interface ChatHostCheckpointScope {
+  windowId: number
+  profileId: string
+  spaceId: string
+  partition: string
+  private: boolean
+}
+
+// Every host field must be classified when the state changes. Native browser
+// observations and derived caches are reconstructed, never restored as authority.
+const checkpointFields = {
+  projectsById: true,
+  conversationsByScopeId: true,
+  conversationHistoryByScopeId: true,
+  activeConversationIdByBrowserTabId: true,
+  tabExtrasById: true,
+  runtimeByConversationId: true,
+  runtimeStatusByConversationId: true,
+  dismissedCurrentTabByConversationId: true,
+  displayedCurrentTabByConversationId: true,
+  pendingSeedByBrowserTabId: true,
+  pendingSeedMentionContextsByBrowserTabId: true,
+  pendingSeedHtmlContentByBrowserTabId: true,
+  pendingSeedImageAttachmentsByBrowserTabId: true,
+  activeBrowserTabId: false,
+  activeBrowserViewContext: false,
+  browserTabs: false,
+  runtimeSelectionRevision: false,
+  conversationFaviconStatusById: false,
+  conversationHoverPreviewTextById: false,
+} as const satisfies Record<keyof BrowserShellChatHostState, boolean>
+
+type ProductKey = { [K in keyof typeof checkpointFields]: typeof checkpointFields[K] extends true ? K : never }[keyof typeof checkpointFields]
+const productKeys = (Object.keys(checkpointFields) as Array<keyof typeof checkpointFields>)
+  .filter((key): key is ProductKey => checkpointFields[key])
+type ProductState = Pick<BrowserShellChatHostState, ProductKey>
+type RuntimeOrigin = 'cached' | 'saved'
+interface Checkpoint {
+  version: 1
+  scope: ChatHostCheckpointScope
+  state: ProductState
+  runtimeOrigins: Record<string, RuntimeOrigin>
+}
+
+const maximumTransportBytes = 4 * 1024 * 1024
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
+const validLimit = (limit: number) => Number.isSafeInteger(limit) && limit > 0 && limit <= maximumTransportBytes
+const validScope = (scope: ChatHostCheckpointScope) => Object.keys(scope).length === 5 && Number.isSafeInteger(scope.windowId) && scope.windowId > 0
+  && [scope.profileId, scope.spaceId, scope.partition].every(value => typeof value === 'string' && value.length > 0)
+  && typeof scope.private === 'boolean'
+
+function validProductState(value: Record<string, unknown>): value is Record<ProductKey, Record<string, unknown>> {
+  if (Object.keys(value).length !== productKeys.length || productKeys.some(key => !Object.hasOwn(value, key) || !isRecord(value[key]))) return false
+  const state = value as Record<ProductKey, Record<string, unknown>>
+  for (const key of ['conversationsByScopeId', 'conversationHistoryByScopeId', 'pendingSeedMentionContextsByBrowserTabId', 'pendingSeedImageAttachmentsByBrowserTabId'] as const) {
+    if (Object.values(state[key]).some(entry => !Array.isArray(entry))) return false
+  }
+  return Object.values(state.pendingSeedByBrowserTabId).every(entry => entry === null || typeof entry === 'string')
+    && Object.values(state.pendingSeedHtmlContentByBrowserTabId).every(entry => entry === undefined || typeof entry === 'string')
+    && Object.values(state.activeConversationIdByBrowserTabId).every(entry => typeof entry === 'string')
+    && Object.values(state.runtimeStatusByConversationId).every(entry => entry === 'inheriting' || entry === 'conversation-scoped')
+    && Object.values(state.runtimeByConversationId).every(isRecord)
+}
+
+/** Reject unsupported/accessor-backed state and obviously oversized data before
+ * JSON encoding. The traversal/temporary encoding is bounded by the native byte
+ * limit (JSON escaping can expand it); the final UTF-8 limit is checked exactly.
+ * Declining is lossless: callers must keep the live owner, never trim its state. */
+function canEncode(value: unknown, maximumBytes: number): boolean {
+  let remaining = maximumBytes
+  const ancestors = new Set<object>()
+  const visit = (entry: unknown, depth: number): boolean => {
+    if (depth > 64 || --remaining < 0) return false
+    if (entry === undefined || entry === null || typeof entry === 'boolean') return true
+    if (typeof entry === 'string') { remaining -= entry.length; return remaining >= 0 }
+    if (typeof entry === 'number') return Number.isFinite(entry)
+    if (typeof entry !== 'object' || ancestors.has(entry)) return false
+    const prototype = Object.getPrototypeOf(entry)
+    if (prototype !== Object.prototype && prototype !== null && prototype !== Array.prototype) return false
+    if ('toJSON' in entry || (Array.isArray(entry) && entry.length > remaining)) return false
+    if (Object.getOwnPropertySymbols(entry).length) return false
+    ancestors.add(entry)
+    for (const key in entry) {
+      if (!Object.hasOwn(entry, key)) continue
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype' || key === 'toJSON') return false
+      remaining -= key.length + 1
+      const descriptor = Object.getOwnPropertyDescriptor(entry, key)
+      if (remaining < 0 || !descriptor || !('value' in descriptor) || !visit(descriptor.value, depth + 1)) return false
+    }
+    ancestors.delete(entry)
+    return true
+  }
+  return visit(value, 0)
+}
+
+/** Product encoding only; this does not establish quiescence or opt into eviction. */
+export function encodeChatHostCheckpoint(scope: ChatHostCheckpointScope, state: BrowserShellChatHostState,
+  tabExtrasById: BrowserShellChatHostState['tabExtrasById'], maximumBytes: number): Uint8Array | null {
+  if (!validLimit(maximumBytes) || !validScope(scope)) return null
+  try {
+    const product = Object.fromEntries(productKeys.map(key => {
+      const descriptor = Object.getOwnPropertyDescriptor(state, key)
+      if (!descriptor || !('value' in descriptor)) throw new Error('Unsupported host state')
+      return [key, key === 'tabExtrasById' ? tabExtrasById : descriptor.value]
+    })) as ProductState
+    if (!canEncode(product, maximumBytes) || !validProductState(product)) return null
+    const runtimeOrigins = Object.fromEntries(Object.entries(product.runtimeByConversationId).map(([id, runtime]) =>
+      [id, conversationRuntimePersistence.get(runtime) === 'cached' ? 'cached' : 'saved'])) as Record<string, RuntimeOrigin>
+    const checkpoint: Checkpoint = { version: 1, scope, state: product, runtimeOrigins }
+    if (!canEncode(checkpoint, maximumBytes)) return null
+    const bytes = new TextEncoder().encode(JSON.stringify(checkpoint))
+    return bytes.byteLength <= maximumBytes ? bytes : null
+  } catch { return null }
+}
+
+/** Native-owned bytes are still checked before applying any product state. */
+export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheckpointScope,
+  current: BrowserShellChatHostState, maximumBytes: number): BrowserShellChatHostState {
+  if (!validLimit(maximumBytes) || !validScope(scope) || bytes.byteLength > maximumBytes) throw new Error('Invalid chat host checkpoint size or scope.')
+  const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!isRecord(parsed) || Object.keys(parsed).length !== 4 || parsed.version !== 1 || !isRecord(parsed.scope) || !isRecord(parsed.state)
+    || !isRecord(parsed.runtimeOrigins) || !canEncode(parsed, maximumBytes)) {
+    throw new Error('Invalid or foreign chat host checkpoint.')
+  }
+  const encodedScope = parsed.scope, encodedState = parsed.state
+  if (Object.keys(encodedScope).length !== 5 || Object.entries(scope).some(([key, value]) => encodedScope[key] !== value)
+    || !validProductState(encodedState)) {
+    throw new Error('Invalid or foreign chat host checkpoint.')
+  }
+  const state = encodedState
+  const runtimes = state.runtimeByConversationId as Record<string, unknown>
+  const origins = parsed.runtimeOrigins
+  if (Object.keys(origins).length !== Object.keys(runtimes).length || Object.entries(runtimes).some(([id, value]) =>
+    !isRecord(value) || !Object.hasOwn(origins, id) || (origins[id] !== 'cached' && origins[id] !== 'saved'))) {
+    throw new Error('Invalid chat runtime ownership checkpoint.')
+  }
+  // No native selection/order/context is copied from the checkpoint. The live
+  // projection and surface-local guest composers retain their own ownership.
+  const restored = { ...current, ...state, runtimeSelectionRevision: current.runtimeSelectionRevision + 1 } as BrowserShellChatHostState
+  for (const [id, runtime] of Object.entries(restored.runtimeByConversationId)) {
+    conversationRuntimePersistence.set(runtime, origins[id] as RuntimeOrigin)
+  }
+  return restored
+}

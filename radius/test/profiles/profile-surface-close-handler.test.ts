@@ -117,7 +117,8 @@ for (const active of [false, true]) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText
     const exports = {} as typeof import('../../src/main/features/profiles/window-manager/profile-space-presentation')
-    const hidden: number[] = [], shown: number[] = [], closed: number[] = []
+    const hidden: number[] = [], shown: number[] = [], closed: number[] = [], prepared: number[] = []
+    let preparationsReleased = 0
     const closeEvent = () => ({ defaultPrevented: false, preventDefault() { this.defaultPrevented = true } })
     const dependencies = {
       '../../../lib/keybindings/split-pane-shortcut-scope': { refreshSplitPaneShortcutScope: () => {} },
@@ -141,6 +142,8 @@ for (const active of [false, true]) {
       id, isDestroyed: () => false, setBrowserWindowPresentationHost: () => true,
       isVisible: () => backingVisible,
       presentBrowserViewportSource: () => true, getBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      prepareBrowserWindowPresentation: async (target: Electron.BrowserWindow) => { prepared.push(target.id); return true },
+      cancelBrowserWindowPresentationPreparation: () => { preparationsReleased++ },
     }) as unknown as Electron.BrowserWindow
     const host = make(100), a = make(1), b = make(2)
     exports.configureProfileSpacePresentation({ present: () => true, focus: () => {} }, {
@@ -172,6 +175,8 @@ for (const active of [false, true]) {
     quitting = false
     assert.equal(await exports.closeProfileSpaceMember(b), true)
     assert.deepEqual(closed, [b.id])
+    assert.deepEqual(prepared, active ? [a.id] : [], 'Only active-member deletion prepares a replacement')
+    assert.equal(preparationsReleased, active ? 1 : 0)
   })
 }
 
