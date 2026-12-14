@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "e66eea981275c737128d9475c04b87cc18d7f661",
+  "command": "pnpm --dir radius build:app",
+  "exitCode": 0,
+  "fileCount": 2858,
+  "bytes": 156907810,
+  "treeSha256": "fbe387983f3a1b82e591db6ee0090e46333a8d98ecbb04dfd5b5c1fb4787e7e3",
+  "treeHashAlgorithm": "SHA256 of en-locale-sorted relative-path, byte-size, file-SHA256 tab-separated rows joined by newline",
+  "keyHashes": {
+    "radius/out/main/main.js": "a3df68ffabdc42acae105bc61d229ee28fc6e95a63e5e478d69e3def8fe3b58d",
+    "radius/out/renderer/index.html": "9671abc95996a5356fde329ae3b72fcb0e826f86e82d1c39e41fde96ad3f27ad"
+  },
+  "buildLogSha256": "b39146db02267fee678bdccfa2bc49c9b31b6abee11afaa636362e6ce71966de",
+  "scope": "Complete build:app pipeline. Not a packaged distribution or runtime/frame/typing/RSS qualification."
+}
