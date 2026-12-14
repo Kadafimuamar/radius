@@ -35,8 +35,12 @@ tsconfig and failed path-alias resolution; the corrected run uses
 `tsx --tsconfig tsconfig.test.json`. Node checking retains the same 107 top-level
 TypeScript errors as the preceding store-source check (the only text difference
 is union-member ordering), with none added in this change. The new native
-primitive still needs rebuilt-runtime qualification. The earlier c8b1208c binary
-and app-build receipt do not qualify this newer source.
+primitive's exact source `b53a39f276` now passes three focus tests and 28 native
+performance contracts in the 2-CPU/4-GiB VM, along with the Radius consumers.
+See `native-active-pane-focus-qualification.json`; its retry waits for document
+readiness before comparing focus invariants. The full app build for `e66eea98`
+also passes; its separate receipt is `native-active-focus-app-build-qualification.json`.
+These are not full-product frame, typing or memory-pressure acceptance.
 
 The preceding favicon work is also retained: native journal upserts limit page
 reconciliation to changed records, and the owned read-only image facade supplies

@@ -1,0 +1,175 @@
+{
+  "sourceCommit": "b53a39f2760aaca41188824375d25e475c727948",
+  "specCommit": "93c6ac552be0316ad610e287eabdc4753756ac7e",
+  "candidateId": "candidate_Zx4jvUaM5hCl_BmCBXgc2HBu",
+  "radiusCommit": "a1f8afb2ec9e42ec4abe6e74c34ebea8da7bc89c",
+  "hardware": "VirtualMac2,1",
+  "cpus": 2,
+  "memoryBytes": 4294967296,
+  "startedAt": "2026-12-14T07:20:42.279Z",
+  "finishedAt": "2026-12-14T07:22:04.920Z",
+  "passed": true,
+  "evidenceSha256": "40451c94f4ae96fef53c8a4c4043774ca4ea7d8d19e3a8d2f4cfc01c8ebd8ec9",
+  "hashes": {
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "benchmark.cjs": "bccdaeb55a11a2b6f0cd52adfa499d10f689dc1845ed500481094724bc6ac128",
+    "operations.cjs": "e97222198bacaf7ca46cd941621c9ea5e8f16675837248285b76c1d0ea24ee2b",
+    "Electron.app/Contents/MacOS/Electron": "f8abc01e33b06f259c5aa4b825db6984cced27b9a288c3896d6603ebefb9edac",
+    "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework": "f5dd7d46c39b70b88fdc943a6c4674875f0c1a090c1d7c1631b86f2bde511594",
+    "radius-consumer.cjs": "2b1a42638d7f83c52ea5b313396ca87f7bda4c27173957d71012025d1c1c92d3",
+    "radius-thumbnails.js": "ef692d5804b77ebc891aefd74d3b658f1a85348a02b229ff27edf8667cb0c730",
+    "switch-consumer.cjs": "e2965048af836643ea1546f121cc025efa2efc56f0d0fa369152c62104a069ed",
+    "switch-runtime.cjs": "7c69f7d0a3aacc778e3ea2fdbc4121ae92472635b0eb91e93e372227596adc0b",
+    "electron/spec/api-active-browser-tab-focus.spec.ts": "0362086dca0a9daf246fbe0eb95fad3b009961a1dde353e6433bb78148baae3c",
+    "electron/spec/api-native-tab-performance.spec.ts": "4d14bf4d598a24ccbe64c90f77d601f28ba0d9cffe3ab22221adae3228da91a0",
+    "electron/spec/lib/native-tab-trace.ts": "8883fcb7e12b194e58e6db14c1cc1db2e201d0d661cee9e45ee9adf7f6cc1df0"
+  },
+  "suites": [
+    {
+      "id": "radius-consumer",
+      "status": 0
+    },
+    {
+      "id": "switch-consumer",
+      "status": 0
+    },
+    {
+      "id": "active-focus",
+      "status": 0,
+      "tests": [
+        {
+          "title": "fork-owned active pane focus rejects an empty or viewport-less window without creating a focus target",
+          "state": "passed"
+        },
+        {
+          "title": "fork-owned active pane focus focuses the singular active split pane without serializing or changing selection",
+          "state": "passed"
+        },
+        {
+          "title": "fork-owned active pane focus does not materialize a lazy restored window to satisfy a focus request",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "id": "native-performance",
+      "status": 0,
+      "tests": [
+        {
+          "title": "native tab performance contracts enumerates and captures 1 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 10 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 30 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 40 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 50 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 70 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 200 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts enumerates and captures 500 lazy tabs without changing model state",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts observation tokens cover same-revision metadata and cannot alias another window",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts fork-owned stores preserve lazy tabs and fold native changes without application reconciliation",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts fork-owned stores recover expired cursors and structural changes and release on close",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts store creation rejects invalid options and closed windows",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts cached layout reads follow native grouping, pinning, selection and removal",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts narrow reads exclude foreign and closed tabs and preserve native details",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts journals metadata without serializing unrelated tab records and supports independent readers",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts avoids unused legacy payloads while preserving layout revisions and late renderer subscriptions",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts journals warm selection using only old and new selected identities",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts observation history recovers foreign cursors, bounded overflow and structural changes",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts warm ownership validation follows transfers, hosted surfaces and destruction",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts late listeners see changes and reentrant window destruction stops the batch",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts validates single and batch commands without accepting foreign or closed IDs",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts serializes created-tab results and events from the committed native model in every batch result mode",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts keeps surface-hosted ownership separate from normal tab commands",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts rejects parked live-restore tabs until their native membership is restored",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts group-only reads preserve lazy state, native order, and preserved empty groups",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts restores reversed group placements around pinned tabs with empty groups preserved",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts keeps adopted metadata deltas and later aggregate baselines consistent",
+          "state": "passed"
+        },
+        {
+          "title": "native tab performance contracts captures final thumbnail pixels from a painted holder",
+          "state": "passed"
+        }
+      ]
+    }
+  ],
+  "priorRun": "candidate-tart-dSIshT failed a comparison when loading changed after focus; retry waits for document readiness before asserting unchanged native state",
+  "scope": "31 focused native tests and Radius store/thumbnail consumers. Not full-product frame/typing/RSS or resource-budget qualification."
+}
