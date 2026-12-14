@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-integrated-command-correctness-performance-acceptance-open",
+  "date": "2026-12-14",
+  "radiusSourceCommit": "f25c2987c49f840472d2190abfab69f955fec1c8",
+  "electronSourceCommit": "bdcf9af4e60960ed527e238276848a4cf84ecac8",
+  "electronCandidateId": "candidate_z_EdhnfgusgKTexz8rETrTSI",
+  "environment": { "architecture": "arm64", "cpus": 2, "memoryBytes": 4294967296, "packaged": true },
+  "artifactIdentity": {
+    "asarSha256": "3fbbd0d1f126450d42b1cbefbc6e2dd30cec439db6879ed9ec1197338f7582fc",
+    "frameworkSha256": "6067a7af5de2ee02945ffb0e73be81a03abaea63e1bbfa309668c9e2fc485272",
+    "mainSha256": "3e2ddce0af6b6022a8b0b6e8b644ee6970135397fd64c4988960ebd3719d4a14",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784",
+    "webuiChatTreeSha256": "ea53ebc853f6ec067936129f5dcc096a5a02bb85ee56aabddb9485ca3d6dd90c"
+  },
+  "packageVerification": {
+    "exactFrameworkAndMainBytes": true,
+    "requiredHostedConfiguration": true,
+    "sizeBudgets": "passed",
+    "cliExecution": "passed: 0.1.63",
+    "sharpExecution": "passed: sharp 0.34.5 / vips 8.17.3",
+    "productionSigned": false,
+    "notarized": false,
+    "published": false
+  },
+  "rapidShortcut": {
+    "run": "7N0EP7",
+    "passed": true,
+    "startedAt": "2026-12-14T15:43:26.453Z",
+    "finishedAt": "2026-12-14T15:44:11.636Z",
+    "creates": 20,
+    "closes": 20,
+    "remainingIdentityMatchesInitial": true,
+    "resultSha256": "c28b0f8c48b13c86e95f089114320a8b99ca2aeef2dda98770d8b28273b6b709",
+    "capture": { "validated": true, "durationSeconds": 22.461666666666666, "reviewed": false, "uploaded": false }
+  },
+  "commandMatrix": {
+    "run": "e1LNpb",
+    "passed": true,
+    "startedAt": "2026-12-14T15:45:54.732Z",
+    "finishedAt": "2026-12-14T15:46:32.500Z",
+    "startingTabs": [1, 30, 40, 70, 200, 500],
+    "createCloseCases": 36,
+    "activeCommands": 180,
+    "createFullModelReads": 0,
+    "activeCommandFullModelReads": 0,
+    "seedDecodeErrors": 0,
+    "resultSha256": "6f1cfb1f923e5eeb5177fd4ae98c8ce4f941380a00865bf26cda8ab4fb94bc51"
+  },
+  "cleanup": { "allRunDirectoriesVerifiedAbsent": true, "allDeletesSynchronizedBeforeVMStop": true },
+  "limitations": [
+    "Latest integrated source, but locally packaged unsigned Preview; not a distributed signed Radius release.",
+    "Command matrix checks native cardinality, targeting and public full-model-read counts. Background fixture tabs are lazy; this is not the fresh/restored physical-input or frame-latency matrix.",
+    "Raw request duration includes async receipt/storage completion and is not presentation latency. No p95/p99 claim.",
+    "Cold/warm chat qualification, bounded visited-Space lifetime, memory-pressure and calibrated correct-frame gates remain open.",
+    "The reviewed PR close movies cover the controlled main-source pair, not this integrated recording."
+  ]
+}

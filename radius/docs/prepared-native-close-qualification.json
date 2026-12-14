@@ -14,7 +14,7 @@
     "remainingTabs": 11,
     "initialTabs": 1,
     "asarSha256": "bac0bf7bd60a0b84655503e08b0bd6b9ed459777f3c20550d83478c1cfa8cff2",
-    "video": { "durationSeconds": 27.488333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 15, 20, 24, 27], "uploaded": false }
+    "video": { "durationSeconds": 27.488333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 15, 20, 24, 27], "uploaded": true, "asset": "https://github.com/user-attachments/assets/9ba1e33a-a7b0-494e-8355-18d76168d822" }
   },
   "incompleteFix": {
     "run": "eW76bq",
@@ -62,8 +62,9 @@
     "remainingTabs": 1,
     "remainingIdentityMatchesInitial": true,
     "cleanup": { "verifiedAbsent": true, "synchronizedBeforeVMStop": true },
-    "video": { "durationSeconds": 21.688333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 14, 16, 18, 21], "uploaded": false }
+    "video": { "durationSeconds": 21.688333333333333, "width": 1920, "height": 1080, "validated": true, "reviewedSamples": [0.5, 5, 10, 14, 16, 18, 21], "uploaded": true, "asset": "https://github.com/user-attachments/assets/3e53595b-c269-44d9-9c06-f763f439e810" }
   },
+  "pullRequestVideoVerification": { "number": 456, "bothRenderedVideoReadyStates": [4, 4], "descriptionContainsClaim": true, "remainsDraft": true, "localScreenshot": "tmp/rapid-close-pr-evidence.png" },
   "limitations": [
     "Native-queued stress is not physical keyboard-to-frame latency. Observer and attribution instrumentation are not neutral latency probes.",
     "Controlled package preserves the older fork, preload, renderer and dependencies and changes only main source. Latest integrated build qualification is separate.",
