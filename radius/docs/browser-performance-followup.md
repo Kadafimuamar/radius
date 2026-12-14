@@ -19,7 +19,11 @@ tests moved to the fork; application tests now prohibit duplicate cloning and
 cover store delegation, delivery gaps, errors, close and reentrancy. The package
 typecheck and focused ESLint pass. Full node comparison against `a334f159` remains
 140 baseline/140 candidate/zero added diagnostics. The generated fork API and
-type smoke pass. New exact-source binary/consumer qualification is pending.
+type smoke pass. Exact fork source `c8b1208c` built for both Mac architectures.
+Its hash-verified ARM64 Preview passed 28 native tests and the real Radius
+store/session/AppKit-projection consumer in a 2-CPU/4-GiB Tart VM. Twenty warm
+selections each delivered two changed records; unchanged echoes caused no reads.
+See `fork-owned-tab-store-qualification.json`. Broader native testing is running.
 
 The preceding favicon work is also retained: native journal upserts limit page
 reconciliation to changed records, and the owned read-only image facade supplies
