@@ -1,4 +1,4 @@
-import type { BrowserWindowModel, BrowserWindowCommand, BrowserGroupObservation, BrowserWindowCloseBatchResult, BrowserTabPlacement, BrowserTabSplitCommand } from './contracts'
+import type { BrowserWindowModel, BrowserWindowCommand, BrowserGroupObservation, BrowserWindowCloseBatchResult, BrowserTabPlacement, BrowserTabSplitCommand, BrowserWindowObservation } from './contracts'
 import type { BrowserWindowDriver } from './session'
 import { validateBrowserTabNavigation, validateBrowserTabPlacement, validateBrowserTabSelection, type BrowserTabSelection } from './contracts'
 
@@ -15,6 +15,7 @@ export interface NativeSessionWindow {
   removeListener(event: string, listener: (...args: unknown[]) => void): unknown
   getBrowserTabModelSnapshot(): BrowserWindowModel
   getBrowserTabObservationToken(): string | null
+  getBrowserTabObservation(cursor?: string): BrowserWindowObservation
   getBrowserTabClosePlan?(tabId: number, mode: 'other' | 'right'): { tabIds: number[]; expectedModelRevision: string } | null
   getBrowserTabGroupClosePlan?(groupId: number, mode: 'other' | 'right' | 'members'): NativeClosePlan | null
   getBrowserTabCellClosePlan?(tabId: number, cellId: string): NativeClosePlan | null
@@ -110,12 +111,18 @@ export function resolveCloseCommand(window: Pick<NativeSessionWindow, 'getBrowse
 }
 
 export function electronWindowDriver(window: NativeSessionWindow, policy: WindowSessionPolicy): BrowserWindowDriver {
-  for (const key of ['getBrowserTabModelSnapshot', 'getBrowserTabObservationToken', 'applyBrowserTabModelTransaction', 'requestCloseBrowserTab'] as const) {
+  for (const key of ['getBrowserTabModelSnapshot', 'getBrowserTabObservationToken', 'getBrowserTabObservation', 'applyBrowserTabModelTransaction', 'requestCloseBrowserTab'] as const) {
     if (typeof window[key] !== 'function') throw Error(`The Electron fork must provide BrowserWindow.${key}()`)
   }
   const assertLive = () => { if (window.isDestroyed()) throw Error('Browser window is closed') }
   return {
     read: () => { assertLive(); return window.getBrowserTabModelSnapshot() },
+    readObservation: cursor => {
+      assertLive()
+      // Omitting the argument requests recovery; undefined is not a native
+      // string cursor and must not be passed through gin argument conversion.
+      return cursor === undefined ? window.getBrowserTabObservation() : window.getBrowserTabObservation(cursor)
+    },
     observationToken: () => {
       assertLive()
       const token = window.getBrowserTabObservationToken()

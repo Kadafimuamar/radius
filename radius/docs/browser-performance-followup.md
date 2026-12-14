@@ -75,6 +75,38 @@ remain part of the full effort.
 
 ## Validation at this checkpoint
 
+### Native observation journal consumer (runtime qualification pending)
+
+The Electron driver now requires `getBrowserTabObservation`. The main-owned
+session reads changed native records using an opaque cursor, clones/freezes
+only changed metadata, and preserves untouched row, order, group and layout
+identities. Command completion still performs an immediate authoritative read;
+the optimization does not predict selection or delay input.
+
+Unknown cursors, malformed deltas, foreign/duplicate rows and unsupported
+structural payloads request one full snapshot. Failed recovery or cloning does
+not advance the committed cursor. Empty/equal deltas advance it without a UI
+publication. Non-Electron snapshot drivers remain supported; an Electron fork
+missing the new API fails explicitly.
+
+This requires the new native journal at Electron source
+`319a78b9113a9a67fc63ee6985a85c0867de5011`, requested as artifact-only Preview
+`candidate_eQOiYKLB8MH0khBMylHbcKAP`. It is **not** qualified by the earlier
+ownership-cache executable. The dedicated VM fixture compares the real Radius
+consumer against independent native snapshots, checks warm selection/metadata
+delta cardinality, unchanged notification echoes and structural recovery.
+That fixture awaits the new binary.
+
+- Journal/driver focused tests: 50 passed.
+- Broad native-shell suite: 1,659 passed, 1 skipped, the same 1 existing
+  managed/non-terminal Action-shortcut fixture failure.
+- Browser-runtime package typecheck and focused ESLint pass. Full node
+  typecheck: 140 baseline/140 candidate/zero added diagnostics versus
+  `df14c3e2348fbf41e255db6cecc88e4dc59d9663`.
+- The public state array still copies references when changed records arrive;
+  full layout replacement, structural recovery, AppKit projection/diff and
+  targeted native layout remain work. This is not end-to-end O(changes).
+
 - Profile, application-menu, quit and restart suites: **1,025 passed, 2 skipped**.
   The skipped checks are not claimed as exercised runtime behavior.
 - Regression tests cover no synchronous selection save, latest-wins races,
@@ -94,7 +126,9 @@ remain part of the full effort.
 1. Revisioned incremental native observations, Radius fold and AppKit updates.
 2. Native ownership validation reuse, including exact-source compiled runtime
    checks for transfer, hosted surfaces, destruction and live restore. The
-   focused 21-test VM suite now passes; broader qualification remains open.
+   broader 239-test native VM suite passes for source `52cdaca85e6587f8a90ee82e5789950a5e321e46`,
+   including transfer, split, retained frame/freezing, privacy and PiP lifecycle.
+   The new observation-journal source and full-product qualification remain open.
 3. Full warm-Space handoff measurements and remaining readiness/focus work.
 4. Bounded live Space runtimes and byte/resource budgets, preserving calls,
    media, unsaved state and in-flight work.

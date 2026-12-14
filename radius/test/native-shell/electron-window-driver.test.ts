@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
 import test from 'node:test'
 import { electronWindowDriver, type NativeSessionWindow } from '@inspector/browser-runtime/electron'
 import type { BrowserWindowCommand } from '@inspector/browser-runtime'
@@ -11,6 +12,7 @@ function fixture() {
   const window = {
     isDestroyed: () => destroyed,
     getBrowserTabObservationToken: () => null,
+    getBrowserTabObservation: nativeSnapshotObservation,
     getBrowserTabModelSnapshot: () => { throw Error('No full-window reads on a target command') },
     getBrowserTab(id: number) { calls.push(['lookup', id]); return id === 42 ? { id, webContentsHandleId: id, loading } : null },
     getBrowserTabGroups() { calls.push(['groups']); return [{ id: 7, collapsed }] },
@@ -53,6 +55,22 @@ test('observation tokens stay opaque and malformed tokens cannot suppress native
   assert.throws(() => f.driver.observationToken?.(), /Invalid native tab observation token/)
   f.destroy()
   assert.throws(() => f.driver.observationToken?.(), /closed/)
+})
+
+test('journal reads omit an absent native argument and missing APIs fail explicitly', () => {
+  const f = fixture(), native = f.window as NativeSessionWindow, calls: unknown[][] = []
+  native.getBrowserTabObservation = function (...args) {
+    calls.push(args)
+    return { kind: 'delta', cursor: 'next', previousCursor: args[0] ?? '', revision: 1,
+      layoutRevision: 1, activeTabId: null, states: [] }
+  }
+  f.driver.readObservation!()
+  f.driver.readObservation!('base')
+  assert.deepEqual(calls, [[], ['base']])
+  Object.assign(native, { getBrowserTabObservation: undefined })
+  assert.throws(() => electronWindowDriver(native, {
+    newTabOptions: () => ({}), confirmBeforeUnload: async () => false,
+  }), /must provide BrowserWindow.getBrowserTabObservation/)
 })
 
 test('address navigation resolves the active target on main and uses native replacement without replay', async () => {

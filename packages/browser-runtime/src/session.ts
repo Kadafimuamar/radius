@@ -1,5 +1,5 @@
 import type {
-  BrowserWindowCommand, BrowserWindowEvent, BrowserWindowModel, BrowserWindowSnapshot,
+  BrowserWindowCommand, BrowserWindowEvent, BrowserWindowModel, BrowserWindowSnapshot, BrowserWindowObservation,
 } from './contracts'
 import { WindowCapabilities, type CapabilityRegistration } from './capabilities'
 
@@ -10,6 +10,8 @@ export interface BrowserWindowDriver {
   /** Preserve an application's permission epoch across lazy service loading. */
   captureAuthorization?(command: BrowserWindowCommand): () => boolean
   read(): BrowserWindowModel
+  /** Electron requires this API. Non-Electron drivers may provide snapshots. */
+  readObservation?(cursor?: string): BrowserWindowObservation
   /** Opaque native token covering topology, selection AND page metadata.
    * Undefined means unavailable; never substitute model/layout revisions. */
   observationToken?(): string | undefined
@@ -82,6 +84,8 @@ export class BrowserWindowSession {
   private refreshAgain = false
   private forceRefresh = false
   private observationToken: string | undefined
+  private observationCursor: string | undefined
+  private stateIndexes = new Map<number, number>()
 
   constructor(private readonly driver: BrowserWindowDriver,
     private readonly onError: (error: unknown) => void = console.error,
@@ -149,6 +153,8 @@ export class BrowserWindowSession {
     this.queue.length = 0
     this.snapshot = null
     this.observationToken = undefined
+    this.observationCursor = undefined
+    this.stateIndexes.clear()
     try { this.capabilities.dispose() } catch (error) { this.reportError(error) }
   }
 
@@ -167,7 +173,25 @@ export class BrowserWindowSession {
         // authoritative read, even before queued native observers run. Only
         // unchanged observer echoes may take the token shortcut.
         if (!forceRead && this.snapshot && token !== undefined && token === this.observationToken) continue
-        const observed = this.driver.read()
+        let observation = this.driver.readObservation?.(this.observationCursor)
+        if (this.status !== 'running') return
+        if (observation) {
+          this.validateObservationEnvelope(observation)
+          if (observation.kind === 'delta' && !this.canApplyDelta(observation)) {
+            // One atomic full recovery, never repair a partial native model.
+            observation = this.driver.readObservation!()
+            if (this.status !== 'running') return
+            this.validateObservationEnvelope(observation)
+            if (observation.kind !== 'snapshot') throw Error('Native observation recovery did not return a snapshot')
+          }
+        } else if (this.driver.readObservation) {
+          throw Error('Invalid native observation envelope')
+        }
+        if (observation?.kind === 'delta') {
+          this.applyDelta(observation, token)
+          continue
+        }
+        const observed = observation?.snapshot ?? this.driver.read()
         if (this.status !== 'running') return
         const previous = this.snapshot
         // Native observers can echo the state just read after a command. Compare
@@ -175,6 +199,7 @@ export class BrowserWindowSession {
         // insufficient because page metadata may change independently.
         if (previous && same(previous.model, observed)) {
           this.observationToken = token
+          this.observationCursor = observation?.cursor
           continue
         }
         const oldStates = new Map(previous?.model.states.map(state => [state.id, state]))
@@ -204,9 +229,11 @@ export class BrowserWindowSession {
         const snapshot = immutable({ sessionId: this.sessionId, capabilities: this.capabilities.descriptors,
           revision: (previous?.revision ?? 0) + 1, model })
         this.snapshot = snapshot
+        this.stateIndexes = new Map(model.states.map((state, index) => [state.id, index]))
         // Commit only after reading, cloning and freezing succeeded. A failed
         // observation must remain retryable at the same native token.
         this.observationToken = token
+        this.observationCursor = observation?.cursor
         if (!previous) continue
         const nextIds = new Set(model.ids)
         const event: BrowserWindowEvent = immutable({ type: 'change', change: {
@@ -227,6 +254,73 @@ export class BrowserWindowSession {
         })
       } while (this.refreshAgain && this.status === 'running')
     } finally { this.refreshing = false }
+  }
+
+  private validateObservationEnvelope(observation: BrowserWindowObservation): void {
+    if (!observation || typeof observation !== 'object' || Array.isArray(observation)
+      || typeof observation.cursor !== 'string' || !observation.cursor
+      || !['snapshot', 'delta'].includes(observation.kind)
+      || observation.kind === 'snapshot' && (!observation.snapshot || !Array.isArray(observation.snapshot.states))) {
+      throw Error('Invalid native observation envelope')
+    }
+  }
+
+  private canApplyDelta(delta: Extract<BrowserWindowObservation, { kind: 'delta' }>): boolean {
+    const model = this.snapshot?.model
+    if (!model || delta.previousCursor !== this.observationCursor || delta.cursor === delta.previousCursor
+      || !Number.isSafeInteger(delta.revision) || delta.revision < model.revision
+      || !Number.isSafeInteger(delta.layoutRevision) || delta.layoutRevision < model.layoutRevision
+      || delta.activeTabId !== null && !this.stateIndexes.has(delta.activeTabId)
+      || !Array.isArray(delta.states)
+      || delta.layout === undefined && delta.layoutRevision !== model.layoutRevision
+      || delta.layout !== undefined && (!delta.layout || !Array.isArray(delta.layout.slots))
+      || Object.keys(delta).some(key => !['kind', 'cursor', 'previousCursor', 'revision',
+        'layoutRevision', 'activeTabId', 'states', 'layout'].includes(key))) return false
+    const changed = new Set<number>()
+    for (const state of delta.states) {
+      if (!state || !this.stateIndexes.has(state.id) || changed.has(state.id)) return false
+      changed.add(state.id)
+    }
+    return true
+  }
+
+  private applyDelta(delta: Extract<BrowserWindowObservation, { kind: 'delta' }>, token: string | undefined): void {
+    const previous = this.snapshot!
+    const changed = delta.states.filter(state => !same(previous.model.states[this.stateIndexes.get(state.id)!], state))
+    const layoutChanged = delta.layout !== undefined && !same(previous.model.layout, delta.layout)
+    const changedEnvelope = previous.model.revision !== delta.revision
+      || previous.model.layoutRevision !== delta.layoutRevision || previous.model.activeTabId !== delta.activeTabId
+    // Clone before committing any cursor or state; failures remain retryable.
+    const upserted = immutable(structuredClone(changed))
+    const layout = layoutChanged ? immutable(structuredClone(delta.layout!)) : previous.model.layout
+    if (!changedEnvelope && !upserted.length && !layoutChanged) {
+      this.observationCursor = delta.cursor
+      this.observationToken = token
+      return
+    }
+    // Public snapshots still expose arrays. Copy pointers only, not unchanged
+    // records; avoid full metadata equality, cloning, map rebuild and freezing.
+    const states = upserted.length ? previous.model.states.slice() : previous.model.states
+    for (const state of upserted) states[this.stateIndexes.get(state.id)!] = state
+    if (!Object.isFrozen(states)) Object.freeze(states)
+    const model = Object.freeze({ ...previous.model, revision: delta.revision,
+      layoutRevision: delta.layoutRevision, activeTabId: delta.activeTabId, states, layout })
+    const snapshot = Object.freeze({ ...previous, revision: previous.revision + 1, model })
+    this.snapshot = snapshot
+    this.observationCursor = delta.cursor
+    this.observationToken = token
+    const event: BrowserWindowEvent = immutable({ type: 'change', change: {
+      revision: snapshot.revision, previousRevision: previous.revision,
+      nativeRevision: model.revision, layoutRevision: model.layoutRevision,
+      activeTabId: model.activeTabId, upserted, removed: [],
+      ...(layoutChanged ? { layout } : {}),
+    } })
+    const targets = [...this.listeners]
+    this.deliver(() => {
+      for (const target of targets) if (this.listeners.has(target)) {
+        try { target(event) } catch (error) { this.reportError(error) }
+      }
+    })
   }
 
   private deliver(operation: () => void): void {

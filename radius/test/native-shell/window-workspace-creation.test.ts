@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
 import test from 'node:test'
 import { WindowWorkspaceCreationService, type WindowWorkspaceCreationPort } from '../../src/main/browser-runtime/window-workspace-creation'
 import type { BrowserWindowModel } from '@inspector/browser-runtime'
@@ -14,6 +15,7 @@ function fixture() {
   const calls: Record<string, unknown>[] = [], focused: number[] = [], records: unknown[] = [], excluded = new Set<number>()
   let allowed = true, profile = 'profile', closed = false
   const window = { isDestroyed: () => closed, getBrowserTabObservationToken: () => null, getBrowserTabModelSnapshot: () => model,
+    getBrowserTabObservation: nativeSnapshotObservation,
     applyBrowserTabModelTransaction() { throw Error('No repair') },
     createPlacedBrowserTab(options: Record<string, unknown>) {
       calls.push(options)

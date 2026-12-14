@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
 import test from 'node:test'
 import { WindowGroupCreationService, type WindowGroupCreationPort } from '../../src/main/browser-runtime/window-group-creation'
 import { nativeGroupProject } from '../../src/main/browser-runtime/tab-creation-policy'
@@ -16,6 +17,7 @@ function fixture() {
   const calls: Record<string, unknown>[] = [], focused: number[] = [], excluded = new Set<number>()
   let allowed = true, profile = 'profile', closed = false
   const window = { isDestroyed: () => closed, getBrowserTabObservationToken: () => null, getBrowserTabModelSnapshot: () => model,
+    getBrowserTabObservation: nativeSnapshotObservation,
     getBrowserTab: (id: number) => model.ids.includes(id) ? { id, focused: model.activeTabId === id } : null,
     applyBrowserTabModelTransaction() { throw Error('No renderer repair') }, requestCloseBrowserTab() { throw Error('No fallback') },
     createPlacedBrowserTab(options: Record<string, unknown>) {

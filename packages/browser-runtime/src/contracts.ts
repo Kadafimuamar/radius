@@ -55,6 +55,13 @@ export interface BrowserWindowSnapshot {
   revision: number
   model: BrowserWindowModel
 }
+/** Native-owned observation history. Deltas replace complete changed records;
+ * topology changes recover with a full snapshot until native supplies them. */
+export type BrowserWindowObservation =
+  | { kind: 'snapshot'; cursor: string; snapshot: BrowserWindowModel }
+  | { kind: 'delta'; cursor: string; previousCursor: string; revision: number;
+      layoutRevision: number; activeTabId: number | null;
+      states: BrowserTabObservation[]; layout?: BrowserWindowLayout }
 export type BrowserWindowChange = {
   revision: number
   previousRevision: number
