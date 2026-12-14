@@ -3,6 +3,20 @@
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 
+## Video evidence — scoped warm-tab correctness demo
+
+https://github.com/user-attachments/assets/6a16dfaf-89f6-405e-b51d-893e27b0c656
+
+Production app source `249c134d` on exact fork `062ddeaf`: outgoing page →
+correctly seeded chat controls → naturally focused typed text. Reviewed actual
+ScreenCaptureKit samples, encoded at original timestamps: 1.261 s, 550×380,
+40 delivered frames. This is one 96-GiB host correctness run, not a slow-machine
+before/after performance comparison. The fixture separately checks exactly one
+cold fallback; that step is not shown in this short clip. See
+`native-shell-row-cache-qualification.json` for source/build and evidence hashes.
+
+## Current implementation checkpoint
+
 The main-owned native-shell boundary now reuses sanitized, recursively frozen
 tab rows. A 500-tab selection preserves 498 output row identities instead of
 reallocating every title/icon/indicator record before the delta writer. Mutable
@@ -15,15 +29,17 @@ the remaining order/layout scans, so it is not an end-to-end O(changes) claim.
 Five focused cache cases and the actual shell-boundary integration pass. The
 broad native-shell suite passes 1,664 tests with one existing skip; targeted
 ESLint passes. Node typechecking against `9feefdca` remains 140 baseline/140
-candidate diagnostics, zero added. The production app must be rebuilt and
-runtime-qualified again after this source change.
+candidate diagnostics, zero added. The complete production build and isolated
+warm-tab runtime fixture also pass after this source change; the receipt and
+scoped clip above do not replace the remaining full-product performance gates.
 
 Native prewarm follow-up: the app now marks only its pristine warm-newtab
 surface disposable and consumes `getBrowserPrewarmBudget()` plus the coalesced
 native admission event. It stops optional refill when denied, resumes when
 notified, and preserves presentation/burst holds and prepared-page validity.
 No app-side RAM polling, victim selection or duplicate ownership model is added.
-This requires draft Electron #284, stacked on #283/#282, and must not ship against
+This requires draft sandbox-technologies/electron#284, stacked on
+sandbox-technologies/electron#283 and sandbox-technologies/electron#282, and must not ship against
 the older fork. All 74 focused warm/seed/boot contracts and targeted lint pass.
 The exact native Preview builds for both Mac architectures. Its ARM64 runtime
 passes four prewarm scenarios, seven detached-surface regressions and both

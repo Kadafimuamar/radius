@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "249c134dd755282c050a12bf41c88a0c8785c5bf",
+  "build": {
+    "command": "pnpm --dir radius build:app",
+    "exitCode": 0,
+    "fileCount": 2858,
+    "bytes": 156910264,
+    "treeSha256": "9801ad3b0e14ec11bd99cc74f51200a270e466fbe3cfcb72dfb0a305890c54fa",
+    "treeHashAlgorithm": "SHA256 of localeCompare-sorted repository-relative-path, byte-size, file-SHA256 tab-separated rows joined by newline; regular files in radius/out",
+    "mainSha256": "8b7238a2fb436a4e9d0ea68b1b7ef70b652c5d0d2d0a89d4509f9e1f500ecc14",
+    "rendererIndexSha256": "9671abc95996a5356fde329ae3b72fcb0e826f86e82d1c39e41fde96ad3f27ad"
+  },
+  "tests": {
+    "nativeShellPassed": 1664,
+    "nativeShellSkipped": 1,
+    "nativeShellFailed": 0,
+    "eslint": "passed",
+    "typecheck": { "baselineCommit": "9feefdca69c186d01d49ab70299e4a9fbe9e3adf", "baselineDiagnostics": 140, "candidateDiagnostics": 140, "addedDiagnostics": 0 },
+    "cardinality": "500-row selection preserves 498 sanitized row identities, including through the production main-owned shell boundary and rejected-update recovery. Mutable, accessor and shallow-frozen data are not cached."
+  },
+  "runtime": {
+    "forkSourceCommit": "062ddeafa109bef096f91c6559ed105f5b0c6f01",
+    "candidateId": "candidate_UtghZX_P_acCVDhYweWPvRyQ",
+    "frameworkSha256": "f0a206785c1e217381327ea396a7f577539c199921428d371f8171ba0c134592",
+    "passed": true,
+    "evidenceSha256": "edcbc5fbed8adea27ce4831f2197fdfed9b125adc43194fe43ae329c49dd13e1",
+    "displaySha256": "04b28ed95410f2451a30865428c6d4773ecff99ea02be6289644f260d65ca4bb",
+    "frameManifestSha256": "e4c75f0bd94aeb0d0e44543014afe1e9544582a45cac18fcf7fa0d28bb0fdf30",
+    "hostMemoryGiB": 96,
+    "hostLogicalCPUs": 28,
+    "displayRefreshHz": 100,
+    "globalInput": false,
+    "hostDocumentHeld": true,
+    "observations": ["native prewarm quota reservation", "one promotion", "correct seeded controls", "natural focus without test-side focus repair", "typed text", "one cold fallback after injected promotion rejection"],
+    "displayReleased": true
+  },
+  "video": {
+    "url": "https://github.com/user-attachments/assets/6a16dfaf-89f6-405e-b51d-893e27b0c656",
+    "sha256": "6c5ce96e9a3ddb87e5546278d0632bf45a0c814dccb4d9cb17b1d9a579dfbf97",
+    "durationSeconds": 1.261,
+    "width": 550,
+    "height": 380,
+    "deliveredFrames": 40,
+    "uniqueSourcePngs": 7,
+    "maximumTimestampErrorSeconds": 0.00000424999108172841,
+    "reviewedSeconds": [0.1, 0.2, 0.3, 1.2],
+    "scope": "Actual ScreenCaptureKit samples encoded at their recorded relative timestamps. Reviewed outgoing page, seeded chat controls, typed text and stable final state. No interpolation or slowdown."
+  },
+  "limitations": [
+    "Single host-side correctness run, not the 2-CPU/4-GiB matrix or a before/after latency comparison.",
+    "Native focus is awaited before typing; this does not prove zero-delay typing.",
+    "The short clip shows warm promotion, not the cold-fallback step checked by the fixture.",
+    "A memory-reclamation correctness VM overlapped this run; no comparative timing claim.",
+    "Remaining order/layout scans and full performance gates are still open."
+  ]
+}
