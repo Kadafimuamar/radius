@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "status": "incomplete-no-host-eviction-implemented",
+  "radiusImplementation": "d5843bd1db610b61fdcf249ad65b4f9fe3861eec",
+  "electronImplementation": "536696899db422b2c0ac6a3e18910bdda369a5f5",
+  "observations": [
+    {
+      "source": "radius/src/main/windows/create-browser-window.ts",
+      "finding": "createBrowserWindow unconditionally calls loadRenderer. The packaged target is renderer/index.html loaded as a file, not radius://chat. Native session readiness can precede that document."
+    },
+    {
+      "source": "shell/browser/electron_browser_client.cc; shell/browser/performance/electron_performance_manager.cc; shell/browser/tab_helpers.cc",
+      "finding": "The fork creates performance-manager page nodes for WebContents generally. AttachTabHelpers separately marks native tab pages as kTab. Graph registration does not by itself demonstrate that a BrowserWindow host has the tab lifecycle/discard ownership used by PageDiscardingHelper.",
+      "limit": "Host page type, lifecycle-unit ownership and actual discard eligibility still require direct runtime verification. Do not claim all application hosts are protected merely because radius:// pages opt out."
+    },
+    {
+      "source": "shell/browser/performance/electron_performance_manager.cc",
+      "finding": "IsFreezableWebScheme includes file URLs. The custom-scheme freezing exemption therefore is not sufficient to explain the retained packaged host documents. Do not remove custom-scheme protections as a purported host-memory fix."
+    },
+    {
+      "source": "radius/src/renderer/features/chat/host/browser-shell-chat-host-state.ts; radius/src/renderer/features/chat/host/renderer-chat-host-store.ts",
+      "finding": "Hosts own pending seeds, mention contexts, HTML and image attachments in addition to the explicitly persisted chat schema. Successful durable persistence does not prove all live host state can be reconstructed."
+    },
+    {
+      "source": "radius/src/main/browser-runtime/main-appkit-adapter.ts; radius/src/main/browser-runtime/radius-window-runtime.ts",
+      "finding": "Core native chrome can survive a renderer document detaching, but optional intent forwarding still targets the host document. detach rejects pending UI capability commands. A safe retirement path needs a wake-up/message-delivery contract, not an unconditional blank navigation or process crash."
+    },
+    {
+      "source": "radius/src/main/features/profiles/window-manager/profile-spaces-controller.ts; radius/src/main/index.ts",
+      "finding": "Collection prewarming can contain restored/background work. Transfer preparation claims its target after awaiting readiness, and persistence may claim a hidden runtime. Blanket pruning of the prewarmed set can race those owners and is not safe visited-host eviction."
+    }
+  ],
+  "requiredOwningBoundary": {
+    "fork": [
+      "Generic native host lifecycle and eligibility, with existing protection rules intact",
+      "Bounded idle-host/checkpoint resources and native presentation ownership",
+      "Generation-fenced prepare/commit/abort and wake-up ordering; stale readiness must not retire a newly active host",
+      "Preserve native tab/session identities when retiring only an optional host renderer",
+      "Diagnostics distinguishing protected, eligible, checkpointed and restored hosts"
+    ],
+    "radius": [
+      "A complete, versioned, profile/surface-scoped representation of restorable product state",
+      "Declare product work that cannot yet be checkpointed; preserve unsent attachments and draft ownership",
+      "Reinstall optional capabilities before replaying a command after wake-up"
+    ],
+    "notAcceptable": [
+      "Application-owned replacement tab order or selection",
+      "Destroying visited windows or forcing a renderer crash to satisfy a count",
+      "Treating successful localStorage persistence as complete host quiescence",
+      "Replacing native Chromium protection policy with application URL guessing"
+    ]
+  },
+  "completionStillRequires": [
+    "An implemented and tested end-to-end lifecycle, not this audit",
+    "Constrained runtime proof with many visited Spaces, repeated restore and concurrent activation/transfer",
+    "Draft, attachment, background task, capture, private/profile and shutdown protection tests",
+    "Explicit resource accounting and no first-input loss when a cold host wakes"
+  ]
+}

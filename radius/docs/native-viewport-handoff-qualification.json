@@ -19,7 +19,17 @@
     "resultSha256": "951d0d6ac6f0054971bacdd01b109710c1b16c290f8834ff0ab338d1f91da8b5",
     "failure": "Queued native row click followed by immediate typing delivers keys to RadiusNativeTabRowView; destination draft assertion times out.",
     "trace": "Viewport destroyed under its stale map key after promotion, then rebound to the same incoming holder. This releases transition coverage and resigns focus.",
-    "scope": "Native-main queued pointer/keys, outside inspector evaluation; no focus repair or pretyping focus wait. Diagnostic movie retained, not an accepted before/after latency measurement."
+    "scope": "Native-main queued pointer/keys, outside inspector evaluation; no focus repair or pretyping focus wait. Diagnostic movie retained, not an accepted before/after latency measurement.",
+    "videoReview": {
+      "validated": true,
+      "durationSeconds": 16.676666666666666,
+      "dimensions": [1920, 1080],
+      "reviewedSampleSeconds": [0.5, 2, 3, 4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5, 6, 8, 16],
+      "visibleSequence": "Local green fixture, native new-tab picker, seeded New Chat with initial typed draft, return to local fixture, return to chat retaining only the initial draft through the failure timeout. No unrelated windows in the samples.",
+      "blankFrame": "The 4.7-second sample shows a selected New Chat row and an entirely white content pane before the editor appears. This is a movie timestamp, not command latency.",
+      "limit": "Sampled review corroborates unchanged draft after return; native input receipts and failed text assertion establish missing additional input. Samples reproduce the before blank, but cannot qualify the candidate or calibrated latency.",
+      "uploaded": false
+    }
   },
   "verification": {
     "focusedRadiusPassed": 91,
@@ -46,6 +56,22 @@
     "productionSigned": false,
     "published": false
   },
+  "broadNativeQualification": {
+    "run": "candidate-tart-6Hu0sO",
+    "sourceCommit": "536696899db422b2c0ac6a3e18910bdda369a5f5",
+    "specCommit": "7f98f1a677efa9457ddf09afec05fc3d26c31aa1",
+    "radiusFixtureCommit": "1510bbad23b11d458514b70eb76e87e6f1b1a53a",
+    "passed": 269,
+    "failed": 0,
+    "resultSha256": "fcebce655ff2ed02b3e3c7dce8802175ace6b240bc8e2f3916aee80324813201",
+    "startedAt": "2026-12-14T16:29:57.075Z",
+    "finishedAt": "2026-12-14T16:37:20.514Z",
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "additionalFixtures": ["Radius consumer", "observation-journal consumer", "real AppKit delta bridge"],
+    "scope": "Includes real freeze/thaw after unchanged protection interval, internal-page responsiveness, PiP, split behavior, native focus and presentation ownership. No new virtual display or capture; not product frame/latency acceptance.",
+    "cleanup": "verified absent and synchronized before VM stop"
+  },
   "afterVisualAttempt": {
     "run": "packaged-space-vm-3obh3a",
     "status": "stopped before Radius launch",
@@ -53,10 +79,43 @@
     "passed": false,
     "cleanup": "Owned guest payload removed, absence verified and synchronized before VM stop at 2026-12-14T16:20:31.003Z."
   },
+  "pairedCommandMatrix": {
+    "run": "packaged-space-vm-7FDflB",
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "startingTabCounts": [1, 30, 40, 70, 200, 500],
+    "startedAt": "2026-12-14T16:28:11.451Z",
+    "finishedAt": "2026-12-14T16:28:45.497Z",
+    "passed": true,
+    "createCloseCases": 36,
+    "activeCommands": 180,
+    "creationFullModelReads": 0,
+    "commandFullModelReads": 0,
+    "resultSha256": "4dcc49d931977ca9e8098e26a8d3e9d1270af165f089280a89d6fcd537f52028",
+    "cleanup": "verified absent and synchronized before VM stop",
+    "scope": "Exact d5843bd1/536696899d package. Synthetic local pages and lazy background tabs; product command correctness and work counts, not native-input-to-frame latency. Capture/display creation disabled."
+  },
   "limits": [
     "Paired immediate-input and no-blank visual acceptance is pending.",
     "The display recorder clock remains unqualified for p95/p99 claims.",
     "Safe bounded visited-Space host lifetime and the remaining full performance matrix are unfinished.",
     "Keep Radius PR456 and fork PR284 draft; no release or default-prewarm enablement."
-  ]
+  ],
+  "pairedRestoredCommandMatrix": {
+    "complete": true,
+    "passed": true,
+    "startingTabCounts": [1, 30, 40, 70],
+    "createCloseCases": 24,
+    "activeCommands": 120,
+    "creationFullModelReads": 0,
+    "commandFullModelReads": 0,
+    "runs": [
+      {"count": 1, "run": "packaged-space-vm-IxjBzi", "resultSha256": "40806379ca6a12df1a92dae9188807cd2e6465aa4588e66652621727b878aec5"},
+      {"count": 30, "run": "packaged-space-vm-XEUTqK", "resultSha256": "833bf7f0111dfe0440c26b40aa8553a4923082dbb90b814782c8d7b3ffe701de"},
+      {"count": 40, "run": "packaged-space-vm-CSm7ul", "resultSha256": "8a70a4aa807aeb0f394603535d0b0f6616f0d8b6c20423e618147984a476755b"},
+      {"count": 70, "run": "packaged-space-vm-F6v89M", "resultSha256": "734d7ed690dc40955757d22fba84aa103a3d94a809d69fb66738fa6f443d9a30"}
+    ],
+    "cleanup": "Each guest payload removed, absence verified and synchronized before VM stop; final cleanup 2026-12-14T16:42:33.560Z.",
+    "scope": "Four separate packaged starts on 2 CPU / 4 GiB using saved local-page sessions. Additional restored pages are lazy; 30/40/70 URL sets and native cardinality are verified before commands. Not fully loaded-page memory scaling, physical input, or first-correct-frame latency."
+  }
 }
