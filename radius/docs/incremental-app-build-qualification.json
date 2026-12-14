@@ -1,14 +1,15 @@
 {
-  "sourceCommit": "9d8b4639cb9d506f609e43e459ec597b4dfff3c7",
+  "sourceCommit": "17a3893e9b7dbbed179219d968e3b541adfc5999",
   "command": "pnpm --dir radius build:app",
   "exitCode": 0,
   "fileCount": 2858,
-  "bytes": 156909109,
-  "treeSha256": "4315d387163988c040b41f78fd39f1df6d628b20b43f448726bb26c52c2d537e",
+  "bytes": 156908116,
+  "treeSha256": "a7a658539a7ebbf207f76e80b02c006af02a6e5ff6f308581e5cdab7039e3e8a",
+  "treeHashAlgorithm": "SHA256 of sorted relative-path, byte-size, file-SHA256 tab-separated rows joined by newline",
   "keyHashes": {
-    "radius/out/main/main.js": "8d0d6c69a7168d29dd34eec4f702713f11d53e7fc860cc652522899e8de1a499",
+    "radius/out/main/main.js": "9b9a79c75ab347a9777c36d28bc7bd478cc04491df752ad06f9f349a36892786",
     "radius/out/renderer/index.html": "9671abc95996a5356fde329ae3b72fcb0e826f86e82d1c39e41fde96ad3f27ad"
   },
-  "buildLogSha256": "b4716110215c9214445eaee04ba6963ff3344fb237914f1242fd7e3d5ccaa934",
+  "buildLogSha256": "0c89645c87777765a5590973aec96663d8740867a1e218ca13389f52ab3bc7e8",
   "scope": "Complete build:app pipeline including native addons, main/preload/renderer, internal pages, WebUI/core/agent extension resources and 20-package release lint. Output tree receipt is not a packaged distribution or runtime/visual qualification."
 }
