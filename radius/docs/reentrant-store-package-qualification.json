@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "status": "exact-source-package-verifier-passed-native-and-product-runtime-qualification-pending",
+  "builtRadiusCheckout": "82ef71abe2b825b831b66651f75666995603def7",
+  "radiusImplementationCommit": "dbcce7141273994997ceb0c272c1476ac2f9bfe5",
+  "radiusVersion": "0.1.109-nightly.2",
+  "electron": {
+    "sourceCommit": "1cab99fc7cbe6d51cadc49a9dc4723d61290e609",
+    "candidateId": "candidate_Mx0hYN3GyR66Q7eKnhGupGKO",
+    "jobId": "job_zJlv9h6HxRy_IqUrlO5OZ4aF",
+    "jobStatus": "succeeded",
+    "arm64AndX64ArtifactsBuilt": true,
+    "arm64ZipSha256": "b8fa8e0ba2b85dea37a37b111e0e294911ba93b4b9434249a02441548e53a56b",
+    "frameworkSha256": "f832eb2ca24b98d406c992deece4f79f6b1b8d5a2c9a8db4c7c1a0bc883b6c3b",
+    "manifestSha256": "1d1d7c3f59b29b1c136de20ad3f1a8457a80094d2873e0e5f9e29e39b3aaa33c",
+    "headersSha256": "f7b850593b72708254cb990e8dd57811071f9a30bacdf65e89f5a9a65948bc04",
+    "headersMatchPreviouslyQualifiedNativeAddons": true
+  },
+  "package": {
+    "pathRelativeToCheckout": "tmp/performance-packaged-store-reentrant/mac-arm64/Radius.app",
+    "asarSha256": "0e3555bbcbd1961e075ae8af804f2dac15d5c7eda69b0c2fd676e8be41caa07e",
+    "mainSha256": "d2808535ef9707b5febef2b6af079b5325cb89e6e95418ece862790ffe22263e",
+    "preloadSha256": "0ba4177031cb9c77929b653625a1048f5ea2eb479986872a08eb5f7e6ade7784",
+    "productionBundleBuilt": true,
+    "requiredHostedBuildEnvironment": true,
+    "hostedConfiguration": "Canonical https://radius.computer backend and the public OAuth client ID from the installed Radius bundle. No account credentials or real user profile used.",
+    "runtimeVerifierPassed": true,
+    "runtimeVerifierLogSha256": "4fab80ec5cd038dcce589a4f92a6c4ebf1636695b8136dd89373b5c77665c61c",
+    "runtimeVerifierScope": ["Package size budgets", "Native architecture/resources", "Bundled Radius CLI 0.1.63", "Production backend configuration", "Executed packaged Sharp 0.34.5 / vips 8.17.3 require smoke"],
+    "sizeMiB": { "app": 733.1, "asar": 163.7, "unpacked": 149.3, "sharedUnpacked": 106.5, "nativeOnnx": 42.8 },
+    "signing": false,
+    "notarization": false,
+    "published": false
+  },
+  "unitTests": {
+    "forkStorePassed": 41,
+    "radiusNativeShellPassed": 1670,
+    "radiusNativeShellSkipped": 1,
+    "nodeProjectTypeDiagnostics": { "baseline": 140, "candidate": 140, "added": 0 },
+    "targetedLintPassed": true
+  },
+  "limitations": [
+    "This supersedes the missing-hosted-config failure for this new package only; older diagnostic packages remain attributed to their original configuration.",
+    "The native reentrant-store and real Radius consumer regressions have not yet run against this exact binary.",
+    "A static/package verifier and Sharp smoke do not prove GUI behavior, production login, first-frame/typing performance or memory bounds.",
+    "x64 is build-tested, not runtime-tested. No stable publication or release-readiness claim.",
+    "Full five-workstream gates, fresh/restored constrained-machine matrix and paired videos remain open."
+  ]
+}
