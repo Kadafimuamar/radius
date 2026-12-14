@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
+import { createNativeSnapshotStore } from './fixtures/native-snapshot-observation'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -44,7 +44,7 @@ function fixture(restored: number[] = [], lastTabDisposition: 'none' | 'replace'
     close: () => { closes++ },
     getActiveBrowserTabId: () => ids[0] ?? null,
     getBrowserTabObservationToken: () => null,
-    getBrowserTabObservation: nativeSnapshotObservation,
+    createBrowserTabStore: createNativeSnapshotStore,
     getBrowserTabModelSnapshot: () => ({ revision: opens, layoutRevision: 0, ids,
       activeTabId: ids[0] ?? null, states: ids.map(id => ({ id })), groups: [],
       layout: { slots: [], activeSlotId: null, focusedCellId: null } }),

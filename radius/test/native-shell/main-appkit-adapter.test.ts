@@ -3,14 +3,14 @@ import { nativeTabMoveStructure } from '../../src/main/browser-runtime/tab-move-
 import test from 'node:test'
 import { BrowserWindowSession } from '../../src/main/browser-runtime/window-session'
 import { MainAppKitAdapter } from '../../src/main/browser-runtime/main-appkit-adapter'
-import { AppKitProjectionCache, projectAppKitWindow } from '../../src/shared/browser-runtime/appkit-projection'
+import { AppKitProjectionCache, freezeAppKitProjection, projectAppKitWindow } from '../../src/shared/browser-runtime/appkit-projection'
 import { sanitizeNativeBrowserShellState } from '../../src/shared/native-shell/sanitize'
 import { buildRadiusCoreExtensionSurfaceUrl } from '../../src/shared/radius-core-surfaces'
 import {
   getChatPageConversationFaviconDataUri,
   getChatPageDoneFaviconDataUri,
 } from '../../src/shared/tabs/page-favicon'
-import type { BrowserWindowCommand, BrowserWindowModel, BrowserWindowObservation } from '../../src/shared/browser-runtime/window-session'
+import type { BrowserWindowCommand, BrowserWindowModel, BrowserTabStoreSnapshot } from '../../src/shared/browser-runtime/window-session'
 import type { NativeBrowserShellCommandResult, NativeBrowserShellIntent, NativeBrowserShellState } from '../../src/shared/native-shell/contracts'
 import type { TabContextMenuShowResponse } from '../../src/shared/tabs/tab-context-menu'
 
@@ -23,11 +23,11 @@ test('the journal drives sparse AppKit projection and failed publications retain
     ids: Array.from({ length: 500 }, (_, index) => index + 1),
     states: Array.from({ length: 500 }, (_, index) => ({ id: index + 1, title: 'original', url: 'https://example.test/' })),
     groups: [], layout: { slots: [], activeSlotId: null, focusedCellId: null } }
-  let observation: BrowserWindowObservation = { kind: 'snapshot', cursor: 'initial', snapshot: model }
+  let observation: BrowserTabStoreSnapshot = freezeAppKitProjection({ revision: 1, model })
   let changed = () => {}, accept = true, rows = 0
   const attempts: NativeBrowserShellState[] = [], accepted: NativeBrowserShellState[] = []
   const session = new BrowserWindowSession({
-    read: () => { throw Error('No full read on journal path') }, readObservation: () => observation,
+    read: () => { throw Error('No full read on store path') }, readStore: () => observation,
     observe: change => { changed = change; return () => {} }, execute: async () => {},
   })
   session.start()
@@ -44,8 +44,13 @@ test('the journal drives sparse AppKit projection and failed publications retain
     adapter.start()
     rows = 0
     const send = (id: number, title: string) => {
-      observation = { kind: 'delta', previousCursor: observation.cursor, cursor: observation.cursor + ':next',
-        revision: 1, layoutRevision: 1, activeTabId: 1, states: [{ ...model.states[id - 1], title }] }
+      const state = Object.freeze({ ...model.states[id - 1], title })
+      const states = observation.model.states.slice()
+      states[id - 1] = state
+      observation = { revision: observation.revision + 1,
+        model: Object.freeze({ ...model, states }), change: { previousRevision: observation.revision,
+          revision: observation.revision + 1, nativeRevision: 1, layoutRevision: 1, activeTabId: 1,
+          upserted: [state], removed: [], tabOrderUnchanged: true } }
       changed()
     }
     send(500, 'last row')

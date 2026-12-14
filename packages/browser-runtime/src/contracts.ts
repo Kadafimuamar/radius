@@ -79,6 +79,19 @@ export type BrowserWindowChange = {
 export type BrowserWindowEvent =
   | { type: 'snapshot'; snapshot: BrowserWindowSnapshot }
   | { type: 'change'; change: BrowserWindowChange }
+/** Fork-owned immutable observations. Radius adds permissions/capabilities, not
+ * journal cursors, record reconciliation or a second native model. */
+export interface BrowserTabStoreSnapshot {
+  revision: number
+  model: BrowserWindowModel
+  change?: BrowserWindowChange
+}
+export interface BrowserTabStore {
+  getSnapshot(): BrowserTabStoreSnapshot
+  synchronize(): BrowserTabStoreSnapshot
+  subscribe(listener: (snapshot: BrowserTabStoreSnapshot) => void): () => void
+  dispose(): void
+}
 export type BrowserTabPlacement =
   | { afterTabId: number }
   | { groupId: number }

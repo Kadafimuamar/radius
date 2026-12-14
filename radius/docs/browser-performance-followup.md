@@ -3,6 +3,34 @@
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 
+## Current checkpoint: consume the fork-owned store
+
+Supersedes the earlier application-journal ownership described below. Electron
+now supplies `BrowserWindow.createBrowserTabStore()`; the Radius driver requires
+it explicitly. Cursor validation, atomic recovery, changed-record comparison,
+deep ownership/freezing and observer-token suppression are no longer application
+responsibilities. Radius adopts owned model identities and forwards contiguous
+change envelopes, or an already-owned full snapshot on a delivery gap. It keeps
+authorization, capabilities and product delivery revisions. Non-Electron test
+drivers may still provide snapshots; there is no old-fork production fallback.
+
+The native-shell suite passes 1,661 tests with one skipped. Former journal unit
+tests moved to the fork; application tests now prohibit duplicate cloning and
+cover store delegation, delivery gaps, errors, close and reentrancy. The package
+typecheck and focused ESLint pass. Full node comparison against `a334f159` remains
+140 baseline/140 candidate/zero added diagnostics. The generated fork API and
+type smoke pass. New exact-source binary/consumer qualification is pending.
+
+The preceding favicon work is also retained: native journal upserts limit page
+reconciliation to changed records, and the owned read-only image facade supplies
+a revision so unrelated selection no longer scans/copies every cached image.
+This does not impose a memory budget. The earlier shortcut fixture failure is
+repaired; its tests now exercise native split routing and stale-target guards.
+
+Native presentation transactions, safe resource budgets, bounded prewarming,
+remaining full layout work and complete frame/typing/memory qualification remain
+open. This is not a release-ready or end-to-end speedup claim.
+
 ## Space-switch critical path
 
 - Ported the existing deferred runtime-persistence work into the clean branch.

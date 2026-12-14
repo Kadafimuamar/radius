@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
+import { createNativeSnapshotStore } from './fixtures/native-snapshot-observation'
 import test from 'node:test'
 import { electronWindowDriver, type NativeSessionWindow } from '@inspector/browser-runtime/electron'
 import type { BrowserWindowCommand } from '@inspector/browser-runtime'
@@ -11,8 +11,7 @@ function fixture() {
   let loading = false
   const window = {
     isDestroyed: () => destroyed,
-    getBrowserTabObservationToken: () => null,
-    getBrowserTabObservation: nativeSnapshotObservation,
+    createBrowserTabStore: createNativeSnapshotStore,
     getBrowserTabModelSnapshot: () => { throw Error('No full-window reads on a target command') },
     getBrowserTab(id: number) { calls.push(['lookup', id]); return id === 42 ? { id, webContentsHandleId: id, loading } : null },
     getBrowserTabGroups() { calls.push(['groups']); return [{ id: 7, collapsed }] },
@@ -45,33 +44,33 @@ function fixture() {
   return { calls, window, driver, destroy: () => { destroyed = true }, setLoading: (value: boolean) => { loading = value } }
 }
 
-test('observation tokens stay opaque and malformed tokens cannot suppress native reads', () => {
-  const f = fixture()
-  const window = f.window as NativeSessionWindow
-  assert.equal(f.driver.observationToken?.(), undefined)
-  window.getBrowserTabObservationToken = () => 'opaque-native-epoch'
-  assert.equal(f.driver.observationToken?.(), 'opaque-native-epoch')
-  window.getBrowserTabObservationToken = () => ''
-  assert.throws(() => f.driver.observationToken?.(), /Invalid native tab observation token/)
-  f.destroy()
-  assert.throws(() => f.driver.observationToken?.(), /closed/)
-})
+test('observations delegate to the fork store without application cursors or native full reads', () => {
+  const f = fixture(), requests: string[] = [];
+  const snapshot = { revision: 1, model: {} } as ReturnType<ReturnType<NativeSessionWindow['createBrowserTabStore']>['getSnapshot']>;
+  f.window.createBrowserTabStore = () => ({
+    getSnapshot: () => { requests.push('cached'); return snapshot; },
+    synchronize: () => { requests.push('synchronize'); return snapshot; },
+    subscribe: callback => { callback(snapshot); return () => requests.push('unsubscribe'); },
+    dispose: () => { requests.push('dispose'); },
+  });
+  let notified = 0;
+  const release = f.driver.observe(() => { notified++; }, () => {});
+  assert.equal(f.driver.readStore!(false), snapshot);
+  assert.equal(f.driver.readStore!(true), snapshot);
+  assert.equal(notified, 1);
+  release();
+  assert.deepEqual(requests, ['cached', 'synchronize', 'unsubscribe', 'dispose']);
+  f.destroy();
+  assert.throws(() => f.driver.readStore!(false), /closed/);
+});
 
-test('journal reads omit an absent native argument and missing APIs fail explicitly', () => {
-  const f = fixture(), native = f.window as NativeSessionWindow, calls: unknown[][] = []
-  native.getBrowserTabObservation = function (...args) {
-    calls.push(args)
-    return { kind: 'delta', cursor: 'next', previousCursor: args[0] ?? '', revision: 1,
-      layoutRevision: 1, activeTabId: null, states: [] }
-  }
-  f.driver.readObservation!()
-  f.driver.readObservation!('base')
-  assert.deepEqual(calls, [[], ['base']])
-  Object.assign(native, { getBrowserTabObservation: undefined })
-  assert.throws(() => electronWindowDriver(native, {
+test('missing fork store fails explicitly instead of shipping a Radius reconciliation fallback', () => {
+  const f = fixture();
+  Object.assign(f.window, { createBrowserTabStore: undefined });
+  assert.throws(() => electronWindowDriver(f.window, {
     newTabOptions: () => ({}), confirmBeforeUnload: async () => false,
-  }), /must provide BrowserWindow.getBrowserTabObservation/)
-})
+  }), /must provide BrowserWindow.createBrowserTabStore/);
+});
 
 test('address navigation resolves the active target on main and uses native replacement without replay', async () => {
   const f = fixture(), native: NativeSessionWindow = f.window, focus: unknown[] = []

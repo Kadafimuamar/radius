@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nativeSnapshotObservation } from './fixtures/native-snapshot-observation'
+import { createNativeSnapshotStore } from './fixtures/native-snapshot-observation'
 import test from 'node:test'
 import { prepareWindowSplitUrl } from '../../src/main/browser-runtime/split-url-policy'
 import { windowSplitUrlCreator } from '../../src/main/browser-runtime/window-split-url'
@@ -79,7 +79,7 @@ test('terminal clone identity is fresh while explicit transfer retains instances
 test('main URL creation uses one semantic native placement and never calls a renderer or repairs rejection', async () => {
   const calls: Record<string, unknown>[] = []
   const window = { isDestroyed: () => false, getBrowserTabObservationToken: () => null, getBrowserTabModelSnapshot: model,
-    getBrowserTabObservation: nativeSnapshotObservation,
+    createBrowserTabStore: createNativeSnapshotStore,
     getBrowserTab: (id: number) => ({ id, focused: true }),
     applyBrowserTabModelTransaction() { throw Error('No repair') }, requestCloseBrowserTab() { throw Error('No fallback') },
     createPlacedBrowserTab(options: Record<string, unknown>) {
@@ -109,7 +109,7 @@ test('terminal transfer is inert until its native id exists and late authorizati
     const native = model(), calls: unknown[][] = []
     let allowed = true
     const window = { isDestroyed: () => false, getBrowserTabObservationToken: () => null, getBrowserTabModelSnapshot: () => native,
-      getBrowserTabObservation: nativeSnapshotObservation,
+      createBrowserTabStore: createNativeSnapshotStore,
       applyBrowserTabModelTransaction() { throw Error('No repair') }, requestCloseBrowserTab() { throw Error('No fallback') },
       getBrowserTab: (id: number) => native.states.some(tab => tab.id === id) ? { id, webContentsHandleId: id, focused: true } : null,
       createPlacedBrowserTab(options: Record<string, unknown>) {
@@ -146,7 +146,7 @@ for (const kind of ['terminal', 'chat', 'web'] as const) {
       const window = { isDestroyed: () => created && change === 'destroyed',
         getBrowserTabModelSnapshot: model,
         getBrowserTabObservationToken: () => null,
-        getBrowserTabObservation: nativeSnapshotObservation,
+        createBrowserTabStore: createNativeSnapshotStore,
         applyBrowserTabModelTransaction() { throw Error('No repair') },
         requestCloseBrowserTab() { throw Error('No fallback') },
         getBrowserTab: (id: number) => change === 'closed' ? null : { id, focused: change !== 'switched' },

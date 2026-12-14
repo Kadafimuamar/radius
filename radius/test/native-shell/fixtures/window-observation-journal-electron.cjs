@@ -28,9 +28,9 @@ app.whenReady().then(async () => {
   let reads = 0, writes = 0, state;
   const observations = [];
   driver.read = () => { throw Error('The journal consumer must not use a full-model driver read'); };
-  const observe = driver.readObservation;
-  driver.readObservation = cursor => {
-    const value = observe(cursor);
+  const observe = window.getBrowserTabObservation.bind(window);
+  window.getBrowserTabObservation = (...args) => {
+    const value = observe(...args);
     reads++;
     observations.push({ kind: value.kind, states: value.states?.map(row => row.id), layout: Boolean(value.layout) });
     return value;
