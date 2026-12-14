@@ -27,7 +27,6 @@ function recordingSink(): SinkRecorder {
       emitCanonicalEvents: (events) => {
         recorder.events.push(...events)
       },
-      authFallback: () => {},
       end: (payload) => {
         recorder.ends.push({ ok: payload.ok, reason: payload.reason })
       },

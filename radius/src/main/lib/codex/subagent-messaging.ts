@@ -74,7 +74,7 @@ export async function sendCodexSubagentMessage(request: SubagentMessageRequest, 
       emit([{ ...event, kind: 'permission.resolved', status: 'completed', payload: { ...event.payload, ...payload } }])
       return true
     })
-    const sink = { emitCanonicalEvents: emit, end() {}, authFallback() {} }
+    const sink = { emitCanonicalEvents: emit, end() {} }
     const scoped = (params: unknown) => {
       const p = record(params)
       if (p.threadId !== undefined && p.threadId !== request.threadId) throw new Error('Approval is not for the selected child.')

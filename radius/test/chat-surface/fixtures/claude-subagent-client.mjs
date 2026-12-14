@@ -87,7 +87,10 @@ export async function installClaudeSubagentClientFixture(e, require, conversatio
     context: { identity: {}, runtime: { model: 'claude-code/opus-4-8', chatMode: 'agent', permissionMode: 'default', intelligenceLevel: 'high', speed: 'standard' } } }
   await manager.startTurn({ requestId: request.requestId, chatId: conversationId, cwd: process.env.HOME, request,
     sink: { emitEvent() {}, emitCanonicalEvents: events => state.parentEvents.push(...events),
-      authFallback: message => { state.error = message }, end: value => state.parentEnds.push(value) } })
+      end: value => {
+        if (!value.ok && value.message) state.error = value.message
+        state.parentEnds.push(value)
+      } } })
   if (state.error) throw Error(state.error)
   state.parentSnapshot = JSON.stringify({ events: state.parentEvents, ends: state.parentEnds })
   return { installed: true, sessionId: 'synthetic', threadId: 'claude:synthetic:child', parentEnds: state.parentEnds.length }

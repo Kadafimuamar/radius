@@ -257,16 +257,6 @@ function turnSink(params: AgentHarnessProcessTurnStartParams): RuntimeAgentTurnS
         },
       })
     },
-    authFallback: (message) => {
-      notify({
-        jsonrpc: '2.0',
-        method: 'auth/fallback',
-        params: {
-          requestId: params.requestId,
-          message: redactHarnessLogText(message),
-        },
-      })
-    },
     end: (payload) => {
       notify({
         jsonrpc: '2.0',

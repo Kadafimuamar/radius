@@ -228,7 +228,6 @@ test('external harness process lists models and streams turn notifications', asy
     updateConversationTitle: (update) => {
       titleUpdates.push(update)
     },
-    authFallback: () => {},
     end: (payload) => {
       endPayload = payload
     },
@@ -377,7 +376,6 @@ test('external harness process crash ends the turn with a runtime error', async 
   let endPayload: { ok: boolean; reason?: string; message?: string } | undefined
   const sink: RuntimeAgentTurnSink = {
     emitEvent: () => {},
-    authFallback: () => {},
     end: (payload) => {
       endPayload = payload
     },

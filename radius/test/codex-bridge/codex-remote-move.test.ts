@@ -416,7 +416,6 @@ function twoMacs(t: test.TestContext, options: { sshPrelude?: string } = {}) {
       },
       sink: {
         emitCanonicalEvents: (batch: Sent['events']) => { events.push(...batch) },
-        authFallback: () => {},
         end: (payload: { ok: boolean; reason?: string; message?: string }) => { ends.push({ ok: payload.ok, reason: payload.reason, message: payload.message }) },
       },
     } as unknown as RunOptions)

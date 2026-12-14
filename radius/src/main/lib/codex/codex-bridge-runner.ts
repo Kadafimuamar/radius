@@ -119,7 +119,6 @@ export interface CodexBridgeChatSink {
   emitCanonicalEvents?(events: RuntimeAgentCanonicalEventInput[], modelId: string): void
   updateConversationTitle?(update: RuntimeAgentConversationTitleUpdate): void
   end(payload: BrowserShellChatEndPayload): void
-  authFallback(message: string): void
 }
 
 interface RunOptions {
@@ -1020,7 +1019,6 @@ async function runCodexBridgeChatWithLease(opts: RunOptions, continuation?: Cont
       error,
     })
     const message = error instanceof Error ? error.message : String(error)
-    sink.authFallback(message)
     endBeforeStart({ ok: false, reason: 'error', message })
     return
   }
@@ -1323,13 +1321,13 @@ async function runCodexBridgeChatWithLease(opts: RunOptions, continuation?: Cont
     })
     client.on('error', (error) => {
       if (!turnFinished) {
-        if (/ENOENT|not found/i.test(error.message)) {
-          sink.authFallback('Bundled Codex app-server binary was not found. Reinstall or repair Radius.')
-        }
+        const message = /ENOENT|not found/i.test(error.message)
+          ? 'Bundled Codex app-server binary was not found. Reinstall or repair Radius.'
+          : error.message
         finish({
           ok: false,
           reason: active.aborted ? 'aborted' : 'error',
-          message: active.aborted ? undefined : error.message,
+          message: active.aborted ? undefined : message,
         })
       }
       resolve()
@@ -1393,7 +1391,6 @@ async function runCodexBridgeChatWithLease(opts: RunOptions, continuation?: Cont
         conversationId: request.conversationId,
         message: prepared.message,
       })
-      sink.authFallback(prepared.message)
       finish({
         ok: false,
         reason: 'error',
@@ -1540,16 +1537,14 @@ async function runCodexBridgeChatWithLease(opts: RunOptions, continuation?: Cont
       conversationId: request.conversationId,
       error,
     })
-    if (!active.aborted) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (/ENOENT|not found/i.test(message)) {
-        sink.authFallback('Bundled Codex app-server binary was not found. Reinstall or repair Radius.')
-      }
-    }
+    const rawMessage = error instanceof Error ? error.message : String(error)
+    const message = /ENOENT|not found/i.test(rawMessage)
+      ? 'Bundled Codex app-server binary was not found. Reinstall or repair Radius.'
+      : rawMessage
     finish({
       ok: false,
       reason: active.aborted ? 'aborted' : 'error',
-      message: active.aborted ? undefined : error instanceof Error ? error.message : String(error),
+      message: active.aborted ? undefined : message,
     })
   } finally {
     await subagents.finish()

@@ -951,7 +951,6 @@ export class ClaudeCodeSessionManager {
         error,
       })
       const message = redactHarnessLogText(error instanceof Error ? error.message : String(error))
-      sink.authFallback(message)
       sink.end({ ok: false, reason: 'error', message })
       return
     }
@@ -969,7 +968,6 @@ export class ClaudeCodeSessionManager {
     })
     if (!nativeConfig.connected) {
       const message = 'Claude Code is not connected. Run claude login or add an Anthropic API key in Settings > Agents.'
-      sink.authFallback(message)
       sink.end({ ok: false, reason: 'error', message })
       return
     }
@@ -1070,10 +1068,10 @@ export class ClaudeCodeSessionManager {
         conversationId: request.conversationId,
         error,
       })
-      const message = error instanceof Error ? error.message : String(error)
-      if (/ENOENT|not found/i.test(message)) {
-        sink.authFallback('Bundled Claude Code CLI binary was not found. Reinstall or repair Radius.')
-      }
+      const rawMessage = error instanceof Error ? error.message : String(error)
+      const message = /ENOENT|not found/i.test(rawMessage)
+        ? 'Bundled Claude Code CLI binary was not found. Reinstall or repair Radius.'
+        : rawMessage
       sink.end({ ok: false, reason: 'error', message })
       return
     }
@@ -2204,7 +2202,7 @@ export class ClaudeCodeSessionManager {
         const scoped = session?.scopedChild
         if (scoped && session) return {
           requestId: scoped.requestId, runId: scoped.requestId, modelId: session.applied.modelId,
-          sink: { emitEvent() {}, emitCanonicalEvents: events => scoped.emit(events), end() {}, authFallback() {} },
+          sink: { emitEvent() {}, emitCanonicalEvents: events => scoped.emit(events), end() {} },
           autoApprove: false, planMode: false, permissionMode: session.lastStartRequest.context.runtime.permissionMode ?? 'default',
         }
         const turn = session?.currentTurn
@@ -2524,13 +2522,13 @@ export class ClaudeCodeSessionManager {
     } catch (error) {
       emitTurnDiagnostic(session.currentTurn?.sink.reportDiagnostic, { kind: 'sdk.error', errorCategory: diagnosticErrorCategory(error), exitCode: diagnosticExitCode(error) })
       if (!session.closed) {
-        const messageText = error instanceof Error ? error.message : String(error)
+        const rawMessage = error instanceof Error ? error.message : String(error)
+        const messageText = /ENOENT|not found/i.test(rawMessage)
+          ? 'Bundled Claude Code CLI binary was not found. Reinstall or repair Radius.'
+          : rawMessage
         const turn = session.currentTurn
         if (turn) {
           emitCanonicalEvents(turn.sink, session.subagents.stop(), turn.modelId)
-          if (/ENOENT|not found/i.test(messageText)) {
-            turn.sink.authFallback('Bundled Claude Code CLI binary was not found. Reinstall or repair Radius.')
-          }
           if (!turn.aborted) {
             emitCanonicalEvents(turn.sink, [session.normalizer.turnErrorFromMessage(messageText)], turn.modelId)
           }
@@ -2549,7 +2547,7 @@ export class ClaudeCodeSessionManager {
             failureStage: 'session-pump',
             conversationId: session.conversationId,
             runningTaskCount: running,
-            error: messageText,
+            error: rawMessage,
           })
         }
       }

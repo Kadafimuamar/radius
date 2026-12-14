@@ -59,7 +59,6 @@ export interface RuntimeAgentTurnSink {
   emitCanonicalEvents?(events: RuntimeAgentCanonicalEventInput[], modelId: string): void
   updateConversationTitle?(update: RuntimeAgentConversationTitleUpdate): void
   end(payload: BrowserShellChatEndPayload): void
-  authFallback(message: string): void
 }
 
 export interface RuntimeAgentTurnStartInput {

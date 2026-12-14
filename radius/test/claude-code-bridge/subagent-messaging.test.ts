@@ -47,7 +47,7 @@ async function setup(t: test.TestContext, timeoutMs = 5000) {
     context: { identity: {}, runtime: { model: 'claude-code/opus-4-8', chatMode: 'agent', permissionMode: 'default', intelligenceLevel: 'high', speed: 'standard' } },
   } as unknown as BrowserShellChatStartRequest
   const start = () => manager.startTurn({ requestId: parent.requestId, chatId: parent.sessionId, cwd: '/tmp', request: parent,
-    sink: { emitEvent() {}, emitCanonicalEvents: events => parentEvents.push(...events), end: value => ends.push(value), authFallback() {} } })
+    sink: { emitEvent() {}, emitCanonicalEvents: events => parentEvents.push(...events), end: value => ends.push(value) } })
   const parentDone = start()
   await until(() => client.sent.length === 1)
   client.push({ type: 'system', subtype: 'init', session_id: nativeId, claude_code_version: '2.1.330' })

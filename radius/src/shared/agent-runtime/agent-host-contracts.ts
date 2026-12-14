@@ -127,12 +127,6 @@ export type RadiusAgentHostServerMessage =
       event: AgentEvent
     }
   | {
-      type: 'pi_auth_fallback'
-      requestId: string
-      conversationId: string
-      message: string
-    }
-  | {
       type: 'pi_turn_end'
       requestId: string
       payload: BrowserShellChatEndPayload

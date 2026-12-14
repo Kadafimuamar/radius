@@ -25,7 +25,6 @@ function collectingSink(clock: () => number = () => 0) {
       emitEvent: (event: unknown, modelId: string) => { calls.push({ call: 'emitEvent', value: { event, modelId }, at: clock() }) },
       emitCanonicalEvents: (events: unknown[], modelId: string) => { calls.push({ call: 'emitCanonicalEvents', value: { events, modelId }, at: clock() }) },
       updateConversationTitle: (update: unknown) => { calls.push({ call: 'updateConversationTitle', value: update, at: clock() }) },
-      authFallback: (message: string) => { calls.push({ call: 'authFallback', value: message, at: clock() }) },
       end: (payload: unknown) => { calls.push({ call: 'end', value: payload, at: clock() }) },
     },
   }
@@ -405,6 +404,29 @@ test('the process about to start a harness records the turn, or replays one and 
     const extra = collectingSink()
     await new Promise<void>((resolve) => { interceptTurn({ ...base, chatId: 'chat-replayed', sink: extra.sink, log: () => {}, onReplaySettled: resolve, config: { recordDir: null, replayPath: file, replaySpeed: 1_000 } }) })
     assert.deepEqual(extra.calls, [{ call: 'end', value: { ok: false, reason: 'error', message: 'The turn recording has no further turn to replay.' }, at: 0 }])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('replay ignores retired authFallback entries in older recordings', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'turn-recording-legacy-auth-fallback-'))
+  try {
+    const file = join(dir, 'legacy.jsonl')
+    writeFileSync(file, [
+      { format: 'radius.chat-turn-recording', version: 1, recordedAt: '2026-11-16T00:00:00.000Z' },
+      { at: 0, call: 'turn.start', extensionId: 'claude-code', provider: 'claude-code', modelId: 'claude-test', userText: 'hello' },
+      { at: 10, call: 'authFallback', message: 'Legacy auth fallback message' },
+      { at: 20, call: 'end', payload: { ok: false, reason: 'error', message: 'Legacy auth fallback message' } },
+    ].map((line) => JSON.stringify(line)).join('\n') + '\n')
+    const replayed = collectingSink()
+    const replay = new ConversationReplay({ file, speed: 1_000, sleep: async () => {} })
+    const result = await replay.replayTurn(replayed.sink)
+    replay.close()
+    assert.equal(result.ended, true)
+    assert.deepEqual(replayed.calls, [
+      { call: 'end', value: { ok: false, reason: 'error', message: 'Legacy auth fallback message' }, at: 0 },
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

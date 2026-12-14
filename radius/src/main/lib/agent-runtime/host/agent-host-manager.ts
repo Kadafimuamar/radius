@@ -29,7 +29,6 @@ import { writeJsonLineToWritable } from '@main/lib/encoding/safe-utf8'
 
 type PiTurnCallbacks = {
   onEvent(event: AgentEvent, modelId: string): void
-  onAuthFallback(message: string, conversationId: string): void
 }
 
 export type StartHostedPiTurnOptions = {
@@ -361,11 +360,6 @@ class RadiusAgentHostManager {
       case 'pi_event': {
         const pending = this.pendingPiTurns.get(message.requestId)
         pending?.onEvent(message.event, message.modelId)
-        return
-      }
-      case 'pi_auth_fallback': {
-        const pending = this.pendingPiTurns.get(message.requestId)
-        pending?.onAuthFallback(message.message, message.conversationId)
         return
       }
       case 'pi_turn_end': {

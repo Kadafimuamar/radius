@@ -61,7 +61,6 @@ function makeRecorder(): { sink: RuntimeAgentTurnSink; events: RuntimeAgentCanon
     sink: {
       emitEvent: () => {},
       emitCanonicalEvents: (batch) => { events.push(...batch) },
-      authFallback: () => {},
       end: (payload) => { ends.push({ ok: payload.ok, reason: payload.reason }) },
     },
   }

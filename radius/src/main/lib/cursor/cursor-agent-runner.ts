@@ -58,7 +58,6 @@ import { resolveCursorApiKey } from './user-config.ts'
 export interface CursorAgentChatSink {
   emitCanonicalEvents?(events: RuntimeAgentCanonicalEventInput[], modelId: string): void
   end(payload: BrowserShellChatEndPayload): void
-  authFallback(message: string): void
 }
 
 interface RunOptions {
@@ -438,7 +437,6 @@ export async function runCursorAgentChat(opts: RunOptions): Promise<void> {
         requestId,
         conversationId: request.conversationId,
       })
-      sink.authFallback(message)
       emitCanonicalEvents(sink, [normalizer.turnErrorFromMessage(message, { __adapter: 'cursor', requestId })], modelId)
       finish({ ok: false, reason: 'error', message })
       return
@@ -590,9 +588,6 @@ export async function runCursorAgentChat(opts: RunOptions): Promise<void> {
       aborted: active.aborted,
       message,
     })
-    if (/api key|unauthor|auth/i.test(message)) {
-      sink.authFallback(message)
-    }
     if (!active.aborted) {
       emitCanonicalEvents(sink, [normalizer.turnErrorFromMessage(message, {
         __adapter: 'cursor',

@@ -8,7 +8,6 @@
  *   - `messagesContent`     → the rendered `ChatScrollableTranscript`
  *   - `inputContent`        → the rendered composer
  *   - `errorBanner`         → `BrowserShellChatErrorBanner` instance
- *   - `authFallbackBanner`  → `AuthFallbackBanner` instance
  *   - `permissionBanner`    → anchored agent permission approval prompt
  *   - `inputShellRef`       → ref attached to the drop-zone wrapper
  *   - `dragHandlers`        → drag enter/over/leave/drop on the wrapper
@@ -44,7 +43,6 @@ interface ChatSurfaceLayoutProps {
   messagesContent: React.ReactNode
   inputContent: React.ReactNode
   errorBanner?: React.ReactNode
-  authFallbackBanner?: React.ReactNode
   permissionBanner?: React.ReactNode
   /** Floating content over the transcript area, kept clear of the composer. */
   transcriptOverlay?: React.ReactNode
@@ -74,7 +72,6 @@ interface ChatSurfaceLayoutProps {
 export interface BrowserShellChatComposerFrameProps {
   inputContent: React.ReactNode
   errorBanner?: React.ReactNode
-  authFallbackBanner?: React.ReactNode
   permissionBanner?: React.ReactNode
   inputShellRef?: React.Ref<HTMLDivElement>
   dragHandlers?: ChatSurfaceDragHandlers
@@ -95,7 +92,6 @@ function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null): void {
 export function BrowserShellChatComposerFrame({
   inputContent,
   errorBanner,
-  authFallbackBanner,
   permissionBanner,
   inputShellRef,
   dragHandlers,
@@ -118,7 +114,6 @@ export function BrowserShellChatComposerFrame({
           {permissionBanner}
         </div>
       ) : null}
-      {authFallbackBanner}
       {errorBanner}
       <div
         ref={setDropZoneRef}
@@ -139,7 +134,6 @@ export function ChatSurfaceLayout({
   messagesContent,
   inputContent,
   errorBanner,
-  authFallbackBanner,
   permissionBanner,
   inputShellRef,
   dragHandlers,
@@ -301,7 +295,6 @@ export function ChatSurfaceLayout({
         >
           <BrowserShellChatComposerFrame
             permissionBanner={permissionBanner}
-            authFallbackBanner={authFallbackBanner}
             errorBanner={errorBanner}
             inputShellRef={inputShellRef}
             isDragOver={isDragOver}

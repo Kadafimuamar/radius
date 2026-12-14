@@ -339,15 +339,6 @@ function emitEvent(run: PiRun, event: AgentEvent): void {
   })
 }
 
-function sendPiAuthFallback(run: Pick<PiRun, 'requestId' | 'conversationId'>, message: string): void {
-  send({
-    type: 'pi_auth_fallback',
-    requestId: run.requestId,
-    conversationId: run.conversationId,
-    message,
-  })
-}
-
 function providerErrorTextFromMessage(message: unknown): string | null {
   if (!message || typeof message !== 'object') return null
   const candidate = message as {
@@ -399,9 +390,6 @@ function finalizePiRun(session: PiSession, run: PiRun): void {
     emitEvent(run, event)
   }
   if (pending.errorMessage && !run.aborted) {
-    if (isPiAuthError(pending.errorMessage)) {
-      sendPiAuthFallback(run, pending.errorMessage)
-    }
     run.completionReason = 'error'
     run.completionMessage = pending.errorMessage
   } else {
@@ -535,9 +523,6 @@ function handlePiLine(session: PiSession, line: string): void {
       if (rateLimit && !run.aborted) {
         markProviderRetry(run, rateLimit)
         return
-      }
-      if (isPiAuthError(message)) {
-        sendPiAuthFallback(run, message)
       }
       emitEvent(run, {
         type: 'error',
@@ -1064,12 +1049,6 @@ async function startPiTurn(
       }
     }
 
-    if (isPiAuthError(errorMessage)) {
-      sendPiAuthFallback({
-        requestId: message.requestId,
-        conversationId: message.conversationId,
-      }, errorMessage)
-    }
     if (run && !isAbort) {
       emitEvent(run, {
         type: 'error',

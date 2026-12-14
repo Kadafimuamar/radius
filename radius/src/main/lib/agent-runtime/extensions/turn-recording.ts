@@ -207,10 +207,6 @@ export class ConversationRecorder {
         this.write({ call: 'updateConversationTitle', update })
         sink.updateConversationTitle?.(update)
       } } : {}),
-      authFallback: (message) => {
-        this.write({ call: 'authFallback', message })
-        sink.authFallback(message)
-      },
       end: (payload) => {
         this.write({ call: 'end', payload })
         sink.end(payload)
@@ -649,7 +645,7 @@ export class ConversationReplay {
           sink.updateConversationTitle?.(entry.update)
           break
         case 'authFallback':
-          sink.authFallback(entry.message)
+          // Retired from RuntimeAgentTurnSink; keep as a no-op when replaying older recordings.
           break
         case 'end':
           result.ended = true

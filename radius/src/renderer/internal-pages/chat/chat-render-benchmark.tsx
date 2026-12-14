@@ -843,7 +843,6 @@ export function ChatRenderBenchmarkPage() {
         compactInputGap: false,
         messagesContent,
         permissionBanner: null,
-        authFallbackBanner: null,
         errorBanner: null,
         inputShellRef,
         isDragOver: false,

@@ -4,8 +4,8 @@
  * button was used. It says which account to connect and starts that sign-in;
  * a held message sends itself once the provider is connected.
  *
- * Uses the shared chat status banner shell, like the error and auth-fallback
- * banners, so it only owns the connect copy and action wiring.
+ * Uses the shared chat status banner shell, like the error banner, so it only
+ * owns the connect copy and action wiring.
  */
 
 import * as React from 'react'

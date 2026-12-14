@@ -54,7 +54,6 @@ export function ChatSurfaceCore({
             <CloudVmPip conversationId={controller.toolHost.conversationId} />
           </>
         )}
-        authFallbackBanner={controller.authFallbackBanner}
         errorBanner={controller.errorBanner}
         inputShellRef={controller.inputShellRef}
         isDragOver={controller.isDragOver}
@@ -129,7 +128,6 @@ export interface ChatSurfaceController {
     onAskInSideChat?: (text: string) => void
   }
   permissionBanner: React.ReactNode
-  authFallbackBanner: React.ReactNode
   errorBanner: React.ReactNode
   inputShellRef: React.Ref<HTMLDivElement>
   isDragOver: boolean

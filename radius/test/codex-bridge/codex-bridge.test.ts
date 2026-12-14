@@ -420,7 +420,6 @@ test('codex bridge is exposed through the runtime managed extension envelope', a
     },
     sink: {
       emitEvent: () => {},
-      authFallback: () => {},
       end: (payload) => calls.push(`end:${payload.ok}`),
     },
   })
@@ -1018,7 +1017,6 @@ test('codex structured user input uses Radius question cards and native answer i
     modelId: 'codex-bridge/gpt-5.5',
     sink: {
       emitCanonicalEvents: (nextEvents) => events.push(...nextEvents),
-      authFallback: () => {},
       end: () => {},
     },
     normalizer: new CodexCanonicalEventNormalizer('codex-run-questions'),
@@ -1088,7 +1086,6 @@ test('codex structured user input honors native auto-resolution deadlines', asyn
     modelId: 'codex-bridge/gpt-5.5',
     sink: {
       emitCanonicalEvents: (events) => eventKinds.push(...events.map((event) => event.kind)),
-      authFallback: () => {},
       end: () => {},
     },
     normalizer: new CodexCanonicalEventNormalizer('codex-run-timeout'),
@@ -1799,9 +1796,6 @@ test('codex bridge runner emits app-server thread names before turn end', async 
         updateConversationTitle: (update) => {
           events.push(`title:${update.title}:${update.source}:${update.replacePolicy}`)
         },
-        authFallback: (message) => {
-          events.push(`auth:${message}`)
-        },
         end: (payload) => {
           events.push(`end:${payload.ok}`)
         },
@@ -1898,9 +1892,6 @@ test('codex bridge runner does not emit app-server thread preview as a title', a
         emitCanonicalEvents: () => {},
         updateConversationTitle: (update) => {
           events.push(`title:${update.title}:${update.source}:${update.replacePolicy}`)
-        },
-        authFallback: (message) => {
-          events.push(`auth:${message}`)
         },
         end: (payload) => {
           events.push(`end:${payload.ok}`)
@@ -2626,7 +2617,6 @@ test('codex bridge ignores legacy Radius network settings and enables network ac
       ],
       sink: {
         emitCanonicalEvents: (events) => canonicalEvents.push(...events),
-        authFallback: (message) => endPayloads.push({ authFallback: message }),
         end: (payload) => endPayloads.push(payload),
       },
     })
@@ -2815,7 +2805,6 @@ test(`codex bridge reports ${status} turns (${reason}) from turn/completed`, asy
       },
       sink: {
         emitCanonicalEvents: () => {},
-        authFallback: () => {},
         end: (payload) => endPayloads.push(payload),
       },
     })
@@ -2883,7 +2872,6 @@ test('codex stop interrupts the active app-server turn and finishes as aborted',
             abortCodexBridgeRun(requestId)
           }
         },
-        authFallback: message => assert.fail(message),
         end: payload => { endPayloads.push(payload) },
       },
     })
@@ -2954,7 +2942,6 @@ test(`codex bridge preserves terminal diagnostics for ${scenario}`, { timeout: 1
       },
       sink: {
         emitCanonicalEvents: () => { if (scenario === 'cancelled') abortCodexBridgeRun(requestId) },
-        authFallback: () => {},
         end: (payload) => endPayloads.push(payload),
       },
     })
@@ -3060,7 +3047,6 @@ for (const signal of ['notification', 'response'] as const) {
         sink: {
           readyForSteer: () => { delivery ??= steerCodexBridgeRun(requestId, 'Use the new approach') },
           emitCanonicalEvents: () => {},
-          authFallback: message => assert.fail(message),
           end: payload => { endPayloads.push(payload) },
         },
       })
@@ -3078,3 +3064,109 @@ for (const signal of ['notification', 'response'] as const) {
     }
   })
 }
+
+test('missing bundled Codex binary ENOENT returns a friendly turn error on spawn error and catch failure', async () => {
+  const friendlyMessage = 'Bundled Codex app-server binary was not found. Reinstall or repair Radius.'
+  const dir = await mkdtemp(join(tmpdir(), 'radius-codex-enoent-'))
+  const codexHome = join(dir, 'codex-home')
+  await mkdir(codexHome, { recursive: true })
+  await writeFile(join(codexHome, 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'sk-test-codex-enoent' }))
+  const previousCodexHome = process.env.CODEX_HOME
+
+  const runWithResources = async (resourcesPath: string, suffix: string) => {
+    const restoreResourcesPath = useProcessResourcesPath(resourcesPath)
+    const endPayloads: Array<{ ok: boolean; reason?: string; message?: string }> = []
+    try {
+      await runCodexBridgeChat({
+        requestId: `request-codex-enoent-${suffix}`,
+        chatId: `chat-codex-enoent-${suffix}`,
+        cwd: dir,
+        request: {
+          requestId: `request-codex-enoent-${suffix}`,
+          conversationId: `conversation-codex-enoent-${suffix}-${Date.now()}`,
+          sessionId: `chat-codex-enoent-${suffix}`,
+          context: {
+            identity: {
+              browserTabId: 1,
+              conversationId: `conversation-codex-enoent-${suffix}`,
+              sessionId: `chat-codex-enoent-${suffix}`,
+              scopeId: `scope-codex-enoent-${suffix}`,
+              projectPath: dir,
+              persistenceRootPath: join(dir, 'persist'),
+            },
+            runtime: {
+              provider: 'codex-bridge',
+              model: 'codex-bridge/gpt-5.6-radius',
+              intelligenceLevel: 'medium',
+              speed: 'standard',
+              agentExecutionMode: 'project',
+              permissionMode: 'ask',
+            },
+            openBrowserTabs: [],
+          },
+          request: {
+            scopeId: `scope-codex-enoent-${suffix}`,
+            messages: [
+              { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Run missing codex' }] },
+            ],
+          },
+        },
+        sink: {
+          emitCanonicalEvents: () => {},
+          end: (payload) => endPayloads.push(payload),
+        },
+      })
+      return endPayloads
+    } finally {
+      restoreResourcesPath()
+    }
+  }
+
+  try {
+    process.env.CODEX_HOME = codexHome
+
+    // 1. Spawn emits ENOENT (client.on('error') path).
+    const spawnResourcesPath = join(dir, 'spawn-resources')
+    const vendorTriple = codexVendorTriple(process.platform, process.arch)
+    assert.ok(vendorTriple)
+    const badBinaryPath = join(
+      spawnResourcesPath,
+      'codex',
+      `${process.platform}-${process.arch}`,
+      'vendor',
+      vendorTriple,
+      'bin',
+      testCodexExecutableName(),
+    )
+    await mkdir(dirname(badBinaryPath), { recursive: true })
+    await writeFile(badBinaryPath, '#!/nonexistent-radius-codex-interpreter\n', { mode: 0o755 })
+    await chmod(badBinaryPath, 0o755)
+    const spawnEnds = await runWithResources(spawnResourcesPath, 'spawn')
+    assert.deepEqual(spawnEnds, [{ ok: false, reason: 'error', message: friendlyMessage }])
+
+    // 2. App-server initialize rejects with ENOENT (catch path).
+    const catchDir = join(dir, 'catch-case')
+    const serverPath = join(catchDir, 'fake-codex-enoent-server.mjs')
+    await mkdir(catchDir, { recursive: true })
+    await writeFile(serverPath, `
+      import readline from 'node:readline'
+      const rl = readline.createInterface({ input: process.stdin })
+      rl.on('line', (line) => {
+        const message = JSON.parse(line)
+        if (message.method === 'initialize') {
+          process.stdout.write(JSON.stringify({
+            id: message.id,
+            error: { code: -32000, message: 'spawn codex ENOENT' },
+          }) + '\\n')
+        }
+      })
+    `)
+    const catchRuntime = await writeFakeBundledCodex(catchDir, `import ${JSON.stringify(serverPath)}`)
+    const catchEnds = await runWithResources(catchRuntime.resourcesPath, 'catch')
+    assert.deepEqual(catchEnds, [{ ok: false, reason: 'error', message: friendlyMessage }])
+  } finally {
+    if (previousCodexHome === undefined) delete process.env.CODEX_HOME
+    else process.env.CODEX_HOME = previousCodexHome
+    await rm(dir, { recursive: true, force: true })
+  }
+})

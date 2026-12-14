@@ -21,7 +21,7 @@ it('routes Claude AskUserQuestion through the shared card and returns choice and
     getTurn: () => ({
       requestId: 'claude-question-request', runId: 'claude-question-run', modelId: 'claude-code/sonnet',
       autoApprove: true, planMode: false, permissionMode: 'auto-approve',
-      sink: { emitEvent() {}, authFallback() {}, end() {}, emitCanonicalEvents: (batch) => { events.push(...batch) } },
+      sink: { emitEvent() {}, end() {}, emitCanonicalEvents: (batch) => { events.push(...batch) } },
     }),
   })
   const input = { questions: [

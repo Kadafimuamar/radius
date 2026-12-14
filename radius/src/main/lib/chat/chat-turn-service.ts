@@ -10,12 +10,10 @@ import {
   type RadiusAgentEventKind,
 } from '@inspector/chat-core'
 import {
-  CHAT_AUTH_FALLBACK_EVENT,
   CHAT_CONVERSATION_TITLE_UPDATED_EVENT,
   chatConversationTurnStartedChannel,
   chatTurnEndChannel,
   chatTurnEventsChannel,
-  type BrowserShellChatAuthFallbackPayload,
   type BrowserShellChatConversationTitleReplacePolicy,
   type BrowserShellChatConversationTitleSource,
   type BrowserShellChatConversationTitleUpdatedPayload,
@@ -1617,15 +1615,6 @@ export class ChatTurnService {
           active.modelId = eventModelId
           this.appendAgentEvent(active, event)
         },
-        authFallback: (message) => {
-          warnChatSendDebug('chat-turn-service:run-pi-auth-fallback', {
-            requestId: active.requestId,
-            turnId: active.turnId,
-            runId: active.runId,
-            message,
-          })
-          this.sendAuthFallback(active, message)
-        },
         end: (payload) => {
           logChatSendDebug('chat-turn-service:run-pi-end', {
             requestId: active.requestId,
@@ -2033,16 +2022,6 @@ export class ChatTurnService {
           titlePreview: update.title.slice(0, 80),
         })
         this.broadcastConversationTitleUpdated(active, update, extensionId)
-      },
-      authFallback: (message) => {
-        warnChatSendDebug('chat-turn-service:run-runtime-extension-auth-fallback', {
-          requestId: active.requestId,
-          turnId: active.turnId,
-          runId: active.runId,
-          extensionId,
-          message,
-        })
-        this.sendAuthFallback(active, message)
       },
       end: (payload) => {
         logChatSendDebug('chat-turn-service:run-runtime-extension-end', {
@@ -2917,23 +2896,6 @@ export class ChatTurnService {
         elapsedMs: Date.now() - active.startedAt,
       })
     }
-  }
-
-  private sendAuthFallback(active: ActiveTurn, message: string): void {
-    const payload: BrowserShellChatAuthFallbackPayload = {
-      sourceChatId: active.conversationId,
-      reason: 'no-stored-tokens',
-      message,
-    }
-    const delivered = this.broadcastToSubscribers(active, CHAT_AUTH_FALLBACK_EVENT, payload)
-    warnChatSendDebug('chat-turn-service:send-auth-fallback', {
-      requestId: active.requestId,
-      turnId: active.turnId,
-      runId: active.runId,
-      message,
-      subscriberCount: active.subscribers.size,
-      delivered,
-    })
   }
 
   private async releaseAgentControlledTabsAtTurnEnd(active: ActiveTurn): Promise<void> {

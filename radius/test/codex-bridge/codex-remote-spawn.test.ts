@@ -295,7 +295,6 @@ function remoteTurn(t: test.TestContext, id: string, sshScript: string): { run: 
     request,
     sink: {
       emitCanonicalEvents: () => {},
-      authFallback: () => {},
       end: (payload: { ok: boolean; reason?: string; message?: string }) => { ends.push({ ok: payload.ok, reason: payload.reason, message: payload.message }) },
     },
   } as unknown as RunOptions)

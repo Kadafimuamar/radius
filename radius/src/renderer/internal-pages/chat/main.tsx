@@ -223,7 +223,6 @@ function ChatInternalPage({ chatId, surfaceId }: { chatId: string | null; surfac
           onAskInSideChat: handleAskSelectionInSideChat,
         },
         permissionBanner: null,
-        authFallbackBanner: null,
         errorBanner: startSubmitError ? (
           <FirstChatSubmitErrorBanner
             error={visibleError?.message ?? null}

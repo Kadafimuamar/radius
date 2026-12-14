@@ -253,7 +253,6 @@ import type {
 } from '@shared/downloads/contracts'
 import type { DownloadRecord } from '@shared/downloads/types'
 import type {
-  BrowserShellChatAuthFallbackPayload,
   BrowserShellChatConversationTitleUpdatedPayload,
   BrowserShellChatEndPayload,
   BrowserShellChatPrewarmRequest,
@@ -2903,9 +2902,6 @@ declare global {
       ) => Promise<boolean>
       chatQuestionResolve: (payload: BrowserShellQuestionResolvePayload) => Promise<BrowserShellPermissionReplyResponse>
       chatPlanReply: (payload: BrowserShellPlanReplyPayload) => Promise<BrowserShellPlanReplyResponse>
-      onChatAuthFallback: (
-        callback: (payload: BrowserShellChatAuthFallbackPayload) => void,
-      ) => () => void
       skills: {
         load: () => Promise<BrowserShellSkillsLoadResponse>
         get: (skillId: string) => Promise<BrowserShellSkillsGetResponse>

@@ -28,24 +28,22 @@ interface SinkRecorder {
   sink: RuntimeAgentTurnSink
   events: RuntimeAgentCanonicalEventInput[]
   ends: Array<{ ok: boolean; reason?: string }>
-  authFallbacks: string[]
+  endPayloads: Array<{ ok: boolean; reason?: string; message?: string }>
 }
 
 function recordingSink(): SinkRecorder {
   const recorder: SinkRecorder = {
     events: [],
     ends: [],
-    authFallbacks: [],
+    endPayloads: [],
     sink: {
       emitEvent: () => {},
       emitCanonicalEvents: (events) => {
         recorder.events.push(...events)
       },
-      authFallback: (message) => {
-        recorder.authFallbacks.push(message)
-      },
       end: (payload) => {
         recorder.ends.push({ ok: payload.ok, reason: payload.reason })
+        recorder.endPayloads.push({ ok: payload.ok, reason: payload.reason, message: payload.message })
       },
     },
   }
@@ -2889,4 +2887,49 @@ test('a chat in a project on another Mac starts its session there, and one that 
 
   await manager.closeAll()
   await Promise.allSettled([fresh, home, local])
+})
+
+test('missing bundled Claude Code binary ENOENT returns a friendly turn error on session creation and pump failure', async () => {
+  const friendlyMessage = 'Bundled Claude Code CLI binary was not found. Reinstall or repair Radius.'
+
+  // 1. Session creation fails with ENOENT.
+  const { manager: createFailManager } = managerWithFakes({
+    createClient: () => {
+      throw new Error('spawn /Applications/Radius.app/missing/claude ENOENT')
+    },
+  })
+  const createRecorder = recordingSink()
+  await createFailManager.startTurn(turnOpts(startRequest({ conversationId: 'conv-enoent-create' }), createRecorder.sink))
+  assert.deepEqual(createRecorder.endPayloads, [{ ok: false, reason: 'error', message: friendlyMessage }])
+  await createFailManager.closeAll()
+
+  // 2. Session pump fails with ENOENT while a turn is attached (and another is pending).
+  let failPump!: (error: Error) => void
+  const { manager: pumpFailManager } = managerWithFakes({
+    createClient: () => {
+      const client = new FakeSdkClient()
+      client.start = () => ({
+        [Symbol.asyncIterator]() {
+          return {
+            next: () => new Promise((_, reject) => { failPump = reject }),
+          }
+        },
+      })
+      return client
+    },
+  })
+  const activeRecorder = recordingSink()
+  const pendingRecorder = recordingSink()
+  const activeTurn = pumpFailManager.startTurn(turnOpts(startRequest({ conversationId: 'conv-enoent-pump', text: 'first' }), activeRecorder.sink))
+  await waitUntil(() => typeof failPump === 'function')
+  const pendingTurn = pumpFailManager.startTurn(turnOpts(startRequest({ conversationId: 'conv-enoent-pump', text: 'second' }), pendingRecorder.sink))
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  failPump(new Error('spawn /Applications/Radius.app/missing/claude ENOENT'))
+  await Promise.all([activeTurn, pendingTurn])
+
+  assert.deepEqual(activeRecorder.endPayloads, [{ ok: false, reason: 'error', message: friendlyMessage }])
+  assert.deepEqual(pendingRecorder.endPayloads, [{ ok: false, reason: 'error', message: friendlyMessage }])
+  const turnErrorEvent = activeRecorder.events.find((event) => event.kind === 'turn.error')
+  assert.equal(turnErrorEvent?.payload?.message, friendlyMessage)
+  await pumpFailManager.closeAll()
 })

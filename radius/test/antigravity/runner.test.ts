@@ -150,7 +150,6 @@ test('Antigravity reuses ACP for the next turn, then loads a saved session after
           void steer.catch(() => {})
         },
         emitEvent() {},
-        authFallback() {},
         emitCanonicalEvents(batch) {
           events.push(...batch)
           for (const event of batch) {
@@ -174,7 +173,7 @@ test('Antigravity reuses ACP for the next turn, then loads a saved session after
           requestId: 'background', runId: 'run-background', turnId: 'turn-background',
           controlLease: { requestId: 'background', turnId: 'turn-background', token: 'browser-lease' },
           sink: {
-            emitEvent() {}, authFallback() {},
+            emitEvent() {},
             emitCanonicalEvents(events) {
               received ||= events.some(event => event.kind === 'message.completed'
                 && event.payload?.text === 'Antigravity follow-up')
@@ -333,7 +332,6 @@ test('Antigravity reports an emptied file as modified and a removed file as dele
     sink: {
       emitEvent() {},
       end() {},
-      authFallback() {},
       emitCanonicalEvents(events: RuntimeAgentCanonicalEventInput[]) {
         for (const event of events) {
           if (event.kind === 'file.patch.updated') patches.push(event.payload?.file)

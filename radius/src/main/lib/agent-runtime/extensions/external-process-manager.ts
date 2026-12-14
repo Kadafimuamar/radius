@@ -602,11 +602,6 @@ export class ExternalAgentHarnessProcessManager {
         pending?.sink.updateConversationTitle?.(update as RuntimeAgentConversationTitleUpdate)
         return
       }
-      case 'auth/fallback': {
-        const pending = this.pendingTurns.get(message.params.requestId)
-        pending?.sink.authFallback(message.params.message)
-        return
-      }
       case 'turn/end': {
         const pending = this.pendingTurns.get(message.params.requestId)
         if (!pending) return

@@ -107,7 +107,7 @@ readline.createInterface({input:process.stdin}).on('line',line=>{
       const ends: BrowserShellChatEndPayload[] = []
       const notices: unknown[] = []
       await runCodexBridgeChat({ requestId, chatId: 'test', cwd: dir, request,
-        sink: { end: (payload) => ends.push(payload), authFallback: () => {}, emitCanonicalEvents: (events) => notices.push(...events.filter((e) => e.kind === 'system.notice')) },
+        sink: { end: (payload) => ends.push(payload), emitCanonicalEvents: (events) => notices.push(...events.filter((e) => e.kind === 'system.notice')) },
       })
       assert.equal(ends.length, 1)
       return { end: ends[0], notices }

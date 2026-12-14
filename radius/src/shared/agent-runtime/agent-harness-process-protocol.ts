@@ -204,14 +204,6 @@ export type AgentHarnessProcessNotification =
     }
   | {
       jsonrpc: '2.0'
-      method: 'auth/fallback'
-      params: {
-        requestId: string
-        message: string
-      }
-    }
-  | {
-      jsonrpc: '2.0'
       method: 'turn/steer-ready'
       params: { requestId: string }
     }

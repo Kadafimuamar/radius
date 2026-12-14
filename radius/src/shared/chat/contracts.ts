@@ -29,7 +29,6 @@ export const CHAT_PERMISSION_REPLY_CHANNEL = 'browser-shell:agent-chat:permissio
 export const CHAT_SET_PERMISSION_MODE_CHANNEL = 'browser-shell:agent-chat:set-permission-mode'
 export const CHAT_QUESTION_RESOLVE_CHANNEL = 'browser-shell:agent-chat:question-resolve'
 export const CHAT_PLAN_REPLY_CHANNEL = 'browser-shell:agent-chat:plan-reply'
-export const CHAT_AUTH_FALLBACK_EVENT = 'browser-shell:agent-chat:auth-fallback'
 export const BROWSER_SHELL_CLIPBOARD_READ_TEXT_CHANNEL = 'browser-shell:clipboard:read-text'
 export const BROWSER_SHELL_CLIPBOARD_WRITE_TEXT_CHANNEL = 'browser-shell:clipboard:write-text'
 export const BROWSER_SHELL_SAVE_TEXT_FILE_CHANNEL = 'browser-shell:file:save-text'
@@ -636,17 +635,4 @@ export interface BrowserShellChatEndPayload {
   message?: string
   durationMs?: number
   harnessFailure?: HarnessFailureDetails
-}
-
-export interface BrowserShellChatAuthFallbackPayload {
-  sourceChatId: string
-  reason:
-    | 'no-stored-tokens'
-    | 'token-store-unreadable'
-    | 'refresh-token-missing'
-    | 'refresh-failed'
-    | 'refresh-expired'
-    | 'token-lookup-failed'
-    | 'anonymous-limit-exhausted'
-  message: string
 }
