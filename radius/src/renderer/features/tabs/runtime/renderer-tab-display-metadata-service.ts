@@ -3,8 +3,6 @@ import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-ex
 import { runtimeModelIconName } from '@shared/chat/runtime-model-icon'
 import { rendererChatConversationService } from '@renderer/features/chat/host/renderer-chat-conversation-service'
 import { rendererChatHostStore } from '@renderer/features/chat/host/renderer-chat-host-store'
-import { rendererChatRuntimeService } from '@renderer/features/chat/host/renderer-chat-runtime-service'
-import { runtimeModelIconName } from '@shared/chat/runtime-model-icon'
 import { getAgentBrandFaviconDataUri } from '@shared/tabs/agent-favicon'
 import type { BrowserShellChatHostState } from '@renderer/features/chat/host/browser-shell-chat-host-state'
 import type { NativeBrowserShellTabsSource } from '@renderer/features/native-shell/native-browser-shell-tabs-source'

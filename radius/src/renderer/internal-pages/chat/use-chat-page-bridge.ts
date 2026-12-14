@@ -1,5 +1,6 @@
 import { recordChatCreationSeedCheck } from './creation-monitoring'
 import { chatCreationSeed } from './creation-bootstrap'
+import { requestChatInspectorOpen } from '@renderer/features/chat/inspector/inspector-navigation'
 import { recordChatDeliveryDiagnostic } from '@shared/observability/chat-delivery-diagnostics'
 import type { ChatMessage } from '@inspector/contracts'
 import React from 'react'
@@ -172,6 +173,9 @@ export function useChatPageBridge({ chatId, surfaceId, focus }: {
     cancelTerminalFocus,
   } = focus
 
+  React.useEffect(() => getRadiusCoreChatApi()?.onInspectorOpen?.(payload => {
+    requestChatInspectorOpen(payload.conversationId, payload.target)
+  }), [chatId])
   // The boot script subscribes before React loads; paint the snapshot it
   // already holds instead of one skeleton frame before the effect replays it.
   const [snapshot, setSnapshot] = React.useState<ChatPageSnapshot | null>(() => chatBootstrapSnapshot.read(chatId))

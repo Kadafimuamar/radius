@@ -32,6 +32,11 @@ const CHAT_TURN_SERVICE_SOURCE = readFileSync(
   'utf8',
 )
 
+const CHAT_SURFACE_SOURCE = readFileSync(
+  join(process.cwd(), 'src/renderer/features/chat/components/chat-surface.tsx'),
+  'utf8',
+)
+
 test('review diff navigation fits the split URL limit after URL encoding', () => {
   const review = {
     projectPath: '/repo/app',
@@ -59,6 +64,8 @@ test('review diff navigation fits the split URL limit after URL encoding', () =>
 })
 
 test('chat file review opens the last-turn diff in a split tab', () => {
+  assert.match(CHAT_SURFACE_SOURCE, /buildRadiusCoreProjectGitDiffPageUrl/)
+  assert.match(CHAT_SURFACE_SOURCE, /kind: 'internal-split', url: buildRadiusCoreProjectGitDiffPageUrl/)
   assert.match(INTERNAL_CHAT_SOURCE, /initialFilePath: context\.selectedFilePath \?\? null/)
   assert.match(BRIDGE, /'open-review-diff': \(command\) => \{[\s\S]*?const initialFilePath = command\.initialFilePath\?\.trim\(\) \|\| null/)
   assert.match(INTERNAL_CHAT_SOURCE, /const turnId = context\.turnId \?\? context\.run\.turnId \?\? null/)
