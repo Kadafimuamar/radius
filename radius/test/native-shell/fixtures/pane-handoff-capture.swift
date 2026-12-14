@@ -2,6 +2,24 @@ import AppKit
 import ScreenCaptureKit
 import CoreMedia
 import CoreVideo
+import Darwin
+
+struct FrameTiming {
+  let displayTicks: UInt64?
+  let callbackTicks: UInt64
+  let presentationTime: CMTime
+
+  static func qualifies(_ frames: [FrameTiming]) -> Bool {
+    guard !frames.isEmpty else { return false }
+    var previous: UInt64 = 0
+    for frame in frames {
+      guard let displayed = frame.displayTicks, displayed > 0,
+            displayed >= previous, displayed <= frame.callbackTicks else { return false }
+      previous = displayed
+    }
+    return true
+  }
+}
 
 // Test-only recorder: exact owned windows, fixed non-main lease, no cursor.
 @available(macOS 15.0, *)
@@ -10,6 +28,7 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
   var started = false, finished = false
   var error: Error?
   var times: [Double] = [], hashes = Set<UInt64>(), blackFrames = 0
+  var frameTimings: [FrameTiming] = []
   func recordingOutputDidStartRecording(_ output: SCRecordingOutput) { lock.lock(); started = true; lock.unlock() }
   func recordingOutputDidFinishRecording(_ output: SCRecordingOutput) { lock.lock(); finished = true; lock.unlock() }
   func recordingOutput(_ output: SCRecordingOutput, didFailWithError error: Error) { lock.lock(); self.error = error; finished = true; lock.unlock() }
@@ -17,6 +36,10 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
     guard type == .screen, buffer.isValid, let pixels = buffer.imageBuffer else { return }
     guard let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
           let rawStatus = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: rawStatus) == .complete else { return }
+    // Apple's SCStream.h defines displayTime as WindowServer display time in
+    // mach_absolute_time ticks. Never use callback arrival as presentation time.
+    let timing = FrameTiming(displayTicks: attachments.first?[.displayTime] as? UInt64,
+      callbackTicks: mach_absolute_time(), presentationTime: CMSampleBufferGetPresentationTimeStamp(buffer))
     CVPixelBufferLockBaseAddress(pixels, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
     guard let address = CVPixelBufferGetBaseAddress(pixels) else { return }
@@ -31,10 +54,29 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
       }
     }
     lock.lock(); times.append(ProcessInfo.processInfo.systemUptime); hashes.insert(hash)
+    frameTimings.append(timing)
     if bright == 0 { blackFrames += 1 }
     lock.unlock()
   }
   func state() -> (Bool, Bool, Error?, [Double], Int, Int) { lock.lock(); defer { lock.unlock() }; return (started, finished, error, times, hashes.count, blackFrames) }
+  func timingReport() -> [String: Any] {
+    lock.lock(); let frames = frameTimings; lock.unlock()
+    var timebase = mach_timebase_info_data_t()
+    let status = mach_timebase_info(&timebase)
+    return ["clock": "mach_absolute_time", "source": "SCStreamFrameInfo.displayTime",
+      "qualified": status == KERN_SUCCESS && timebase.denom > 0 && FrameTiming.qualifies(frames),
+      "timebaseNumer": timebase.numer, "timebaseDenom": timebase.denom,
+      "frames": frames.enumerated().map { index, frame -> [String: Any] in
+        var result: [String: Any] = ["sampleIndex": index,
+          "callbackMachTicks": String(frame.callbackTicks),
+          "presentationTimeValue": String(frame.presentationTime.value),
+          "presentationTimeScale": frame.presentationTime.timescale,
+          "presentationTimeValid": frame.presentationTime.isValid]
+        result["displayMachTicks"] = frame.displayTicks.map { String($0) } ?? NSNull() as Any
+        return result
+      },
+      "scope": "Display-clock correlation only. A semantic target-frame match is still required; sparse deliveries are not frame cadence."]
+  }
 }
 
 @main struct Capture {
@@ -42,6 +84,18 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
     stopObserved ? nil : "Capture timed out without a stop marker"
   }
   static func main() async throws {
+    if CommandLine.arguments == [CommandLine.arguments[0], "--self-test-frame-timing"] {
+      let valid = FrameTiming(displayTicks: 10, callbackTicks: 20, presentationTime: .zero)
+      precondition(!FrameTiming.qualifies([]))
+      precondition(FrameTiming.qualifies([valid]))
+      precondition(FrameTiming.qualifies([valid, valid]))
+      precondition(!FrameTiming.qualifies([FrameTiming(displayTicks: nil, callbackTicks: 20, presentationTime: .zero)]))
+      precondition(!FrameTiming.qualifies([FrameTiming(displayTicks: 0, callbackTicks: 20, presentationTime: .zero)]))
+      precondition(!FrameTiming.qualifies([FrameTiming(displayTicks: 30, callbackTicks: 20, presentationTime: .zero)]))
+      precondition(!FrameTiming.qualifies([valid, FrameTiming(displayTicks: 9, callbackTicks: 20, presentationTime: .zero)]))
+      print("PASS: display timing rejects empty, missing, zero, future and reordered timestamps")
+      return
+    }
     if CommandLine.arguments == [CommandLine.arguments[0], "--self-test-timeout-policy"] {
       precondition(stopFailure(stopObserved: false) != nil)
       precondition(stopFailure(stopObserved: true) == nil)
@@ -114,6 +168,8 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
     let report: [String: Any] = ["valid": failures.isEmpty, "failureReasons": Array(Set(failures)), "deliveredFrameCount": state.3.count,
       "visuallyUniqueFrameCount": state.4, "blackFrameCount": state.5, "displayID": id, "ownedPids": [pid], "ownedWindowIDs": Array(seenWindowIDs),
       "displayBounds": [originalFrame.origin.x, originalFrame.origin.y, originalFrame.width, originalFrame.height], "monotonicFrames": state.3,
+      "monotonicFramesScope": "Callback delivery uptime, not display time; use frameTiming for display-clock correlation",
+      "frameTiming": recording.timingReport(),
       "segments": [["path": "video/segment-000.mov", "frameCount": state.3.count]],
       "scope": "Exact owned SCWindow IDs only on fixed non-main 100Hz leased display; reject topology changes, escaped windows and black complete frames; no cursor/audio",
       "uniqueFrameMethod": "FNV RGB samples on 8px grid"]

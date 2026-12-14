@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "instrumentation-functional-pass-timing-acceptance-open",
+  "scope": "Test-only recorder and app-local native input probe. No production scheduling, focus, animation, memory or release policy changes.",
+  "contract": {
+    "displayClock": "SCStreamFrameInfo.displayTime in mach_absolute_time ticks, as documented by the installed macOS SDK SCStream.h",
+    "inputClock": "App-local native click/press/close dispatch and return in mach_absolute_time ticks; not physical input or native mutation ACK timing",
+    "encoding": "Integer tick values encoded as strings, with native timebase numerator/denominator; CMSampleBuffer presentation timestamps preserved separately",
+    "strictTimingGate": "Reject empty, missing, zero, non-monotonic and callback-future display timestamps. Semantic destination-frame matching remains required even when this gate passes.",
+    "legacyCallbackTimes": "monotonicFrames remain delivery uptime for compatibility and are explicitly labeled as not display time"
+  },
+  "environment": { "cpus": 2, "memoryBytes": 4294967296 },
+  "package": "Same controlled chat-resource overlay as chat-boot-render-opportunity-qualification.json; immutable 82ef71ab main and 1cab99fc fork, not integrated current branch",
+  "unoptimizedRecorder": {
+    "evidence": "tmp/packaged-space-vm-xqQWJA/evidence/",
+    "resultSha256": "bc1ba5a4de99c09e696903a1814b8cc4afca4761e9eff7f9443e0dd28c80dd3e",
+    "manifestSha256": "40eb9762ff55e4b20208c04008a3b20cde57da04e1bb9423f668fa2fd5eca194",
+    "functionalPassed": true,
+    "strictTimingGatePassed": true,
+    "samples": 134,
+    "callbackMinusDisplayMs": { "p50": 109.91691666666667, "p95": 360.4652916666667, "max": 580.5368333333333 },
+    "finishedAt": "2026-12-14T14:05:08.449Z"
+  },
+  "optimizedRecorder": {
+    "evidence": "tmp/packaged-space-vm-p0lug3/evidence/",
+    "resultSha256": "a622f865923c8859763eff8a707c7b4e192548dc9c175c9d37ccf7d2a388da47",
+    "manifestSha256": "1c787df87f1a89f9eb849a3cf55030d484ed3b09c0d147c60115dea02c225689",
+    "functionalPassed": true,
+    "strictTimingGatePassed": false,
+    "samples": 344,
+    "callbackMinusDisplayMs": { "p50": 1.9257916666666668, "p95": 21.588416666666667, "max": 572.3020833333334 },
+    "displayAheadOfCallbackSamples": 84,
+    "maximumDisplayAheadMs": 4.731333333333333,
+    "reorderedDisplaySamples": 0,
+    "finishedAt": "2026-12-14T14:08:05.620Z"
+  },
+  "checks": [
+    "Swift fixture compiles with optimization; pure no-GUI timing and timeout policy checks pass.",
+    "Six focused recorder/observer tests pass and targeted ESLint passes.",
+    "Both packaged scenarios preserve natural composer focus, typed draft through hydration and queued keyboard input after switching.",
+    "Both captures validate and fully decode; independent display inventories and guest cleanup pass, VMs stopped. These diagnostic movies are not uploaded or represented as reviewed performance clips."
+  ],
+  "remaining": [
+    "Investigate/calibrate the VM display-clock lead without treating callback arrival as presentation time or relaxing the gate to manufacture a pass.",
+    "Match the correct destination pixels/semantic frame to the input before calculating any product latency.",
+    "Quantify instrumentation overhead and run repeated exact-source fresh/restored matrices. One recorder pair is not a browser speedup or p95/p99 result."
+  ]
+}

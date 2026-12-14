@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #include <node_api.h>
 #include <cstring>
+#include <mach/mach_time.h>
 
 static NSDictionary* LastMenuReceipt = nil;
 static NSDictionary* LastQueuedInputReceipt = nil;
@@ -83,6 +84,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
   }
   NSView* view = Find(window.contentView, [NSString stringWithUTF8String:value]);
   double commandReadyMilliseconds = -1;
+  uint64_t inputDispatchMachTicks = 0;
   if (!strcmp(operation, "history-icon")) {
     NSView* row = FindHistoryRow(window.contentView, [NSString stringWithUTF8String:value]);
     NSImage* image = row ? FindImage(row) : nil;
@@ -419,6 +421,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
   } else if (!strcmp(operation, "click") || !strcmp(operation, "command-click")) {
     if (!view) { napi_throw_error(env, nullptr, "Native control not found"); return nullptr; }
     NSPoint point = [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil];
+    inputDispatchMachTicks = mach_absolute_time();
     for (NSNumber* type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)]) {
       NSEvent* event = [NSEvent mouseEventWithType:(NSEventType)type.unsignedIntegerValue location:point
         modifierFlags:!strcmp(operation, "command-click") ? NSEventModifierFlagCommand : 0
@@ -430,6 +433,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     if (![view isKindOfClass:NSButton.class] || ![(NSButton*)view isEnabled]) {
       napi_throw_error(env, nullptr, "Enabled native button not found"); return nullptr;
     }
+    inputDispatchMachTicks = mach_absolute_time();
     [(NSButton*)view performClick:nil];
   } else if (!strcmp(operation, "close")) {
     if (!view) { napi_throw_error(env, nullptr, "Native tab row not found"); return nullptr; }
@@ -438,6 +442,7 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     if (!button || !button.enabled || button.hidden) {
       napi_throw_error(env, nullptr, "Enabled native close button not found"); return nullptr;
     }
+    inputDispatchMachTicks = mach_absolute_time();
     [button performClick:nil];
   } else if (!strcmp(operation, "escape")) {
     NSEvent* event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
@@ -488,6 +493,11 @@ static napi_value Run(napi_env env, napi_callback_info info) {
     @"canType": @([window.firstResponder respondsToSelector:@selector(insertText:replacementRange:)]),
     @"responder": NSStringFromClass(window.firstResponder.class) ?: @"none" } mutableCopy];
   if (commandReadyMilliseconds >= 0) receipt[@"commandMilliseconds"] = @(commandReadyMilliseconds);
+  if (inputDispatchMachTicks) {
+    receipt[@"inputDispatchMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)inputDispatchMachTicks];
+    receipt[@"inputReturnMachTicks"] = [NSString stringWithFormat:@"%llu", (unsigned long long)mach_absolute_time()];
+    receipt[@"inputClock"] = @"mach_absolute_time";
+  }
   if (!strcmp(operation, "tree")) {
     receipt[@"tree"] = ViewTree(window.contentView, 0);
     NSMutableArray* children = [NSMutableArray array];
