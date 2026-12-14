@@ -142,15 +142,56 @@ function getEffectiveAccelerators(
   definitions = getShortcutDefinitions(),
 ): Partial<Record<BrowserShortcutId, string | null>> {
   const platformStore = getPlatformStore(store, platform)
+  const claimed = userClaimedAccelerators(getRadiusConfig().read(), platform, definitions)
   const result: Partial<Record<BrowserShortcutId, string | null>> = {}
   for (const shortcut of definitions) {
     if (!isShortcutEnabledOnPlatform(shortcut, platform)) continue
     const override = platformStore.overrides?.[shortcut.id]
-    result[shortcut.id] = override === undefined
-      ? getDefaultShortcutAccelerator(shortcut.id, platform)
-      : override
+    result[shortcut.id] = override !== undefined ? override : resolveDefaultKeys(shortcut, platform, claimed).primary
   }
   return result
+}
+
+/** Every key the user's config binds explicitly to an action available on this
+ * platform, mapped to that action. Bindings for unavailable actions claim nothing. */
+function userClaimedAccelerators(
+  config: RadiusConfiguration,
+  platform: NodeJS.Platform,
+  definitions = getShortcutDefinitions(config),
+): Map<string, string> {
+  const available = new Set(definitions.filter(shortcut => isShortcutEnabledOnPlatform(shortcut, platform)).map(shortcut => shortcut.id as string))
+  const claimed = new Map<string, string>()
+  for (const [id, keys] of Object.entries(config.shortcuts ?? {})) {
+    if (!available.has(id)) continue
+    for (const key of keys) {
+      const normalized = normalizeAcceleratorForCompare(key, platform)
+      if (normalized && !claimed.has(normalized)) claimed.set(normalized, id)
+    }
+  }
+  return claimed
+}
+
+/** An action's default keys minus those the user bound to another action. The
+ * first remaining key is the primary; the rest stay alternates, so losing the
+ * main default to the user does not also disable its other defaults. */
+function resolveDefaultKeys(
+  shortcut: BrowserShortcutDefinition,
+  platform: NodeJS.Platform,
+  claimed: Map<string, string>,
+): { primary: string | null, alternates: string[] } {
+  const defaultAccelerator = getDefaultShortcutAccelerator(shortcut.id, platform)
+  if (!defaultAccelerator) return { primary: null, alternates: [] }
+  const seen = new Set<string>()
+  const keys: Array<{ raw: string, normalized: string }> = []
+  for (const raw of [defaultAccelerator, ...(shortcut.alternateAccelerators ?? [])]) {
+    const normalized = normalizeAcceleratorForCompare(raw, platform)
+    if (!normalized || seen.has(normalized)) continue
+    seen.add(normalized)
+    const owner = claimed.get(normalized)
+    if (owner && owner !== shortcut.id) continue
+    keys.push({ raw, normalized })
+  }
+  return { primary: keys[0]?.raw ?? null, alternates: keys.slice(1).map(key => key.normalized) }
 }
 
 function getNormalizedAlternateAccelerators(
@@ -163,18 +204,8 @@ function getNormalizedAlternateAccelerators(
 ): string[] {
   const configured = config.shortcuts?.[id]
   if (configured) return configured.slice(1).map(key => normalizeAcceleratorForCompare(key, platform)).filter((key): key is string => Boolean(key))
-  if (!accelerator || accelerator !== defaultAccelerator) return []
-  const normalizedPrimary = normalizeAcceleratorForCompare(accelerator, platform)
-  const seen = new Set<string>()
-  return (shortcut?.alternateAccelerators ?? [])
-    .map((alternate) => normalizeAcceleratorForCompare(alternate, platform))
-    .filter((normalized): normalized is string => {
-      if (!normalized || normalized === normalizedPrimary || seen.has(normalized)) {
-        return false
-      }
-      seen.add(normalized)
-      return true
-    })
+  if (!accelerator || !defaultAccelerator) return []
+  return resolveDefaultKeys(shortcut, platform, userClaimedAccelerators(config, platform)).alternates
 }
 
 function isUnsafeBareKey(accelerator: string, platform: NodeJS.Platform): boolean {

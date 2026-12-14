@@ -121,7 +121,8 @@ test('config validates action identities, URL safety, duplicates and shortcut ow
   assert.throws(() => validateRadiusConfiguration({ shortcuts: { missing: ['Command+K'] } }), /Unknown shortcut/)
   assert.throws(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': ['X'] } }), /modifier/)
   assert.throws(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': ['Command+K'], 'tabs.next': ['Command+K'] } }), /conflict/)
-  assert.throws(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': ['CommandOrControl+Shift+-'] } }), /page.zoom-out/)
+  // Taking another action's default is the user's call: the default yields at resolution time.
+  assert.doesNotThrow(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': ['CommandOrControl+Shift+-'] } }))
   assert.throws(() => validateRadiusConfiguration({ actions: { custom: [{ id: 'custom.bad', label: 'Bad', command: 'browser.open-url', args: { url: 'javascript:alert(1)', target: 'new-tab' } }] } }), /HTTP/)
   assert.throws(() => validateRadiusConfiguration({ actions: { overrides: { 'tabs.close': { shortcuts: [] } } } }), /\[shortcuts\]/)
   assert.throws(() => validateRadiusConfiguration({ preferences: { enter_during_turn: 'interrupt' } }), /Invalid preferences.enter_during_turn/)
@@ -140,9 +141,9 @@ test('config rejects Equals and Plus aliases assigned to different actions', () 
   }
 })
 
-test('config checks Equals and Plus aliases against default shortcut ownership', () => {
+test('config accepts Equals and Plus aliases of another action\'s default (the default yields at resolution)', () => {
   for (const key of ['CommandOrControl+=', 'CommandOrControl+Shift+=', 'CommandOrControl+Plus']) {
-    assert.throws(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': [key] } }), /page.zoom-in/)
+    assert.doesNotThrow(() => validateRadiusConfiguration({ shortcuts: { 'tabs.close': [key] } }))
   }
 })
 
