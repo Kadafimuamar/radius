@@ -1,3 +1,5 @@
+import type { BrandIconName } from '@inspector/brand-icons/glyphs'
+import { getChatAppFavicon } from '../../../../shared/tabs/chat-app-favicon.ts'
 import { isChatPageUrl, parseChatPageUrl, parseSubagentPageUrl } from '../../../../shared/chat/chat-url.ts'
 import {
   isProjectGitDiffPageUrl,
@@ -24,8 +26,7 @@ import type {
 } from './browser-tab-display-metadata'
 import {
   getChatPageConversationFaviconDataUri,
-  getRadiusInternalPageFaviconDataUri,
-  SUBAGENT_PAGE_FAVICON_DATA_URI,
+  getSubagentFaviconDataUri,
 } from './chat-page-favicon.ts'
 
 export type ChatTabDisplayConversation = ChatTabConversation
@@ -37,6 +38,7 @@ export type ChatTabDisplayExtras = {
 }
 
 export type ChatTabDisplayState = ChatTabConversationLookupState & {
+  appIcon?: BrandIconName
   conversationFaviconStatusById?: Record<string, BrowserTabFaviconStatus | null | undefined>
   conversationHoverPreviewTextById?: Record<string, string | null | undefined>
   diffStatsByTabId?: Record<number, { additions: number; deletions: number } | undefined>
@@ -227,7 +229,7 @@ export function deriveChatTabDisplayMetadata(
   if (subagent) return {
     displayTitle: subagent.threadId ? `Subagent — ${subagent.name}` : 'Subagents',
     displayTitleSource: 'chat',
-    faviconOverride: SUBAGENT_PAGE_FAVICON_DATA_URI,
+    faviconOverride: getSubagentFaviconDataUri(subagent.threadId ? subagent.name : null),
   }
 
   const chatId = parseChatPageUrl(rawUrl)
@@ -236,18 +238,15 @@ export function deriveChatTabDisplayMetadata(
     return {
       displayTitle: DEFAULT_CHAT_CHROME_TITLE,
       displayTitleSource: 'chat',
-      faviconOverride: state.agentFavicon || getRadiusInternalPageFaviconDataUri(faviconTheme),
+      faviconOverride: getChatAppFavicon(state.appIcon, false) ?? getChatPageConversationFaviconDataUri(faviconTheme),
     }
   }
 
   const conversation = findChatTabConversation(chatId, state)
   const faviconStatus = conversation ? state.conversationFaviconStatusById?.[chatId] ?? null : null
   const hoverPreviewText = conversation ? state.conversationHoverPreviewTextById?.[chatId]?.trim() || null : null
-  const faviconOverride = !faviconStatus
-    ? state.agentFavicon || (conversation?.lastMessageAt
-      ? getChatPageConversationFaviconDataUri(faviconTheme)
-      : getRadiusInternalPageFaviconDataUri(faviconTheme))
-    : null
+  const faviconOverride = getChatAppFavicon(state.appIcon, faviconStatus === 'done')
+    ?? (faviconStatus ? null : getChatPageConversationFaviconDataUri(faviconTheme))
   return {
     displayTitle: conversation
       ? normalizeChatChromeTitle(conversation.label)

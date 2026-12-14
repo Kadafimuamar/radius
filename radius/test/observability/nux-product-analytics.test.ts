@@ -47,7 +47,7 @@ test('records an install-scoped NUX funnel with ordered, deduplicated steps', ()
   ])
   assert.deepEqual(events[3]?.properties, {
     nux_run_id: 'run-123',
-    nux_version: 1,
+    nux_version: 2,
     entrypoint: 'startup',
     elapsed_ms: 1_000,
     app_version: '1.2.3',
@@ -94,13 +94,13 @@ test('records privacy-safe interaction dimensions and a completed funnel', () =>
   const choice = events.find(({ event }) => event === 'radius_nux_interaction')
   assert.deepEqual(choice?.properties, {
     nux_run_id: 'run-456',
-    nux_version: 1,
+    nux_version: 2,
     entrypoint: 'startup',
     elapsed_ms: 10,
     app_version: '1.2.3',
     is_packaged: false,
     step: 'privacy',
-    step_index: 7,
+    step_index: 10,
     step_elapsed_ms: 10,
     action: 'content_blocking_selected',
     enabled: true,
@@ -156,4 +156,46 @@ test('terminates a failed native-window open before the first step is viewed', (
   assert.equal(events[2]?.properties.step, 'splash')
   assert.equal(events[2]?.properties.elapsed_ms, 25)
   assert.equal(analytics.isActive(), false)
+})
+
+
+test('records the current onboarding order and leaves a skipped step incomplete', () => {
+  const events: Array<{ event: ProductAnalyticsNuxEvent; properties: ProductAnalyticsNuxProperties }> = []
+  const analytics = createNativeNuxAnalytics({
+    capture: (event, properties) => events.push({ event, properties }),
+    appVersion: '1.2.3',
+    isPackaged: true,
+  })
+
+  analytics.start()
+  for (const step of ['auth', 'subscription', 'import', 'import-result', 'appearance', 'password-setup'] as const) {
+    analytics.stepViewed(step)
+  }
+  analytics.interaction('skip_onboarding_selected')
+  analytics.markSkipped()
+  analytics.finish(true)
+  analytics.finish(false)
+
+  assert.deepEqual(events.filter(({ event }) => event === 'radius_nux_step_completed').map(({ properties }) => properties.step), [
+    'auth', 'subscription', 'import', 'import-result', 'appearance',
+  ])
+  assert.equal(events.at(-1)?.event, 'radius_nux_completed')
+  assert.equal(events.at(-1)?.properties.reason, 'onboarding_skipped')
+  assert.equal(events.at(-1)?.properties.step, 'password-setup')
+})
+
+test('marks a returning sign-in separately from first-run onboarding', () => {
+  const events: Array<{ event: ProductAnalyticsNuxEvent; properties: ProductAnalyticsNuxProperties }> = []
+  const analytics = createNativeNuxAnalytics({
+    capture: (event, properties) => events.push({ event, properties }),
+    appVersion: '1.2.3',
+    isPackaged: true,
+  })
+  analytics.start('reauth')
+  analytics.finish(false)
+
+  assert.deepEqual(events.map(({ event, properties }) => [event, properties.entrypoint, properties.step]), [
+    ['radius_nux_started', 'reauth', undefined],
+    ['radius_nux_abandoned', 'reauth', 'auth'],
+  ])
 })

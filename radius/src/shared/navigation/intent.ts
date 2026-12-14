@@ -232,8 +232,41 @@ function hasExplicitScheme(input: string): boolean {
   return /^[a-z][a-z\d+\-.]*:/i.test(input)
 }
 
+/**
+ * `host:port` input: a numeric port of any length, so the URL parser (not this
+ * pattern) decides whether the port is valid. `example.com:8080` is a host, not
+ * an `example.com:` scheme.
+ */
+export function looksLikeHostWithPort(input: string): boolean {
+  return /^[^\s/:?#]+:\d+(?=[/?#]|$)/.test(input)
+}
+
 function isHostWithPort(input: string): boolean {
-  return /^[^\s/:?#]+:\d{1,5}(?=[/?#]|$)/.test(input) && hasDottedHost(input)
+  return looksLikeHostWithPort(input) && hasDottedHost(input)
+}
+
+function hasIpv4Host(input: string): boolean {
+  if (/\s/.test(input)) return false
+  const match = /^((?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?=[/?#]|$)/.exec(input)
+  if (!match) return false
+  const host = match[1]
+  // A part with a leading zero is read as octal by the URL parser (`099` is
+  // invalid, `010` is 8), so only plain decimal parts count as an address.
+  if (!host.split('.').every((octet) => /^(?:0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255)) {
+    return false
+  }
+  // The URL must open as typed: a port above 65535 makes it invalid.
+  try {
+    return new URL(`http://${input}`).hostname === host
+  } catch {
+    return false
+  }
+}
+
+// `localhost` and `*.localhost` (Chrome resolves both to this machine), with an
+// optional port. Without this, `localhost:3000` reads as a `localhost:` scheme.
+function isLocalhostInput(input: string): boolean {
+  return !/\s/.test(input) && /^(?:[a-z\d-]+\.)*localhost(?::\d+)?(?=[/?#]|$)/i.test(input)
 }
 
 function hasDottedHost(input: string): boolean {
@@ -283,6 +316,26 @@ export function classifyNavigationInput(
     }
   }
 
+  // Local dev servers serve plain http, as in Chrome. A port above 65535
+  // cannot open, so that input is searched instead.
+  if (isLocalhostInput(input)) {
+    const url = `http://${input}`
+    if (URL.canParse(url)) {
+      return {
+        input,
+        url,
+        direct: true,
+        reason: 'hostname',
+      }
+    }
+    return {
+      input,
+      url: buildSearchUrl(input, options.searchProvider),
+      direct: false,
+      reason: 'search',
+    }
+  }
+
   if (hasExplicitScheme(input) && !isHostWithPort(input)) {
     return {
       input,
@@ -292,7 +345,19 @@ export function classifyNavigationInput(
     }
   }
 
-  if (hasDottedHost(input)) {
+  // Routers and local servers rarely have a certificate for their address, so
+  // an address goes to http, as it does in Chrome.
+  if (hasIpv4Host(input)) {
+    return {
+      input,
+      url: `http://${input}`,
+      direct: true,
+      reason: 'hostname',
+    }
+  }
+
+  // Only a destination that can open: `example.com:99999` has no valid port.
+  if (hasDottedHost(input) && URL.canParse(`https://${input}`)) {
     return {
       input,
       url: `https://${input}`,

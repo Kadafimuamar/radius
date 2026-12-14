@@ -92,10 +92,10 @@ describe('EditToolPresentation', () => {
 
     expect(diffHost).not.toBeNull()
     expect(diffHost?.style.getPropertyValue('--diffs-light')).toBe('#1A1C1F')
-    expect(diffHost?.style.getPropertyValue('--diffs-addition-color-override')).toBe('light-dark(#0EA54F, #5ECC71)')
-    expect(diffHost?.style.getPropertyValue('--diffs-deletion-color-override')).toBe('light-dark(#D93036, #FF6762)')
+    expect(diffHost?.style.getPropertyValue('--diffs-addition-color-override')).toBe('light-dark(#13743A, #86E59C)')
+    expect(diffHost?.style.getPropertyValue('--diffs-deletion-color-override')).toBe('light-dark(#B32634, #FFA29E)')
     expect(diffHost?.style.getPropertyValue('--diffs-modified-color-override')).toBe('light-dark(#339CFF, #69B1FF)')
-    expect(diffHost?.style.getPropertyValue('--diffs-bg-addition-override')).toContain('light-dark(#EAF7ED,')
+    expect(diffHost?.style.getPropertyValue('--diffs-bg-addition-override')).toContain('light-dark(#CFF1D9,')
     expect(container.querySelector('[data-diff-preview-row]')).toBeNull()
   })
 
@@ -161,9 +161,8 @@ describe('EditToolPresentation', () => {
     await waitFor(() => !!container.querySelector('diffs-container'), 'lazy diff preview')
     const diffHost = container.querySelector<HTMLElement>('diffs-container')
     expect(diffHost).not.toBeNull()
-    expect(diffHost?.style.getPropertyValue('--diffs-bg-addition-override')).toContain(
-      'color-mix(in lab, var(--diffs-bg) 80%, var(--diffs-addition-base))',
-    )
+    expect(diffHost?.style.getPropertyValue('--diffs-bg-addition-override')).toBe('light-dark(#CFF1D9, #204632)')
+    expect(diffHost?.style.getPropertyValue('--diffs-bg-deletion-override')).toBe('light-dark(#FFD9D8, #502C35)')
 
     await waitFor(
       () => diffHost?.shadowRoot?.textContent?.includes('color-scheme: dark;') ?? false,

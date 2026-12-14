@@ -2460,6 +2460,7 @@ export class ClaudeCodeSessionManager {
   private finishTurn(session: ClaudeCodeSession, turn: AttachedTurn, payload: BrowserShellChatEndPayload): void {
     if (turn.finished) return
     turn.finished = true
+    cancelPermissionsForRequest(turn.requestId)
     if (session.currentTurn === turn) session.snapshotPendingTaskIds?.clear()
     if (session.holdReleaseTimer) {
       clearTimeout(session.holdReleaseTimer)
@@ -2492,7 +2493,10 @@ export class ClaudeCodeSessionManager {
         if (message.type === 'system' && message.subtype === 'init') session.runtimeVersion = message.claude_code_version
         emitTurnDiagnostic(session.currentTurn?.sink.reportDiagnostic, claudeMessageDiagnostic(message))
         if (message.type === 'result' && message.is_error) {
-          emitTurnDiagnostic(session.currentTurn?.sink.reportDiagnostic, { kind: 'sdk.error', errorCategory: diagnosticErrorCategory('result' in message ? message.result : ('errors' in message && Array.isArray(message.errors) ? message.errors.join('\n') : '')) })
+          const detail = 'result' in message ? message.result : Array.isArray(message.errors) ? message.errors.join('\n') : ''
+          emitTurnDiagnostic(session.currentTurn?.sink.reportDiagnostic, {
+            kind: 'sdk.error', errorCategory: diagnosticErrorCategory(detail), exitCode: diagnosticExitCode(detail),
+          })
         }
         if (debugPump) {
           const record = message as { type?: string; subtype?: string; parent_tool_use_id?: string | null }

@@ -16,6 +16,7 @@ export type BrowserTabMediaCaptureState = {
 }
 
 export type BrowserTab = {
+  chatIndicators?: import('@shared/chat/inspector').ChatTabIndicators | null
   tabId: number
   openerTabId: number
   webContentsId: number

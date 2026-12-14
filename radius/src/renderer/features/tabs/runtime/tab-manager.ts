@@ -24,11 +24,8 @@ import {
   resolveRadiusWebUiBranding,
   type RadiusWebUiBrandingOptions,
 } from '../../../shared/browser-branding.ts'
-import {
-  permissionSiteTrace,
-  summarizePromptPayload,
-} from '../../../shared/permission-site-trace'
 import { respondToBrowserSurfacePrompt } from '../../browser-surfaces/browser-surface-prompt-router'
+import { forgetSelectionTranslation, showSelectionTranslationResult } from '../../translation/selection-translation'
 import { requestContentViewHtmlFullscreenSync } from '../../contentview/lib/html-fullscreen-events'
 import { installRadiusCoreSurfaceHostApiBridge } from '../../radius-core-surfaces/host-api-bridge'
 import { metadataWithRadiusCoreSurfaceInstance } from '../../../../shared/radius-core-surfaces/surface-metadata.ts'
@@ -267,21 +264,6 @@ function operationIdFromCause(
   return cause && typeof cause === 'object' && typeof cause.operationId === 'string'
     ? cause.operationId
     : undefined
-}
-
-function tracePromptBase(
-  prompt: PromptRequestEvent,
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  return {
-    id: prompt.id,
-    kind: prompt.kind,
-    origin: prompt.origin,
-    defaultAction: prompt.defaultAction,
-    timeoutMs: prompt.timeoutMs,
-    hasRespond: typeof prompt.respond === 'function',
-    payload: summarizePromptPayload(payload),
-  }
 }
 
 function scheduleManagerSnapshotEmit(callback: () => void): void {
@@ -662,11 +644,6 @@ function respondToDownloadWarningPrompt(
 
   const showWarning = window.browserShell?.downloads?.showWarning
   if (typeof showWarning !== 'function') {
-    permissionSiteTrace('radius.renderer.tab-manager', 'download warning prompt fallback deny', {
-      ...tracePromptBase(prompt, payload),
-      handledBy: 'downloads.showWarning',
-      reason: 'missing-api',
-    })
     void prompt.respond?.({ keep: false })
     return true
   }
@@ -688,29 +665,12 @@ function respondToDownloadWarningPrompt(
     status,
     initiatorOrigin: stringFromPayload(payload, 'initiatorOrigin'),
   }
-
-  permissionSiteTrace('radius.renderer.tab-manager', 'download warning prompt handled', {
-    ...tracePromptBase(prompt, payload),
-    handledBy: 'downloads.showWarning',
-    requestKind: kind,
-    status,
-  })
   void showWarning(request)
     .then((response) => {
-      permissionSiteTrace('radius.renderer.tab-manager', 'download warning prompt resolved', {
-        id: prompt.id,
-        kind: prompt.kind,
-        action: response?.action,
-      })
       return prompt.respond?.({ keep: response?.action === 'keep' })
     })
     .catch((error) => {
       console.warn('[tab-manager] failed to handle download warning prompt', error)
-      permissionSiteTrace('radius.renderer.tab-manager', 'download warning prompt failed', {
-        id: prompt.id,
-        kind: prompt.kind,
-        error: error instanceof Error ? error.message : String(error),
-      })
       void prompt.respond?.({ keep: false })
     })
   return true
@@ -731,11 +691,6 @@ function respondToFileDialogPrompt(
 
   const showFileDialog = window.browserShell?.showFileDialog
   if (typeof showFileDialog !== 'function') {
-    permissionSiteTrace('radius.renderer.tab-manager', 'file prompt fallback response', {
-      ...tracePromptBase(prompt, payload),
-      handledBy: 'showFileDialog',
-      reason: 'missing-api',
-    })
     if (prompt.kind === 'files-fsa-write-permission') {
       void prompt.respond?.({ decision: 'deny' })
     } else if (prompt.kind === 'files-open') {
@@ -789,17 +744,6 @@ function respondToFileDialogPrompt(
   }
 
   const respond = (response: BrowserShellFileDialogResponse) => {
-    permissionSiteTrace('radius.renderer.tab-manager', 'file prompt response received', {
-      id: prompt.id,
-      kind: prompt.kind,
-      action: response.action,
-      pathCount: response.action === 'select-paths'
-        ? response.paths.length
-        : response.action === 'select-path'
-          ? 1
-          : 0,
-      decision: response.action === 'decision' ? response.decision : undefined,
-    })
     if (prompt.kind === 'files-open') {
       if (response.action === 'select-paths') {
         return prompt.respond?.({ paths: response.paths })
@@ -820,25 +764,10 @@ function respondToFileDialogPrompt(
       path: response.action === 'select-path' ? response.path : null,
     })
   }
-
-  permissionSiteTrace('radius.renderer.tab-manager', 'file prompt handled', {
-    ...tracePromptBase(prompt, payload),
-    handledBy: 'showFileDialog',
-    requestKind: request.kind,
-    mode: request.mode,
-    multiple: request.kind === 'open' ? request.multiple : undefined,
-    acceptCount: request.kind === 'open' ? request.accept?.length ?? 0 : undefined,
-  })
   void showFileDialog(request)
     .then((response) => respond(response))
     .catch((error) => {
       console.warn('[tab-manager] failed to handle file dialog prompt', error)
-      permissionSiteTrace('radius.renderer.tab-manager', 'file prompt failed', {
-        id: prompt.id,
-        kind: prompt.kind,
-        requestKind: request.kind,
-        error: error instanceof Error ? error.message : String(error),
-      })
       if (prompt.kind === 'files-fsa-write-permission') {
         void prompt.respond?.({ decision: 'deny' })
       } else if (prompt.kind === 'files-open') {
@@ -2153,11 +2082,18 @@ export class TabManager {
     ids: readonly number[],
     knownHandles: readonly WebContentsHandle[] = [],
   ): boolean {
-    const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index)
-    if (duplicateIds.length > 0) {
+    const nativeIdSet = new Set<number>()
+    const duplicateIds = new Set<number>()
+    ids.forEach(id => {
+      // indexOf previously rejected even the first NaN. Keep that validation
+      // while detecting repeated authoritative IDs in one pass.
+      if (Number.isNaN(id) || nativeIdSet.has(id)) duplicateIds.add(id)
+      nativeIdSet.add(id)
+    })
+    if (duplicateIds.size > 0) {
       console.error(
         '[tab-manager] rejected authoritative snapshot with duplicate tab ids',
-        { duplicateIds: [...new Set(duplicateIds)] },
+        { duplicateIds: [...duplicateIds] },
       )
       return false
     }
@@ -2177,7 +2113,6 @@ export class TabManager {
     }
 
     this.batch(() => {
-      const nativeIdSet = new Set(ids)
       for (const [tabId, timer] of this.pendingDestroyedSnapshotTimers) {
         if (nativeIdSet.has(tabId)) continue
         clearTimeout(timer)
@@ -2481,26 +2416,14 @@ export class TabManager {
       if (!favicons) refreshExtensionPageFavicon()
     }
     const requestContentViewHtmlFullscreen = (fullscreen: boolean) => {
-      permissionSiteTrace('radius.renderer.fullscreen', '[H18] tab-manager webcontents fullscreen event', {
-        webContentsId: wc.id,
-        fullscreen,
-        url: wc.url,
-      })
       const reportFailure = (error: unknown) => {
         console.warn('[tab-manager] failed to sync contentview HTML fullscreen', error)
-        permissionSiteTrace('radius.renderer.fullscreen', 'webcontents html fullscreen sync failed', {
-          webContentsId: wc.id,
-          fullscreen,
-          url: wc.url,
-          error: error instanceof Error ? error.message : String(error),
-        })
       }
       try {
         void requestContentViewHtmlFullscreenSync({
           webContentsId: wc.id,
           fullscreen,
           source: 'webcontents-event',
-          url: wc.url,
         }).catch(reportFailure)
       } catch (error) {
         reportFailure(error)
@@ -2616,14 +2539,6 @@ export class TabManager {
         targetWebContentsId > 0
       ) {
         const presentation = shouldOpenAsPagePopup ? 'page-popup' : 'browser-window'
-        permissionSiteTrace('radius.renderer.tab-manager', 'new-window routed to standalone window', {
-          sourceWebContentsId: wc.id,
-          targetWebContentsId,
-          disposition,
-          url: targetUrl || url,
-          presentation,
-          windowFeatures,
-        })
         void window.browserShell.openPagePopupWindow({
           presentation,
           webContentsId: targetWebContentsId,
@@ -2682,11 +2597,6 @@ export class TabManager {
       const payload = (prompt.payload && typeof prompt.payload === 'object')
         ? prompt.payload as Record<string, unknown>
         : {}
-      permissionSiteTrace('radius.renderer.tab-manager', 'prompt-request observed', {
-        ...tracePromptBase(prompt, payload),
-        webContentsId: wc.id,
-        tabUrl: wc.url,
-      })
       if (respondToFileDialogPrompt(prompt, payload)) {
         return
       }
@@ -2699,11 +2609,6 @@ export class TabManager {
           : {}
         const startUrl = stringFromPayload(manifest, 'startUrl') || wc.url || ''
         const browserSurface = browserSurfaceFromPayload(payload)
-        permissionSiteTrace('radius.renderer.tab-manager', 'PWA install prompt handled', {
-          ...tracePromptBase(prompt, payload),
-          handledBy: 'confirmInstallPwa',
-          startUrl,
-        })
         void window.browserShell
           .confirmInstallPwa({
             browserSurface,
@@ -2714,12 +2619,6 @@ export class TabManager {
             url: startUrl,
           })
           .then(async (decision) => {
-            permissionSiteTrace('radius.renderer.tab-manager', 'PWA install prompt resolved', {
-              id: prompt.id,
-              kind: prompt.kind,
-              install: decision?.install === true,
-              openAfterInstall: decision?.openAfterInstall === true,
-            })
             if (!decision?.install) {
               await prompt.respond?.({ install: false })
               return
@@ -2735,20 +2634,11 @@ export class TabManager {
           })
           .catch((error) => {
             console.warn('[tab-manager] failed to handle PWA install prompt', error)
-            permissionSiteTrace('radius.renderer.tab-manager', 'PWA install prompt failed', {
-              id: prompt.id,
-              kind: prompt.kind,
-              error: error instanceof Error ? error.message : String(error),
-            })
             void prompt.respond?.({ install: false })
           })
         return
       }
       if (prompt.kind === 'extension-install') {
-        permissionSiteTrace('radius.renderer.tab-manager', 'extension install prompt handled', {
-          ...tracePromptBase(prompt, payload),
-          handledBy: 'confirmInstallExtension',
-        })
         void window.browserShell
           .confirmInstallExtension({
             browserSurface: browserSurfaceFromPayload(payload),
@@ -2759,20 +2649,10 @@ export class TabManager {
             warnings: stringArrayFromPayload(payload, 'warnings'),
           })
           .then((decision) => {
-            permissionSiteTrace('radius.renderer.tab-manager', 'extension install prompt resolved', {
-              id: prompt.id,
-              kind: prompt.kind,
-              install: decision?.install === true,
-            })
             return prompt.respond?.({ install: decision?.install === true })
           })
           .catch((error) => {
             console.warn('[tab-manager] failed to handle extension install prompt', error)
-            permissionSiteTrace('radius.renderer.tab-manager', 'extension install prompt failed', {
-              id: prompt.id,
-              kind: prompt.kind,
-              error: error instanceof Error ? error.message : String(error),
-            })
             void prompt.respond?.({ install: false })
           })
         return
@@ -2783,24 +2663,9 @@ export class TabManager {
       })) {
         return
       }
-      if (prompt.kind !== 'nav-pwa-launch') {
-        const promptKind = typeof prompt.kind === 'string' ? prompt.kind : ''
-        const expectedElsewhere = promptKind.startsWith('permission-')
-          ? 'permission-hook'
-          : promptKind.startsWith('chooser-')
-            ? 'chooser-hook'
-            : undefined
-        permissionSiteTrace('radius.renderer.tab-manager', 'prompt not handled by tab-manager', {
-          ...tracePromptBase(prompt, payload),
-          expectedElsewhere,
-        })
-        return
-      }
+      if (prompt.kind !== 'nav-pwa-launch') return
       const url = typeof payload.url === 'string' ? payload.url : ''
       if (!url) {
-        permissionSiteTrace('radius.renderer.tab-manager', 'PWA launch prompt missing URL', {
-          ...tracePromptBase(prompt, payload),
-        })
         void prompt.respond?.({ openIn: 'tab' })
         return
       }
@@ -2817,43 +2682,28 @@ export class TabManager {
         ...request,
         browserSurface: browserSurfaceFromPayload(payload),
       }
-      permissionSiteTrace('radius.renderer.tab-manager', 'PWA launch prompt handled', {
-        ...tracePromptBase(prompt, payload),
-        handledBy: 'confirmOpenPwaAppWindow',
-      })
       void window.browserShell
         .confirmOpenPwaAppWindow(confirmRequest)
         .then((decision) => {
-          permissionSiteTrace('radius.renderer.tab-manager', 'PWA launch prompt decision', {
-            id: prompt.id,
-            kind: prompt.kind,
-            openIn: decision?.openIn,
-          })
           if (decision?.openIn !== 'pwa') {
             return { opened: false }
           }
           return window.browserShell.openPwaAppWindow(request)
         })
         .then((result) => {
-          permissionSiteTrace('radius.renderer.tab-manager', 'PWA launch prompt resolved', {
-            id: prompt.id,
-            kind: prompt.kind,
-            opened: result?.opened === true,
-          })
           return prompt.respond?.({ openIn: result?.opened ? 'pwa' : 'tab' })
         })
         .catch((error) => {
           console.warn('[tab-manager] failed to open PWA app window', error)
-          permissionSiteTrace('radius.renderer.tab-manager', 'PWA launch prompt failed', {
-            id: prompt.id,
-            kind: prompt.kind,
-            error: error instanceof Error ? error.message : String(error),
-          })
           void prompt.respond?.({ openIn: 'tab' })
         })
     }
 
     const listenerSetupStartedAtMs = instrumentationNowMs()
+    const onSelectionTranslated = (event: Event) => showSelectionTranslationResult(event, wc.id)
+    const clearSelectionTranslation = () => forgetSelectionTranslation(wc.id)
+    wc.addEventListener('will-navigate', clearSelectionTranslation)
+    wc.addEventListener('destroyed', clearSelectionTranslation)
     wc.addEventListener('page-title-updated', emit)
     wc.addEventListener('page-title-updated', refreshExtensionPageFavicon)
     wc.addEventListener('page-favicon-updated', onFaviconUpdated)
@@ -2869,12 +2719,16 @@ export class TabManager {
     wc.addEventListener('loading-state-changed', refreshExtensionPageFavicon)
     wc.addEventListener('new-window', onNewWindow)
     wc.addEventListener('prompt-request', onPromptRequest)
+    wc.addEventListener('selection-translated', onSelectionTranslated)
     wc.addEventListener('enter-html-full-screen', onEnterHtmlFullScreen)
     wc.addEventListener('leave-html-full-screen', onLeaveHtmlFullScreen)
     wc.addEventListener('destroyed', onDestroyed)
     refreshChromeWebStoreBranding()
     refreshExtensionPageFavicon()
     cleanups.push(
+      clearSelectionTranslation,
+      () => wc.removeEventListener('will-navigate', clearSelectionTranslation),
+      () => wc.removeEventListener('destroyed', clearSelectionTranslation),
       () => wc.removeEventListener('page-title-updated', emit),
       () => wc.removeEventListener('page-title-updated', refreshExtensionPageFavicon),
       () => wc.removeEventListener('page-favicon-updated', onFaviconUpdated),
@@ -2890,6 +2744,7 @@ export class TabManager {
       () => wc.removeEventListener('loading-state-changed', refreshExtensionPageFavicon),
       () => wc.removeEventListener('new-window', onNewWindow),
       () => wc.removeEventListener('prompt-request', onPromptRequest),
+      () => wc.removeEventListener('selection-translated', onSelectionTranslated),
       () => wc.removeEventListener('enter-html-full-screen', onEnterHtmlFullScreen),
       () => wc.removeEventListener('leave-html-full-screen', onLeaveHtmlFullScreen),
       () => wc.removeEventListener('destroyed', onDestroyed),

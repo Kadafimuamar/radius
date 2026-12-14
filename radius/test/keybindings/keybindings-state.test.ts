@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getShortcut, type BrowserKeybindingsSnapshot } from '../../src/shared/shortcuts/contracts.ts'
+import { getShortcut, normalizeAcceleratorForCompare, type BrowserKeybindingsSnapshot, type BrowserShortcutSnapshotEntry } from '../../src/shared/shortcuts/contracts.ts'
 
 const timeout = { success: false, errorCode: 'HOST_NOT_READY', error: 'Corona host did not become ready before the deadline' }
 let instance = 0
@@ -99,5 +99,46 @@ test('a rejected initial read can recover through the live subscription', async 
     assert.equal(f.store.getKeybindingsSnapshot(), null)
     f.update(snapshot())
     assert.equal(f.store.getShortcutDisplay('chat.model-picker'), 'F8')
+  } finally { f.dispose() }
+})
+
+test('website-first Find uses one native menu fallback for Mac Command keys', async () => {
+  const f = await fixture()
+  try {
+    for (const id of ['page.find', 'page.find-next', 'page.find-prev'] as const) {
+      const shortcut = getShortcut(id)!
+      const entry = {
+        ...shortcut,
+        conflictPolicy: 'website-first',
+        display: shortcut.accelerator,
+        normalizedAccelerator: normalizeAcceleratorForCompare(shortcut.accelerator, 'darwin'),
+        normalizedAlternateAccelerators: [],
+      } as unknown as BrowserShortcutSnapshotEntry
+      f.update({ version: 1, platform: 'darwin', commands: [entry] })
+      assert.equal(f.store.findWebsiteShortcutEntry(shortcut.accelerator!), null,
+        `${id} must not run from both the main-frame preload and the native menu`)
+      assert.equal(f.store.getShortcutEntry(id), entry, 'display/registry registration remains available')
+
+      for (const policy of ['radius-first', 'prompt-after-website'] as const) {
+        const overridden = { ...entry, conflictPolicy: policy }
+        f.update({ version: 1, platform: 'darwin', commands: [overridden] })
+        assert.equal(f.store.findWebsiteShortcutEntry(shortcut.accelerator!, true), overridden)
+        assert.equal(f.store.findWebsiteShortcutEntry(shortcut.accelerator!, false),
+          policy === 'radius-first' ? overridden : null)
+      }
+      const alternate = { ...entry, normalizedAlternateAccelerators: [normalizeAcceleratorForCompare('Command+Alt+F', 'darwin')!] }
+      f.update({ version: 1, platform: 'darwin', commands: [alternate] })
+      assert.equal(f.store.findWebsiteShortcutEntry('Command+Alt+F'), alternate)
+
+      const remapped = { ...entry, accelerator: 'F8', normalizedAccelerator: 'f8' }
+      f.update({ version: 1, platform: 'darwin', commands: [remapped] })
+      assert.equal(f.store.findWebsiteShortcutEntry('F8'), remapped)
+
+      for (const platform of ['win32', 'linux'] as const) {
+        const other = { ...entry, normalizedAccelerator: normalizeAcceleratorForCompare(shortcut.accelerator, platform) }
+        f.update({ version: 1, platform, commands: [other] })
+        assert.equal(f.store.findWebsiteShortcutEntry(shortcut.accelerator!), other)
+      }
+    }
   } finally { f.dispose() }
 })

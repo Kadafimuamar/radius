@@ -1,11 +1,18 @@
 # Split first-paint regression
 
-From `radius/`, run `pnpm test:native-split-flash-e2e` on macOS with Screen
-Recording permission. It resolves the checkout-pinned Electron lane using
-`make radius-electron-env`, creates a temporary 100 Hz virtual display, and
-closes its own app and display afterward. It does not activate or modify an
-existing Radius instance. Build the local Electron fork and native shell addon
-before running it; the fix lives in Electron's macOS WebContentsHolder.
+From `radius/`, run the test through the macOS E2E runner on macOS with Screen
+Recording permission:
+
+```sh
+RADIUS_E2E_FILES=test/native-shell/native-split-flash-electron.test.mjs \
+pnpm test:macos-e2e
+```
+
+Prepare the checkout-pinned Electron lane with `make radius-electron-env` and
+provide the temporary 100 Hz virtual display required by the test. Build the
+local Electron fork and native shell addon before running it; the fix lives in
+Electron's macOS WebContentsHolder. The test closes its own app afterward and
+does not activate or modify an existing Radius instance.
 The test-only native clock uses the Node headers recorded by the addon's build
 (or `RADIUS_ELECTRON_NODE_HEADERS`).
 

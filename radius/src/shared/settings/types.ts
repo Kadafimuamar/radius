@@ -20,6 +20,7 @@ import type {
 } from '@shared/agent-auth/contracts'
 import type { BrowserShellRuntimeProvider } from '@shared/chat/contracts'
 import type { AgentPermissionSetting } from '@shared/chat/agent-permission-settings'
+import type { LocalePreference } from '@shared/i18n'
 import type { DesktopUpdateChannel } from '@sandbox-technologies/release-kit/desktop'
 
 export type SettingsSectionId =
@@ -397,6 +398,7 @@ export type NativeSettingsToolbarItemSnapshot = {
 }
 
 export type NativeSettingsSnapshot = {
+  showUpToDateToast?: boolean
   selectedPaneId: SettingsSectionId
   selectedToolbarItemId: string
   toolbarItems: NativeSettingsToolbarItemSnapshot[]
@@ -434,6 +436,7 @@ export type NativeSettingsAction =
       type: 'update-preference'
       key:
         | 'appIcon'
+        | 'language'
         | 'themePreference'
         | 'devToolsMode'
         | 'suppressNextjsOverlay'
@@ -442,7 +445,6 @@ export type NativeSettingsAction =
         | 'keepMacAwake'
         | 'warnBeforeQuitting'
         | 'spaceSwipeHaptics'
-        | 'animatePaneInsertion'
         | 'stackSplitTabFavicons'
         | 'fitPdfsInSplitView'
         | 'updateAutomatically'
@@ -675,6 +677,8 @@ export type SettingsSectionDefinition = {
 }
 
 export type ThemePreference = 'light' | 'dark' | 'system'
+
+export type { LocalePreference }
 
 export type TabLayoutPreference = 'top-of-window' | 'sidebar'
 

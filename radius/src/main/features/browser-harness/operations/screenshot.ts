@@ -8,6 +8,6 @@ export async function screenshot(
   context: RadiusAgentHostBrowserHarnessContext | undefined,
   input: unknown,
 ): Promise<Record<string, unknown>> {
-  const wc = (await browserSessions.for(context).ensureActivePage(context)).wc
+  const wc = (await browserSessions.for(context).ensureActivePage(context, { readOnly: true })).wc
   return captureBrowserScreenshot(wc, context, input, 'browser_screenshot')
 }

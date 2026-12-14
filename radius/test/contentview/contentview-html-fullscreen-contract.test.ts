@@ -50,8 +50,10 @@ test('contentview HTML fullscreen clears outside React when the owner leaves the
   const sessionSource = source('src/renderer/features/shell/hooks/use-browser-shell-frame-session.ts')
 
   assert.match(controllerSource, /visibleWebContentsIds\(this\.source\)/)
-  assert.match(controllerSource, /clear stale html fullscreen owner/)
-  assert.match(controllerSource, /this\.setWebContentsId\(null, 'visible-tab-reconciliation'\)/)
+  assert.match(
+    controllerSource,
+    /if \(!visibleIds \|\| visibleIds\.has\(this\.webContentsId\)\) return\s+this\.setWebContentsId\(null\)/,
+  )
   assert.match(sessionSource, /React\.useSyncExternalStore\(/)
   assert.doesNotMatch(sessionSource, /setHtmlFullscreenWebContentsId/)
 })

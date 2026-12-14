@@ -82,6 +82,14 @@ extraResources:
       - '**/*'
       - '!**/._*'
       - '!**/.DS_Store'
+  # Amika's CLI, host daemon and amikad, staged by `pnpm stage:amika-runtime`
+  # from the releases pinned in resources/amika-runtime.json.
+  - from: resources/amika
+    to: amika
+    filter:
+      - '**/*'
+      - '!**/._*'
+      - '!**/.DS_Store'
   - from: resources/radius-cli
     to: cli
     filter:
@@ -114,6 +122,8 @@ extraResources:
     filter:
       - dm-mono-400.ttf
       - dm-mono-500.ttf
+  - from: ../packages/brand/src/fonts/OFL.txt
+    to: assets/brand/fonts/OFL.txt
   - from: ../packages/brand/src/assets/ornaments
     to: assets/brand/ornaments
     filter:
@@ -158,7 +168,14 @@ asarUnpack:
   # session.contentViewPages from normal filesystem paths.
   - 'out/radius-webui-resources/**'
 mac:
+  # radius-prod.icns stays CFBundleIconFile. The asset catalog adds the
+  # Icon Composer icon (CFBundleIconName below) so macOS 26+ can render the
+  # Default, Dark, Clear and Tinted icon styles. Rebuild it with
+  # `pnpm generate:app-icon-catalog` after changing resources/build/icons/AppIcon.icon.
   icon: resources/build/icons/radius-prod.icns
+  extraResources:
+    - from: resources/build/icons/Assets.car
+      to: Assets.car
   target:
     - dmg
     - zip
@@ -177,6 +194,7 @@ mac:
   notarize: false
   extendInfo:
     ElectronTeamID: "B4BHNQSDZ5"
+    CFBundleIconName: AppIcon
     # LaunchServices requires HTML support as well as HTTP/HTTPS to classify
     # Radius as a web browser. electron-builder merges these with fileAssociations.
     CFBundleDocumentTypes:

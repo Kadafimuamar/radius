@@ -96,6 +96,7 @@ type AttachmentHistoryState = {
 const MAX_ATTACHMENT_HISTORY_ENTRIES = 50
 
 function debugImageAttachments(message: string, details?: Record<string, unknown>): void {
+  if (!import.meta.env?.DEV) return
   console.debug(`[browser-shell:image-attachments] ${message}`, details ?? '')
 }
 

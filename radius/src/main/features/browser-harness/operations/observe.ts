@@ -27,7 +27,7 @@ export async function observeBrowser(
   input: unknown,
 ): Promise<Record<string, unknown>> {
   const session = browserSessions.for(context)
-  const wc = (await session.ensureActivePage(context)).wc
+  const wc = (await session.ensureActivePage(context, { readOnly: true })).wc
   const result = await observeActivePage(context, wc, input)
   const captchaSkill = await captchaSkillInjectionFor(session, wc)
   return captchaSkill ? { ...result, captchaSkill } : result

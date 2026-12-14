@@ -108,6 +108,17 @@ export class CodexBridgeThreadStore {
     `).get(conversationId) as CodexThreadRecovery | undefined ?? null
   }
 
+  getCodexHome(threadId: string): string | null {
+    const row = this.db.prepare('SELECT home_path AS homePath FROM codex_bridge_thread_homes WHERE codex_thread_id = ?')
+      .get(threadId) as { homePath: string } | undefined
+    return row?.homePath ?? null
+  }
+
+  setCodexHome(threadId: string, homePath: string): void {
+    this.db.prepare('INSERT INTO codex_bridge_thread_homes (codex_thread_id, home_path) VALUES (?, ?) ON CONFLICT(codex_thread_id) DO UPDATE SET home_path = excluded.home_path')
+      .run(threadId, homePath)
+  }
+
   markRejected(conversationId: string, threadId: string, reason: CodexContextRecoveryReason = 'invalid-encrypted-content'): void {
     // A late failure from an older run must not quarantine a newer mapping.
     this.db.prepare(`

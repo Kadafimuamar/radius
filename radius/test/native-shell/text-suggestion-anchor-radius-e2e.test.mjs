@@ -1,6 +1,7 @@
-// Run through pnpm test:text-suggestions:e2e. Exercises the existing BUILT
-// Radius app and selected Electron lane, recording hashes rather than claiming
-// those artifacts are fresh source builds. No SMS/Passwords database is read.
+// Run this file through pnpm test:macos-e2e with RADIUS_E2E_FILES set.
+// Exercises the existing BUILT Radius app and selected Electron lane, recording
+// artifact hashes rather than claiming a fresh source build. No SMS/Passwords
+// database is read.
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -71,17 +72,17 @@ async function freePort() {
 
 // The geometry probe compiles against the Electron fork's Chromium sources
 // and checks the lane's build receipt, so it runs only with a built fork lane
-// (pnpm test:text-suggestions:e2e); app CI uses the npm fork binary.
+// (pnpm test:macos-e2e with RADIUS_E2E_FILES set); app CI uses the npm fork binary.
 const laneSkip = process.platform !== 'darwin'
   ? 'AppKit text-suggestion E2E requires macOS'
   : !process.env.RADIUS_TEXT_ANCHOR_LANE_ROOT || !process.env.RADIUS_TEXT_ANCHOR_BUILD_RECEIPT
-    ? 'Needs a built Electron fork lane (RADIUS_TEXT_ANCHOR_LANE_ROOT, RADIUS_TEXT_ANCHOR_BUILD_RECEIPT); run pnpm test:text-suggestions:e2e'
+    ? 'Needs a built Electron fork lane (RADIUS_TEXT_ANCHOR_LANE_ROOT, RADIUS_TEXT_ANCHOR_BUILD_RECEIPT); run pnpm test:macos-e2e with RADIUS_E2E_FILES set'
     : false
 
 test('real Radius supplies on-page AppKit text-suggestion anchors across layout changes', {
   skip: laneSkip, timeout: 240000 + liveSeconds * 1000,
 }, async t => {
-  assert(process.env.CODEX_VIRTUAL_DISPLAY_ID, 'Use pnpm test:text-suggestions:e2e (isolated display required)')
+  assert(process.env.CODEX_VIRTUAL_DISPLAY_ID, 'Run via pnpm test:macos-e2e with RADIUS_E2E_FILES set (isolated display required)')
   assert(process.env.RADIUS_ELECTRON_EXEC_PATH && process.env.RADIUS_ELECTRON_NODE_HEADERS, 'Exact Electron lane required')
   const executable = await realpath(process.env.RADIUS_ELECTRON_EXEC_PATH)
   const output = await mkdtemp(join(process.env.RADIUS_TEXT_ANCHOR_OUTPUT_ROOT || tmpdir(), 'radius-text-anchor-'))

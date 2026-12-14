@@ -61,8 +61,8 @@ test('committed generated geometry remains exactly reproducible',()=>{
   assert.equal(result.status,0,result.stderr)
   const receipt=JSON.parse(result.stdout)
   assert.equal(receipt.generatedSourceCurrent,true)
-  assert.equal(receipt.glyphs,14)
-  assert.equal(receipt.provenance.length,14)
+  assert.equal(receipt.glyphs,19)
+  assert.equal(receipt.provenance.length,19)
 })
 
 function shape(node){return spawnSync(process.execPath,[generator,'--shape',JSON.stringify(node)],{encoding:'utf8'})}

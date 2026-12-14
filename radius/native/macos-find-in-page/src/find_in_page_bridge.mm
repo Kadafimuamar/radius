@@ -280,6 +280,12 @@ NSString* SerializeEvent(NSString* sessionId, NSString* action, NSString* value)
       return YES;
     }
   }
+  // An input method owns Return and Esc while text is being composed
+  // (Esc cancels the composition); don't treat them as find shortcuts.
+  NSText* editor = self.currentEditor;
+  if ([editor isKindOfClass:NSTextView.class] && [(NSTextView*)editor hasMarkedText]) {
+    return [super performKeyEquivalent:event];
+  }
   if (event.keyCode == 53) {
     if (self.onClose) self.onClose();
     return YES;

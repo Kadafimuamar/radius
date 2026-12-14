@@ -10,6 +10,7 @@ import { onWindowClosed } from '../../src/main/browser-runtime/window-lifetime'
 
 function fixture() {
   const app = new EventEmitter()
+  const nativeAgentTabOwnership = new AgentTabsOwnershipStore()
   const contents = new Map<number, EventEmitter & { id: number }>()
   const file = resolve(import.meta.dirname, '../../src/main/features/browser-harness/agent-tabs/native-agent-tabs-registry.ts')
   const compiled = ts.transpileModule(readFileSync(file, 'utf8'), {
@@ -21,7 +22,7 @@ function fixture() {
       if (id === 'electron') return { app, webContents: {
         getAllWebContents: () => [...contents.values()], fromId: (id: number) => contents.get(id),
       } }
-      if (id === '@shared/tabs/agent-tabs-ownership-store') return { AgentTabsOwnershipStore }
+      if (id === './native-agent-tab-ownership.ts') return { nativeAgentTabOwnership }
       if (id === '@main/browser-runtime/window-lifetime') return { onWindowClosed }
       throw Error(`Unexpected dependency: ${id}`)
     },
@@ -30,7 +31,9 @@ function fixture() {
   const window = (ids: number[]) => {
     const value = Object.assign(new EventEmitter(), { ids, reads: 0, dead: false,
       isDestroyed() { return this.dead },
-      getBrowserTabModelSnapshot() { this.reads++; return { ids: this.ids } },
+      getBrowserTabModelSnapshot() { throw Error('Ownership must not serialize a full snapshot') },
+      getBrowserTabIds() { this.reads++; return this.ids },
+      hasBrowserTab(id: number) { return this.ids.includes(id) },
       getBrowserTab(id: number) { return this.ids.includes(id) ? { id } : null },
     })
     const off = api.registerNativeAgentTabsWindow(value as never, { inheritPopup() {} } as never)

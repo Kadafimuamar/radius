@@ -3,7 +3,7 @@
 // suite script lists). They launch Radius or Electron, so they run only on
 // macOS. RADIUS_TEST_SHARD=i/n runs shard i of n, balanced by the seconds
 // test/ci-timings.json records for each file. RADIUS_TEST_TIMINGS_FILE=<path>
-// records this run's seconds per file there (see scripts/update-ci-timings.mjs).
+// records this run's seconds per file there for later inspection.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

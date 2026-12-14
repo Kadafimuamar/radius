@@ -9,7 +9,10 @@ const BROWSER_HARNESS_SITE_SKILL_IDS = ['github', 'figma', 'linear'] as const
 export const BUNDLED_RADIUS_PRODUCT_SKILL_IDS = [
   'radius-introduction',
   'radius-cli',
+  'radius-personal-website',
   'radius-project-settings',
+  'radius-tabs-brief',
+  'radius-workspace-setup',
 ] as const
 const DEFAULT_RADIUS_SKILL_IDS = [
   ...SEEDED_RADIUS_SKILL_IDS,

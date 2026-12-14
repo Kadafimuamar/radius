@@ -194,3 +194,25 @@ test('releasing an ungrouped borrowed tab clears only its policy and does not cl
   assert.deepEqual(f.commands, [])
   assert.deepEqual(f.transactions, [])
 })
+
+test('concurrent native claims give control to one agent until it releases the tab', async () => {
+  const f = fixture()
+  const claims = await Promise.all([
+    f.run({ kind: 'commitClaim', ownerId: 'first', targetId: 'wc:2' } as AgentTabsCommand),
+    f.run({ kind: 'commitClaim', ownerId: 'second', tabId: 'tab_2' } as AgentTabsCommand),
+  ])
+  assert.equal(claims.filter(claim => claim.ok).length, 1)
+  assert.match(claims.find(claim => !claim.ok)?.error ?? '', /Another browser-use agent controls this tab/)
+  const winner = claims[0].ok ? 'first' : 'second'
+  const contender = winner === 'first' ? 'second' : 'first'
+  const claim = (ownerId: string) => f.run({ kind: 'commitClaim', ownerId, tabId: '2' } as AgentTabsCommand)
+  assert.equal(f.ownership.get(2, contender), undefined)
+  assert.equal((await claim(winner)).ok, true)
+
+  f.ownership.setOwnerControlState(winner, 'stale')
+  assert.equal((await claim(contender)).ok, false, 'a reconnect can restore the current agent')
+  await f.run({ kind: 'release', ownerId: winner, tabId: '2' } as AgentTabsCommand)
+
+  assert.equal((await claim(contender)).ok, true)
+  assert.equal(f.model.activeTabId, 1)
+})

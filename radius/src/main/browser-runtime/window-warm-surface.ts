@@ -41,7 +41,7 @@ export interface WindowWarmSurfacePort {
   /** Observes the existing native frame fence; must not replace its waiter. */
   observePresentation?(presented: () => void): () => void
 }
-type Handle = WarmNewtabSurfaceHandle & { release(): void; receive(message: NativeMessage): void }
+type Handle = WarmNewtabSurfaceHandle & { metadata: unknown; release(): void; receive(message: NativeMessage): void }
 
 // Boot removes one-shot presentation parameters with replaceState. Accept
 // only those exact removals, never a changed seed, route, scope or fragment.
@@ -127,7 +127,7 @@ export class WindowWarmSurface {
   /** Whether a prepared page could be promoted right now. */
   hasAvailable(): boolean { return this.availableId !== null && this.keeper !== undefined && this.port.authorized() }
   promoteTab(options: Record<string, unknown>): number | null {
-    return this.promoteWith(id => this.port.window.promoteDetachedWebContents(id, options).promoted === true)
+    return this.promoteTabWith(id => this.port.window.promoteDetachedWebContents(id, options).promoted === true)
   }
   /**
    * Promote the prepared page through a caller-built native commit, such as
@@ -135,17 +135,14 @@ export class WindowWarmSurface {
    * native accepted it; a refused commit retires the page like a refused
    * promotion, and the caller falls back to its ordinary path.
    */
-  promoteTabWith(commit: (id: number) => boolean): number | null {
-    return this.promoteWith(commit)
-  }
-  private promoteWith(commit: (id: number) => boolean): number | null {
+  promoteTabWith(commit: (id: number, metadata: unknown) => boolean): number | null {
     this.refresh()
     const id = this.availableId, keeper = this.keeper
     if (!id || !keeper || !this.port.authorized()) return null
     const handle = keeper.preparedSurfaceHandle(id)
     if (!handle) return null
     let promoted = false
-    try { promoted = commit(id) }
+    try { promoted = commit(id, handle.metadata) }
     catch (error) { console.warn('[warm-newtab] native promotion failed', error) }
     if (!promoted) { keeper.rejectPromotedSurface(id); return null }
     if (this.port.observePresentation) {
@@ -172,8 +169,8 @@ export class WindowWarmSurface {
     const options = this.port.options(requestedUrl)
     const url = typeof options.url === 'string' ? options.url : requestedUrl
     const acceptedUrls = bootUrls(url)
-    const created = this.port.window.createDetachedBrowserSurface({ ...options, url,
-      metadata: metadataWithRadiusCoreSurfaceInstanceForInternalPageUrl(options.metadata, url) })
+    const metadata = metadataWithRadiusCoreSurfaceInstanceForInternalPageUrl(options.metadata, url)
+    const created = this.port.window.createDetachedBrowserSurface({ ...options, url, metadata })
     if (!created || !Number.isSafeInteger(created.webContentsHandleId) || created.webContentsHandleId <= 0
       || !created.webContents || created.webContents.isDestroyed()) throw Error('Native detached surface unavailable')
     const id = created.webContentsHandleId, wc = created.webContents
@@ -188,7 +185,7 @@ export class WindowWarmSurface {
       if (mainFrame && (!acceptedUrls.has(nextUrl) || (documentId && !inPlace))) retired()
     }
     const handle: Handle = {
-      id, url, get isDestroyed() { return wc.isDestroyed() },
+      id, url, metadata, get isDestroyed() { return wc.isDestroyed() },
       destroy: () => { handle.release(); if (!this.port.window.isDestroyed()) this.port.window.destroyDetachedBrowserSurface(id) },
       addEventListener: (event, callback) => { if (event === 'render-process-gone') gone.add(callback) },
       removeEventListener: (event, callback) => { if (event === 'render-process-gone') gone.delete(callback) },

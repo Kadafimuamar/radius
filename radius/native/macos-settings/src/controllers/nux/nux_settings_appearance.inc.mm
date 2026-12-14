@@ -156,5 +156,6 @@
 }
 - (void)skipNuxColor:(id)sender {
   if(![self.phase isEqual:@"appearance"])return;
+  EmitNuxAnalyticsInteraction(@"appearance_skipped", nil);
   [self emitPasswordSetupOperation:@"show"];
 }

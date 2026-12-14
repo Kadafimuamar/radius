@@ -4,6 +4,8 @@ import { createBrowserTelemetryDelivery, type BrowserTelemetryDeliveryResult } f
 import { withSentryMain } from './observability/sentry-runtime'
 
 import { app, BrowserWindow, ipcMain, net, powerMonitor } from 'electron'
+import { join } from 'node:path'
+import { createNuxAnalyticsOutbox } from './nux-analytics-outbox'
 
 import { getInstallId } from '@main/lib/install-id'
 import { getWorkOSAuthAccessToken } from '@main/lib/workos-auth'
@@ -31,7 +33,7 @@ const PRODUCT_ANALYTICS_EVENTS = new Set<ProductAnalyticsEvent>([
 ])
 
 let registered = false
-let nuxDeliveryQueue = Promise.resolve()
+let nuxDelivery: ReturnType<typeof createNuxAnalyticsOutbox> | undefined
 
 function getBackendBaseUrl(): string | null {
   if (telemetryDisabled()) return null
@@ -60,20 +62,50 @@ async function sendProductAnalyticsEvent(
   if (isNuxEvent && !properties) return false
 
   try {
-    const response = await net.fetch(new URL(ANALYTICS_ENDPOINT_PATH, `${backendBaseUrl}/`).toString(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Install-Id': getInstallId(),
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ event, ...(properties ? { properties } : {}) }),
-    })
+    const response = await postAnalyticsEvent(backendBaseUrl, event, properties, accessToken)
     return response.ok
   } catch {
     return false
   }
 }
+
+function postAnalyticsEvent(
+  baseUrl: string,
+  event: ProductAnalyticsEvent,
+  properties: unknown,
+  accessToken: string | null,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return net.fetch(new URL(ANALYTICS_ENDPOINT_PATH, `${baseUrl}/`).toString(), {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Install-Id': getInstallId(),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify({ event, ...(properties ? { properties } : {}) }),
+  })
+}
+
+function getNuxDelivery() {
+  return nuxDelivery ??= createNuxAnalyticsOutbox({
+    path: join(app.getPath('userData'), 'nux-analytics-outbox'),
+    send: async ({ event, properties }, liveAccessToken) => {
+      const baseUrl = getBackendBaseUrl()
+      if (!baseUrl) return 'retry'
+      const response = await postAnalyticsEvent(baseUrl, event, properties, await liveAccessToken ?? null, AbortSignal.timeout(10_000))
+      if (response.ok) return 'sent'
+      return response.status === 408 || response.status === 429 || response.status >= 500 ? 'retry' : 'rejected'
+    },
+    report: reason => {
+      if (Date.now() - lastNuxDeliveryHealthAt < 30_000) return
+      lastNuxDeliveryHealthAt = Date.now()
+      withSentryMain(Sentry => Sentry.logger.warn('nux.telemetry.delivery_loss', { reason }))
+    },
+  })
+}
+let lastNuxDeliveryHealthAt = 0
 
 // The browser RPC is the producer. Renderer IPC cannot invent tool starts.
 const browserDelivery = createBrowserTelemetryDelivery({
@@ -131,9 +163,12 @@ export function captureNuxProductAnalyticsEvent(
   options?: { includeAuthentication?: boolean },
 ): void {
   if (!getBackendBaseUrl()) return
-  nuxDeliveryQueue = nuxDeliveryQueue
-    .then(async () => { await sendProductAnalyticsEvent(event, properties, options) })
-    .catch(() => undefined)
+  const normalized = normalizeProductAnalyticsProperties(event, properties)
+  if (!normalized || !('nux_run_id' in normalized)) return
+  const accessToken = options?.includeAuthentication
+    ? getWorkOSAuthAccessToken().catch(() => null)
+    : undefined
+  getNuxDelivery().enqueue(event, normalized, accessToken)
 }
 
 // Requiring both focus and recent system input keeps background update checks and
@@ -152,6 +187,7 @@ export function registerProductAnalyticsHandlers(): void {
     if (isProductAnalyticsEvent(event)) void sendProductAnalyticsEvent(event, properties)
   })
   if (!getBackendBaseUrl()) return
+  getNuxDelivery().start()
   app.on('browser-window-focus', () => void captureActiveInterval())
   const activeIntervalTimer = setInterval(
     () => void captureActiveInterval(),

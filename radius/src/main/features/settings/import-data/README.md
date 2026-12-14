@@ -68,9 +68,7 @@ Each step reports its duration and, when it throws, its real error
 
 The Passwords/Autofill list provides shared visibility today; management still
 opens the source profile's Chromium manager. Shared native storage, global
-policy, native item editing and cross-profile filling remain future work. See
-[`architecture-and-roadmap.md`](../../../../../docs/imports/architecture-and-roadmap.md)
-for the ownership and delivery plan.
+policy, native item editing and cross-profile filling remain future work.
 
 Onboarding also uses the shared Chromium credential readers, key context,
 Safari archive parser and destination writer. Compatibility helpers remain for

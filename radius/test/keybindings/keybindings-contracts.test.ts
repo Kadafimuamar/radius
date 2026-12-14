@@ -82,7 +82,7 @@ test('focus composer shortcut reaches the chat page from any focus state', async
     resolve(repoRoot, 'src/renderer/features/tabs/context/tabs-context.tsx'),
     'utf8',
   )
-  const chatPageSource = readChatPageSource('use-chat-focus.ts', 'use-chat-composer.tsx')
+  const chatPageSource = readChatPageSource('use-chat-focus.ts', 'use-chat-composer.tsx', 'chat-composer-focus.ts')
   const capabilities = JSON.parse(readFileSync(
     resolve(repoRoot, 'src/shared/radius-core-surfaces/capabilities.json'),
     'utf8',
@@ -238,7 +238,7 @@ test('accelerators normalize consistently for comparison and Electron', () => {
   )
   assert.equal(
     normalizeAcceleratorForElectron('CommandOrControl+=', 'darwin'),
-    'Command+Plus',
+    'Command+=',
   )
   assert.equal(
     normalizeAcceleratorForElectron('CommandOrControl+\\', 'darwin'),
@@ -393,7 +393,7 @@ test('command-d splits right on Mac without conflicting with bookmarks or split 
   )
   assert.ok(handler, 'legacy layouts must also support the split-right shortcut')
   assert.match(handler[1], /if \(!activeTab\) return/)
-  assert.match(handler[1], /runtime\.splitTabWithNewTab\('right', \{ anchorTabId: activeTab\.tabId \}\)/)
+  assert.match(handler[1], /runtime\.splitTabWithUrl\(FOCUSED_NEWTAB_URL, 'right', \{ anchorTabId: activeTab\.tabId \}\)/)
 })
 
 test('command-j and control-backtick share one remappable terminal split command', async () => {

@@ -1,9 +1,9 @@
 // Run JavaScript inside a tab's renderer and get its serialized result
 // back. Mirrors electron-dev's `webcontents-exec.ts`.
 //
-// Radius's tab system uses string IDs (e.g. "tab:42"). Per-fetcher
-// `parseTabWebContentsId()` helpers strip the prefix and parse to the
-// numeric Electron WebContents id this function expects.
+// Radius's tab system uses string IDs (e.g. "tab:42"). `parseTabWebContentsId()`
+// strips the prefix and parses to the numeric Electron WebContents id this
+// function expects.
 //
 // Tests can stub the executor entirely via `setExecInTabForTesting`
 // without spinning up a real Electron WebContents.
@@ -17,6 +17,12 @@ export type ExecInTabFunction = <T>(
   code: string,
   signal?: AbortSignal,
 ) => Promise<T>
+
+export function parseTabWebContentsId(raw: string | undefined): number | undefined {
+  if (!raw) return undefined
+  const parsed = Number.parseInt(raw.trim().replace(/^tab:/, ''), 10)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
 
 let execInTabOverride: ExecInTabFunction | null = null
 

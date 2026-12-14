@@ -15,10 +15,6 @@ type ExternalFileOpenHandlers = {
 let externalFileRoutingReady = false
 const pendingExternalFilePaths: string[] = []
 
-function recordExternalFileDebugEvent(event: string, detail: Record<string, unknown>): void {
-  console.info('[browser-shell:external-file]', event, detail)
-}
-
 function isElectronAppReady(): boolean {
   const electron = requireElectron('electron') as { app?: typeof ElectronApp }
   return electron.app?.isReady() === true
@@ -56,7 +52,6 @@ function queueExternalFilePath(filePath: string): void {
       pendingExternalFilePaths.shift()
     }
   }
-  recordExternalFileDebugEvent('incoming-file-queued', { filePath })
 }
 
 export function openExternalFilePath(
@@ -64,10 +59,7 @@ export function openExternalFilePath(
   handlers: ExternalFileOpenHandlers,
 ): void {
   const url = externalFilePathToTabUrl(filePath)
-  if (!url) {
-    recordExternalFileDebugEvent('incoming-file-ignored', { filePath })
-    return
-  }
+  if (!url) return
 
   if (!isElectronAppReady() || !externalFileRoutingReady) {
     queueExternalFilePath(filePath)
@@ -75,7 +67,6 @@ export function openExternalFilePath(
   }
 
   const profileId = handlers.resolveProfileId()
-  recordExternalFileDebugEvent('incoming-file-opened', { filePath, url, profileId })
   handlers.openUrlInProfile(profileId, url)
 }
 
@@ -93,7 +84,6 @@ export function handleExternalFileOpen(
   filePath: string,
   handlers: ExternalFileOpenHandlers,
 ): void {
-  recordExternalFileDebugEvent('open-file', { filePath })
   openExternalFilePath(filePath, handlers)
 }
 
@@ -103,7 +93,6 @@ export function handleExternalFileOpenUrl(
 ): boolean {
   const filePath = externalFileUrlToPath(fileUrl)
   if (!filePath) return false
-  recordExternalFileDebugEvent('open-url', { fileUrl })
   openExternalFilePath(filePath, handlers)
   return true
 }

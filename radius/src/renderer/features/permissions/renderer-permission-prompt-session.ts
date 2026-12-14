@@ -8,10 +8,6 @@ import {
   type PermissionPromptBrowserSurface,
 } from '@shared/permissions/contracts'
 import {
-  permissionSiteTrace,
-  summarizePromptPayload,
-} from '../../shared/permission-site-trace'
-import {
   recordBenchmarkDuration,
   recordBenchmarkEvent,
 } from '@renderer/features/tabs/lib/benchmark-diagnostics'
@@ -439,18 +435,6 @@ export class RendererPermissionPromptSession {
   readonly registerAnchor = (rect: NativeBrowserShellAnchorRect | null): void => {
     this.nativeSource = null
     this.activeAnchor = rect
-    permissionSiteTrace('radius.renderer.permission-service', 'permission anchor updated', {
-      promptId: this.activePromptId,
-      hasRect: Boolean(rect),
-      rect: rect
-        ? {
-            x: Math.round(rect.x),
-            y: Math.round(rect.y),
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-          }
-        : undefined,
-    })
     if (!rect && this.activePromptInFlight && this.activeRespond) {
       this.dismissActivePopover()
       this.finishPrompt({ decision: 'deny' }, this.activePromptId ?? undefined)
@@ -486,20 +470,8 @@ export class RendererPermissionPromptSession {
         typeof target.removeEventListener !== 'function')
     ) {
       console.warn(`${LOG_PREFIX} prompt API not available on target`)
-      permissionSiteTrace('radius.renderer.permission-service', 'prompt API unavailable on target', {
-        targetUrl: target.url,
-        hasPromptsNamespace: Boolean(prompts),
-      })
       return
     }
-
-    permissionSiteTrace('radius.renderer.permission-service', 'subscribing to prompt requests', {
-      targetUrl: target.url,
-      hasPromptsNamespace: Boolean(prompts),
-      hasOnRequest: typeof prompts?.onRequest === 'function',
-      hasPromptEventTarget: typeof prompts?.addEventListener === 'function',
-      hasTargetPromptEvent: typeof target.addEventListener === 'function',
-    })
     const handler = (event: RendererPermissionPromptRequest) => {
       this.handleRequest(target, prompts, event)
     }
@@ -560,12 +532,6 @@ export class RendererPermissionPromptSession {
    */
   private handleCancel(event: RendererPermissionPromptCancel): void {
     if (!event?.id || event.id !== this.activePromptId) return
-    permissionSiteTrace('radius.renderer.permission-service', 'permission prompt cancelled', {
-      promptId: event.id,
-      kind: event.kind,
-      reason: event.reason,
-      popoverShown: this.activePromptInFlight,
-    })
     if (this.activePromptInFlight) this.dismissActivePopover()
     // Makes the popover's own late result (a dismiss) inactive, so it stores
     // and answers nothing.
@@ -573,14 +539,8 @@ export class RendererPermissionPromptSession {
   }
 
   private detachTarget(denyActive: boolean): void {
-    const target = this.target
     this.unsubscribeTarget?.()
     this.unsubscribeTarget = null
-    permissionSiteTrace('radius.renderer.permission-service', 'unsubscribing from prompt requests', {
-      targetUrl: target?.url,
-      activePromptId: this.activePromptId,
-      hasActiveRespond: Boolean(this.activeRespond),
-    })
     if (denyActive && this.activeRespond) {
       this.dismissActivePopover()
       this.finishPrompt({ decision: 'deny' }, this.activePromptId ?? undefined)
@@ -599,24 +559,9 @@ export class RendererPermissionPromptSession {
     const rawKind = String(event?.kind || '')
     if (!rawKind.startsWith('permission-')) return
     const kind = extractKind(rawKind)
-    permissionSiteTrace('radius.renderer.permission-service', 'permission prompt observed', {
-      id: event.id,
-      rawKind,
-      supported: Boolean(kind),
-      supportedKinds: PERMISSION_POPOVER_KINDS,
-      origin: event.origin,
-      defaultAction: event.defaultAction,
-      timeoutMs: event.timeoutMs,
-      payload: summarizePromptPayload(event.payload),
-    })
     if (!kind) return
 
     if (this.activeRespond) {
-      permissionSiteTrace('radius.renderer.permission-service', 'replacing active prompt with deny', {
-        previousPromptId: this.activePromptId,
-        nextPromptId: event.id,
-        nextKind: kind,
-      })
       this.dismissActivePopover()
       const previousRespond = this.activeRespond
       this.clearActivePrompt()
@@ -756,10 +701,6 @@ export class RendererPermissionPromptSession {
   }
 
   private dismissActivePopover(): void {
-    permissionSiteTrace('radius.renderer.permission-service', 'hide permission popover requested', {
-      promptId: this.activePromptId,
-      pendingKind: this.pending?.kind,
-    })
     void Promise.resolve(this.host.hide()).catch((error) => {
       console.warn(`${LOG_PREFIX} popover dismiss failed`, error)
     })

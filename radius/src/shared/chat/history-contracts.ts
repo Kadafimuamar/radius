@@ -1,4 +1,5 @@
 import type { ChatMessage, PersistedChatSession } from '@inspector/contracts'
+import type { BrowserShellRuntimeSelection } from './contracts'
 
 export const CHAT_HISTORY_LOAD_CHANNEL = 'browser-shell:chat-history:load'
 export const CHAT_HISTORY_SAVE_CHANNEL = 'browser-shell:chat-history:save'
@@ -31,6 +32,15 @@ export type BrowserShellChatConversationWorkspaceKind =
   | 'no-project'
   | 'unknown'
 
+export type ConversationRuntimeStatus = 'inheriting' | 'conversation-scoped'
+
+export type BrowserShellChatConversationRuntime = {
+  selection: Pick<BrowserShellRuntimeSelection, 'model'> & Partial<
+    Pick<BrowserShellRuntimeSelection, 'provider' | 'credentialSource' | 'intelligenceLevel' | 'speed'>
+  >
+  status: ConversationRuntimeStatus
+}
+
 export type BrowserShellChatConversationIndexEntry = {
   conversationId: string
   sessionId: string
@@ -48,10 +58,14 @@ export type BrowserShellChatConversationIndexEntry = {
   projectLabel?: string
   profileId?: string
   archived?: boolean
+  runtime?: BrowserShellChatConversationRuntime
+  lastTurnRuntime?: BrowserShellChatConversationRuntime
 }
 
 export type ChatConversationsUpsertRequest = {
   conversations: BrowserShellChatConversationIndexEntry[]
+  /** A startup snapshot may backfill data from localStorage. */
+  backfillRuntime?: boolean
 }
 
 export type ChatConversationsUpsertResponse = {

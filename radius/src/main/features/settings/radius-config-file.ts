@@ -4,7 +4,7 @@ import { constants, copyFileSync, existsSync, readFileSync, statSync, watch, typ
 import { dirname, join } from 'node:path'
 import { parse } from 'smol-toml'
 import { writeUtf8Atomic } from '@main/lib/encoding/safe-utf8'
-import { BROWSER_SHORTCUTS, buildConflictList, isShortcutRemappable, normalizeAcceleratorForElectron, parseAccelerator, type BrowserShortcutId } from '@shared/shortcuts/contracts'
+import { BROWSER_SHORTCUTS, buildConflictList, isShortcutRemappable, normalizeAcceleratorForCompare, normalizeAcceleratorForElectron, parseAccelerator, type BrowserShortcutId } from '@shared/shortcuts/contracts'
 import { isConfigRecord, validateActionsConfiguration, type ActionsConfiguration } from '@shared/actions/contracts'
 import { patchConfigToml } from './config-toml-edit'
 import { migrateRetiredTerminalConfig } from './retired-terminal-config'
@@ -41,9 +41,6 @@ export function validateRadiusConfiguration(config: unknown): asserts config is 
   }
   if (isConfigRecord(config.browser) && config.browser.default_profile !== undefined && typeof config.browser.default_profile !== 'string') throw new Error('browser.default_profile must be a profile ID.')
   if (isConfigRecord(config.preferences)) {
-    if (config.preferences.animate_pane_insertion !== undefined && typeof config.preferences.animate_pane_insertion !== 'boolean') {
-      throw new Error('preferences.animate_pane_insertion must be true or false.')
-    }
     if (config.preferences.fit_pdfs_in_split_view !== undefined && typeof config.preferences.fit_pdfs_in_split_view !== 'boolean') {
       throw new Error('preferences.fit_pdfs_in_split_view must be true or false.')
     }
@@ -54,8 +51,8 @@ export function validateRadiusConfiguration(config: unknown): asserts config is 
     const booleanKeys = ['keep_mac_awake', 'warn_before_quitting', 'space_swipe_haptics', 'stack_split_tab_favicons', 'update_automatically', 'ask_where_to_save_downloads', 'suppress_nextjs_overlay', 'add_co_author_trailer', 'agent_completion_sound', 'share_chat_telemetry', 'claude_code_disable_experimental_betas', 'claude_code_other_macs', 'claude_code_lend_sign_in', 'hide_reasoning_events', 'disable_extension_newtab_overrides', 'arrow_keys_move_element', 'share_content_data', 'focus_mode_tabs_overlay']
     for (const key of booleanKeys) if (config.preferences[key] !== undefined && typeof config.preferences[key] !== 'boolean') throw new Error(`preferences.${key} must be true or false.`)
     for (const key of ['preferred_editor', 'default_clone_directory', 'update_channel']) if (config.preferences[key] !== undefined && typeof config.preferences[key] !== 'string') throw new Error(`preferences.${key} must be a string.`)
-    for (const [key, allowed] of Object.entries({ tab_layout: ['sidebar'], dev_tools_mode: ['inline', 'popout'], bookmark_bar_visibility: ['always', 'newtab', 'never'], enter_during_turn: ['queue', 'steer'], secure_dns: ['off', 'automatic', 'secure'] })) {
-      if (config.preferences[key] !== undefined && !allowed.includes(String(config.preferences[key]))) throw new Error(`Invalid preferences.${key}.`)
+    for (const [key, allowed] of Object.entries({ language: ['en', 'zh-CN', 'system'], tab_layout: ['sidebar'], dev_tools_mode: ['inline', 'popout'], bookmark_bar_visibility: ['always', 'newtab', 'never'], enter_during_turn: ['queue', 'steer'], secure_dns: ['off', 'automatic', 'secure'] })) {
+      if (config.preferences[key] !== undefined && (typeof config.preferences[key] !== 'string' || !allowed.includes(config.preferences[key]))) throw new Error(`Invalid preferences.${key}.`)
     }
     const port = config.preferences.dev_server_port
     if (port !== undefined && (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('preferences.dev_server_port must be an integer from 1 to 65535.')
@@ -97,13 +94,14 @@ export function validateRadiusConfiguration(config: unknown): asserts config is 
     if (!Array.isArray(keys) || keys.length > 8) throw new Error(`shortcuts.${id} must be an array of up to 8 shortcuts.`)
     for (const key of keys) {
       const normalized = typeof key === 'string' ? normalizeAcceleratorForElectron(key) : null
+      const comparisonKey = normalizeAcceleratorForCompare(normalized)
       const parsed = normalized ? parseAccelerator(normalized) : null
-      if (!normalized || !parsed || (!parsed.modifiers.length && !/^F\d{1,2}$/.test(parsed.key) && !['Up', 'Down', 'Left', 'Right', 'Home', 'End', 'PageUp', 'PageDown'].includes(parsed.key))) throw new Error(`Invalid shortcut for ${id}: include a modifier key.`)
+      if (!normalized || !comparisonKey || !parsed || (!parsed.modifiers.length && !/^F\d{1,2}$/.test(parsed.key) && !['Up', 'Down', 'Left', 'Right', 'Home', 'End', 'PageUp', 'PageDown'].includes(parsed.key))) throw new Error(`Invalid shortcut for ${id}: include a modifier key.`)
       const reserved = buildConflictList(id as BrowserShortcutId, normalized, {}).find(conflict => conflict.severity === 'blocked' && conflict.kind !== 'command')
       if (reserved) throw new Error(`${normalized} is reserved for ${reserved.label}.`)
-      const conflict = used.get(normalized)
+      const conflict = used.get(comparisonKey)
       if (conflict && conflict !== id) throw new Error(`Shortcut conflict: ${id} and ${conflict} both use ${normalized}.`)
-      used.set(normalized, id)
+      used.set(comparisonKey, id)
     }
   }
   // A user binding that collides with another action's default is valid: the

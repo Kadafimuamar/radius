@@ -1,3 +1,5 @@
+import type { TurnStallState } from './agent-turn-stall-monitor'
+import { boundedFailureCategory, diagnosticErrorCategory, diagnosticExitCode, diagnosticId, diagnosticMessageType } from './agent-turn-diagnostics'
 import type { BrowserShellChatEndPayload } from '@shared/chat/contracts'
 import { selectHarnessFailureDetails } from '@shared/chat/harness-failure'
 
@@ -44,6 +46,35 @@ export function buildHarnessFailureReport(payload: BrowserShellChatEndPayload, c
       // Correlation comes from main's active turn, never the worker's extras.
       extra: { ...terminalFailure, ...sqliteExtra, ...context },
       fingerprint: ['agent-harness-failure', context.provider, failure.failureCode, failure.phase],
+    },
+  }
+}
+
+export interface ClaudeFailureContext {
+  sdk: TurnStallState['sdk']
+  durationMs: number
+}
+
+/** Only main's opaque run ID and bounded values may leave this boundary. */
+export function buildClaudeFailureReport(payload: BrowserShellChatEndPayload, runId: string, { sdk, durationMs }: ClaudeFailureContext) {
+  if (payload.ok || payload.reason === 'aborted') return null
+  const category = boundedFailureCategory(sdk.errorCategory)
+  const failureCode = category === 'unknown' ? diagnosticErrorCategory(payload.message) : category
+  const resultSubtype = sdk.messageType === 'result' ? diagnosticMessageType(sdk.messageSubtype, true) : null
+  const phase = resultSubtype ? 'result' : sdk.messageCount ? 'stream' : 'startup'
+  return {
+    message: 'Claude Code turn failed',
+    options: {
+      level: 'error' as const,
+      tags: { component: 'agent-harness-failure', provider: 'claude-code', failureCode, phase },
+      fingerprint: ['agent-harness-failure', 'claude-code', failureCode, phase],
+      extra: {
+        runId: diagnosticId(runId),
+        durationMs: Math.max(0, durationMs),
+        resultSubtype,
+        resultIsError: resultSubtype && typeof sdk.resultIsError === 'boolean' ? sdk.resultIsError : null,
+        exitCode: diagnosticExitCode({ exitCode: sdk.exitCode }) ?? diagnosticExitCode(payload.message) ?? null,
+      },
     },
   }
 }

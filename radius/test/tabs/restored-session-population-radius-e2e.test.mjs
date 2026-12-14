@@ -343,6 +343,8 @@ function launchRadius({ electronPath, userDataDir, cdpPort, vitePort }) {
     BROWSER_SHELL_USER_DATA_DIR: userDataDir,
     BROWSER_SHELL_SKIP_STARTUP_NUX: '1',
     BSHELL_TEST_BRIDGE: '1',
+    // Failure context prints the restore markers; keep their per-tab detail.
+    RADIUS_RESTORE_TRACE: '1',
     ...(electronPath
       ? {
           RADIUS_ELECTRON_EXEC_PATH: electronPath,

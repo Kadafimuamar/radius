@@ -1,8 +1,6 @@
 import { prepareChatCreationDocument } from './chat-creation-presentation'
 import { updateSplitPaneShortcutScope } from '@main/lib/keybindings/split-pane-shortcut-scope'
 import { readChatCreationSeed } from '@shared/chat/chat-creation-seed'
-import { LatestPresentation } from '@shared/native-shell/latest-presentation'
-import { withSentryMain } from '@main/lib/observability/sentry-runtime'
 import { SpaceLookProjection, spaceLookUsesDarkAppearance } from './space-look-projection'
 import { syncPdfSplitView } from '../pdf/pdf-split-view'
 import type { SpaceLook } from '@shared/profiles/space-look'
@@ -100,9 +98,7 @@ type NativeBrowserShellOwner = {
   geometryRetryAttempts: number
   publishedThemeColor?: string
   latestGeometry: NativeBrowserShellGeometry | null
-  creationPresentation?: LatestPresentation<NativeBrowserShellState>
-  viewportCreationHoldGeneration?: number
-  viewportCreationHoldPromises?: readonly Promise<void>[]
+  pendingViewportDocument?: Promise<void>
   lastForwardedViewportGeometrySequence?: number
   requestedRevision?: number
   spaceCommands?: NativeSpaceCommandRouter | null
@@ -185,8 +181,6 @@ const shellReadiness = new NativeShellReadiness()
 const GEOMETRY_RETRY_DELAY_MILLISECONDS = 25
 const GEOMETRY_RETRY_LIMIT = 80
 const NATIVE_SHELL_TRACE = typeof process !== 'undefined' && process.env?.RADIUS_NATIVE_SHELL_TRACE === '1'
-// Read once: applyViewportGeometry runs on every geometry reconcile.
-const HOLD_SIDEBAR_FOR_CREATION = typeof process !== 'undefined' && process.env?.RADIUS_WB_HOLD_SIDEBAR === '1'
 function traceNativeShell(event: string, detail: Record<string, unknown>): void {
   if (!NATIVE_SHELL_TRACE) return
   console.log(`[native-shell-trace] ${event} ${JSON.stringify(detail)}`)
@@ -492,83 +486,34 @@ function clearGeometryRetry(owner: NativeBrowserShellOwner): void {
   owner.geometryRetryTimer = null
 }
 
-function pendingChatCreationDocuments(next: NativeBrowserShellState): Promise<void>[] {
-  if (next.browserContentHidden || next.contentFullscreen) return []
-  const leaves = (node: NativeBrowserShellState['splitLayout']['slots'][number]['root']): number[] =>
-    node.kind === 'leaf' ? [node.tabId] : node.children.flatMap(leaves)
-  const slot = (next.activeTabId !== null
-    ? next.splitLayout.slots.find(candidate => leaves(candidate.root).includes(next.activeTabId as number))
-    : undefined)
-    ?? next.splitLayout.slots.find(candidate => candidate.id === next.splitLayout.activeSlotId)
-  const visible = new Set(next.singlePaneLayout.enabled
-    ? [next.singlePaneLayout.targetWebContentsId] : slot ? leaves(slot.root) : [])
-  return next.tabs.flatMap(tab => {
-    if (!visible.has(tab.tabId)) return []
-    const seed = readChatCreationSeed(tab.url)
-    const contents = electronWebContents.fromId(tab.tabId)
-    const pending = contents ? prepareChatCreationDocument(contents, seed) : null
-    return pending ? [pending] : []
-  })
-}
-
-function canHoldViewportForColdChat(
-  owner: NativeBrowserShellOwner,
-  effectiveGeometry: NativeBrowserShellGeometry | null,
-): boolean {
-  if (HOLD_SIDEBAR_FOR_CREATION) return false
-  if (!owner.state.singlePaneLayout.enabled) return false
-  if (effectiveGeometry?.spaceCreationActive === true) return false
-  const retained = owner.viewportGeometry.retainedVisibleWebContentsIds
-  if (retained.length > 0) {
-    const liveTabIds = new Set(owner.state.tabs.map(tab => tab.tabId))
-    if (retained.some(id => !liveTabIds.has(id))) return false
-  }
-  return true
-}
-
-function applyViewportGeometry(
-  owner: NativeBrowserShellOwner,
-  geometry?: NativeBrowserShellGeometry,
-): ReturnType<NativeBrowserShellViewportGeometryController['reconcile']> {
-  const targetGeometry = geometry ?? owner.latestGeometry
-  // Wrecking ball: sidebar rows appear immediately, but if the newly active
-  // tab is a cold (unpainted) chat page, hold only the content viewport swap
-  // until its boot shell paints so rapid Cmd+T never flashes blank white.
-  if (canHoldViewportForColdChat(owner, targetGeometry)) {
-    const pending = pendingChatCreationDocuments(owner.state)
-    if (pending.length > 0) {
-      const previous = owner.viewportCreationHoldPromises
-      const samePending = previous !== undefined
-        && previous.length === pending.length
-        && previous.every((promise, index) => promise === pending[index])
-      if (!samePending) {
-        owner.viewportCreationHoldPromises = pending
-        const holdGeneration = (owner.viewportCreationHoldGeneration ?? 0) + 1
-        owner.viewportCreationHoldGeneration = holdGeneration
-        void Promise.allSettled(pending).then(() => {
-          if (
-            owners.get(owner.state.shellId) !== owner
-            || owner.sender.isDestroyed()
-            || owner.sourceWindow.isDestroyed()
-            || owner.viewportCreationHoldGeneration !== holdGeneration
-          ) return
-          owner.viewportCreationHoldPromises = undefined
-          reconcileGeometry(owner)
-        })
-      }
-      return 'applied'
+// Publish the sidebar immediately. Keep the outgoing single pane in place
+// until the incoming chat paints, provided that pane still belongs to the window.
+function applyViewportGeometry(owner: NativeBrowserShellOwner, geometry?: NativeBrowserShellGeometry) {
+  const state = owner.state
+  const target = geometry ?? owner.latestGeometry
+  const pane = state.singlePaneLayout
+  const tab = pane.enabled && !state.browserContentHidden && !state.contentFullscreen && !target?.spaceCreationActive
+    ? state.tabs.find(candidate => candidate.tabId === pane.targetWebContentsId) : undefined
+  const contents = tab && electronWebContents.fromId(tab.tabId)
+  const pending = contents && prepareChatCreationDocument(contents, readChatCreationSeed(tab.url))
+  if (pending && owner.viewportGeometry.retainedVisibleWebContentsIds.every(id => state.tabs.some(tab => tab.tabId === id))) {
+    if (owner.pendingViewportDocument !== pending) {
+      owner.pendingViewportDocument = pending
+      void Promise.allSettled([pending]).then(() => {
+        if (owner.pendingViewportDocument !== pending || owners.get(state.shellId) !== owner ||
+          owner.sender.isDestroyed() || owner.sourceWindow.isDestroyed()) return
+        owner.pendingViewportDocument = undefined
+        reconcileGeometry(owner)
+      })
     }
+    return 'applied'
   }
-  owner.viewportCreationHoldPromises = undefined
-  owner.viewportCreationHoldGeneration = (owner.viewportCreationHoldGeneration ?? 0) + 1
-  if (targetGeometry && targetGeometry.sequence > (owner.lastForwardedViewportGeometrySequence ?? -1)) {
-    owner.lastForwardedViewportGeometrySequence = targetGeometry.sequence
-    return owner.viewportGeometry.receive(targetGeometry, owner.state)
+  owner.pendingViewportDocument = undefined
+  if (target && target.sequence > (owner.lastForwardedViewportGeometrySequence ?? -1)) {
+    owner.lastForwardedViewportGeometrySequence = target.sequence
+    return owner.viewportGeometry.receive(target, state)
   }
-  if (geometry && geometry.sequence <= (owner.lastForwardedViewportGeometrySequence ?? -1)) {
-    return 'ignored'
-  }
-  return owner.viewportGeometry.reconcile(owner.state)
+  return owner.viewportGeometry.reconcile(state)
 }
 
 function scheduleGeometryRetry(owner: NativeBrowserShellOwner): void {
@@ -686,12 +631,9 @@ export function presentNativeBrowserShellSpace(source: WebContents, target: WebC
   // valid. Renew it here rather than waiting for navigation/reload to repaint.
   const owner = ownerForSender(target)
   if (owner) {
-    const hasUnforwardedGeometry = owner.latestGeometry !== null
-      && owner.latestGeometry.sequence > (owner.lastForwardedViewportGeometrySequence ?? -1)
-    const result = hasUnforwardedGeometry || (canHoldViewportForColdChat(owner, owner.latestGeometry)
-      && pendingChatCreationDocuments(owner.state).length > 0)
-      ? applyViewportGeometry(owner)
-      : owner.viewportGeometry.resumePresentation(owner.state)
+    const result = owner.pendingViewportDocument || (owner.latestGeometry &&
+      owner.latestGeometry.sequence > (owner.lastForwardedViewportGeometrySequence ?? -1))
+      ? applyViewportGeometry(owner) : owner.viewportGeometry.resumePresentation(owner.state)
     if (result === 'pending') scheduleGeometryRetry(owner)
   }
   return true
@@ -738,7 +680,6 @@ export function registerNativeBrowserShellHandlers(options: {
   windowAdapterForSender?: (sender: WebContents) => MainNativeShellAdapter | null
   spacesForSender?: (sender: WebContents) => NativeBrowserShellState['spaces']
   spaceSwipeHaptics?: () => boolean
-  animatePaneInsertion?: () => boolean
   stackSplitTabFavicons?: () => boolean
   pageReadinessChanged?: (window: BrowserWindow, ready: boolean) => void
   spaceCreationForSender?: (sender: WebContents) => NativeBrowserShellState['spaceCreation']
@@ -746,6 +687,7 @@ export function registerNativeBrowserShellHandlers(options: {
   spaceAccentForSender?: (sender: WebContents) => string | null
   openSpaceMenu?: (source: BrowserWindow, spaceId: string, anchor: { x: number; y: number; width: number; height: number }) => void
   reorderSpaces?: (source: BrowserWindow, spaceIds: string[]) => Promise<void>
+  warmSpace?: (source: BrowserWindow, spaceId: string) => Promise<void>
   selectSpace?: (source: BrowserWindow, spaceId: string) => Promise<void>
   updates?: {
     getState: () => BrowserShellUpdateState
@@ -801,7 +743,6 @@ export function registerNativeBrowserShellHandlers(options: {
   }
   const projectSpaces = (state: NativeBrowserShellState, sender: WebContents) => {
     state.spaceSwipeHaptics = options.spaceSwipeHaptics?.() ?? true
-    state.animatePaneInsertion = options.animatePaneInsertion?.() ?? true
     state.stackSplitTabFavicons = options.stackSplitTabFavicons?.() ?? false
     if (options.spacesForSender) state.spaces = options.spacesForSender(sender)
     if (options.spaceCreationForSender) state.spaceCreation = options.spaceCreationForSender(sender)
@@ -833,7 +774,6 @@ export function registerNativeBrowserShellHandlers(options: {
       recordStartupReadiness('native-shell:detached', { windowId: owner.sourceWindow.id, webContentsId: owner.sender.id })
       shellReadiness.markDetached(owner.sender)
       options.pageReadinessChanged?.(owner.sourceWindow, false)
-      owner.creationPresentation?.dispose()
       clearGeometryRetry(owner)
       owner.viewportFocus.release()
       owner.agentControlFocus.release()
@@ -958,6 +898,7 @@ export function registerNativeBrowserShellHandlers(options: {
       const spaceCommands = selectSpace ? new NativeSpaceCommandRouter({
         current: () => owners.get(state.shellId) === owner && !sender.isDestroyed() &&
           !sourceWindow.isDestroyed() && sourceWindow.webContents === sender ? owner.state : null,
+        warm: id => options.warmSpace?.(sourceWindow, id),
         select: spaceId => selectSpace(sourceWindow, spaceId),
         reorder: reorderSpaces ? ids => reorderSpaces(sourceWindow, ids) : undefined,
         create: createSpace ? (input, draftId, signal) => createSpace(sourceWindow, input, draftId, signal) : undefined,
@@ -1012,7 +953,7 @@ export function registerNativeBrowserShellHandlers(options: {
               void updateCommands?.dispatch(intent)
               return
             }
-            if ((intent.action === 'select-space' || intent.action === 'create-space' || intent.action === 'cancel-space-creation' || intent.action === 'reorder-spaces') && spaceCommands) {
+            if ((intent.action === 'warm-space' || intent.action === 'select-space' || intent.action === 'create-space' || intent.action === 'cancel-space-creation' || intent.action === 'reorder-spaces') && spaceCommands) {
               void spaceCommands.dispatch(intent)
               return
             }
@@ -1022,6 +963,7 @@ export function registerNativeBrowserShellHandlers(options: {
         },
         (geometry) => {
           if (owners.get(state.shellId) === owner && !sender.isDestroyed()) {
+            if (owner.latestGeometry && geometry.sequence <= owner.latestGeometry.sequence) return
             owner.latestGeometry = geometry
             owner.mainRendererGeometry.receive(geometry, owner.state)
             const mainRendererResult = applyMainRendererGeometry(owner)
@@ -1098,50 +1040,17 @@ export function registerNativeBrowserShellHandlers(options: {
         return false
       }
       owner.requestedRevision = state.revision
-      owner.creationPresentation ??= new LatestPresentation(next => {
-        // Wrecking ball: the sidebar does not wait for a new chat's page. The
-        // row appears at once; the page follows when its document is ready.
-        // RADIUS_WB_HOLD_SIDEBAR=1 restores the old all-at-once presentation.
-        if (!HOLD_SIDEBAR_FOR_CREATION) return []
-        return pendingChatCreationDocuments(next)
-      }, state => {
-        if (owners.get(state.shellId) !== owner || owner.sender.isDestroyed() || owner.sourceWindow.isDestroyed()) return false
-        const previousState = owner.state
-        owner.state = state
-        traceNativeShell('update', traceStateSummary(state))
-        const mainRendererResult = owner.mainRendererGeometry.applyState(
-          state, windowContentBounds(owner.sourceWindow),
-        )
-        if (mainRendererResult !== 'applied') {
-          owner.state = previousState
-          {
-            owner.mainRendererGeometry.applyState(
-              previousState,
-              windowContentBounds(owner.sourceWindow),
-            )
-          }
-          return false
-        }
-        const updated = bridge.update(state.shellId, state)
-        if (!updated) {
-          owner.state = previousState
-          {
-            owner.mainRendererGeometry.applyState(
-              previousState,
-              windowContentBounds(owner.sourceWindow),
-            )
-          }
-          return false
-        }
-        reconcileGeometry(owner)
-        return updated
-      }, result => {
-        void withSentryMain(Sentry => Sentry.captureMessage('Deferred chat creation shell update failed', {
-          level: 'error', tags: { component: 'chat-creation', stage: 'shell-update', result },
-          fingerprint: ['chat-creation', 'shell-update-failed'],
-        }))
-      })
-      return owner.creationPresentation.submit(state)
+      const previousState = owner.state
+      owner.state = state
+      traceNativeShell('update', traceStateSummary(state))
+      const bounds = windowContentBounds(owner.sourceWindow)
+      if (owner.mainRendererGeometry.applyState(state, bounds) !== 'applied' || !bridge.update(state.shellId, state)) {
+        owner.state = previousState
+        owner.mainRendererGeometry.applyState(previousState, bounds)
+        return false
+      }
+      reconcileGeometry(owner)
+      return true
   }
   ipcMain.handle(NATIVE_BROWSER_SHELL_UPDATE_CHANNEL, (event, rawState: NativeBrowserShellState) => {
     const adapter = options.windowAdapterForSender?.(event.sender)
@@ -1201,7 +1110,6 @@ export function registerNativeBrowserShellHandlers(options: {
       const next = projectSpaces({ ...owner.state }, owner.sender)
       if (JSON.stringify(next.spaces) === JSON.stringify(owner.state.spaces)
         && next.spaceSwipeHaptics === owner.state.spaceSwipeHaptics
-        && next.animatePaneInsertion === owner.state.animatePaneInsertion
         && next.stackSplitTabFavicons === owner.state.stackSplitTabFavicons
         && JSON.stringify(next.spaceCreation) === JSON.stringify(owner.state.spaceCreation)
         && next.accentColor === owner.state.accentColor && next.dark === owner.state.dark

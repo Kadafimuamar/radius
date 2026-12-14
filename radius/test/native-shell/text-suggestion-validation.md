@@ -3,12 +3,13 @@
 This suite runs the built Radius app against the exact Electron lane selected by
 `make radius-electron-env`. Build that lane and Radius first. The recorded build
 receipt and artifact hashes identify the binary tested; they do not rebuild it.
-The runner leases an isolated virtual display and an isolated Radius profile.
+The test requires an isolated virtual display and an isolated Radius profile.
 
 ## Unattended geometry coverage
 
 ```sh
-pnpm --dir radius test:text-suggestions:e2e
+RADIUS_E2E_FILES=test/native-shell/text-suggestion-anchor-radius-e2e.test.mjs \
+pnpm --dir radius test:macos-e2e
 ```
 
 Checks 21 real-app cases: username, ordinary text and OTP fields; window moves,

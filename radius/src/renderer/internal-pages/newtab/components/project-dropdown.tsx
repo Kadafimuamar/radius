@@ -272,6 +272,9 @@ export function ProjectDropdown({
   const projectCount = filteredProjects.length
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // While an input method is composing, Return, Esc and the arrow keys pick
+    // or cancel its candidates; leave them to it.
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       if (navigableCount === 0) return

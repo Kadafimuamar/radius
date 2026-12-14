@@ -1,3 +1,4 @@
+import { PRODUCT_ANALYTICS_NUX_ACTIONS, PRODUCT_ANALYTICS_NUX_STEPS } from '../../src/shared/product-analytics/contracts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -154,9 +155,11 @@ test('main advances directly to default browser only after explicit Skip and rej
     const pending = deferred<string[]>()
     const setup = open()
     const phases: string[] = []
+    const actions: string[] = []
     const exports = {} as { handle: (action: NuxPasswordSetupAction) => Promise<void> }
     runInNewContext(handlerCode, {
       nativeNuxApplePasswordsEnabled: () => true,
+      nativeNuxAnalytics: { interaction: (name: string) => actions.push(name) },
       exports, nativeNuxPasswordSetup: setup, nativeNuxPasswordSetupAvailable: true,
       createMacNativeSettingsBridge: () => ({ updateNuxWindow: (data: { phase: string }) => { phases.push(data.phase); return true } }),
       nativeNuxAuthenticatedHarnesses: () => pending.promise,
@@ -164,6 +167,7 @@ test('main advances directly to default browser only after explicit Skip and rej
     })
     const result = exports.handle(action(setup, 'skip'))
     assert.deepEqual(phases, ['password-setup'])
+    assert.deepEqual(actions, ['password_setup_skipped'])
     if (closeDuringWait) setup.dispose()
     pending.resolve([])
     await result
@@ -326,11 +330,20 @@ test('new phase/action parsing cannot become close or a provider command', () =>
   const code = ts.transpileModule(`${parser.getText(file)}\nexports.parse = parseNativeNuxAction`,
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   const exports = {} as { parse: (json: string) => { type: string } }
-  runInNewContext(code, { exports, parseNuxPasswordSetupAction, requiredString: (value: unknown) => typeof value === 'string' ? value : '' })
-  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'password-setup' })).type, 'analytics-ignored')
+  runInNewContext(code, {
+    exports, PRODUCT_ANALYTICS_NUX_STEPS, PRODUCT_ANALYTICS_NUX_ACTIONS, parseNuxPasswordSetupAction,
+    requiredString: (value: unknown) => typeof value === 'string' ? value : '',
+    optionalString: (value: unknown) => typeof value === 'string' ? value : undefined,
+  })
+  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'password-setup' })).type, 'analytics-step-viewed')
   assert.equal(exports.parse(JSON.stringify({ type: 'password-setup', sessionId: 'fixture', operation: 'connect' })).type, 'analytics-ignored')
   assert.equal(exports.parse(JSON.stringify({ type: 'password-setup', sessionId: 'fixture', operation: 'later' })).type, 'password-setup')
-  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'appearance' })).type, 'analytics-ignored')
+  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'appearance' })).type, 'analytics-step-viewed')
+  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'import-result' })).type, 'analytics-step-viewed')
+  assert.equal(exports.parse(JSON.stringify({ type: 'analytics-step-viewed', step: 'unknown-step' })).type, 'analytics-ignored')
+  for (const action of ['import_chrome_access_requested', 'import_rediscovery_requested', 'appearance_skipped']) {
+    assert.equal(exports.parse(JSON.stringify({ type: 'analytics-interaction', action })).type, 'analytics-interaction')
+  }
   assert.deepEqual(JSON.parse(JSON.stringify(exports.parse(JSON.stringify({ type: 'set-nux-color', color: '#abcDEF', password: 'SYNTHETIC_SECRET' })))),
     { type: 'set-nux-color', color: '#ABCDEF' })
   for (const color of ['', '#fff', '#12345678', '#12XX56', 'red', null, 42, { hex: '#ABCDEF' }])

@@ -1,4 +1,4 @@
-import type { BrowserShellBrowserViewContext } from '@shared/chat/contracts'
+import type { BrowserShellBrowserViewContext, BrowserShellRuntimeSelection } from '@shared/chat/contracts'
 import { isMainOwnedWindow } from '@renderer/browser-runtime/window-session'
 import type { BrowserShellChatConversationIndexEntry } from '@shared/chat/history-contracts'
 import { getBrowserShellConversationScopeId } from '@shared/chat/conversation-scope'
@@ -36,9 +36,10 @@ import {
 } from '../lib/conversation-persistence-root'
 import { findConversationById } from './browser-shell-chat-host-selectors'
 import { findConversationForTab as findConversationForTabSelector } from './browser-shell-chat-host-selectors'
-import type {
-  BrowserShellChatHostState,
-  BrowserShellHostBrowserTab,
+import {
+  conversationRuntimePersistence,
+  type BrowserShellChatHostState,
+  type BrowserShellHostBrowserTab,
 } from './browser-shell-chat-host-state'
 import {
   rendererChatHostStore,
@@ -264,6 +265,11 @@ export class RendererChatConversationService {
       report: error => console.error('[workspace-detachment] Native detachment rejected', error),
     },
   ) {}
+
+  readonly shouldRestoreRuntime = (conversationId: string): boolean => {
+    const current = this.state.getSnapshot().runtimeByConversationId[conversationId]
+    return !current?.model || conversationRuntimePersistence.has(current)
+  }
 
   readonly createConversationWithId = (
     request: EnsureConversationRequest & { conversationId: string },
@@ -575,8 +581,8 @@ export class RendererChatConversationService {
     request: EnsureConversationRequest & { conversationId?: string },
   ): ActiveConversationIdentity => {
     if (request.conversationId) {
-      return this.selectConversationForTab({ ...request, conversationId: request.conversationId })
-        ?? this.createConversationWithId({ ...request, conversationId: request.conversationId })
+      const selectionRequest = { ...request, conversationId: request.conversationId }
+      return this.selectConversationForTab(selectionRequest) ?? this.createConversationWithId(selectionRequest)
     }
     return this.getSelectedConversationForTab(request) ?? this.createConversation(request)
   }
@@ -667,15 +673,26 @@ export class RendererChatConversationService {
     lookup: (conversationId: string) => Promise<BrowserShellChatConversationIndexEntry | null> =
       conversationId => window.browserShell.lookupChatConversation({ conversationId }),
   ): Promise<ActiveConversationIdentity | null> => {
+    const mayRestoreRuntime = this.shouldRestoreRuntime(request.conversationId)
+    const runtimeBeforeLookup = this.state.getSnapshot().runtimeByConversationId[request.conversationId]
     const entry = await lookup(request.conversationId)
     if (!isCurrent()) return null
+    const runtimeUnchanged = runtimeBeforeLookup === this.state.getSnapshot().runtimeByConversationId[request.conversationId]
+    return this.restoreConversationFromIndex(request, entry, mayRestoreRuntime && runtimeUnchanged)
+  }
+
+  private restoreConversationFromIndex(
+    request: EnsureConversationRequest & { conversationId: string },
+    entry: BrowserShellChatConversationIndexEntry | null,
+    restoreRuntime: boolean,
+  ): ActiveConversationIdentity | null {
     const existing = this.findConversationForTab(request)
-    if (existing) return this.selectConversationForTab(request)
-    if (!entry || entry.conversationId !== request.conversationId) return null
+    const selectExisting = () => existing ? this.selectConversationForTab(request) : null
+    if (!entry || entry.conversationId !== request.conversationId) return selectExisting()
     const profileId = request.profileId ?? this.getBrowserTabExtras(request.browserTabId)?.profileId
-    if (entry.profileId && entry.profileId !== profileId) return null
+    if (entry.profileId && entry.profileId !== profileId) return selectExisting()
     if (!entry.profileId && entry.scopeId.startsWith('no-project:')
-      && !entry.scopeId.startsWith(`no-project:${profileId}:`)) return null
+      && !entry.scopeId.startsWith(`no-project:${profileId}:`)) return selectExisting()
     const projectPath = entry.projectPath?.trim() || projectPathFromScopeId(entry.scopeId)
     const project = entry.workspaceKind === 'project' && projectPath
       ? createProjectRecord(projectPath, entry.projectLabel, entry.lastUsedAt) : null
@@ -685,15 +702,42 @@ export class RendererChatConversationService {
     }
     const conversation = project ? withProjectWorkspace(base, project)
       : withScratchWorkspace(base, { persistenceRootPath: entry.persistenceRootPath })
-    this.state.setState(previous => ({
-      ...previous,
-      projectsById: project && !previous.projectsById[project.id]
-        ? { ...previous.projectsById, [project.id]: project } : previous.projectsById,
-      conversationsByScopeId: {
-        ...previous.conversationsByScopeId,
-        [entry.scopeId]: [...(previous.conversationsByScopeId[entry.scopeId] ?? []), conversation],
-      },
-    }))
+    this.state.setState(previous => {
+      const currentRuntime = previous.runtimeByConversationId[conversation.id]
+      const runtime = restoreRuntime
+        ? entry.runtime ?? (!currentRuntime?.model ? entry.lastTurnRuntime : undefined)
+        : undefined
+      if (existing && !runtime) return previous
+      let selection: Partial<BrowserShellRuntimeSelection> | undefined
+      if (runtime) {
+        const { provider: _provider, model: _model, credentialSource: _credentialSource,
+          intelligenceLevel: _level, speed: _speed, ...local } = currentRuntime ?? {}
+        selection = { ...local, ...runtime.selection }
+        conversationRuntimePersistence.set(selection, 'cached')
+      }
+      return {
+        ...previous,
+        ...(runtime && selection ? {
+          runtimeByConversationId: {
+            ...previous.runtimeByConversationId,
+            [conversation.id]: selection,
+          },
+          runtimeStatusByConversationId: {
+            ...previous.runtimeStatusByConversationId, [conversation.id]: runtime.status,
+          },
+          runtimeSelectionRevision: previous.runtimeSelectionRevision + 1,
+        } : {}),
+        ...(!existing ? {
+          projectsById: project && !previous.projectsById[project.id]
+            ? { ...previous.projectsById, [project.id]: project } : previous.projectsById,
+          conversationsByScopeId: {
+            ...previous.conversationsByScopeId,
+            [entry.scopeId]: [...(previous.conversationsByScopeId[entry.scopeId] ?? []), conversation],
+          },
+        } : {}),
+      }
+    })
+    if (existing) return this.selectConversationForTab(request)
     // Keep the durable scope, which may contain the original tab ID. Recomputing
     // it from this restored tab would load a different, empty SQLite session.
     return this.selectConversationForTab({ ...request, persistenceRootPath: entry.persistenceRootPath })

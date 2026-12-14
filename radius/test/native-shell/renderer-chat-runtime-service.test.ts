@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import {
+  applyRuntimeProviderModelsFromSettingsPreferences,
+  runtimeCatalogForProvider,
+} from '../../src/shared/chat/browser-shell-runtime-provider-data.ts'
 import type { BrowserShellAgentAuthStatuses } from '../../src/shared/agent-auth/contracts.ts'
 import {
   chatHostReducer,
@@ -88,6 +92,45 @@ test('runtime defaults and committed turn state are resolved outside React', () 
   assert.equal(service.dispose(), true)
 })
 
+
+test('restoring before model discovery keeps the saved model available when the catalog arrives', t => {
+  const conversationId = 'chat:account-model'
+  const provider = 'cursor'
+  const model = 'cursor/account-model'
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: () => JSON.stringify({
+          runtimeByConversationId: { [conversationId]: { provider, model } },
+          runtimeStatusByConversationId: { [conversationId]: 'conversation-scoped' },
+        }),
+      },
+    },
+  })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+    applyRuntimeProviderModelsFromSettingsPreferences({})
+  })
+  const state = createInitialBrowserShellChatHostState()
+  const settings = new MutableSource({ declaredChatDefaults: null, hydrated: false })
+  const service = new RendererChatRuntimeService({
+    getSnapshot: () => state,
+    dispatch: () => false,
+  }, settings, new MutableSource({ statuses: null }))
+
+  assert.equal(service.getRuntimeSelection(conversationId).model, model)
+  const catalog = runtimeCatalogForProvider(provider)!
+  applyRuntimeProviderModelsFromSettingsPreferences({
+    agentHarnessRuntimeCatalogs: {
+      [provider]: { ...catalog, models: [...catalog.models, { id: model, label: 'Account model' }] },
+    },
+  })
+  settings.publish({ declaredChatDefaults: null, hydrated: true })
+  assert.equal(service.getRuntimeSelection(conversationId).model, model)
+})
 
 test('draft and conversation selections are tab-local and copied without source revisions', () => {
   let state = createInitialBrowserShellChatHostState()

@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import {
   PRODUCT_ANALYTICS_NUX_STEPS,
+  PRODUCT_ANALYTICS_NUX_VERSION,
   type ProductAnalyticsNuxAction,
   type ProductAnalyticsNuxEvent,
   type ProductAnalyticsNuxProperties,
   type ProductAnalyticsNuxStep,
 } from '../../../shared/product-analytics/contracts.ts'
-
-const NUX_VERSION = 1
 
 type NuxAnalyticsCapture = (
   event: ProductAnalyticsNuxEvent,
@@ -23,7 +22,9 @@ export type NativeNuxAnalyticsDimensions = Pick<
 
 type NativeNuxAnalyticsState = {
   runId: string
+  entrypoint: ProductAnalyticsNuxProperties['entrypoint']
   startedAt: number
+  skipped: boolean
   currentStep?: ProductAnalyticsNuxStep
   currentStepStartedAt?: number
   completedSteps: Set<ProductAnalyticsNuxStep>
@@ -31,7 +32,8 @@ type NativeNuxAnalyticsState = {
 }
 
 export type NativeNuxAnalytics = {
-  start: () => void
+  start: (entrypoint?: ProductAnalyticsNuxProperties['entrypoint']) => void
+  markSkipped: () => void
   stepViewed: (step: ProductAnalyticsNuxStep) => void
   interaction: (action: ProductAnalyticsNuxAction, dimensions?: NativeNuxAnalyticsDimensions) => void
   stepFailed: (action: ProductAnalyticsNuxAction, reason: string, dimensions?: NativeNuxAnalyticsDimensions) => void
@@ -55,8 +57,8 @@ export function createNativeNuxAnalytics(options: {
     if (!state) return null
     return {
       nux_run_id: state.runId,
-      nux_version: NUX_VERSION,
-      entrypoint: 'startup',
+      nux_version: PRODUCT_ANALYTICS_NUX_VERSION,
+      entrypoint: state.entrypoint,
       elapsed_ms: Math.max(0, timestamp - state.startedAt),
       app_version: options.appVersion,
       is_packaged: options.isPackaged,
@@ -77,11 +79,13 @@ export function createNativeNuxAnalytics(options: {
   }
 
   return {
-    start() {
+    start(entrypoint = 'startup') {
       const timestamp = now()
       state = {
         runId: createRunId(),
+        entrypoint,
         startedAt: timestamp,
+        skipped: false,
         completedSteps: new Set(),
         authenticated: false,
       }
@@ -129,6 +133,9 @@ export function createNativeNuxAnalytics(options: {
 
     interaction(action, dimensions = {}) {
       if (!state?.currentStep) return
+      if (action === 'finish_selected' || action === 'default_browser_selected_yes' || action === 'default_browser_selected_no') {
+        state.skipped = false
+      }
       const timestamp = now()
       const properties = commonProperties(timestamp)
       if (!properties) return
@@ -147,7 +154,7 @@ export function createNativeNuxAnalytics(options: {
       const timestamp = now()
       const properties = commonProperties(timestamp)
       if (!properties) return
-      const step = state.currentStep ?? PRODUCT_ANALYTICS_NUX_STEPS[0]
+      const step = state.currentStep ?? (state.entrypoint === 'reauth' ? 'auth' : 'splash')
       capture('radius_nux_step_failed', {
         ...properties,
         step,
@@ -163,13 +170,17 @@ export function createNativeNuxAnalytics(options: {
       if (state) state.authenticated = true
     },
 
+    markSkipped() {
+      if (state) state.skipped = true
+    },
+
     finish(completed) {
       if (!state) return
       const timestamp = now()
       const properties = commonProperties(timestamp)
       if (properties) {
-        const step = state.currentStep ?? PRODUCT_ANALYTICS_NUX_STEPS[0]
-        if (completed && state.currentStep && !state.completedSteps.has(state.currentStep)) {
+        const step = state.currentStep ?? (state.entrypoint === 'reauth' ? 'auth' : 'splash')
+        if (completed && !state.skipped && state.currentStep && !state.completedSteps.has(state.currentStep)) {
           capture('radius_nux_step_completed', {
             ...properties,
             step,
@@ -179,6 +190,7 @@ export function createNativeNuxAnalytics(options: {
         }
         capture(completed ? 'radius_nux_completed' : 'radius_nux_abandoned', {
           ...properties,
+          ...(completed && state.skipped ? { reason: 'onboarding_skipped' } : {}),
           step,
           step_index: PRODUCT_ANALYTICS_NUX_STEPS.indexOf(step),
           step_elapsed_ms: Math.max(0, timestamp - (state.currentStepStartedAt ?? state.startedAt)),

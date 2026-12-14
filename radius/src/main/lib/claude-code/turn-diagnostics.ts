@@ -39,10 +39,28 @@ export function withClaudeTurnDiagnostics(options: Options, emit: (signal: TurnR
   }
 }
 
+function assistantFailureCategory(code: string): string {
+  switch (code) {
+    case 'authentication_failed':
+    case 'cloud_credential_error':
+    case 'oauth_org_not_allowed': return 'authentication'
+    case 'billing_error': return 'billing'
+    case 'rate_limit': return 'rate-limit'
+    case 'model_not_found': return 'model-unavailable'
+    case 'server_error': return 'server-error'
+    case 'invalid_request': return 'invalid-request'
+    case 'max_output_tokens': return 'output-limit'
+    case 'overloaded': return 'overloaded'
+    default: return 'unknown'
+  }
+}
+
 export function claudeMessageDiagnostic(message: SDKMessage): TurnRuntimeDiagnostic {
   return {
     kind: 'sdk.received',
     messageType: message.type,
+    ...(message.type === 'result' ? { resultIsError: message.is_error } : {}),
+    ...(message.type === 'assistant' && message.error ? { errorCategory: assistantFailureCategory(message.error) } : {}),
     messageSubtype: 'subtype' in message ? message.subtype : undefined,
     // Bash heartbeats can use a task ID and put the original call in parent.
     // The transcript intentionally suppresses these; retain their liveness here.

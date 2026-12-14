@@ -75,13 +75,6 @@ export type NativePermissionPopoverBridge = {
 
 let cachedBridgeModule: NativePermissionPopoverModule | null | undefined
 
-function tracePermissionSiteNativeBridge(
-  message: string,
-  data: Record<string, unknown> = {},
-): void {
-  console.info('[permission-site-trace][radius.main.native-permission-bridge]', message, data)
-}
-
 function getCandidatePaths(): string[] {
   const moduleRelativePath = join(
     'native',
@@ -106,41 +99,27 @@ function getCandidatePaths(): string[] {
 
 function loadBridgeModule(): NativePermissionPopoverModule | null {
   if (process.platform !== 'darwin') {
-    tracePermissionSiteNativeBridge('native bridge unavailable on platform', {
-      platform: process.platform,
-    })
     return null
   }
   if (cachedBridgeModule !== undefined) return cachedBridgeModule
 
   for (const candidatePath of getCandidatePaths()) {
     if (!existsSync(candidatePath)) {
-      tracePermissionSiteNativeBridge('native bridge candidate missing', {
-        candidatePath,
-      })
       continue
     }
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       cachedBridgeModule = require(candidatePath) as NativePermissionPopoverModule
-      tracePermissionSiteNativeBridge('native bridge loaded', {
-        candidatePath,
-      })
       return cachedBridgeModule
     } catch (error) {
       console.error(
         '[browser-shell] failed to load permission popover bridge',
         error,
       )
-      tracePermissionSiteNativeBridge('native bridge load failed', {
-        candidatePath,
-        error: error instanceof Error ? error.message : String(error),
-      })
     }
   }
 
   cachedBridgeModule = null
-  tracePermissionSiteNativeBridge('native bridge unavailable after candidate scan')
   return cachedBridgeModule
 }
 
@@ -149,25 +128,12 @@ export function getNativePermissionPopoverBridge(): NativePermissionPopoverBridg
   return {
     isAvailable: () => Boolean(module),
     showPermissionPopover: async (promptId, sourceWindowHandle, payload) => {
-      tracePermissionSiteNativeBridge('showPermissionPopover called', {
-        promptId,
-        kind: payload?.kind,
-        host: payload?.host,
-        anchorRect: payload?.anchorRect,
-        hasModule: Boolean(module),
-        handleBytes: sourceWindowHandle?.byteLength,
-      })
       if (!module) return 'dismiss'
       return await new Promise<PopoverDecision>((resolve) => {
         let resolved = false
         const settle = (value: PopoverDecision) => {
           if (resolved) return
           resolved = true
-          tracePermissionSiteNativeBridge('showPermissionPopover settled', {
-            promptId,
-            kind: payload?.kind,
-            decision: value,
-          })
           resolve(value)
         }
         const ok = module.showPermissionPopover(
@@ -182,21 +148,11 @@ export function getNativePermissionPopoverBridge(): NativePermissionPopoverBridg
             }
           },
         )
-        tracePermissionSiteNativeBridge('native showPermissionPopover returned', {
-          promptId,
-          kind: payload?.kind,
-          ok,
-        })
         if (!ok) settle('dismiss')
       })
     },
     hidePermissionPopover: (promptId) => {
       const ok = Boolean(module?.hidePermissionPopover(promptId))
-      tracePermissionSiteNativeBridge('hidePermissionPopover called', {
-        promptId,
-        hasModule: Boolean(module),
-        ok,
-      })
       return ok
     },
   }

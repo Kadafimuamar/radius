@@ -6,6 +6,7 @@ import {
   createFigmaBrowserToolDefinitions,
 } from './tool-factory.ts'
 import type { ToolDefinition, ToolResult, ToolResultContent } from './types.ts'
+import { createChatInspectorTools } from './inspector-tools'
 
 function executeBrowserHarnessToolWithContext(
   context: RadiusAgentHostBrowserHarnessContext,
@@ -40,6 +41,7 @@ export function createRadiusBrowserToolDefinitions(
   return [
     ...createBrowserHarnessToolDefinitions(executor),
     ...createFigmaBrowserToolDefinitions(executor),
+    ...createChatInspectorTools(executor),
   ]
 }
 

@@ -66,7 +66,7 @@ export function useDismissNewtabMenu({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing) {
         logNewtabSplitDebug('dismiss-menu', 'H9', 'escape-dismiss', {
           activeMenu,
           portalOwnerId,
