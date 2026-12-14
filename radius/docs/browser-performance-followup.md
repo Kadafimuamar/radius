@@ -10,11 +10,16 @@ notified, and preserves presentation/burst holds and prepared-page validity.
 No app-side RAM polling, victim selection or duplicate ownership model is added.
 This requires draft Electron #284, stacked on #283/#282, and must not ship against
 the older fork. All 74 focused warm/seed/boot contracts and targeted lint pass.
-The exact native Preview builds for both Mac architectures; runtime and
-first-frame qualification are still pending.
+The exact native Preview builds for both Mac architectures. Its ARM64 runtime
+passes four prewarm scenarios, seven detached-surface regressions and both
+Radius consumers on 2-CPU/4-GiB hardware. Full-product first-frame qualification
+is still pending; native receipts are in Electron #284.
 After correcting the new event's declaration boundary, identical-dependency
 node typechecking against `dcedd0b8` reports 140 baseline and 140 candidate
 diagnostics, zero added. The full typecheck is not green.
+The complete production `build:app` pipeline also passes for this integration;
+`native-prewarm-app-build-qualification.json` pins the output tree. Build success
+does not substitute for product runtime/frame evidence.
 
 Structural journal follow-up: the real Radius consumer fixture now requires
 create/close/reorder to arrive as coherent sparse deltas and preserve untouched

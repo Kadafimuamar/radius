@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "1fdb81c580c1c7c9be55ef30268af0220cdba24f",
+  "applicationImplementationCommit": "ea34a7f3",
+  "command": "pnpm --dir radius build:app",
+  "exitCode": 0,
+  "fileCount": 2858,
+  "bytes": 156908611,
+  "treeSha256": "9c9e13fb8717974b5f449f9e22ff6f1af548b96ca78db888e3b120f0753a2a9e",
+  "treeHashAlgorithm": "SHA256 of localeCompare-sorted relative-path, byte-size, file-SHA256 tab-separated rows joined by newline; regular files in radius/out",
+  "keyHashes": {
+    "radius/out/main/main.js": "c3960140bf002f3f1b83ad42634fb815bbb26ac68bcd5a566ca9b46b2b1de5a5",
+    "radius/out/renderer/index.html": "9671abc95996a5356fde329ae3b72fcb0e826f86e82d1c39e41fde96ad3f27ad"
+  },
+  "scope": "Complete production build:app pipeline including native addon freshness checks, main/preload/renderer, internal pages, extension/WebUI resources and 20-package release lint. Not a packaged distribution or first-frame runtime qualification. Only documentation was dirty during build."
+}
