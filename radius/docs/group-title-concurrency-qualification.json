@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "status": "unit-qualified",
+  "scope": "Radius optional group-title inference provider; no change to native tab authority or fork resource policy",
+  "before": {
+    "cancelChurnCase": "Two pending generators followed by 1000 request/cancel pairs started 1002 unsettled generators instead of respecting the limit of two.",
+    "synchronousFailureCase": "A synchronous generator failure escaped the request listener instead of reporting an unavailable title and releasing its slot."
+  },
+  "after": {
+    "cancelChurnCase": "Cancelled generators retain slots until their actual promises settle. The same churn starts only two generators; one new generator starts immediately after a slot settles.",
+    "synchronousFailureCase": "Three sequential synchronous failures safely report null and release their slots.",
+    "lateReplies": "Cancelled and disposed generators never reply; duplicate unsettled request IDs cannot replace a producer.",
+    "checks": "47 group-title/provider regression tests passed, zero skipped. Changed-file ESLint passed."
+  },
+  "limits": [
+    "Unit tests control generator lifetime; this is not a measurement of model latency, RSS or user-visible frame timing.",
+    "A producer that ignores cancellation and never settles intentionally retains its slot. No timeout pretends that native or model work has stopped.",
+    "This does not install product checkpoint lifecycle handlers or enable Radius host retirement."
+  ]
+}

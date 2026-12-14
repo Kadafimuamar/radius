@@ -14,7 +14,10 @@ export function startLocalGroupTitleProvider(port: LocalGroupTitleProviderPort,
 ): () => void {
   const pending = new Map<string, AbortController>()
   let disposed = false
-  const cancel = (id: string) => { pending.get(id)?.abort(); pending.delete(id) }
+  // Cancellation requests cooperation; an inference provider may still be
+  // importing, cleaning up or finishing native work. Keep its slot until the
+  // promise settles so rapid group changes cannot start unbounded producers.
+  const cancel = (id: string) => { pending.get(id)?.abort() }
   const offRequest = port.onRequest(request => {
     if (disposed || !request || typeof request.requestId !== 'string'
       || pending.has(request.requestId) || !Array.isArray(request.tabs) || request.tabs.length > 8
@@ -23,13 +26,19 @@ export function startLocalGroupTitleProvider(port: LocalGroupTitleProviderPort,
     if (pending.size >= 2) { port.respond(request.requestId, null); return }
     const controller = new AbortController()
     pending.set(request.requestId, controller)
-    void generate(request.tabs, controller.signal).then(
-      title => { if (!disposed && !controller.signal.aborted) port.respond(request.requestId, title) },
-      () => { if (!disposed && !controller.signal.aborted) port.respond(request.requestId, null) },
-    ).finally(() => { if (pending.get(request.requestId) === controller) pending.delete(request.requestId) })
+    void (async () => {
+      try {
+        let title: string | null = null
+        try { title = await generate(request.tabs, controller.signal) } catch { /* Optional inference may fail. */ }
+        if (!disposed && !controller.signal.aborted) port.respond(request.requestId, title)
+      } finally {
+        if (pending.get(request.requestId) === controller) pending.delete(request.requestId)
+      }
+    })().catch(() => { console.warn('[group-title] response delivery failed') })
   })
   const offCancel = port.onCancel(cancel)
   return () => {
+    if (disposed) return
     disposed = true
     offRequest(); offCancel()
     for (const id of pending.keys()) cancel(id)

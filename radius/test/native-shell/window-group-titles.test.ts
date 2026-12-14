@@ -119,6 +119,59 @@ test('optional local provider cancels retired work without any browser mutation 
   assert.deepEqual(responses, [])
 })
 
+test('cancelled inference retains its concurrency slot until the producer settles', async () => {
+  let request!: Parameters<Parameters<typeof startLocalGroupTitleProvider>[0]['onRequest']>[0]
+  let cancel!: (id: string) => void
+  const calls: Array<{ signal: AbortSignal; finish(title: string): void }> = []
+  const responses: Array<{ id: string; title: string | null }> = []
+  const stop = startLocalGroupTitleProvider({
+    onRequest: listener => { request = listener; return () => {} },
+    onCancel: listener => { cancel = listener; return () => {} },
+    respond: (id, title) => responses.push({ id, title }),
+  }, (_tabs, signal) => new Promise(finish => { calls.push({ signal, finish }) }))
+  try {
+    request({ requestId: 'one', tabs: [] })
+    request({ requestId: 'two', tabs: [] })
+    cancel('one'); cancel('two')
+    for (let index = 0; index < 1_000; index++) {
+      request({ requestId: `excess-${index}`, tabs: [] })
+      cancel(`excess-${index}`)
+    }
+    assert.equal(calls.length, 2, 'An abort request is not completion of inference')
+    assert.equal(calls.every(call => call.signal.aborted), true)
+    assert.equal(responses.length, 1_000)
+    assert.equal(responses.every(response => response.title === null), true)
+    request({ requestId: 'one', tabs: [] })
+    assert.equal(calls.length, 2, 'Duplicate IDs cannot replace an unsettled producer')
+    calls[0].finish('Obsolete')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    request({ requestId: 'replacement', tabs: [] })
+    assert.equal(calls.length, 3, 'A settled slot can be reused immediately')
+    stop()
+    assert.equal(calls[2].signal.aborted, true)
+    calls[1].finish('Obsolete'); calls[2].finish('Stopped')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(responses.length, 1_000, 'Cancelled or disposed work does not reply late')
+  } finally { stop(); for (const call of calls) call.finish('Cleanup') }
+})
+
+test('synchronously failed inference releases its slot and reports a declined title', async () => {
+  let request!: Parameters<Parameters<typeof startLocalGroupTitleProvider>[0]['onRequest']>[0]
+  const responses: unknown[] = []
+  const stop = startLocalGroupTitleProvider({
+    onRequest: listener => { request = listener; return () => {} },
+    onCancel: () => () => {},
+    respond: (id, title) => responses.push({ id, title }),
+  }, () => { throw Error('Inference could not start') })
+  try {
+    for (let index = 0; index < 3; index++) {
+      assert.doesNotThrow(() => request({ requestId: `failed-${index}`, tabs: [] }))
+      await new Promise<void>(resolve => setImmediate(resolve))
+    }
+    assert.deepEqual(responses, [0, 1, 2].map(index => ({ id: `failed-${index}`, title: null })))
+  } finally { stop() }
+})
+
 test('registration and title commit validate native pages even when observations lag', async () => {
   let cached: BrowserWindowModel = {
     revision: 1, layoutRevision: 1, ids: [1], activeTabId: 1,
