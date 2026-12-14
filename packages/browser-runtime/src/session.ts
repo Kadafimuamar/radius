@@ -116,6 +116,7 @@ export class BrowserWindowSession {
    * targeted native primitives and do not serialize the window through here. */
   synchronize(): BrowserWindowSnapshot {
     this.getSnapshot()
+    if (this.refreshing) throw Error('Cannot synchronize during a native observation read')
     this.refresh(true)
     return this.getSnapshot()
   }
@@ -261,18 +262,24 @@ export class BrowserWindowSession {
           }
         })
       } while (this.refreshAgain && this.status === 'running')
-    } finally { this.refreshing = false }
+    } finally { this.refreshing = false; this.drain() }
   }
 
   private deliver(operation: () => void): void {
     this.queue.push(operation)
-    if (this.delivering) return
+    this.drain()
+  }
+
+  private drain(): void {
+    // A subscriber can synchronously flush the fork after a native command.
+    // Commit before calling it; serialize notifications, not authoritative reads.
+    if (this.delivering || this.refreshing || !this.queue.length) return
     this.delivering = true
     try {
-      while (this.queue.length && this.status === 'running') {
-        try { this.queue.shift()?.() } catch (error) { this.reportError(error) }
+      for (let index = 0; index < this.queue.length && this.status === 'running'; index++) {
+        try { this.queue[index]() } catch (error) { this.reportError(error) }
       }
-    } finally { this.delivering = false }
+    } finally { this.queue.length = 0; this.delivering = false }
   }
 
   private reportError(error: unknown): void {

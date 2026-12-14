@@ -82,6 +82,33 @@ test('main session serializes reentrant delivery and isolates observer failures'
   assert.equal(f.errors.length, 2)
 })
 
+for (const useStore of [false, true]) {
+  test(`synchronize inside a main subscriber returns fresh state with ordered delivery (store=${useStore})`, () => {
+    let model: BrowserWindowModel = { revision: 1, layoutRevision: 1, ids: [1, 2], activeTabId: 1,
+      states: [{ id: 1 }, { id: 2 }], groups: [], layout: { slots: [], activeSlotId: null, focusedCellId: null } }
+    let notify = () => {}
+    const errors: unknown[] = [], deliveries: number[] = []
+    let selected: number | null | undefined
+    const session = new BrowserWindowSession({ read: () => model,
+      ...(useStore ? { readStore: () => ({ revision: model.revision, model }) } : {}),
+      observe: change => { notify = change; return () => {} }, execute: async () => {} }, error => errors.push(error))
+    session.start()
+    session.subscribe(() => {
+      if (session.getSnapshot().model.revision !== 2) return
+      model = { ...model, revision: 3, activeTabId: 2 }
+      selected = session.synchronize().model.activeTabId
+      deliveries.push(-1)
+    })
+    session.subscribe(event => deliveries.push(event.type === 'snapshot' ? event.snapshot.revision : event.change.revision))
+    model = { ...model, revision: 2 }
+    notify()
+    assert.equal(selected, 2)
+    assert.deepEqual(deliveries, [1, -1, 2, 3])
+    assert.deepEqual(errors, [])
+    session.dispose()
+  })
+}
+
 test('window close disposes even when no adapter ever attaches', async () => {
   const f = setup(); f.session.start(); f.closed()
   await assert.rejects(f.session.execute({ type: 'open' }), /not running/)
