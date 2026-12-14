@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "4b4a3ac0aa495c5e2dc3a8824dc75fea13f89207",
+  "mergedMainCommit": "10e537257ab2551e5181952d5a332dbfc02d9ccf",
+  "pullRequestBase": "main",
+  "tests": {
+    "passed": 2681,
+    "skipped": 3,
+    "failed": 0,
+    "focusedIntegrationPassed": 75,
+    "typecheck": { "baseline": "10e537257ab2551e5181952d5a332dbfc02d9ccf", "baselineDiagnostics": 140, "candidateDiagnostics": 140, "addedDiagnostics": 0 }
+  },
+  "build": {
+    "command": "pnpm --dir radius build:app",
+    "exitCode": 0,
+    "fileCount": 2858,
+    "bytes": 157084264,
+    "treeSha256": "5996c024f3074e91a059e402ac49f97fdd39334c77b0d67772329b89e7dae19a",
+    "treeHashAlgorithm": "SHA256 of localeCompare-sorted repository-relative-path, byte-size, file-SHA256 tab-separated rows joined by newline; regular files in radius/out",
+    "mainSha256": "be7b21657db2971cfd9e93345a22c1eb9ddf845c4798abea53232e5928aba811",
+    "rendererIndexSha256": "1c69ffbe90acb2ed8ea839bdb460d9af2deb6d049dcb85164601e75aa412d519"
+  },
+  "runtime": {
+    "forkSourceCommit": "062ddeafa109bef096f91c6559ed105f5b0c6f01",
+    "candidateId": "candidate_UtghZX_P_acCVDhYweWPvRyQ",
+    "frameworkSha256": "f0a206785c1e217381327ea396a7f577539c199921428d371f8171ba0c134592",
+    "passed": true,
+    "resultSha256": "6838641efb3818ff990ec37f405a94590d69d08d27187f2569b9ba298f227112",
+    "displaySha256": "67119c411a7c98571e10c6fb37ff2f269c8c91d925b33f3dc774fe2e5814e3fc",
+    "frameManifestSha256": "edb96359b81ad58f02046eb8215074a380d3fb96271231d796b3317c80b70349",
+    "displayRefreshHz": 100,
+    "hostMemoryGiB": 96,
+    "hostLogicalCPUs": 28,
+    "globalInput": false,
+    "hostDocumentHeld": true,
+    "oneNativePromotion": true,
+    "naturalFocus": true,
+    "typed": true,
+    "coldFallbackPassed": true,
+    "reviewedFrames": [0, 4, 10, 39],
+    "review": "Outgoing synthetic page, correctly seeded chat controls, naturally focused typed text and stable final state inspected from actual capture frames."
+  },
+  "limitations": [
+    "No quantitative performance comparison: host correctness run overlapped a constrained reclamation test.",
+    "The PR movie remains pinned to earlier source 249c134d, not relabeled as this merged build.",
+    "Published Electron .62 lacks these draft APIs; the runtime was the exact-source Preview identified above.",
+    "Baseline TypeScript diagnostics remain; a clean whole-project typecheck is not claimed.",
+    "The full constrained product matrix and remaining five-workstream acceptance gates remain open."
+  ]
+}
