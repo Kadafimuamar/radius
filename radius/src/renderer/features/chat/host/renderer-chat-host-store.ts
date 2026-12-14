@@ -112,6 +112,7 @@ export class RendererChatHostStore {
   start(): boolean {
     if (this.started) return false
     this.started = true
+    const lifecycle = ++this.lifecycle
     this.persistedInputs = null
     this.indexedInputs = null
     this.unsubscribeProjectBindings = this.projectBindings.subscribe((event) => {
@@ -123,7 +124,7 @@ export class RendererChatHostStore {
     })
     this.unsubscribeTabExtras = this.tabExtras.subscribe(this.publishSideEffects)
     this.publishSideEffects()
-    void this.reconcilePersistedTabState(++this.lifecycle)
+    void this.reconcilePersistedTabState(lifecycle)
     return true
   }
 
@@ -192,6 +193,7 @@ export class RendererChatHostStore {
   }
 
   private readonly publishSideEffects = (): void => {
+    if (!this.started) return
     const tabExtrasById = this.tabExtras.getSnapshot()
     // Reducers/extras replace changed containers. Window selection, favicon
     // and pending-seed updates do not invalidate the durable chat schema.
@@ -207,6 +209,8 @@ export class RendererChatHostStore {
   }
 
   private async publishIndex(): Promise<void> {
+    if (!this.started) return
+    const lifecycle = this.lifecycle
     const snapshot = this.snapshot
     const extras = this.tabExtras.getSnapshot()
     const inputs = [snapshot.conversationsByScopeId, snapshot.conversationHistoryByScopeId,
@@ -242,7 +246,12 @@ export class RendererChatHostStore {
     try {
       for (const batch of [backfills, updates]) {
         if (!batch.length) continue
+        if (!this.started || this.lifecycle !== lifecycle) return
         await this.persistence.publishConversationIndex(batch, batch === backfills)
+        // Disposal cannot retract an already-issued write. It must prevent
+        // follow-up batches and cache acknowledgements from the old lifetime,
+        // especially when the replacement owner has newer product metadata.
+        if (!this.started || this.lifecycle !== lifecycle) return
         for (const entry of batch) {
           if (entry.runtime) {
             if (batch === updates) conversationRuntimePersistence.set(snapshot.runtimeByConversationId[entry.conversationId], 'saved')

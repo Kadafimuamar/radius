@@ -7,11 +7,12 @@
     "Exhaustive compile-time classification of every BrowserShellChatHostState field. Preserve pending prompt, mention, HTML and image maps, product bindings, conversation state and the separate live tab-extras owner.",
     "Preserve cached-versus-saved runtime ownership metadata across serialization. Do not replay native tab selection, order, browser-view context or derived caches.",
     "Refuse unsupported, cyclic, accessor-backed or oversized state without trimming attachments. Bound preflight traversal and reject huge sparse arrays before encoding; enforce the final UTF-8 byte cap.",
-    "Validate version/scope/product categories/runtime ownership before returning a new state. This does not mutate the live store or establish whole-host quiescence."
+    "Validate version/scope/product categories/runtime ownership before returning a new state. This does not mutate the live store or establish whole-host quiescence.",
+    "Fence asynchronous index publication by the chat-store lifetime. A disposed or restarted owner cannot start a later metadata batch or commit acknowledgement caches after an older in-flight write settles. Already-issued writes still must be drained before host retirement."
   ],
   "checks": {
     "checkpointCases": "6 passed, zero skipped",
-    "checkpointAndChatStoreRuntimeCases": "20 passed, zero skipped",
+    "checkpointAndChatStoreRuntimeCases": "22 passed, zero skipped; two new disposal/restart cases failed before the lifecycle fence and passed afterward",
     "changedEslintAndWhitespace": "passed",
     "rendererTypecheck": "not a clean pass;98 other diagnostics, none names the added codec. This is not an equivalent-baseline comparison or a whole-renderer pass.",
     "broaderSpaceAndStoreTests": "123 passed",

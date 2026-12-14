@@ -294,3 +294,45 @@ test('failed native queries leave persisted state intact', async (t) => {
   assert.equal(warning.mock.callCount(), 1)
   fixture.store.dispose()
 })
+
+for (const restartBeforeCompletion of [false, true]) {
+  test(`retired index batches cannot publish stale metadata${restartBeforeCompletion ? ' across a restart' : ''}`, async () => {
+    const state = initialState()
+    state.conversationsByScopeId.scope = [
+      { id: 'cached', label: 'Cached runtime', createdAt: 1, lastUsedAt: 1 },
+      { id: 'plain', label: 'Old title', createdAt: 1, lastUsedAt: 1 },
+    ]
+    state.runtimeByConversationId.cached = { provider: 'codex-bridge', model: 'codex-bridge/gpt-5.4' }
+    const pending = deferred<void>()
+    const batches: Array<Parameters<RendererChatHostPersistenceHost['publishConversationIndex']>> = []
+    const extras = {}
+    const store = new RendererChatHostStore(state, undefined,
+      { subscribe: () => () => {} },
+      { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+      { persist: () => true, publishConversationIndex: async (...args) => {
+        batches.push(args)
+        if (batches.length === 1) await pending.promise
+      } }, emptyTabIds)
+    try {
+      store.start()
+      assert.equal(batches.length, 1)
+      assert.equal(batches[0][1], true, 'Hold the backfill before the second metadata batch')
+      store.dispose()
+      store.setState(previous => ({ ...previous, conversationsByScopeId: {
+        scope: previous.conversationsByScopeId.scope.map(conversation => ({ ...conversation, label: 'Current title' })),
+      } }))
+      if (restartBeforeCompletion) store.start()
+      pending.resolve()
+      await new Promise<void>(resolve => setImmediate(resolve))
+      if (!restartBeforeCompletion) {
+        assert.equal(batches.length, 1, 'Disposal must not start the remaining old batch')
+        store.start()
+        await new Promise<void>(resolve => setImmediate(resolve))
+      }
+      const laterEntries = batches.slice(1).flatMap(([entries]) => entries)
+      assert.ok(laterEntries.some(entry => entry.conversationId === 'plain'))
+      assert.equal(laterEntries.every(entry => entry.label === 'Current title'), true,
+        'Only the new lifetime may publish the current metadata')
+    } finally { pending.resolve(); store.dispose() }
+  })
+}
