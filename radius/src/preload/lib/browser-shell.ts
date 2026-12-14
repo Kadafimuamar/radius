@@ -929,7 +929,10 @@ import { parseMacOSMajorVersion } from '@shared/platform/macos-version'
 function decodeBase64UrlPayload(encoded: string): string {
   const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/')
   const paddingLength = (4 - (normalized.length % 4)) % 4
-  return Buffer.from(`${normalized}${'='.repeat(paddingLength)}`, 'base64').toString('utf8')
+  // This bridge also executes without Node globals in packaged renderer
+  // contexts. Preserve UTF-8 titles without depending on a global Buffer.
+  const binary = atob(`${normalized}${'='.repeat(paddingLength)}`)
+  return new TextDecoder().decode(Uint8Array.from(binary, character => character.charCodeAt(0)))
 }
 
 function readInitialTabSessionArgument(): BrowserShellTabSessionSnapshot | null {
