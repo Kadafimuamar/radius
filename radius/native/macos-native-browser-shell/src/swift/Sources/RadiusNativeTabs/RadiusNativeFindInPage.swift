@@ -191,6 +191,11 @@ final class RadiusNativeFindInPageTextField: RadiusNativeTextField {
         break
       }
     }
+    // An input method owns Return and Esc while text is being composed
+    // (Esc cancels the composition); don't treat them as find shortcuts.
+    if (currentEditor() as? NSTextView)?.hasMarkedText() == true {
+      return super.performKeyEquivalent(with: event)
+    }
     switch event.keyCode {
     case 53:
       onClose?()

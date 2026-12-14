@@ -9,7 +9,7 @@ import { useToolHostContext } from '../tools/ToolHostContext'
 import { observeReadOnlyOverflow } from './observeReadOnlyOverflow'
 import { ComposerLinkMenu } from './ComposerLinkMenu'
 import { createComposerLinkDecorations } from './composerLinkDecorations'
-import { parsePastedLinkContent } from './pastedLinks'
+import { parsePastedLinkContent, shouldAutoLinkComposerUrl } from './pastedLinks'
 
 type TipTapEditorProps = {
   value: string
@@ -73,6 +73,7 @@ function createDefaultExtensions(placeholder: string): UseEditorOptions['extensi
           'data-chat-composer-link': '',
         },
         openOnClick: false,
+        shouldAutoLink: shouldAutoLinkComposerUrl,
       },
     }),
     Placeholder.configure({

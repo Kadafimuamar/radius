@@ -61,6 +61,7 @@ import {
   enumerateBranchDiffInBackground,
   summarizeBranchDiffPathsInBackground,
 } from './project-git-background.ts'
+import { childTurnDiffDataSource } from '../chat/subagent-turn-diff'
 import { enumerateTurnDiff, readTurnDiffFiles, type TurnDiffDataSource } from './turn-diff.ts'
 import {
   onProjectGitChanged,
@@ -68,8 +69,11 @@ import {
   watchProjectGitChanges,
 } from './project-git-change-service.ts'
 import { appendUtf8File } from '../encoding/safe-utf8.ts'
+import { projectGitHeightTraceFile } from './height-trace-file.ts'
 
-async function turnDiffDataSource(): Promise<TurnDiffDataSource> {
+async function turnDiffDataSource(request: ProjectGitTurnDiffEnumerateRequest): Promise<TurnDiffDataSource> {
+  const child = childTurnDiffDataSource(request?.conversationId, request?.turnId)
+  if (child) return child
   const chatTurnService = await getChatTurnService()
   return {
     getConversationIdForTurn: (turnId) => chatTurnService.getConversationIdForTurn(turnId),
@@ -81,7 +85,7 @@ async function turnDiffDataSource(): Promise<TurnDiffDataSource> {
 const watchIdsByWebContentsId = new Map<number, Set<string>>()
 let changeBroadcasterRegistered = false
 
-const HEIGHT_TRACE_FILE = '/tmp/radius-project-git-height-trace.jsonl'
+const HEIGHT_TRACE_FILE = projectGitHeightTraceFile()
 const DIFF_RESTORE_DEBUG_ENABLED = !app.isPackaged
 
 function syncWorktreeBranch(response: ProjectGitStatusResponse): ProjectGitStatusResponse {
@@ -187,7 +191,7 @@ export function registerProjectGitHandlers(ipcMain: Pick<IpcMain, 'handle' | 'on
         request?.projectPath ?? '',
         request?.conversationId ?? '',
         request?.turnId ?? '',
-        await turnDiffDataSource(),
+        await turnDiffDataSource(request),
       ),
   )
   ipcMain.handle(
@@ -198,7 +202,7 @@ export function registerProjectGitHandlers(ipcMain: Pick<IpcMain, 'handle' | 'on
         request?.conversationId ?? '',
         request?.turnId ?? '',
         Array.isArray(request?.files) ? request.files : [],
-        await turnDiffDataSource(),
+        await turnDiffDataSource(request),
       ),
   )
   ipcMain.handle(

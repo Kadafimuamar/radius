@@ -204,7 +204,7 @@ test('main agent policy owns mutations while renderer bridge only projects contr
   assert.match(native, /type: 'materialize', tabId: tab\.id/)
   assert.match(native, /type: 'groupTabs', wcIds: \[id\]/)
   assert.match(native, /ownership: 'owned'/)
-  assert.match(native, /ownership: existing\?\.ownership \?\? 'borrowed'/)
+  assert.match(native, /this\.ownership\.claimControl\(tab\.id, ownerId,/)
   assert.match(groups, /export \{ isProjectFolderTabGroup, type TabGroup \} from '@shared\/tabs\/tab-group-observation'/)
   assert.match(groupObservation, /kind\?: 'user' \| 'project-chat' \| 'agent'/)
   assert.match(runtime, /const model = workspaceModelRef\.current[\s\S]*?model\.createGroup\(tabId, options\)/)

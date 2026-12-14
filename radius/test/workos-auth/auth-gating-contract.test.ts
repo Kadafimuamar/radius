@@ -503,7 +503,7 @@ test('WorkOS OAuth logs one redacted attempt across renderer, popup, exchange, a
   assert.match(mainProcessSource, /log\('constructed'/)
   assert.match(mainProcessSource, /log\('callback-detected'/)
   assert.match(mainProcessSource, /log\('teardown:destroy-complete'/)
-  assert.match(mainProcessSource, /global-window:close-after-dispatch/)
+  assert.match(mainProcessSource, /observeWindowCloseDiagnostics\(window,/)
   assert.match(mainProcessSource, /main:window-all-closed:quit-request/)
   assert.match(workOSAuthSource, /callback:exchange:start/)
   assert.match(workOSMainSource, /auth-changed:window-send:start/)

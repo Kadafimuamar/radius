@@ -32,8 +32,8 @@ export class WindowGroupTitles {
   constructor(private readonly port: WindowGroupTitlesPort, debounceMs?: number) {
     this.model = port.read()
     this.stop = startGroupTitleCoordinator({
-      getLatest: () => {
-        const native = this.model = port.read()
+      getLatest: fresh => {
+        const native = this.model = fresh && port.readFresh ? port.readFresh() : port.read()
         return { groups: nativeProductGroups(native), statesById: new Map(native.states.map(tab => [tab.id, tab])),
           nativeRevision: native.revision }
       },
@@ -98,7 +98,7 @@ export class WindowGroupTitles {
   }
 
   private rename(id: string, name: string, expectedRevision: number): boolean {
-    this.model = this.port.readFresh ? this.port.readFresh() : this.port.read()
+    // The coordinator just validated the fresh page fingerprint in this turn.
     if (!this.canName(id)) return false
     const model = this.model, candidate = this.eligible.get(id)
     if (!candidate) return false

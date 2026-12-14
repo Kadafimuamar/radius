@@ -65,6 +65,9 @@ document.addEventListener('keydown', (event) => {
   // website-first fallback path (for example, Cmd+F opening Radius Find).
   // Keep Chromium and DevTools pages isolated from application shortcuts.
   if (isBrowserOwnedInternalPage()) return
+  // A page can dispatch a synthetic KeyboardEvent (e.g. Cmd+W) without a user
+  // gesture. Harness input arrives through CDP and stays trusted.
+  if (!event.isTrusted) return
   const accelerator = acceleratorFromEvent(event)
   if (!accelerator) return
   window.setTimeout(() => {

@@ -14,7 +14,7 @@ const compiled = ts.transpileModule(readFileSync(new URL(
 }).outputText
 
 type Event = { eventId: string; seq: number; kind: string; payload: Record<string, unknown> }
-type End = { ok: boolean; reason?: string; message?: string }
+type End = { reportedRunId?: string; ok: boolean; reason?: string; message?: string }
 
 function deferred<T>() {
   let resolve!: (value: T) => void

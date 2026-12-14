@@ -7,6 +7,8 @@ import {
   type NativeBrowserShellTabsSourceSnapshot,
 } from '../../src/renderer/features/native-shell/native-browser-shell-tabs-source.ts'
 import { buildRadiusCoreChatPageUrl } from '../../src/shared/chat/chat-url.ts'
+import type { BrowserTabDisplayMetadata } from '../../src/renderer/features/tabs/lib/browser-tab-display-metadata.ts'
+import type { WorkspaceSnapshot } from '../../src/renderer/features/tabs/workspace/tab-workspace-model.ts'
 
 function contextValue(
   overrides: Partial<NativeBrowserShellTabsSourceSnapshot> = {},
@@ -319,9 +321,8 @@ test('native tabs source follows workspace and manager authority without a React
 })
 
 test('native tabs source follows semantic display metadata without a React projection', () => {
-  const handle = { id: 1 }
   const chatUrl = buildRadiusCoreChatPageUrl('chat-1')
-  const workspaceSnapshot = {
+  const workspaceSnapshot: WorkspaceSnapshot = {
     workspaceRevision: 1,
     nativeRevision: 1,
     nativeLayoutRevision: 1,
@@ -348,19 +349,22 @@ test('native tabs source follows semantic display metadata without a React proje
     subscribe: () => () => {},
   }
   const tabManager = {
+    // Workspace state supplies the browser title/URL; metadata must also work
+    // before a live native handle has been adopted into this renderer.
     getSnapshot: () => ({
-      tabs: [handle],
-      observedStates: new Map([[handle, { title: 'Chromium title', url: chatUrl }]]),
+      tabs: [],
+      observedStates: new Map(),
     }),
     subscribe: () => () => {},
   }
-  let displayMetadataSnapshot = {
+  let displayMetadataSnapshot: Record<number, BrowserTabDisplayMetadata> = {
     1: {
       displayTitle: 'Conversation title',
       displayTitleSource: 'chat' as const,
       faviconStatus: 'streaming' as const,
       faviconTheme: 'dark' as const,
       hoverPreviewText: 'Latest answer',
+      chatIndicators: { worktree: true, pullRequest: 'pending' as const, pullRequestCount: 1, tooltip: 'Checks running' },
     },
   }
   const displayMetadataListeners = new Set<() => void>()
@@ -378,12 +382,14 @@ test('native tabs source follows semantic display metadata without a React proje
     displayMetadata,
     tabManager,
     workspaceModel,
-  } as Parameters<NativeBrowserShellTabsSource['bindAuthority']>[0])
+  })
 
   assert.equal(source.getSnapshot().tabs[0]?.displayTitle, 'User title')
   assert.equal(source.getSnapshot().tabs[0]?.displayTitleSource, 'user')
   assert.equal(source.getSnapshot().tabs[0]?.faviconStatus, 'streaming')
   assert.equal(source.getSnapshot().tabs[0]?.hoverPreviewText, 'Latest answer')
+  assert.equal(source.getSnapshot().tabs[0]?.chatIndicators?.worktree, true)
+  assert.equal(source.getSnapshot().tabs[0]?.chatIndicators?.pullRequest, 'pending')
   assert.match(source.getSnapshot().tabs[0]?.favicons[0] ?? '', /^data:image\/svg\+xml/)
 
   const notificationsBeforeMetadataChange = notifications
@@ -394,6 +400,7 @@ test('native tabs source follows semantic display metadata without a React proje
       faviconStatus: 'done' as const,
       faviconTheme: 'dark' as const,
       hoverPreviewText: 'Completed answer',
+      chatIndicators: { worktree: true, pullRequest: 'merged' as const, pullRequestCount: 1, tooltip: 'Merged' },
     },
   }
   for (const listener of displayMetadataListeners) listener()
@@ -402,6 +409,7 @@ test('native tabs source follows semantic display metadata without a React proje
   assert.equal(source.getSnapshot().tabs[0]?.displayTitle, 'User title')
   assert.equal(source.getSnapshot().tabs[0]?.faviconStatus, 'done')
   assert.equal(source.getSnapshot().tabs[0]?.hoverPreviewText, 'Completed answer')
+  assert.equal(source.getSnapshot().tabs[0]?.chatIndicators?.pullRequest, 'merged')
 })
 
 test('native tabs source preserves every changing presentation field and metadata', () => {

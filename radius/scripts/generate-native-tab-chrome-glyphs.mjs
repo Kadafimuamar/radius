@@ -35,7 +35,9 @@ const close=source.match(/const CLOSE_ICON_PATH =\s*'([^']+)'/)?.[1]
 assert(close)
 provenance.push({path:sourcePath,commit:reference,sha256:hash(source)})
 glyphs.push({name:'sidebarClose',viewBox:8,filled:true,paths:[close]})
-for(const [name,file]of [['chevronDown','chevron-down'],['folderOpen','folder-open'],['folderClosed','folder-closed'],['squarePen','square-pen'],['groupClose','x'],['worktreeSplit','split'],['addressSplit','columns-2'],['addressBookmark','bookmark'],['addressDownload','download'],['addressSearch','search'],['profileUserRound','user-round']]){
+for(const [name,file]of [['chevronDown','chevron-down'],['folderOpen','folder-open'],['folderClosed','folder-closed'],['squarePen','square-pen'],['groupClose','x'],['worktreeSplit','split'],['addressSplit','columns-2'],['addressBookmark','bookmark'],['addressDownload','download'],['addressSearch','search'],['profileUserRound','user-round'],
+  ['gitPullRequest','git-pull-request'],['gitPullRequestDraft','git-pull-request-draft'],
+  ['gitPullRequestClosed','git-pull-request-closed'],['gitMerge','git-merge'],['workflow','workflow']]){
   const path=`dist/esm/icons/${file}.js`,source=readFileSync(resolve(lucide,path),'utf8')
   const array=source.match(/const __iconNode = ([\s\S]*?);\nconst /)?.[1]
   assert(array,file);const nodes=parseNodes(array)

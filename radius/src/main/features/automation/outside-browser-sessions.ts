@@ -251,15 +251,16 @@ export async function closeOutsideBrowserSession(sessionId: string): Promise<voi
   clearInterval(session.refreshTimer)
   const modules = await harnessModules()
   const lease = session.context.controlLease
-  // Release (never close) the tabs it drove, then drop its workbench state, then the lease.
-  await modules.agentTabs.agentTabsController.releaseOwner({ controlLease: lease }).catch(() => undefined)
+  // Stop input immediately, and finish page cleanup before any other agent
+  // can acquire a tab this session was driving.
+  modules.lease.releaseBrowserHarnessControlLease(lease)
+  modules.cursor.unregisterBrowserHarnessCursorTurn(lease)
   await modules.browserSessions.browserSessions.disposeByConversation(
     OUTSIDE_BROWSER_SCOPE_ID,
     session.context.identity.conversationId,
     'conversation-closed',
   ).catch(() => undefined)
-  modules.cursor.unregisterBrowserHarnessCursorTurn(lease)
-  modules.lease.releaseBrowserHarnessControlLease(lease)
+  await modules.agentTabs.agentTabsController.releaseOwner({ controlLease: lease }).catch(() => undefined)
 }
 
 export async function closeOutsideBrowserSessionsForSocket(socket: Socket): Promise<void> {

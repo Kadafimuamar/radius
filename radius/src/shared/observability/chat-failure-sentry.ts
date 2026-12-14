@@ -1,3 +1,4 @@
+import { diagnosticErrorCategory } from './agent-failure-category'
 import * as agentErrorModule from '@inspector/chat-core/agent-error'
 
 // chat-core is consumed as both CJS and ESM across Radius entrypoints.
@@ -52,6 +53,8 @@ export function captureChatFailure(
   stage: 'stream' | 'run',
   payload: Record<string, unknown>,
 ): void {
+  // Both callbacks still run for metrics and UX, but main already reported this turn.
+  if (payload.reportedRunId) return
   const details = getAgentErrorDetails(payload.errorMessage ?? payload.message)
   const code = details.code ?? (typeof payload.errorCode === 'string' ? payload.errorCode : undefined)
   const message = details.message ?? 'The agent stopped without providing an error message.'
@@ -64,6 +67,21 @@ export function captureChatFailure(
       if (typeof payload[key] === 'string') attributes[key] = payload[key]
     }
     client.metrics?.count('chat.expected_failure', 1, { attributes })
+    return
+  }
+  if (payload.provider === 'claude-code') {
+    // Before main accepts a turn (or when its reporter is unavailable), only
+    // the stream callback captures the transport failure. Never send sessionKey.
+    if (stage === 'run') return
+    const failureCode = diagnosticErrorCategory(message)
+    const duration = payload.durationBeforeFailMs
+    client.captureException(new Error('Claude Code stream failed'), {
+      level: 'error',
+      tags: { component: 'chat', provider: 'claude-code', failureStage: stage, failureCode },
+      fingerprint: ['chat-agent-error', 'claude-code', 'stream', failureCode],
+      extra: typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0
+        ? { durationBeforeFailMs: duration } : {},
+    })
     return
   }
   const error = new Error(message)

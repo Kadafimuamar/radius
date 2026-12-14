@@ -793,6 +793,7 @@ export function installRadiusCoreSurfaceBrowserShellShim(): void {
     dismissResumeWarning: (request: unknown) => requestOne(client, 'agent.dismissResumeWarning', request),
     connectAuth: (request: unknown) => requestOne(client, 'agent.connectAuth', request),
     getSubagents: (request: unknown) => requestOne(client, 'agent.getSubagents', request),
+    inspector: (request: unknown) => requestOne(client, 'agent.inspector', request),
     sendSubagentMessage: (request: unknown) => requestOne(client, 'agent.sendSubagentMessage', request),
     getBackgroundTasks: (request: unknown) => requestOne(client, 'agent.getBackgroundTasks', request),
     stopBackgroundTask: (request: unknown) => requestOne(client, 'agent.stopBackgroundTask', request),
@@ -809,6 +810,7 @@ export function installRadiusCoreSurfaceBrowserShellShim(): void {
       client.subscribe('agent.turnStarted', [], callback),
     onBackgroundTasksChanged: (callback: (payload: unknown) => void) =>
       client.subscribe('agent.backgroundTasksChanged', [], callback),
+    onInspectorOpen: (callback: (payload: unknown) => void) => client.subscribe('agent.inspectorOpen', [], callback),
   }
 
   const projectGitState = createSnapshotState(

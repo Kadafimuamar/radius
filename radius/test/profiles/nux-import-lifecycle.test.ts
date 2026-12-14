@@ -241,7 +241,7 @@ test('main retains fenced legacy result handling without inserting a discovery s
   assert.match(handler, /return nativeNuxImportResultPage.show\(\(id\) =>/)
   assert.match(handler, /phase: 'import-result', importResult:/)
   assert.doesNotMatch(handler, /showNuxConfirmation|hasSnapshot|phase: 'import'[,\s]|phase: 'postcard'/)
-  assert.match(main, /if \(action.type === 'import-result'\) \{\s*nativeNuxImportResultPage.choose\(action.resultId, action.decision\)/)
+  assert.match(main, /if \(action.type === 'import-result'\) \{\s*if \(nativeNuxImportResultPage.choose\(action.resultId, action.decision\)\)/)
 })
 
 for (const status of ['completed', 'partial', 'failed', 'cancelled', 'skipped'] as const) {

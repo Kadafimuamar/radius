@@ -17,7 +17,9 @@ import {
 } from '@renderer/features/chat/components/chat-surface.helpers'
 import { modelsForProvider } from '@renderer/features/chat/runtime/browser-shell-runtime-providers'
 import { debugChatSend } from '@renderer/features/chat/debug/chat-send-debug-log'
-import { RadiusLogoMark } from '../shared/RadiusLogoMark'
+import { SetupPromptCards } from './setup-prompt-cards'
+import { buildSkillMentionContent } from '@renderer/features/chat/input/browser-shell-skill-command'
+import type { BrowserShellRichEditorHandle } from './chat-editor-content'
 import { radiusCoreBackgroundTasksRegistry, getRadiusCoreChatApi } from './chat-host-api'
 import type { ChatPageBridge } from './use-chat-page-bridge'
 import type { ChatProject } from './use-chat-project'
@@ -51,11 +53,11 @@ export function useChatTranscript({
   selection: Pick<ChatRuntimeSelection, 'runtime'>
   controls: Pick<ChatModelControls, 'gatedModelOptions' | 'providerConnectionStatus'>
   composerState: Pick<ChatComposerState, 'isStartTransitioning'>
-  focus: Pick<ChatFocus, 'greetingProjectTriggerRef' | 'toggleMenu' | 'activeMenu'>
+  focus: Pick<ChatFocus, 'greetingProjectTriggerRef' | 'toggleMenu' | 'activeMenu' | 'editorRef' | 'focusChatInput'>
   recovery: Pick<ChatRecovery, 'activePlanReply'>
 }) {
   const {
-    conversationId, postChatCommand, resolvedChatId, context, transcriptFollowsBottom,
+    conversationId, postChatCommand, resolvedChatId, context, transcriptFollowsBottom, newtabGlobalSnapshot,
   } = bridge
   const {
     projectPath, projectLabel, hasAttachedProject, isWorktreeCreating, projectTriggerLabel,
@@ -69,7 +71,7 @@ export function useChatTranscript({
   const { runtime } = selection
   const { gatedModelOptions, providerConnectionStatus } = controls
   const { isStartTransitioning } = composerState
-  const { greetingProjectTriggerRef, toggleMenu, activeMenu } = focus
+  const { greetingProjectTriggerRef, toggleMenu, activeMenu, editorRef, focusChatInput } = focus
   const { activePlanReply } = recovery
 
   const backgroundTasks = useChatBackgroundTasks(
@@ -234,6 +236,26 @@ export function useChatTranscript({
     [],
   )
 
+  const lastSetupPromptDocument = React.useRef<string | null>(null)
+  const fillSetupPrompt = (prompt: string, skillId: string) => {
+    const editor = editorRef.current as BrowserShellRichEditorHandle | null
+    if (!editor?.state) return
+
+    const replace = editor.isEmpty || lastSetupPromptDocument.current === JSON.stringify(editor.getJSON())
+    const end = editor.state.doc.content.size
+    const filled = editor.commands?.insertContentAt?.(replace ? { from: 0, to: end } : end, {
+      type: 'paragraph',
+      content: [
+        buildSkillMentionContent({ id: skillId }),
+        { type: 'text', text: ` ${prompt}` },
+      ],
+    })
+
+    if (!filled) return
+    lastSetupPromptDocument.current = replace ? JSON.stringify(editor.getJSON()) : null
+    focusChatInput()
+  }
+
   const shouldRenderStartOverlay = isStartSurface || isStartTransitioning
   const startScreenContent = shouldRenderStartOverlay ? (
     <div
@@ -244,7 +266,6 @@ export function useChatTranscript({
       }
     >
       <div className="internal-chat-start-greeting">
-        {!hasAttachedProject && <RadiusLogoMark className="internal-chat-start-logo" />}
         <h1>{hasAttachedProject ? <>What should we build in <button
           ref={greetingProjectTriggerRef}
           type="button"
@@ -253,6 +274,8 @@ export function useChatTranscript({
           aria-haspopup="menu"
           disabled={isWorktreeCreating}
         >{projectTriggerLabel}</button>?</> : 'What can I help you with?'}</h1>
+        {!hasAttachedProject && !isStartTransitioning &&
+          <SetupPromptCards skills={newtabGlobalSnapshot.skills} onChoose={fillSetupPrompt} onDismiss={focusChatInput} />}
       </div>
     </div>
   ) : null

@@ -58,6 +58,39 @@ int main() {
       [view applyAppearanceColorsWithIncreasedContrast:YES];
       NSCAssert(view.layer.borderWidth == 1 && fabs(CGColorGetAlpha(view.layer.borderColor) - 0.55) < 0.001, @"Increased Contrast edge");
     }
+    // Return and Esc belong to the input method while text is being composed.
+    BSFindInPagePanel* imePanel = [[BSFindInPagePanel alloc] initWithContentRect:NSMakeRect(0, 0, 300, 32)
+                                                                       styleMask:NSWindowStyleMaskBorderless
+                                                                         backing:NSBackingStoreBuffered
+                                                                           defer:NO];
+    imePanel.releasedWhenClosed = NO;
+    BSFindInPageView* imeView = [[BSFindInPageView alloc] initWithFrame:NSMakeRect(0, 0, 300, 32)];
+    imePanel.contentView = imeView;
+    BSFindInPageTextField* field = (BSFindInPageTextField*)imeView.searchField;
+    __block int closed = 0, next = 0;
+    field.onClose = ^{ closed++; };
+    field.onNext = ^{ next++; };
+    [field selectText:nil];
+    NSTextView* editor = (NSTextView*)field.currentEditor;
+    NSEvent* (^key)(unsigned short, NSString*) = ^(unsigned short code, NSString* chars) {
+      return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                              location:NSZeroPoint
+                         modifierFlags:0
+                             timestamp:0
+                          windowNumber:imePanel.windowNumber
+                               context:nil
+                            characters:chars
+           charactersIgnoringModifiers:chars
+                             isARepeat:NO
+                               keyCode:code];
+    };
+    [editor setMarkedText:@"にほん" selectedRange:NSMakeRange(3, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
+    NSCAssert(![field performKeyEquivalent:key(53, @"\x1b")] && ![field performKeyEquivalent:key(36, @"\r")],
+      @"Composition keys pass through");
+    NSCAssert(closed == 0 && next == 0, @"Esc cancels the composition, not the find bar");
+    [editor unmarkText];
+    NSCAssert([field performKeyEquivalent:key(53, @"\x1b")] && closed == 1, @"Esc still closes the find bar");
+    NSCAssert(!imePanel.isVisible, @"No windows shown");
     puts("Legacy Find native appearance/control/scale assertions passed; no windows shown");
   }
 }

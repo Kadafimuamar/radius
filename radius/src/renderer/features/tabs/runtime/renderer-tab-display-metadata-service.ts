@@ -1,7 +1,8 @@
+import { rendererChatRuntimeService } from '@renderer/features/chat/host/renderer-chat-runtime-service'
+import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-extras-store'
+import { runtimeModelIconName } from '@shared/chat/runtime-model-icon'
 import { rendererChatConversationService } from '@renderer/features/chat/host/renderer-chat-conversation-service'
 import { rendererChatHostStore } from '@renderer/features/chat/host/renderer-chat-host-store'
-import { rendererChatRuntimeService } from '@renderer/features/chat/host/renderer-chat-runtime-service'
-import { runtimeModelIconName } from '@shared/chat/runtime-model-icon'
 import { getAgentBrandFaviconDataUri } from '@shared/tabs/agent-favicon'
 import type { BrowserShellChatHostState } from '@renderer/features/chat/host/browser-shell-chat-host-state'
 import type { NativeBrowserShellTabsSource } from '@renderer/features/native-shell/native-browser-shell-tabs-source'
@@ -37,6 +38,8 @@ import {
   type ProjectGitDiffTabStats,
 } from '../state/project-git-diff-tab-stats-store'
 import { rendererTabDisplayMetadataStore } from '../state/renderer-tab-display-metadata-store'
+import { inspectorClient, readHostChatInspector } from '@renderer/features/chat/inspector/inspector-client'
+import { chatTabIndicators } from '@shared/chat/inspector'
 
 type TabDisplaySource = Pick<NativeBrowserShellTabsSource, 'getSnapshot' | 'subscribe'>
 
@@ -50,6 +53,9 @@ export interface RendererTabDisplayMetadataBinding {
 }
 
 export interface RendererTabDisplayMetadataDependencies {
+  runtime?: Pick<typeof rendererChatRuntimeService, 'getRuntimeSelectionForTab' | 'subscribe'>
+  tabExtras?: Pick<typeof browserShellTabExtrasStore, 'subscribe'>
+  inspector?: (conversationId: string) => ReturnType<typeof inspectorClient>
   appearance: TabDisplayStateSource<AppearanceSnapshot>
   chat: TabDisplayStateSource<BrowserShellChatHostState>
   /** The agent mark a chat tab shows while idle, or null to keep the default. */
@@ -66,6 +72,9 @@ export interface RendererTabDisplayMetadataDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: RendererTabDisplayMetadataDependencies = {
+  runtime: rendererChatRuntimeService,
+  tabExtras: browserShellTabExtrasStore,
+  inspector: conversationId => inspectorClient(readHostChatInspector, conversationId),
   appearance: rendererAppearanceStore,
   chat: rendererChatHostStore,
   agentFaviconForTab: (tabId, theme) => {
@@ -96,6 +105,7 @@ export class RendererTabDisplayMetadataService {
   private hasSeenActiveTab = false
   private refreshing = false
   private refreshPending = false
+  private inspectorSubscriptions = new Map<string, { release: () => void; client: ReturnType<typeof inspectorClient> }>()
 
   constructor(private readonly dependencies = DEFAULT_DEPENDENCIES) {}
 
@@ -121,6 +131,8 @@ export class RendererTabDisplayMetadataService {
         this.dependencies.terminalCommandRunning.subscribe(this.refresh),
         this.dependencies.terminalDisplay.subscribe(this.refresh),
       ]
+      if (this.dependencies.runtime) this.releases.push(this.dependencies.runtime.subscribe(this.refresh))
+      if (this.dependencies.tabExtras) this.releases.push(this.dependencies.tabExtras.subscribe(this.refresh))
     } else {
       this.binding = binding
     }
@@ -172,6 +184,16 @@ export class RendererTabDisplayMetadataService {
       profile?.offTheRecord === true ? 'private' : 'standard',
     ).resolvedTheme
     const faviconBadgeColor = resolveProfileColor(profile).hex
+    const liveChats = new Set(snapshot.tabs.flatMap(tab => { const id = parseChatPageUrl(tab.url); return id ? [id] : [] }))
+    for (const [id, subscription] of this.inspectorSubscriptions) {
+      if (!liveChats.has(id)) { subscription.release(); this.inspectorSubscriptions.delete(id) }
+    }
+    for (const id of liveChats) {
+      if (this.dependencies.inspector && !this.inspectorSubscriptions.has(id)) {
+        const client = this.dependencies.inspector(id)
+        this.inspectorSubscriptions.set(id, { client, release: client.subscribe(this.refresh) })
+      }
+    }
 
     for (const tab of snapshot.tabs) {
       const chatId = parseChatPageUrl(tab.url)
@@ -187,6 +209,10 @@ export class RendererTabDisplayMetadataService {
       }
 
       const terminalDisplay = terminalDisplayByTabId.get(tab.tabId) ?? null
+      // Existing chats may restore their tab before their saved runtime arrives.
+      const selection = chatId
+        ? chat.runtimeByConversationId[chatId]
+        : isChatPageUrl(tab.url) ? this.dependencies.runtime?.getRuntimeSelectionForTab(tab.tabId) : undefined
       const metadata =
         deriveTerminalTabDisplayMetadataForTab(tab, {
           faviconTheme: effectiveTheme,
@@ -197,6 +223,7 @@ export class RendererTabDisplayMetadataService {
         }) ??
         applyTerminalDisplayToTabMetadata(
           deriveChatTabDisplayMetadata(tab.url, {
+            appIcon: selection && runtimeModelIconName(selection),
             conversationsByScopeId: chat.conversationsByScopeId,
             conversationFaviconStatusById: chat.conversationFaviconStatusById,
             conversationHoverPreviewTextById: chat.conversationHoverPreviewTextById,
@@ -214,7 +241,9 @@ export class RendererTabDisplayMetadataService {
           diffStatsByTabId,
         }) ??
         deriveFileViewerTabDisplayMetadata(tab.url, { faviconTheme: effectiveTheme })
-      this.dependencies.displayMetadata.set(tab.tabId, metadata)
+      const inspector = chatId ? this.inspectorSubscriptions.get(chatId)?.client.getSnapshot() : undefined
+      const indicators = inspector?.snapshot ? chatTabIndicators(inspector.snapshot) : null
+      this.dependencies.displayMetadata.set(tab.tabId, indicators ? { ...metadata, chatIndicators: indicators } : metadata)
     }
     this.dependencies.displayMetadata.prune(new Set(snapshot.tabs.map((tab) => tab.tabId)))
 
@@ -242,6 +271,8 @@ export class RendererTabDisplayMetadataService {
   }
 
   private stop(): void {
+    for (const subscription of this.inspectorSubscriptions.values()) subscription.release()
+    this.inspectorSubscriptions.clear()
     for (const release of this.releases.splice(0)) release()
     this.owner = null
     this.source = null

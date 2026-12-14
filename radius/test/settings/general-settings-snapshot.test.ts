@@ -6,7 +6,7 @@ import type { BrowserShellUpdateState } from '../../src/shared/updates/contracts
 import type { NativeSettingsInfoRowSnapshot, NativeSettingsSnapshot } from '../../src/shared/settings/types'
 import { releaseKitSelectableUpdateChannels } from '@sandbox-technologies/release-kit/desktop'
 import { radiusReleaseKitProduct } from '../../src/main/lib/updates/release-kit-product'
-const preferences = { keepMacAwake: false, warnBeforeQuitting: true, updateAutomatically: true, spaceSwipeHaptics: true, fitPdfsInSplitView: true, animatePaneInsertion: true }
+const preferences = { keepMacAwake: false, warnBeforeQuitting: true, updateAutomatically: true, spaceSwipeHaptics: true, fitPdfsInSplitView: true }
 const state = { status: 'no-update', currentVersion: '1.2.3', channel: 'stable', requestedChannel: 'stable', updateChecksEnabled: true, buildMetadata: {} } as BrowserShellUpdateState
 const updateChannels = releaseKitSelectableUpdateChannels({ appConfig: radiusReleaseKitProduct.appConfig, releaseChannel: 'stable' })
 const runtime = { openAtLogin: true, loginSupported: true, downloads: { defaultDirectory: '/Downloads', promptForDownload: false }, updateChannels }
@@ -19,14 +19,9 @@ test('PDF split fitting is a live configurable checkbox', () => {
     assert.deepEqual(row?.actionPayload, { type: 'update-preference', key: 'fitPdfsInSplitView', value: !fitPdfsInSplitView })
   }
 })
-test('pane insertion animation is a live configurable checkbox', () => {
-  for (const animatePaneInsertion of [true, false]) {
-    const row = buildGeneralSettingsRows({ ...preferences, animatePaneInsertion }, state, runtime)
-      .find(row => row.id === 'animate-pane-insertion')
-    assert.equal(row?.checkboxValue, animatePaneInsertion)
-    assert.deepEqual(row?.actionPayload, { type: 'update-preference', key: 'animatePaneInsertion', value: !animatePaneInsertion })
-    assert.match(row?.description ?? '', /Reduce Motion/)
-  }
+test('General omits the pane insertion animation checkbox', () => {
+  const rows = buildGeneralSettingsRows(preferences, state, runtime)
+  assert.ok(!rows.some(row => row.id === 'animate-pane-insertion'))
 })
 test('General reflects runtime state and exposes real actions in three groups', () => {
   const rows = buildGeneralSettingsRows(preferences, state, runtime)

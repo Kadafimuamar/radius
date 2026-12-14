@@ -10,6 +10,7 @@ import type { AppearanceSnapshot } from '@shared/appearance/contracts'
 import type { BrowserShellAgentCredentialType } from '@shared/agent-auth/contracts'
 import {
   PRODUCT_ANALYTICS_NUX_ACTIONS,
+  PRODUCT_ANALYTICS_NUX_STEPS,
   type ProductAnalyticsNuxAction,
 } from '@shared/product-analytics/contracts'
 import { loadNativeModule, parseNativeAction } from '@main/lib/native/load-native-module'
@@ -138,7 +139,7 @@ export type NativeNuxSubscriptionProvider =
   | 'github-copilot'
 export type NativeNuxAction =
   | NuxPasswordSetupAction
-  | { type: 'analytics-step-viewed'; step: Exclude<NativeNuxPhase, 'password-setup' | 'appearance' | 'import-result'> }
+  | { type: 'analytics-step-viewed'; step: NativeNuxPhase }
   | { type: 'import-result'; resultId: string; decision: 'continue' | 'choose-source' }
   | { type: 'set-nux-color'; color: string; look?: SpaceLook; spaceLooks?: Record<string, SpaceLook> }
   | { type: 'analytics-ignored' }
@@ -505,23 +506,9 @@ function parseNativeNuxAction(actionJson: string): NativeNuxAction {
 
     if (parsed.type === 'analytics-step-viewed') {
       const step = requiredString(parsed.step)
-      // Keep the new phase out of legacy telemetry until its schema is added.
-      // It is a valid screen, never a request to close the native window.
-      if (step === 'password-setup' || step === 'appearance' || step === 'import-result') return { type: 'analytics-ignored' }
-      const validSteps: NativeNuxPhase[] = [
-        'splash',
-        'intro',
-        'auth',
-        'welcome',
-        'postcard',
-        'import',
-        'subscription',
-        'privacy',
-        'default-browser',
-        'stamp',
-      ]
-      if (!step || !validSteps.includes(step as NativeNuxPhase)) return { type: 'close' }
-      return { type: 'analytics-step-viewed', step: step as Exclude<NativeNuxPhase, 'password-setup' | 'appearance' | 'import-result'> }
+      const validSteps: readonly string[] = PRODUCT_ANALYTICS_NUX_STEPS
+      if (!step || !validSteps.includes(step)) return { type: 'analytics-ignored' }
+      return { type: 'analytics-step-viewed', step: step as NativeNuxPhase }
     }
 
     if (parsed.type === 'analytics-interaction') {

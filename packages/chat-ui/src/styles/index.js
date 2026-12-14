@@ -1,1 +1,0 @@
-export { shimmerTextStyles } from './shimmerStyles';

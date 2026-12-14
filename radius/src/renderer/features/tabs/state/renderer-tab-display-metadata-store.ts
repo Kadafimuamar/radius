@@ -29,6 +29,7 @@ function normalizeMetadata(
       }
     : null
   return displayTitle
+    || metadata?.chatIndicators
     || faviconStatus
     || faviconOverride
     || faviconTheme
@@ -43,6 +44,7 @@ function normalizeMetadata(
         faviconTheme,
         hoverPreviewText,
         diffStats,
+        chatIndicators: metadata?.chatIndicators ?? null,
       }
     : null
 }
@@ -52,6 +54,7 @@ function metadataEqual(
   right: BrowserTabDisplayMetadata | null | undefined,
 ): boolean {
   return (left?.displayTitle ?? null) === (right?.displayTitle ?? null)
+    && JSON.stringify(left?.chatIndicators ?? null) === JSON.stringify(right?.chatIndicators ?? null)
     && (left?.displayTitleSource ?? null) === (right?.displayTitleSource ?? null)
     && (left?.faviconOverride ?? null) === (right?.faviconOverride ?? null)
     && (left?.faviconStatus ?? null) === (right?.faviconStatus ?? null)

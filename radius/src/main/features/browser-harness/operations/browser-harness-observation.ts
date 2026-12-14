@@ -7,6 +7,7 @@ import {
   type BrowserHelperControl,
   type BrowserHelperRect,
 } from '../page-session/index.ts'
+import { hasOtherBrowserTabController } from '../agent-tabs/native-agent-tab-ownership.ts'
 import { getBrowserHarnessRendererTabIdentity } from '../session/renderer-tab-identity.ts'
 
 export type BrowserHarnessRect = BrowserHelperRect
@@ -307,7 +308,7 @@ export async function buildBrowserHarnessObservation(
   const maxTextChars = Math.max(0, Math.min(options.maxTextChars ?? DEFAULT_TEXT_LIMIT, 20_000))
   const axMaxChars = Math.max(500, Math.min(options.axMaxChars ?? DEFAULT_AX_LIMIT, 60_000))
   const pageState = await getBrowserPageSession(wc).observe(maxTextChars, axMaxChars, {
-    preserveAxBaseline: options.preserveAxBaseline === true,
+    preserveAxBaseline: options.preserveAxBaseline === true || hasOtherBrowserTabController(wc, context?.controlLease),
   })
     .catch(async (error) => {
       return {

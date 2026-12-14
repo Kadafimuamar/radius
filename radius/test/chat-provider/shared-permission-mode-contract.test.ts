@@ -143,7 +143,7 @@ test('new tab permission choices persist through the shared Settings default', a
     settingsStoreSource,
     /mutationId < latestDeclaredChatDefaultMutationId[\s\S]*return/,
   )
-  assert.match(preloadSource, /browser-shell:settings:set-default-chat-permissions/)
+  assert.match(preloadSource, /ipcRenderer\.invoke\(\s*SETTINGS_SET_DEFAULT_CHAT_PERMISSIONS_CHANNEL,/)
   assert.match(
     mainSource,
     /agentPermissionSettingFromPermissionMode\(permissionMode\)[\s\S]*setNativeDefaultChatPermissions\(setting\)/,
@@ -205,7 +205,7 @@ test('thinking picks stay local while explicit Settings defaults retain their pe
     /applyOptimisticNewtabRuntimePatch[\s\S]*staleKeeper\.dispose\(\)[\s\S]*ready: false/,
   )
   assert.match(settingsStoreSource, /optimisticallySetDefaultChatEffort/)
-  assert.match(preloadSource, /browser-shell:settings:set-default-chat-effort/)
+  assert.match(preloadSource, /ipcRenderer\.invoke\(\s*SETTINGS_SET_DEFAULT_CHAT_EFFORT_CHANNEL,/)
   assert.match(
     mainSource,
     /isPiCodexIntelligenceLevel\(effort\)[\s\S]*setNativeDefaultChatEffort\(effort\)/,

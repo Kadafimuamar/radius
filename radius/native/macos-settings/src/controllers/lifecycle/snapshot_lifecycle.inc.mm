@@ -254,6 +254,7 @@
     } else if (![self applyChatPaneSnapshotIfPossible:pane]) {
       [self rebuildPaneContent];
     }
+    if ([snapshot[@"showUpToDateToast"] boolValue]) [self showUpToDateToast];
     if (!retainShortcuts && restoreShortcutSearch) {
       [self.window makeFirstResponder:self.shortcutSearchField];
       NSUInteger length = self.shortcutSearchField.stringValue.length;

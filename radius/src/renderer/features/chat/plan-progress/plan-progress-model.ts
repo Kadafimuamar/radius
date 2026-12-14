@@ -1,11 +1,16 @@
+import * as chatCoreModule from '@inspector/chat-core'
 import type {
   AgentRunEntry,
+  PlanStepStatus,
   RadiusReducedPlanProgress,
   ToolItem,
 } from '@inspector/chat-core'
 import { projectTranscriptTools } from '../lib/project-transcript-tools'
 
-export type PlanProgressStatus = 'completed' | 'pending' | 'in_progress' | 'cancelled'
+// Node's test runner loads chat-core as CommonJS, where the named exports sit on `default`.
+const { normalizePlanStepStatus } = (Reflect.get(chatCoreModule, 'default') ?? chatCoreModule) as typeof chatCoreModule
+
+export type PlanProgressStatus = PlanStepStatus
 
 export interface PlanProgressStep {
   id: string
@@ -26,24 +31,8 @@ export interface PlanProgressState {
   transcriptAgentRuns: AgentRunEntry[]
 }
 
-const PLAN_PROGRESS_STATUS_ALIASES: Readonly<Record<string, PlanProgressStatus>> = {
-  TODO_STATUS_COMPLETED: 'completed',
-  completed: 'completed',
-  TODO_STATUS_IN_PROGRESS: 'in_progress',
-  inProgress: 'in_progress',
-  in_progress: 'in_progress',
-  TODO_STATUS_CANCELLED: 'cancelled',
-  cancelled: 'cancelled',
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function normalizeStatus(value: unknown): PlanProgressStatus {
-  return typeof value === 'string'
-    ? PLAN_PROGRESS_STATUS_ALIASES[value] ?? 'pending'
-    : 'pending'
 }
 
 function planPayload(item: ToolItem): {
@@ -90,7 +79,7 @@ export function planProgressFromToolItem(item: ToolItem): ActivePlanProgress | n
         ? value.id
         : `${item.key}-step-${index}`,
       content,
-      status: normalizeStatus(value.status),
+      status: normalizePlanStepStatus(value.status),
     }]
   })
   if (steps.length === 0) return null

@@ -131,7 +131,7 @@ export async function fetchCodexBridgeModelCatalog(
   const configContents = await readFile(providerConfig.configPath, 'utf8').catch(() => '')
   const cacheFingerprint = createAgentHarnessModelCatalogFingerprint({
     schemaVersion: AGENT_HARNESS_MODEL_CATALOG_SCHEMA_VERSION,
-    runtime: '@openai/codex@0.171.0',
+    runtime: '@openai/codex@0.177.1',
     credentialSource,
     setupLaneId: input.setupLaneId,
     configContents,

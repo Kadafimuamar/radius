@@ -92,8 +92,6 @@ export function TaskToolPresentation({
   markdownComponents,
   emptyStateLabel = 'No activity recorded.',
 }: TaskToolPresentationProps) {
-  const [isHovered, setIsHovered] = React.useState(false)
-  const [isIconHovered, setIsIconHovered] = React.useState(false)
   const [isExpanded, setIsExpanded] = React.useState(false)
   const contentRef = React.useRef<HTMLDivElement>(null)
   const maxHeightRef = React.useRef<number>(0)
@@ -145,39 +143,7 @@ export function TaskToolPresentation({
 
   const isLoading = active && (description === 'Loading...' || description === 'Running task')
 
-  const renderIcon = () => {
-    if (isExpanded) {
-      return (
-        <span
-          onClick={(event) => {
-            event.stopPropagation()
-            setIsExpanded(false)
-          }}
-          onMouseEnter={() => setIsIconHovered(true)}
-          onMouseLeave={() => setIsIconHovered(false)}
-          className="shrink-0 cursor-pointer"
-        >
-          <ChevronDown className={`size-3.5 transition-colors ${isIconHovered ? 'text-(--browser-chrome-icon-hover)' : 'text-(--browser-chrome-icon)'}`} />
-        </span>
-      )
-    }
-
-    if (isHovered) {
-      return (
-        <span
-          onClick={(event) => {
-            event.stopPropagation()
-            setIsExpanded(true)
-          }}
-          onMouseEnter={() => setIsIconHovered(true)}
-          onMouseLeave={() => setIsIconHovered(false)}
-          className="shrink-0 cursor-pointer"
-        >
-          <ChevronRight className={`size-3.5 transition-colors ${isIconHovered ? 'text-(--browser-chrome-icon-hover)' : 'text-(--browser-chrome-icon)'}`} />
-        </span>
-      )
-    }
-
+  const renderStatusIcon = () => {
     if (active) {
       return <GradientSpinner size={14} className="shrink-0 text-(--chat-browser-accent)" />
     }
@@ -187,18 +153,29 @@ export function TaskToolPresentation({
     return <CircleCheck className="size-3.5 shrink-0 text-(--chat-browser-status-success)" />
   }
 
+  // Keep the toggle in the tab order even while its chevron is hidden. When
+  // collapsed, the status icon covers it until the card is hovered or the
+  // toggle gets keyboard focus.
   return (
-    <div
-      className="overflow-hidden rounded-lg border border-(--chat-surface-border) bg-(--chat-surface-elevated) text-xs"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false)
-        setIsIconHovered(false)
-      }}
-    >
+    <div className="group/task-card overflow-hidden rounded-lg border border-(--chat-surface-border) bg-(--chat-surface-elevated) text-xs">
       <header className="flex flex-col gap-0.5 bg-(--chat-surface-muted) px-2.5 py-2">
         <div className="flex items-center gap-2">
-          {renderIcon()}
+          <span className="grid size-3.5 shrink-0 place-items-center">
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              aria-label={isExpanded ? 'Collapse task' : 'Expand task'}
+              onClick={() => setIsExpanded(!isExpanded)}
+              className={`peer col-start-1 row-start-1 flex size-3.5 cursor-pointer items-center justify-center text-(--browser-chrome-icon) transition-colors hover:text-(--browser-chrome-icon-hover) ${isExpanded ? '' : 'opacity-0 group-hover/task-card:opacity-100 focus-visible:opacity-100'}`}
+            >
+              {isExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+            </button>
+            {isExpanded ? null : (
+              <span className="pointer-events-none col-start-1 row-start-1 flex size-3.5 items-center justify-center group-hover/task-card:opacity-0 peer-focus-visible:opacity-0">
+                {renderStatusIcon()}
+              </span>
+            )}
+          </span>
           <span
             className="font-medium text-(--browser-chrome-icon)"
             style={isLoading ? shimmerStyle : undefined}

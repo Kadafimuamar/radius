@@ -44,9 +44,11 @@ export class WindowFaviconService {
       const entry = { url, loading, materialized, request: {} }
       this.entries.set(tab.id, entry)
       if (old?.url !== url) changed = this.images.delete(tab.id) || changed
-      // Product/internal icons are synchronous. Native cache queries must not
-      // materialize lazy pages or add a second resource loading pipeline.
-      if (materialized && /^https?:\/\//i.test(url)) this.load(tab.id, entry)
+      // The native cached-image API never materializes a lazy page. A restored
+      // tab still needs its cached pixels when it arrives in another Space;
+      // waiting for materialization leaves that Space's sidebar without an icon.
+      // Product/internal icons remain synchronous, with no network fallback.
+      if (/^https?:\/\//i.test(url)) this.load(tab.id, entry)
     }
     if (changed) this.port.changed()
   }

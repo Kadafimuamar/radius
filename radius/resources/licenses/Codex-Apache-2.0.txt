@@ -1,4 +1,4 @@
-OpenAI Codex CLI (@openai/codex 0.171.0, https://github.com/openai/codex)
+OpenAI Codex CLI (@openai/codex 0.177.1, https://github.com/openai/codex)
 Copyright OpenAI.
 Note: Packaged Radius downloads the pinned @openai/codex runtime on demand on first use;
 its extracted archive preserves its bundled voice runtime NOTICE.md and LGPL/MIT/BSD/zlib licenses.

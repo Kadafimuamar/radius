@@ -7,6 +7,7 @@ import {
   getSearchProviderById,
   searchProviderFromNativeEnginesInfo,
 } from '../../src/shared/navigation/intent.ts'
+import { isValidAddressBarUrl, normalizeAddressBarInput } from '../../src/shared/navigation/omnibox/url.ts'
 
 test('built-in native search engine keywords map back to stable Radius provider ids', () => {
   assert.equal(getSearchProviderById('google.com')?.id, 'google')
@@ -130,6 +131,69 @@ test('host:port input is a hostname, not a scheme', () => {
   assert.equal(withPath.direct, true)
 })
 
+test('an IPv4 address is a destination, not a search, and goes to http', () => {
+  for (const input of [
+    '127.0.0.1',
+    '192.168.1.1',
+    '192.168.1.10',
+    '127.0.0.1:8080',
+    '10.0.0.1/admin',
+    '10.0.0.1:3000/path?q=1#top',
+    '0.0.0.0',
+    '255.255.255.255',
+    '10.0.0.1:65535',
+  ]) {
+    const intent = classifyNavigationInput(input)
+    assert.equal(intent.reason, 'hostname', input)
+    assert.equal(intent.url, `http://${input}`)
+    assert.equal(intent.direct, true)
+  }
+})
+
+test('numbers that are not an IPv4 address are still searched', () => {
+  for (const input of ['1.5', '1.2.3', '1.2.3.4.5', '256.1.1.1', '192.168.099.1', '010.0.0.1', '10.0.0.1:99999', '192.168.1.1 router login']) {
+    assert.equal(classifyNavigationInput(input).reason, 'search', input)
+  }
+})
+
+test('localhost and *.localhost go to http, with or without a port', () => {
+  for (const input of [
+    'localhost',
+    'localhost/',
+    'localhost:3000',
+    'localhost:3000/path?q=1#top',
+    'LOCALHOST:8080',
+    'app.localhost:5173',
+  ]) {
+    const intent = classifyNavigationInput(input)
+    assert.equal(intent.reason, 'hostname', input)
+    assert.equal(intent.url, `http://${input}`)
+    assert.equal(intent.direct, true)
+  }
+})
+
+test('look-alikes of localhost are not local addresses', () => {
+  assert.equal(classifyNavigationInput('localhost.com').url, 'https://localhost.com')
+  assert.equal(classifyNavigationInput('localhostfoo').reason, 'search')
+  assert.notEqual(classifyNavigationInput('mylocalhost:3000').url, 'http://mylocalhost:3000')
+})
+
+test('a port above 65535 is searched instead of opening an invalid address', () => {
+  for (const input of [
+    'localhost:99999',
+    'example.com:99999',
+    '10.0.0.10:99999',
+    'localhost:100000',
+    'example.com:100000',
+    '10.0.0.1:100000',
+  ]) {
+    const intent = classifyNavigationInput(input)
+    assert.equal(intent.reason, 'search', input)
+    assert.equal(intent.direct, false, input)
+  }
+  assert.equal(classifyNavigationInput('example.com:65535').url, 'https://example.com:65535')
+})
+
 test('real schemes are not mistaken for host:port input', () => {
   for (const input of [
     'mailto:a@b.com',
@@ -140,4 +204,17 @@ test('real schemes are not mistaken for host:port input', () => {
     assert.equal(intent.reason, 'explicit-scheme')
     assert.equal(intent.url, input)
   }
+})
+
+test('the submitted address for an invalid port is the search, not the typed text', () => {
+  for (const input of ['localhost:99999', 'example.com:99999', 'localhost:100000', 'example.com:100000', '10.0.0.10:99999']) {
+    const target = normalizeAddressBarInput(input, isValidAddressBarUrl)
+    assert.equal(target, classifyNavigationInput(input).url, input)
+    assert.ok(target.startsWith('https://www.google.com/search?'), `${input} -> ${target}`)
+  }
+  // Valid inputs still resolve as before.
+  assert.equal(normalizeAddressBarInput('localhost:3000', isValidAddressBarUrl), 'http://localhost:3000')
+  assert.equal(normalizeAddressBarInput('example.com:8080', isValidAddressBarUrl), 'https://example.com:8080')
+  assert.equal(normalizeAddressBarInput('mailto:a@b.com', isValidAddressBarUrl), 'mailto:a@b.com')
+  assert.equal(normalizeAddressBarInput('about:blank', isValidAddressBarUrl), 'about:blank')
 })

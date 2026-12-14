@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -39,6 +39,21 @@ test('UTF-8 atomic write preserves Latin-1 high-byte strings at the SIMD thresho
 
     assert.equal(readFileSync(filePath, 'utf8'), value)
     assert.equal(readFileSync(filePath).byteLength, 1025)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('UTF-8 atomic write removes its temp file when the rename fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'radius-safe-utf8-'))
+  try {
+    const filePath = join(dir, 'session.json')
+    // A directory at the target makes the final rename fail, after the temp file was written.
+    mkdirSync(filePath)
+
+    assert.throws(() => writeUtf8Atomic(filePath, 'value'))
+
+    assert.deepEqual(readdirSync(dir), ['session.json'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

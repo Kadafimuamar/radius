@@ -119,3 +119,10 @@ test('startup state persists only the allowlisted ID and is cleared when the acc
   writeFileSync(join(userData, 'sentry-diagnostic-user.json'), JSON.stringify({ id: 'other' }))
   assert.equal(readSentryDiagnosticUser(userData), null)
 })
+
+test('consecutive main Claude failures with the same fingerprint remain countable', () => {
+  const dedupe = withSentryDiagnosticFilter({ name: 'Dedupe', processEvent: (value: unknown) => { assert.equal(typeof value, 'object'); return null } }, () => false)
+  const event = { tags: { component: 'agent-harness-failure', provider: 'claude-code' }, extra: { runId: 'second' } }
+  assert.equal(dedupe.processEvent(event), event)
+  assert.equal(dedupe.processEvent({ tags: { component: 'other', provider: 'claude-code' } }), null)
+})

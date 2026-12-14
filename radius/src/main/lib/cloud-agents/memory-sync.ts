@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 
 import type {
@@ -8,6 +8,8 @@ import type {
   CloudMemorySyncRequest,
   CloudMemorySyncResponse,
 } from '@inspector/contracts/cloud-agents'
+
+import { writeUtf8Atomic } from '@main/lib/encoding/safe-utf8'
 
 export interface MemoryIndexItem {
   slug: string
@@ -68,13 +70,6 @@ function partitionMutationBatches(mutations: readonly CloudMemorySyncMutation[])
 
 function sha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
-}
-
-function atomicWrite(filePath: string, content: string): void {
-  mkdirSync(path.dirname(filePath), { recursive: true })
-  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`
-  writeFileSync(tmp, content, 'utf8')
-  renameSync(tmp, filePath)
 }
 
 /** Parses `- [Title](slug.md) — description` bullets from a `MEMORY.md` index. */
@@ -199,7 +194,7 @@ export class CloudMemorySyncEngine {
   }
 
   private writeState(memoryDir: string, state: LocalSyncStateFile): void {
-    atomicWrite(path.join(memoryDir, SYNC_STATE_FILENAME), `${JSON.stringify(state, null, 2)}\n`)
+    writeUtf8Atomic(path.join(memoryDir, SYNC_STATE_FILENAME), `${JSON.stringify(state, null, 2)}\n`)
   }
 
   async sync(args: {
@@ -319,7 +314,7 @@ export class CloudMemorySyncEngine {
     const safeMachine = args.sourceMachine.toLowerCase().replace(/[^a-z0-9-]/gu, '-').slice(0, 24) || 'local'
     const preserveConflictCopy = (slug: string, localBody: string): void => {
       const conflictPath = path.join(args.memoryDir, `${slug}.conflict-${safeMachine}.md`)
-      atomicWrite(conflictPath, localBody)
+      writeUtf8Atomic(conflictPath, localBody)
     }
 
     // Preserve local copy if an offline conflict occurred on the exact same topic slug.
@@ -374,7 +369,7 @@ export class CloudMemorySyncEngine {
           preserveConflictCopy(entry.slug, liveBody)
         }
         if (liveHash !== remoteHash) {
-          atomicWrite(targetPath, entry.body)
+          writeUtf8Atomic(targetPath, entry.body)
           pulled += 1
         }
         onDisk.set(entry.slug, {
@@ -411,7 +406,7 @@ export class CloudMemorySyncEngine {
     }
     const mergedIndex = mergeMemoryIndices(localIndexMd, allSynthesizedEntries, new Set(onDisk.keys()))
     if (mergedIndex !== localIndexMd && (mergedIndex.length > 0 || localIndexMd.length > 0)) {
-      atomicWrite(indexPath, mergedIndex)
+      writeUtf8Atomic(indexPath, mergedIndex)
     }
 
     state.serverSeq = Math.max(state.serverSeq, cursorSeq)
@@ -419,7 +414,7 @@ export class CloudMemorySyncEngine {
     // Stamp canonical `projectKey` inside the memory folder so mirrored remote/Cloud Mac
     // copies (e.g. `~/.radius/remote-claude/memory/<laptop-folder>`) resolve to the exact
     // same `github.com/org/repo` namespace on the guest.
-    atomicWrite(path.join(args.memoryDir, PROJECT_KEY_MARKER_FILENAME), `${args.projectKey}\n`)
+    writeUtf8Atomic(path.join(args.memoryDir, PROJECT_KEY_MARKER_FILENAME), `${args.projectKey}\n`)
 
     return {
       serverSeq: state.serverSeq,

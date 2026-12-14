@@ -43,7 +43,7 @@ int main() {
         @"detail" : @"Restarting will stop running tasks. Your saved workspace will reopen. Unsaved changes may be lost, and private tabs won’t be restored.",
         @"primaryLabel" : @"Restart Radius",
         @"cancelLabel" : @"Cancel",
-        @"defaultAction" : @"cancel",
+        @"defaultAction" : @"primary",
         @"actionRevision" : @1,
         @"appearance" : appearance,
         @"dismissesOnOutsideClick" : @NO,
@@ -56,8 +56,9 @@ int main() {
       NSButton* cancel = session.restartCancel;
       NSTextField* title = session.restartTitle;
       NSRect cardFrame = card.frame, primaryFrame = primary.frame, cancelFrame = cancel.frame;
-      Check(primaryFrame.size.width == DialogActionButtonWidth(@"Restart Radius", NSFontWeightSemibold, @"", NO, 96.0), @"Primary button fits its label instead of stretching");
-      Check(cancelFrame.size.width == DialogActionButtonWidth(@"Cancel", NSFontWeightMedium, @"esc / ↵", YES, 110.0), @"Cancel fits its label and shortcut badge");
+      Check(primaryFrame.size.width == DialogActionButtonWidth(@"Restart Radius", NSFontWeightSemibold, @"↵", NO, 96.0), @"Primary button fits its label and Return shortcut");
+      Check(cancelFrame.size.width == DialogActionButtonWidth(@"Cancel", NSFontWeightMedium, @"esc", YES, 110.0), @"Cancel fits its label and shortcut badge");
+      Check(session.defaultButton == primary, @"Return defaults to Restart Radius");
       Check(primaryFrame.size.width < 160.0 && cancelFrame.size.width < 160.0, @"Restart buttons remain compact");
       Check(NSMaxX(primaryFrame) == cardFrame.size.width - RadiusDialogStyle::padding, @"Action row is right aligned");
       Check(NSMinX(primaryFrame) - NSMaxX(cancelFrame) == 12.0, @"Action gap is preserved");

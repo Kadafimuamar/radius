@@ -1,3 +1,4 @@
+import { parseChatPageUrl } from '@shared/chat/chat-url'
 import type { BrowserTab } from '@renderer/features/tabs/runtime/browser-tab-model'
 import { getBrowserTabChromeTitle } from '@renderer/features/tabs/lib/browser-tab-title'
 import { resolveBrowserUpdatePresentation } from '@shared/updates/presentation'
@@ -183,6 +184,8 @@ export function selectNativeBrowserShellState(
       audible: tab.audible,
       muted: tab.muted,
       ...(tab.faviconStatus ? { faviconStatus: tab.faviconStatus } : {}),
+      ...(parseChatPageUrl(tab.url) ? { chatInspectorAvailable: true } : {}),
+      ...(tab.chatIndicators ? { chatIndicators: tab.chatIndicators } : {}),
       favicons: (() => {
         // Restored or navigating pages can have a saved Chromium favicon before
         // an icon URL is announced. Warmers cache those pixels under the page

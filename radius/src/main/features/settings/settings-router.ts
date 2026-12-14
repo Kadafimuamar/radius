@@ -815,10 +815,12 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
     }
     case 'check-for-updates':
     case 'download-update':
-    case 'install-update':
-      await runBrowserShellNativeUpdateAction({ expectedAction: action.type, showNativePrompt: false })
-      macPresenter?.refreshUpdateState(getBrowserShellUpdateState())
+    case 'install-update': {
+      const result = await runBrowserShellNativeUpdateAction({ expectedAction: action.type, showNativePrompt: false })
+      const confirmed = action.type === 'check-for-updates' && result.ok && result.state.status === 'no-update'
+      macPresenter?.refreshUpdateState(getBrowserShellUpdateState(), confirmed)
       return
+    }
     case 'set-update-channel':
       // AppKit has already moved the segment. Republish even when the switch is
       // refused, so the control returns to the channel actually in use.

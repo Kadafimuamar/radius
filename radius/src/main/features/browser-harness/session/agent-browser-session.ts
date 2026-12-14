@@ -109,6 +109,8 @@ export type AgentBrowserSessionDeps = {
     options: { closeOwned: boolean },
     context?: RadiusAgentHostBrowserHarnessContext,
   ): Promise<void>
+  /** Before a write-capable operation prepares or drives the tab. */
+  claimControl?(page: AgentPage, context: RadiusAgentHostBrowserHarnessContext | undefined): void
   /** True while the page is the natively selected tab of a window. */
   isPresented?(page: AgentPage): boolean
 }
@@ -186,7 +188,7 @@ export class AgentBrowserSession {
    */
   async ensureActivePage(
     context: RadiusAgentHostBrowserHarnessContext | undefined,
-    options: CreateOwnedPageOptions = {},
+    options: CreateOwnedPageOptions & { readOnly?: boolean } = {},
   ): Promise<AgentPage> {
     const { page } = await this.ensureActivePageWithInfo(context, {
       ...options,
@@ -200,6 +202,7 @@ export class AgentBrowserSession {
     options: CreateOwnedPageOptions & {
       allowCreate?: boolean
       allowCreateOnLostTarget?: boolean
+      readOnly?: boolean
     } = {},
   ): Promise<{ page: AgentPage; created: boolean }> {
     recordBrowserMetric('target_attempts')
@@ -218,17 +221,19 @@ export class AgentBrowserSession {
     options: CreateOwnedPageOptions & {
       allowCreate?: boolean
       allowCreateOnLostTarget?: boolean
+      readOnly?: boolean
     } = {},
   ): Promise<{ page: AgentPage; created: boolean }> {
-    const { allowCreate = true, allowCreateOnLostTarget, ...createOptions } = options
+    const { allowCreate = !options.readOnly, allowCreateOnLostTarget, readOnly, ...createOptions } = options
     if (this.disposed) {
       throw new Error('Browser session has been disposed; start a new conversation turn to browse.')
     }
     this.touch()
     this.deps.noteShell(context)
     if (this.activePage?.isLive()) {
-      await this.prepareActivePage(this.activePage)
-      return { page: this.activePage, created: false }
+      const page = this.activePage
+      if (!readOnly) await this.prepareActivePage(page, context)
+      return { page, created: false }
     }
     if (this.activePage) {
       // The target died underneath the session (closed tab / crashed renderer),
@@ -281,7 +286,7 @@ export class AgentBrowserSession {
         }))
       }
       this.lostActivePage = null
-      await this.prepareActivePage(seeded)
+      if (!readOnly) await this.prepareActivePage(seeded, context)
       return { page: seeded, created: false }
     }
 
@@ -355,12 +360,13 @@ export class AgentBrowserSession {
   /** Wrap an existing user tab as a borrowed page and make it the active target. */
   bindWebContents(
     wc: WebContents,
-    options: { rendererManaged?: boolean; context?: RadiusAgentHostBrowserHarnessContext } = {},
+    options: { rendererManaged?: boolean; claimControl?: boolean; context?: RadiusAgentHostBrowserHarnessContext } = {},
   ): AgentPage {
     this.touch()
     this.deps.noteShell(options.context)
     const existing = this.pages.get(wc.id)
     if (existing?.isLive()) {
+      if (options.claimControl) this.deps.claimControl?.(existing, options.context)
       if (options.rendererManaged) {
         existing.rendererManaged = true
         existing.rendererOwnerId = agentTabOwnerId(options.context?.controlLease)
@@ -370,6 +376,7 @@ export class AgentBrowserSession {
       return existing
     }
     const page = this.deps.wrapBorrowedPage(wc)
+    if (options.claimControl) this.deps.claimControl?.(page, options.context)
     if (options.rendererManaged) page.rendererManaged = true
     if (options.rendererManaged) page.rendererOwnerId = agentTabOwnerId(options.context?.controlLease)
     this.lostActivePage = null
@@ -505,11 +512,9 @@ export class AgentBrowserSession {
           await this.releasePage(page, { closeOwned: false }, context)
           continue
         }
-        try {
-          await this.deps.releaseRendererPage(page, { closeOwned: false }, context)
-        } finally {
-          if (idle(page)) await page.releaseBackgroundControl()
-        }
+        await page.releaseBackgroundControl()
+        if (!idle(page)) continue
+        await this.deps.releaseRendererPage(page, { closeOwned: false }, context)
         if (idle(page)) page.rendererManaged = false
       }
     } finally {
@@ -552,7 +557,8 @@ export class AgentBrowserSession {
           })
           .catch(() => undefined)
       }
-      await page.detachCdp()
+      // The WebContents' CDP session is shared. Disposing this conversation
+      // must not detach another conversation's reads or actions.
     }
   }
 
@@ -561,7 +567,11 @@ export class AgentBrowserSession {
    * chat that leaves them phone-width. Give them a desktop layout while the
    * agent drives. Owned pages run under background emulation.
    */
-  private async prepareActivePage(page: AgentPage): Promise<void> {
+  private async prepareActivePage(
+    page: AgentPage,
+    context: RadiusAgentHostBrowserHarnessContext | undefined,
+  ): Promise<void> {
+    this.deps.claimControl?.(page, context)
     page.controlTurn = this.controlTurn
     await page.acquireBackgroundControl()
     if (page.kind === 'owned') {
@@ -702,7 +712,9 @@ export class AgentBrowserSession {
           continue
         }
         recordBrowserMetric('native_target_selected')
-        return this.bindWebContents(wc, { context })
+        const page = this.bindWebContents(wc, { context })
+        page.rendererTab ??= { tabId: String(id), browserTabId: String(id) }
+        return page
       }
       this.lastSeedMiss = miss
     }

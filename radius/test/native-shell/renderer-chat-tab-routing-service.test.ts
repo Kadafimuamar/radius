@@ -106,6 +106,10 @@ function createHarness(options: { enqueue?: () => unknown; navigate?: () => Prom
         browsingSessionId: 'browse-1',
         persistenceRootPath: '/tmp/chat-7',
       }),
+      recoverConversationForTab: async (request) => {
+        order.push('recover')
+        return { ...identity, conversation: { ...identity.conversation, id: request.conversationId } }
+      },
       openConversationForSurface: (request) => {
         order.push('open')
         return request.conversationId
@@ -378,6 +382,7 @@ test('history requests focus an existing chat tab or create one through the nati
     profileId: 'profile-history',
   })
   await new Promise((resolve) => setImmediate(resolve))
+  assert.ok(harness.order.includes('recover'))
   assert.deepEqual(harness.navigations, [{ kind: 'activate', tabId: 8 }])
 
   harness.order.length = 0

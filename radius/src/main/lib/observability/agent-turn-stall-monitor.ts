@@ -1,4 +1,4 @@
-import { diagnosticCommand, diagnosticMessageType, diagnosticToolName, type TurnRuntimeDiagnostic } from './agent-turn-diagnostics'
+import { boundedFailureCategory, diagnosticCommand, diagnosticMessageType, diagnosticToolName, type TurnRuntimeDiagnostic } from './agent-turn-diagnostics'
 
 export const DEFAULT_TURN_STALL_THRESHOLD_MS = 90_000
 const MAX_TIMELINE = 30
@@ -40,7 +40,7 @@ export interface TurnStallState {
   stallCount: number
   episode: { id: number; since: number; toolId: string | null; phase: string; toolName: string; classification: string; severity: 'info' | 'warning' } | null
   timeline: Array<Record<string, string | number | boolean | null>>
-  sdk: { receivedAt: number | null; normalizedAt: number | null; deliveredAt: number | null; messageType: string | null; messageSubtype: string | null; canonicalCount: number | null; deliveredCount: number | null; messageCount: number; stderrBytes: number; errorCategory: string | null; exitCode: number | null; state: 'unknown' | 'active' | 'error' | 'closed'; runtimeVersion: string | null }
+  sdk: { receivedAt: number | null; normalizedAt: number | null; deliveredAt: number | null; messageType: string | null; messageSubtype: string | null; resultIsError?: boolean; canonicalCount: number | null; deliveredCount: number | null; messageCount: number; stderrBytes: number; errorCategory: string | null; exitCode: number | null; state: 'unknown' | 'active' | 'error' | 'closed'; runtimeVersion: string | null }
   lastCheckAt: number
   checkDelayMs: number
   cancelRequestedAt: number | null
@@ -134,6 +134,9 @@ export function noteTurnDiagnostic(state: TurnStallState, signal: TurnRuntimeDia
     sdk.messageType = diagnosticMessageType(signal.messageType)
     sdk.messageSubtype = signal.messageSubtype ? diagnosticMessageType(signal.messageSubtype, true) : null
     sdk.state = 'active'
+    sdk.resultIsError = signal.messageType === 'result' && typeof signal.resultIsError === 'boolean' ? signal.resultIsError : undefined
+    // Claude may send a structured assistant error just before a generic result.
+    if (signal.messageType === 'assistant') sdk.errorCategory = signal.errorCategory ? boundedFailureCategory(signal.errorCategory) : null
   } else if (signal.kind === 'sdk.normalized') {
     sdk.normalizedAt = now
     sdk.canonicalCount = Math.max(0, Math.min(10000, signal.canonicalCount ?? 0))
@@ -144,8 +147,8 @@ export function noteTurnDiagnostic(state: TurnStallState, signal: TurnRuntimeDia
     sdk.stderrBytes += Math.max(0, signal.byteCount ?? 0)
   } else if (signal.kind === 'sdk.error') {
     sdk.state = 'error'
-    const category = signal.errorCategory ?? 'unknown'
-    sdk.errorCategory = ['rate-limit', 'timeout', 'disconnected', 'authentication', 'billing', 'model-unavailable', 'not-found', 'process-exit'].includes(category) ? category : 'unknown'
+    const category = boundedFailureCategory(signal.errorCategory)
+    if (!sdk.errorCategory || sdk.errorCategory === 'unknown' || sdk.messageType !== 'result') sdk.errorCategory = category
     sdk.exitCode = typeof signal.exitCode === 'number' && Number.isInteger(signal.exitCode) ? signal.exitCode : null
   } else if (signal.kind === 'sdk.closed') sdk.state = 'closed'
   if (signal.toolId && (signal.kind === 'tool.pre-execution' || signal.kind === 'tool.result')) {

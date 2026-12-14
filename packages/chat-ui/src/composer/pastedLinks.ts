@@ -1,7 +1,17 @@
 import type { Editor } from '@tiptap/react'
 
 const PASTED_LINK_PATTERN = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi
-const TRAILING_LINK_PUNCTUATION_PATTERN = /[),.;:!?]+$/
+const EXPLICIT_WEB_LINK_PREFIX_PATTERN = /^(?:https?:\/\/|www\.)/i
+const TRAILING_LINK_PUNCTUATION_PATTERN = /[)\]}`,.;:!?]$/
+const OPENING_BRACKET_BY_CLOSING: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
+
+/**
+ * Only autolink typed tokens with an explicit web prefix so bare filenames
+ * like `README.md`, `setup.py`, or `main.rs` are not turned into `http://` links.
+ */
+export function shouldAutoLinkComposerUrl(url: string): boolean {
+  return EXPLICIT_WEB_LINK_PREFIX_PATTERN.test(url)
+}
 
 type PastedLinkRange = {
   from: number
@@ -115,8 +125,37 @@ export function getEditorTextWithMarkdownLinks(editor: Editor): string {
   })
 }
 
+function countCharacter(value: string, character: string): number {
+  let count = 0
+  for (const current of value) {
+    if (current === character) count += 1
+  }
+  return count
+}
+
+// Strips sentence punctuation and wrappers that trail a pasted URL, but keeps
+// a closing bracket that balances one inside the URL, so `https://en.wikipedia.org/wiki/Rust_(programming_language)`
+// stays intact while `(see https://radius.dev)` still drops the outer paren.
+// A trailing backtick is always dropped: the opening one is never part of the
+// match, so `` `https://radius.dev` `` links to https://radius.dev.
 function trimPastedLinkText(value: string): string {
-  return value.replace(TRAILING_LINK_PUNCTUATION_PATTERN, '')
+  let text = value
+  const unmatchedClosingBrackets = new Map(
+    Object.entries(OPENING_BRACKET_BY_CLOSING).map(([closing, opening]) => [
+      closing,
+      countCharacter(text, closing) - countCharacter(text, opening),
+    ]),
+  )
+  while (TRAILING_LINK_PUNCTUATION_PATTERN.test(text)) {
+    const last = text.at(-1) ?? ''
+    const unmatched = unmatchedClosingBrackets.get(last)
+    if (unmatched !== undefined) {
+      if (unmatched <= 0) break
+      unmatchedClosingBrackets.set(last, unmatched - 1)
+    }
+    text = text.slice(0, -1)
+  }
+  return text
 }
 
 function findPastedLinkRanges(text: string): PastedLinkRange[] {

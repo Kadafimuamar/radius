@@ -29,13 +29,6 @@ export type NativeChooserDialogBridge = {
   hideChooserDialog: (promptId: string) => boolean
 }
 
-function traceNativeChooserBridge(
-  message: string,
-  data: Record<string, unknown> = {},
-): void {
-  console.info('[permission-site-trace][radius.main.native-chooser-bridge]', message, data)
-}
-
 function normalizeChooserResult(resultJson: string): BrowserShellChooserDialogResponse {
   try {
     const parsed = JSON.parse(resultJson) as {
@@ -65,24 +58,12 @@ export function getNativeChooserDialogBridge(): NativeChooserDialogBridge {
     isAvailable: () => Boolean(module),
     showChooserDialog: (promptId, sourceWindowHandle, payload) => {
       if (!module) return 'show-failed'
-      traceNativeChooserBridge('showChooserDialog called', {
-        promptId,
-        kind: payload.kind,
-        origin: payload.origin,
-        deviceCount: payload.devices?.length ?? 0,
-        certificateCount: payload.certificates?.length ?? 0,
-      })
 
       return new Promise<BrowserShellChooserDialogResponse>((resolve) => {
         let settled = false
         const settle = (response: BrowserShellChooserDialogResponse | 'show-failed') => {
           if (settled) return
           settled = true
-          traceNativeChooserBridge('showChooserDialog settled', {
-            promptId,
-            kind: payload.kind,
-            action: typeof response === 'string' ? response : response.action,
-          })
           resolve(response)
         }
 
@@ -99,18 +80,10 @@ export function getNativeChooserDialogBridge(): NativeChooserDialogBridge {
     },
     updateChooserDialog: (promptId, payload) => {
       const ok = Boolean(module?.updateChooserDialog(promptId, JSON.stringify(payload)))
-      traceNativeChooserBridge('updateChooserDialog called', {
-        promptId,
-        kind: payload.kind,
-        ok,
-        deviceCount: payload.devices?.length ?? 0,
-        certificateCount: payload.certificates?.length ?? 0,
-      })
       return ok
     },
     hideChooserDialog: (promptId) => {
       const ok = Boolean(module?.hideChooserDialog(promptId))
-      traceNativeChooserBridge('hideChooserDialog called', { promptId, ok })
       return ok
     },
   }

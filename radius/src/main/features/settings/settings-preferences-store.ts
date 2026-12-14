@@ -13,6 +13,7 @@ import {
 import type {
   BookmarkBarVisibilityPreference,
   ChatEnterDuringTurnPreference,
+  LocalePreference,
   PreferredEditor,
   TabLayoutPreference,
   ThemePreference,
@@ -37,6 +38,7 @@ import {
 export type NativeSettingsPreferences = {
   chatModelFavorites: Record<string, boolean>
   appIcon: AppIconId
+  language: LocalePreference
   themePreference: ThemePreference
   tabLayout: TabLayoutPreference
   devToolsMode: 'inline' | 'popout'
@@ -46,7 +48,6 @@ export type NativeSettingsPreferences = {
   keepMacAwake: boolean
   warnBeforeQuitting: boolean
   spaceSwipeHaptics: boolean
-  animatePaneInsertion: boolean
   stackSplitTabFavicons: boolean
   fitPdfsInSplitView: boolean
   updateAutomatically: boolean
@@ -142,6 +143,7 @@ function parseStringRecord(value: unknown): Record<string, string> {
 const DEFAULT_SETTINGS_PREFERENCES: NativeSettingsPreferences = {
   chatModelFavorites: {},
   appIcon: DEFAULT_APP_ICON_ID,
+  language: 'en',
   themePreference: 'system',
   tabLayout: 'sidebar',
   devToolsMode: 'inline',
@@ -151,7 +153,6 @@ const DEFAULT_SETTINGS_PREFERENCES: NativeSettingsPreferences = {
   keepMacAwake: false,
   warnBeforeQuitting: true,
   spaceSwipeHaptics: true,
-  animatePaneInsertion: true,
   stackSplitTabFavicons: false,
   fitPdfsInSplitView: true,
   updateAutomatically: false,
@@ -198,6 +199,7 @@ function sanitizePreferences(input: NativeSettingsPreferencesInput | null | unde
   return {
     chatModelFavorites: parseModelFavorites(next.chatModelFavorites),
     appIcon: normalizeAppIconId(next.appIcon),
+    language: next.language === 'zh-CN' || next.language === 'system' ? next.language : 'en',
     themePreference: parseThemePreference(input?.themePreference ?? next.themePreference ?? 'system'),
     tabLayout: parseTabLayoutPreference(input?.tabLayout ?? next.tabLayout),
     devToolsMode: next.devToolsMode === 'popout' ? 'popout' : 'inline',
@@ -209,7 +211,6 @@ function sanitizePreferences(input: NativeSettingsPreferencesInput | null | unde
     keepMacAwake: next.keepMacAwake === true,
     warnBeforeQuitting: next.warnBeforeQuitting !== false,
     spaceSwipeHaptics: next.spaceSwipeHaptics !== false,
-    animatePaneInsertion: next.animatePaneInsertion !== false,
     stackSplitTabFavicons: next.stackSplitTabFavicons === true,
     fitPdfsInSplitView: next.fitPdfsInSplitView !== false,
     updateAutomatically: next.updateAutomatically === true,

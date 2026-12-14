@@ -12,7 +12,7 @@ import {
 export async function clipboardReadText(
   context: RadiusAgentHostBrowserHarnessContext | undefined,
 ): Promise<Record<string, unknown>> {
-  await browserSessions.for(context).ensureActivePage(context)
+  await browserSessions.for(context).ensureActivePage(context, { readOnly: true })
   const text = await electronClipboard.readText()
   return {
     ok: true,
@@ -24,7 +24,7 @@ export async function clipboardReadText(
 export async function clipboardRead(
   context: RadiusAgentHostBrowserHarnessContext | undefined,
 ): Promise<Record<string, unknown>> {
-  await browserSessions.for(context).ensureActivePage(context)
+  await browserSessions.for(context).ensureActivePage(context, { readOnly: true })
   const items = await electronClipboard.read()
   return {
     ok: true,

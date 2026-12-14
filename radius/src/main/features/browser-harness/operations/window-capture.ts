@@ -30,7 +30,7 @@ export async function windowCapture(
     throw new Error('browser_window_capture is available only in eval harness runs')
   }
   const { maxPixelWidth } = parseWindowCaptureInput(input)
-  const { page } = await browserSessions.for(context).ensureActivePageWithInfo(context, { allowCreate: false })
+  const { page } = await browserSessions.for(context).ensureActivePageWithInfo(context, { allowCreate: false, readOnly: true })
   const wc = page.wc
   // A page tab lives in the native shell's window; older shells own the page's
   // WebContents directly.

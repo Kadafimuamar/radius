@@ -1,0 +1,12 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "radius-tabs-brief",
+  "version": "0.1.0",
+  "description": "Turn selected Radius tabs into a sourced, Radius-branded brief.",
+  "author": {
+    "name": "Radius Browser"
+  },
+  "skills": [
+    "./"
+  ]
+}

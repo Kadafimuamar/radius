@@ -1432,6 +1432,8 @@ async function runCodexBridgeChatWithLease(opts: RunOptions, continuation?: Cont
       // Extra folders a message brought in are paths on this Mac.
       extraWorkspaceRoots: remote ? [] : turnInput.extraWorkspaceRoots,
     })
+    // Only a thread on this Mac has its metadata in this Mac's Codex home.
+    if (!remote) getCodexBridgeThreadStore().setCodexHome(thread.threadId, nativeConfig.homePath)
     active.threadId = thread.threadId
     active.rolloutPath = stringFromUnknown(thread.thread?.path) || (remote ? storedLocation?.rolloutPath : undefined) || undefined
     // A thread that began on another Mac has no history file on record until Codex there names it.

@@ -537,15 +537,32 @@ export function createBrowserWindow(options: CreateBrowserWindowOptions = {}): B
       extra: { traceId, windowId, restore: restoreEvidence },
     })
     const nativeTabsAfterConstructorRestore = readNativeBrowserTabs(window)
+    const restoreDiagnostics = readNativeBrowserTabRestoreDiagnostics(window)
     startupDebug('browser-window:native-tab-restore-snapshot', {
       traceId,
       windowId,
       profileId,
       requestedTabCount: initialTabSession.tabs.length,
       nativeTabCount: nativeTabsAfterConstructorRestore.length,
-      nativeTabIds: nativeTabsAfterConstructorRestore.map((tab) => tab.webContentsHandleId ?? tab.id),
-      nativeGroupIds: nativeTabsAfterConstructorRestore.map((tab) => tab.groupId ?? -1),
-      diagnostics: readNativeBrowserTabRestoreDiagnostics(window),
+      // The native diagnostics carry one record per tab, group and opener, so
+      // the line grows with the session. Counts are enough to spot a mismatch
+      // (and a skip already logs the full diagnostics as a warning); set
+      // RADIUS_RESTORE_TRACE=1 for the per-tab detail.
+      ...(process.env.RADIUS_RESTORE_TRACE === '1'
+        ? {
+            nativeTabIds: nativeTabsAfterConstructorRestore.map((tab) => tab.webContentsHandleId ?? tab.id),
+            nativeGroupIds: nativeTabsAfterConstructorRestore.map((tab) => tab.groupId ?? -1),
+            diagnostics: restoreDiagnostics,
+          }
+        : {
+            diagnostics: restoreDiagnostics && {
+              requestedTabCount: restoreDiagnostics.requestedTabCount,
+              restoredTabCount: restoreDiagnostics.restoredTabCount,
+              skippedTabCount: restoreDiagnostics.skippedTabCount,
+              skippedGroupCount: restoreDiagnostics.skippedGroupCount,
+              skippedOpenerCount: restoreDiagnostics.skippedOpenerCount,
+            },
+          }),
     })
   }
   keepTrafficLightsVisibleInFullscreen(window, (fullscreen) => {

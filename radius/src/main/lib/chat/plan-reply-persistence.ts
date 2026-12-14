@@ -1,16 +1,12 @@
 import type { CanonicalRadiusAgentEvent } from '@inspector/chat-core'
 import * as canonicalRadiusEventsModule from '@inspector/chat-core/agent/canonical-radius-events'
+import { unwrapModuleNamespace } from '../module-interop.ts'
 import type {
   BrowserShellPlanReplyPayload,
   BrowserShellPlanReplyResponse,
 } from '@shared/chat/contracts'
 
 type CanonicalRadiusEventsModule = typeof import('@inspector/chat-core/agent/canonical-radius-events')
-
-function unwrapModuleNamespace<T extends object>(module: T): T {
-  const defaultExport = Reflect.get(module, 'default')
-  return defaultExport && typeof defaultExport === 'object' ? defaultExport as T : module
-}
 
 const { createCanonicalRadiusAgentEvent } =
   unwrapModuleNamespace(canonicalRadiusEventsModule) as CanonicalRadiusEventsModule

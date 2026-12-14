@@ -21,6 +21,7 @@ test('chat visibility payload preserves native WebContents visibility signals', 
     7,
   ), {
     browserTabId: 7,
+    inSplitPane: false,
     active: true,
     pageVisible: true,
     viewportVisible: false,
@@ -40,6 +41,7 @@ test('chat visibility service follows the authoritative source without React', a
   let sourceReleases = 0
   let readyReleases = 0
   let activeTabId: number | null = 7
+  let split = false
   const webContents = {
     id: 7,
     url: 'radius://chat/?id=one',
@@ -57,6 +59,7 @@ test('chat visibility service follows the authoritative source without React', a
   }
   const snapshot = () => ({
     activeTabId,
+    tabSlots: [{ split, leaves: split ? [{ tabId: 7 }, { tabId: 8 }] : [{ tabId: 7 }] }],
     tabs: [{ tabId: 7, url: 'radius://chat/?id=one', loading: false }],
     getWebContentsById: (tabId: number) => tabId === 7 ? webContents : null,
   } as unknown as NativeBrowserShellTabsSourceSnapshot)
@@ -91,6 +94,13 @@ test('chat visibility service follows the authoritative source without React', a
   const sentAfterReady = sent.length
   readyListener?.({ browserTabId: 7 })
   assert.equal(sent.length, sentAfterReady + 1)
+
+  split = true
+  sourceListener?.()
+  assert.equal((sent.at(-1)?.payload as { inSplitPane?: boolean }).inSplitPane, true)
+  split = false
+  sourceListener?.()
+  assert.equal((sent.at(-1)?.payload as { inSplitPane?: boolean }).inSplitPane, false)
 
   activeTabId = null
   sourceListener?.()

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 88 88" fill="none">
+  <defs>
+    <linearGradient id="page" x2=".8" y2="1">
+      <stop stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#f2ddca"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="1" y2="1">
+      <stop stop-color="#e7ab94"/>
+      <stop offset="1" stop-color="#bd7861"/>
+    </linearGradient>
+    <rect id="window" x="10" y="15" width="66" height="55" rx="10"/>
+  </defs>
+  <use href="#window" transform="translate(2 3)" fill="#8d5544" opacity=".72"/>
+  <use href="#window" fill="url(#page)" stroke="#8d5544" stroke-opacity=".64" stroke-width="1"/>
+  <path d="M10 29v-4a10 10 0 0 1 10-10h46a10 10 0 0 1 10 10v4Z" fill="url(#chrome)"/>
+  <path d="M18 22h1m4.5 0h1m4.5 0h1" stroke="#fff4e6" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="30" cy="49" r="13" fill="#e6a58c"/>
+  <circle cx="30" cy="45" r="4.2" fill="#864e3e"/>
+  <path d="M22.7 56a7.4 7.4 0 0 1 14.6 0Z" fill="#864e3e"/>
+  <path d="M49 42h17" stroke="#795142" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M49 50h17m-17 7h11" stroke="#a77b68" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

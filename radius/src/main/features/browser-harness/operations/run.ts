@@ -2,6 +2,7 @@ import { app } from 'electron'
 
 import type { RadiusAgentHostBrowserHarnessContext } from '@shared/agent-runtime/agent-host-contracts'
 
+import { withBrowserInputTarget } from '../cursor/activity-scope.ts'
 import { showCursorBeforeInput } from '../cursor/browser-harness-cursor-input.ts'
 import { browserSessions } from '../session/index.ts'
 import {
@@ -71,7 +72,7 @@ export async function runCode(
   // sandbox so user scripts cannot mutate context.identity paths to redirect
   // workspace-scoped operations such as tab.screenshot({ path }).
   const trustedContext = context ? structuredClone(context) : undefined
-  const result = await runBrowserHarnessCode({
+  const result = await withBrowserInputTarget(wc.id, () => runBrowserHarnessCode({
     code,
     timeoutMs,
     wc,
@@ -89,7 +90,7 @@ export async function runCode(
     cursor: {
       move: (cursorInput) => showCursorBeforeInput(context, wc, cursorInput),
     },
-  })
+  }))
   const afterTargets = getTargetSnapshots(context)
   const domainSkillAvailable = await domainSkillDisclosureForUrl(context, session, wc.getURL())
   // The cell may have selected another page (browser.tabs.open / claim); probe

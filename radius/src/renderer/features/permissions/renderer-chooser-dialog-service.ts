@@ -6,10 +6,6 @@ import type {
   BrowserShellChooserDialogResponse,
   BrowserShellChooserKind,
 } from '@shared/choosers/contracts'
-import {
-  permissionSiteTrace,
-  summarizePromptPayload,
-} from '../../shared/permission-site-trace'
 
 export interface RendererChooserPromptRequest {
   id: string
@@ -380,11 +376,6 @@ export class RendererChooserDialogService {
     } else if (typeof promptTarget?.onRequest === 'function') {
       unsubscribers.push(promptTarget.onRequest(handleRequest))
     } else {
-      permissionSiteTrace(
-        'radius.renderer.chooser-service',
-        'prompt API unavailable for target',
-        { targetId, targetUrl: target.url },
-      )
       return null
     }
 
@@ -399,22 +390,11 @@ export class RendererChooserDialogService {
       )
     }
 
-    permissionSiteTrace('radius.renderer.chooser-service', 'subscribed to chooser prompts', {
-      targetId,
-      targetUrl: target.url,
-      usingPromptsNamespace: Boolean(namespaceTarget),
-    })
-
     return {
       id: targetId,
       target,
       unsubscribe: () => {
         for (const unsubscribe of unsubscribers.splice(0)) unsubscribe()
-        permissionSiteTrace(
-          'radius.renderer.chooser-service',
-          'unsubscribed from chooser prompts',
-          { targetId, targetUrl: target.url },
-        )
       },
     }
   }
@@ -435,23 +415,7 @@ export class RendererChooserDialogService {
       return
     }
 
-    permissionSiteTrace('radius.renderer.chooser-service', 'chooser prompt observed', {
-      targetId,
-      promptId,
-      rawKind: prompt.kind,
-      kind: request.kind,
-      origin: request.origin,
-      defaultAction: prompt.defaultAction,
-      timeoutMs: prompt.timeoutMs,
-      payload: summarizePromptPayload(prompt.payload),
-    })
-
     if (!this.host.available()) {
-      permissionSiteTrace(
-        'radius.renderer.chooser-service',
-        'chooser prompt cancelled before queue: dialog API unavailable',
-        { targetId, promptId, kind: request.kind, origin: request.origin },
-      )
       void prompt.respond?.(chooserPromptResponse(request, { action: 'cancel' }))
       return
     }
@@ -480,14 +444,6 @@ export class RendererChooserDialogService {
     const session = this.sessions.get(this.sessionKey(targetId, promptId))
     if (!session || session.cancelled) return
     session.request = chooserRequestFromUpdate(session.request, update)
-    permissionSiteTrace('radius.renderer.chooser-service', 'chooser prompt update', {
-      targetId,
-      promptId,
-      rawKind: update.kind,
-      kind: session.request.kind,
-      active: this.activeKey === session.key,
-      deviceCount: session.request.devices?.length ?? 0,
-    })
     if (this.activeKey === session.key) {
       void this.host.update(promptId, session.request)
     }
@@ -500,14 +456,6 @@ export class RendererChooserDialogService {
     const promptId = String(cancel.id || '')
     const session = this.sessions.get(this.sessionKey(targetId, promptId))
     if (!session) return
-    permissionSiteTrace('radius.renderer.chooser-service', 'chooser prompt cancelled', {
-      targetId,
-      promptId,
-      rawKind: cancel.kind,
-      kind: session.request.kind,
-      reason: cancel.reason,
-      active: this.activeKey === session.key,
-    })
     this.cancelSession(session, false)
   }
 
@@ -544,34 +492,14 @@ export class RendererChooserDialogService {
       if (!session || session.cancelled) continue
 
       this.activeKey = key
-      permissionSiteTrace('radius.renderer.chooser-service', 'show chooser dialog', {
-        targetId: session.targetId,
-        promptId: session.promptId,
-        kind: session.request.kind,
-        origin: session.request.origin,
-        deviceCount: session.request.devices?.length ?? 0,
-        certificateCount: session.request.certificates?.length ?? 0,
-      })
 
       void this.host.show(session.request)
         .then((response) => {
           if (session.cancelled || !this.started) return
-          permissionSiteTrace('radius.renderer.chooser-service', 'chooser dialog resolved', {
-            targetId: session.targetId,
-            promptId: session.promptId,
-            kind: session.request.kind,
-            action: response.action,
-          })
           return session.prompt.respond?.(chooserPromptResponse(session.request, response))
         })
-        .catch((error) => {
+        .catch(() => {
           if (session.cancelled || !this.started) return
-          permissionSiteTrace('radius.renderer.chooser-service', 'chooser dialog failed', {
-            targetId: session.targetId,
-            promptId: session.promptId,
-            kind: session.request.kind,
-            error: error instanceof Error ? error.message : String(error),
-          })
           void session.prompt.respond?.(
             chooserPromptResponse(session.request, { action: 'cancel' }),
           )

@@ -26,7 +26,7 @@ const executable = ts.transpileModule([
 ].join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 
 function fixture() {
-  let selected: { conversation: { id: string; label: string } } | null = null
+  let selected: { conversation: { id: string; label: string; lastMessageAt?: number } } | null = null
   let complete: (found: boolean) => void = () => {}
   let rejectLookup: (error: Error) => void = () => {}
   let lookups = 0
@@ -50,6 +50,7 @@ function fixture() {
     bindLiveSession: () => { bindings++ },
     sendChatSnapshot: (_id: string, exists: boolean) => snapshots.push(exists),
     rendererChatConversationService: {
+      shouldRestoreRuntime: () => true,
       recoverConversationForTab: (_request: unknown, isCurrent: () => boolean) => {
         lookups++
         return new Promise(resolve => {
@@ -67,6 +68,7 @@ function fixture() {
   vm.runInContext(executable, sandbox)
   return { sandbox, tab, deps, snapshots, warnings,
     lookups: () => lookups, bindings: () => bindings,
+    selectLegacyChat: () => { selected = { conversation: { id: 'saved-chat', label: 'Saved chat', lastMessageAt: 100 } } },
     finish: async (found: boolean) => {
       complete(found)
       await Promise.all(sandbox.pendingConversationLookups.values())
@@ -116,4 +118,15 @@ test('late durable lookups cannot publish or bind after navigation, reload, prof
     assert.deepEqual(f.snapshots, [], change)
     assert.equal(f.bindings(), 0, change)
   }
+})
+
+test('a saved chat with missing runtime tries recovery and still opens when the lookup fails', async () => {
+  const f = fixture()
+  f.selectLegacyChat()
+  f.sandbox.ready()
+  assert.equal(f.lookups(), 1)
+  assert.deepEqual(f.snapshots, [])
+  await f.fail()
+  assert.deepEqual(f.snapshots, [true])
+  assert.equal(f.bindings(), 1)
 })
