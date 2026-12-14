@@ -22,11 +22,7 @@ const executable = ts.transpileModule('(' + resolver.getText(source) + ')', { co
 for (const managed of [true, false]) for (const terminal of [true, false]) {
   test(`configured/native Action shortcuts: managed=${managed}, terminal=${terminal}`, async () => {
     const calls: unknown[] = []
-    const owner = { id: 7, webContents: { send: (channel: string, event: { id: string; handledByMain: boolean }) => {
-      assert.equal(channel, BROWSER_SHORTCUT_TRIGGER_CHANNEL)
-      assert.equal(event.handledByMain, true)
-      calls.push(['handled-by-main', event.id])
-    } } }
+    const owner = { id: 7, webContents: { send: (channel: string, event: unknown) => calls.push(['trigger', channel, JSON.parse(JSON.stringify(event))]) } }
     let custom = true, activeTabId: number | null = 11
     const resolve = vm.runInNewContext(executable, { MAIN_WINDOW_ACTION_IDS, windowSelectionForShortcut,
       FOCUSED_NEWTAB_URL, BROWSER_SHORTCUT_TRIGGER_CHANNEL,
@@ -43,18 +39,24 @@ for (const managed of [true, false]) for (const terminal of [true, false]) {
       dispatchBrowserShortcut: (id: string, options: { targetWindow: unknown }) => { assert.equal(options.targetWindow, owner); calls.push(['renderer', id]) },
       console,
     })
-    for (const id of ['custom.docs', 'tabs.split-right', 'chat.new']) {
+    for (const id of ['custom.docs', 'chat.new']) {
       calls.length = 0
       resolve(id)({ targetWindow: owner, source: 'keyboard' })
       await new Promise(resolve => setImmediate(resolve))
       assert.deepEqual(calls, managed && !terminal
-        ? id === 'tabs.split-right'
-          ? ['sync', ['handled-by-main', id], { type: 'capability', capability: 'splits', command: 'open-url',
-              argument: { tabId: 11, direction: 'right', url: FOCUSED_NEWTAB_URL, expectedRevision: 31, expectedLayoutRevision: 13 } }]
-          : ['sync', { type: 'capability', capability: 'omnibox', command: 'perform-action',
+        ? ['sync', { type: 'capability', capability: 'omnibox', command: 'perform-action',
               argument: { actionId: id, tabId: 11 } }]
         : [['renderer', id]])
     }
+    calls.length = 0
+    resolve('tabs.split-right')({ targetWindow: owner, source: 'keyboard' })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, managed && !terminal ? [
+      'sync',
+      ['trigger', BROWSER_SHORTCUT_TRIGGER_CHANNEL, { id: 'tabs.split-right', handledByMain: true }],
+      { type: 'capability', capability: 'splits', command: 'open-url', argument: { tabId: 11, direction: 'right',
+        url: FOCUSED_NEWTAB_URL, expectedRevision: 31, expectedLayoutRevision: 13 } },
+    ] : [['renderer', 'tabs.split-right']], 'split right opens a focused new tab in a split from main')
     for (const id of ['tabs.next', 'tabs.previous', 'tabs.select-1', 'tabs.select-9'] as const) {
       calls.length = 0
       resolve(id)({ targetWindow: owner, source: 'keyboard' })
@@ -69,7 +71,7 @@ for (const managed of [true, false]) for (const terminal of [true, false]) {
       if (!stale) activeTabId = null
       resolve('tabs.split-right')({ targetWindow: owner, source: 'keyboard', ...(stale ? { targetTabId: 99 } : {}) })
       await new Promise(resolve => setImmediate(resolve))
-      assert.deepEqual(calls, ['sync', ['handled-by-main', 'tabs.split-right']],
+      assert.deepEqual(calls, ['sync', ['trigger', BROWSER_SHORTCUT_TRIGGER_CHANNEL, { id: 'tabs.split-right', handledByMain: true }]],
         'Stale page and empty-window shortcuts acknowledge ownership without opening a split')
     }
     custom = false

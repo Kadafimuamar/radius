@@ -2,6 +2,7 @@ import type { AgentEvent } from './types'
 import type { AgentEventItem, AgentRunEntry } from './output-types'
 import type { ContextWindowState } from '../context/types'
 import type { InterleavedToolGrouping } from './legacy-harness-compat'
+import { normalizePlanStepStatus, type PlanStepStatus } from './plan-step-status'
 import { IncrementalAgentProcessor } from '../IncrementalAgentProcessor'
 import {
   projectCanonicalRadiusEventToAgentEvents,
@@ -39,7 +40,7 @@ export interface RadiusReducedToolState {
   lastEventId: string
 }
 
-export type RadiusReducedPlanStepStatus = 'completed' | 'pending' | 'in_progress' | 'cancelled'
+export type RadiusReducedPlanStepStatus = PlanStepStatus
 
 export interface RadiusReducedPlanStep {
   id: string
@@ -640,22 +641,6 @@ function objectValue(value: unknown): Record<string, unknown> | undefined {
     : undefined
 }
 
-const PLAN_PROGRESS_STATUS_ALIASES: Readonly<Record<string, RadiusReducedPlanStepStatus>> = {
-  TODO_STATUS_COMPLETED: 'completed',
-  completed: 'completed',
-  TODO_STATUS_IN_PROGRESS: 'in_progress',
-  inProgress: 'in_progress',
-  in_progress: 'in_progress',
-  TODO_STATUS_CANCELLED: 'cancelled',
-  cancelled: 'cancelled',
-}
-
-function planStepStatus(value: unknown): RadiusReducedPlanStepStatus {
-  return typeof value === 'string'
-    ? PLAN_PROGRESS_STATUS_ALIASES[value] ?? 'pending'
-    : 'pending'
-}
-
 function planStepContent(value: Record<string, unknown>): string {
   for (const candidate of [value.content, value.step, value.subject]) {
     if (typeof candidate === 'string' && candidate.trim()) return candidate.trim()
@@ -693,7 +678,7 @@ function planSnapshotFromEvent(event: CanonicalRadiusAgentEvent): {
     return [{
       id: stringValue(record.id, `${stringValue(event.payload.toolId, event.eventId)}-step-${index}`),
       content,
-      status: planStepStatus(record.status),
+      status: normalizePlanStepStatus(record.status),
     }]
   })
   if (steps.length === 0) return null
@@ -732,7 +717,7 @@ function planMutationFromEvent(event: CanonicalRadiusAgentEvent): {
     ? mutation.content.trim()
     : undefined
   const status = typeof mutation.status === 'string'
-    ? planStepStatus(mutation.status)
+    ? normalizePlanStepStatus(mutation.status)
     : undefined
   return { operation, id, content, status }
 }

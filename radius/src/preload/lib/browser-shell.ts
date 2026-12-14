@@ -242,6 +242,8 @@ import {
 } from '@shared/security/contracts'
 import {
   TRANSLATION_SHOW_OFFER_CHANNEL,
+  TRANSLATION_SELECTION_RESULT_CHANNEL,
+  type TranslationSelectionResult,
   type TranslationShowOfferRequest,
   type TranslationShowOfferResponse,
 } from '@shared/translation/contracts'
@@ -2115,6 +2117,9 @@ export const browserShell = {
       TRANSLATION_SHOW_OFFER_CHANNEL,
       request,
     ) as Promise<TranslationShowOfferResponse>
+  },
+  showTranslationSelectionResult: (result: TranslationSelectionResult) => {
+    return ipcRenderer.invoke(TRANSLATION_SELECTION_RESULT_CHANNEL, result) as Promise<void>
   },
   nativeBrowser: {
     getTabsSnapshot: async () => {

@@ -15,6 +15,7 @@ export interface ChatStorage {
   listRecent(limit: number): Promise<BrowserShellChatConversationIndexEntry[]>
   loadVisualization(identity: VisualizationIdentity): Promise<VisualizationSnapshot>
   saveVisualization(request: VisualizationStateRequest): Promise<void>
+  inspectorWorkDirectories(id: string): Promise<string[]>
   readInspectorChanges(id: string, selection: InspectorChangeSelection): Promise<InspectorChangesPage>
   readInspectorState(conversationId: string): Promise<InspectorAttachmentState>
   saveInspectorSnapshot(conversationId: string, attachments: InspectorAttachment[], threadId: string | null, owed?: InspectorOwedChange): Promise<void>
@@ -24,6 +25,6 @@ export interface ChatStorage {
 
 export const CHAT_STORAGE_METHODS = ['loadHistory', 'saveHistory', 'upsertConversations',
   'lookupConversation', 'listRecent', 'loadVisualization', 'saveVisualization',
-  'readInspectorChanges', 'readInspectorState', 'saveInspectorSnapshot', 'setInspectorPreferences', 'deleteInspectorAttachments'] as const satisfies readonly (keyof ChatStorage)[]
+  'inspectorWorkDirectories', 'readInspectorChanges', 'readInspectorState', 'saveInspectorSnapshot', 'setInspectorPreferences', 'deleteInspectorAttachments'] as const satisfies readonly (keyof ChatStorage)[]
 export type ChatStorageRequest = { id: number; method: keyof ChatStorage | 'close'; args: unknown[] }
 export type ChatStorageReply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string }

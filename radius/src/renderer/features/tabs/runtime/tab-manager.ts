@@ -25,6 +25,7 @@ import {
   type RadiusWebUiBrandingOptions,
 } from '../../../shared/browser-branding.ts'
 import { respondToBrowserSurfacePrompt } from '../../browser-surfaces/browser-surface-prompt-router'
+import { forgetSelectionTranslation, showSelectionTranslationResult } from '../../translation/selection-translation'
 import { requestContentViewHtmlFullscreenSync } from '../../contentview/lib/html-fullscreen-events'
 import { installRadiusCoreSurfaceHostApiBridge } from '../../radius-core-surfaces/host-api-bridge'
 import { metadataWithRadiusCoreSurfaceInstance } from '../../../../shared/radius-core-surfaces/surface-metadata.ts'
@@ -2699,6 +2700,10 @@ export class TabManager {
     }
 
     const listenerSetupStartedAtMs = instrumentationNowMs()
+    const onSelectionTranslated = (event: Event) => showSelectionTranslationResult(event, wc.id)
+    const clearSelectionTranslation = () => forgetSelectionTranslation(wc.id)
+    wc.addEventListener('will-navigate', clearSelectionTranslation)
+    wc.addEventListener('destroyed', clearSelectionTranslation)
     wc.addEventListener('page-title-updated', emit)
     wc.addEventListener('page-title-updated', refreshExtensionPageFavicon)
     wc.addEventListener('page-favicon-updated', onFaviconUpdated)
@@ -2714,12 +2719,16 @@ export class TabManager {
     wc.addEventListener('loading-state-changed', refreshExtensionPageFavicon)
     wc.addEventListener('new-window', onNewWindow)
     wc.addEventListener('prompt-request', onPromptRequest)
+    wc.addEventListener('selection-translated', onSelectionTranslated)
     wc.addEventListener('enter-html-full-screen', onEnterHtmlFullScreen)
     wc.addEventListener('leave-html-full-screen', onLeaveHtmlFullScreen)
     wc.addEventListener('destroyed', onDestroyed)
     refreshChromeWebStoreBranding()
     refreshExtensionPageFavicon()
     cleanups.push(
+      clearSelectionTranslation,
+      () => wc.removeEventListener('will-navigate', clearSelectionTranslation),
+      () => wc.removeEventListener('destroyed', clearSelectionTranslation),
       () => wc.removeEventListener('page-title-updated', emit),
       () => wc.removeEventListener('page-title-updated', refreshExtensionPageFavicon),
       () => wc.removeEventListener('page-favicon-updated', onFaviconUpdated),
@@ -2735,6 +2744,7 @@ export class TabManager {
       () => wc.removeEventListener('loading-state-changed', refreshExtensionPageFavicon),
       () => wc.removeEventListener('new-window', onNewWindow),
       () => wc.removeEventListener('prompt-request', onPromptRequest),
+      () => wc.removeEventListener('selection-translated', onSelectionTranslated),
       () => wc.removeEventListener('enter-html-full-screen', onEnterHtmlFullScreen),
       () => wc.removeEventListener('leave-html-full-screen', onLeaveHtmlFullScreen),
       () => wc.removeEventListener('destroyed', onDestroyed),

@@ -309,6 +309,13 @@ The old multitab benchmark is absent from current main. Its full-product
 acceptance path needs adaptation to the main-owned runtime; its budgets are not
 waived. No end-to-end speedup or memory reduction is claimed at this checkpoint.
 
-The branch retains the pending Radius #455 changes and requires its fork API
-dependency rollout. New native changes are qualified separately using immutable
-artifact-only Previews, never by assuming an older executable contains them.
+Radius #455 merged on December 14, 2026. This PR now targets `main` and includes
+its current translation, split-arrow, composer and other fixes. Its only source
+merge conflict was in the shortcut-routing test; the resolution preserves both
+the main-owned split assertion and stale/empty-target coverage. The newly
+integrated Space-menu fixture now returns real Menu-shaped items for the indexed
+menu implementation. This still requires the draft fork APIs: main's released
+`.62` dependency is not the same source as the exact-source `.62` Preview used
+for qualification. Version strings alone are not sufficient build identity.
+No new production publication or dependency rollout is authorized by these
+qualification receipts.

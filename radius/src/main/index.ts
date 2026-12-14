@@ -1213,6 +1213,8 @@ import { getSpaceRegistry } from '@main/features/profiles/registry/space-store'
 import { getProfileColorDefinition, resolveProfileColor } from '@shared/profiles/palette'
 import type { BrowserShellSpace, CreateSpaceInput } from '@shared/profiles/spaces'
 import { spaceIdForProfileSelection, spaceForInitialBrowserWindow } from '@main/features/profiles/window-manager/profile-space-selection'
+import { activeSlotPanes, adjacentSplitPane } from '@shared/tabs/adjacent-split-pane'
+import { hasSplitPaneShortcutScope } from '@main/lib/keybindings/split-pane-shortcut-scope'
 import { createProfileSpaceShortcutHandlers } from '@main/features/profiles/window-manager/profile-space-shortcuts'
 import { getProfileRegistry } from '@main/features/profiles/registry/profile-registry'
 import { getProfileWindowManager } from '@main/features/profiles/window-manager/profile-window-manager'
@@ -9392,6 +9394,14 @@ app.whenReady().then(async () => {
         resolveWindow: options => options.targetWindow
           ?? (options.source === 'menu' ? focusedBrowserShellWindowForShortcut(options) : null),
         isBrowserWindow: window => getWindowContext(window).mode === 'browser',
+        focusAdjacentPane: (window, direction) => {
+          const runtime = browserWindowRuntimes.get(window.id)
+          if (!runtime || !hasSplitPaneShortcutScope(window.webContents.id)) return
+          const { model } = runtime.session.synchronize()
+          const pane = adjacentSplitPane(activeSlotPanes(model.layout), model.activeTabId, direction)
+          if (pane) return runtime.executeWhenReady({ type: 'select',
+            target: { kind: 'tab', tabId: pane.tabId, cellId: pane.id }, expectedRevision: model.revision })
+        },
         spaceIds: window => spaceRegistry.project(spaceForWindow(window)?.id ?? null).map(space => space.id),
         spaces: profileSpaces,
         onError: error => console.error('[spaces] Cannot switch Space:', error),

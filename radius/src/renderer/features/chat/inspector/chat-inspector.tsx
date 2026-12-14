@@ -1,10 +1,10 @@
 import { projectFolderIconDataUri } from '@inspector/brand-icons/file-icons'
 import * as React from 'react'
-import { Folder, GitBranch, Layers, ChevronRight, ExternalLink, X, Paperclip, ListChecks, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Workflow } from 'lucide-react'
+import { GitBranch, Layers, ChevronRight, ExternalLink, X, Paperclip, ListChecks, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Workflow } from 'lucide-react'
 import type { SubagentSummary } from '@inspector/chat-core'
 import type { ActivePlanProgress } from '../plan-progress/plan-progress-model'
 import type { CitationSourceSnapshot } from '../components/citation-hydration-helpers'
-import { pullRequestIndicator, pullRequestStatusLabel, type ChatInspectorApi, type InspectorAttachment, type InspectorFileReview, type InspectorChangedFolder, type InspectorPullRequest } from '@shared/chat/inspector'
+import { pullRequestIndicator, pullRequestStatusLabel, type ChatInspectorApi, type InspectorAttachment, type InspectorPullRequest } from '@shared/chat/inspector'
 import type { ProjectGitDiffPageUrlPayload } from '@shared/internal-pages/urls'
 import { getSubagentFaviconDataUri } from '@shared/tabs/page-favicon'
 import { projectLabelForRootPath } from '@shared/workspaces/project-record'
@@ -17,9 +17,9 @@ export function InspectorPrIcon({ pr }: { pr: InspectorPullRequest }) {
   const Icon = { open: GitPullRequest, merged: GitMerge, closed: GitPullRequestClosed, draft: GitPullRequestDraft }[pr.state]
   return <span className="chat-inspector-pr-icon" data-status={status}><Icon size={16} aria-hidden="true" /></span>
 }
-function Section({ title, icon, children, count, collection = false, onOpen }: { title: string; icon?: React.ReactNode; children: React.ReactNode; count?: React.ReactNode; collection?: boolean; onOpen?: (open: boolean) => void }) {
+function Section({ title, icon, children, count, collection = false }: { title: string; icon?: React.ReactNode; children: React.ReactNode; count?: React.ReactNode; collection?: boolean }) {
   const [open, setOpen] = React.useState(false)
-  return <details className="chat-inspector-section" data-collection={collection || undefined} open={open} onToggle={event => { setOpen(event.currentTarget.open); onOpen?.(event.currentTarget.open) }}><summary>{icon}<span>{title}</span>{count !== undefined ? <span className="chat-inspector-count">{count}</span> : null}<ChevronRight size={12} aria-hidden="true" /></summary><div className="chat-inspector-section-content">{open && children}</div></details>
+  return <details className="chat-inspector-section" data-collection={collection || undefined} open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>{icon}<span>{title}</span>{count !== undefined ? <span className="chat-inspector-count">{count}</span> : null}<ChevronRight size={12} aria-hidden="true" /></summary><div className="chat-inspector-section-content">{open && children}</div></details>
 }
 function Collection({ size, title, children }: {
   size: number
@@ -191,8 +191,6 @@ export function ChatInspector(props: ChatInspectorProps) {
     </header> : null}
     <aside ref={panel} className="chat-inspector" data-pane={props.inSplitPane === true} data-expanded={expanded} aria-label="Chat details">
     <div ref={panelBody} id={panelId} className="chat-inspector-body">
-      {expanded && <ChangedFolders key={conversationId} {...props} branchPath={workspace?.path}
-        attachmentKey={JSON.stringify(attachments.filter(a => a.kind === 'file').map(a => a.target))} />}
       {workspace && props.onOpenChanges ? (
         <button
           type="button"
@@ -241,96 +239,5 @@ export function ChatInspector(props: ChatInspectorProps) {
       </Collection>
     </div>
     </aside>
-  </>
-}
-
-function ChangedFolders(props: ChatInspectorProps & { branchPath?: string; attachmentKey: string }) {
-  const { conversationId, api, attachmentKey, isStreaming } = props
-  const [selection, setSelection] = React.useState({ folders: [] as string[], files: [] as string[] })
-  const [folders, setFolders] = React.useState<InspectorChangedFolder[]>([])
-  const [error, setError] = React.useState('')
-  function toggle(kind: keyof typeof selection, target: string, open: boolean) {
-    setSelection(prior => {
-      if (prior[kind].includes(target) === open) return prior
-      const next = { ...prior, [kind]: open ? [...prior[kind], target] : prior[kind].filter(p => p !== target) }
-      if (kind === 'folders' && !open) {
-        const children = new Set(folders.find(f => f.path === target)?.files.map(f => f.path))
-        next.files = next.files.filter(file => !children.has(file))
-      }
-      return next
-    })
-  }
-  React.useEffect(() => {
-    let active = true
-    let pending = false
-    let knownRevision: string | undefined
-    const load = async () => {
-      if (document.hidden || pending) return
-      pending = true
-      try {
-        const result = await api({ action: 'changes', conversationId, selection: { ...selection, knownRevision } })
-        if (active) {
-          knownRevision = result.changesRevision
-          if (result.changedFolders) setFolders(result.changedFolders)
-          setError('')
-        }
-      } catch {
-        if (active) setError('Chat file changes unavailable.')
-      } finally { pending = false }
-    }
-    void load()
-    const timer = setInterval(load, 15_000)
-    window.addEventListener('focus', load)
-    document.addEventListener('visibilitychange', load)
-    return () => {
-      active = false
-      clearInterval(timer)
-      window.removeEventListener('focus', load)
-      document.removeEventListener('visibilitychange', load)
-    }
-  }, [api, conversationId, selection, attachmentKey, isStreaming])
-  return <>{error && <p className="chat-inspector-notice" role="status">{error}</p>}
-      {folders.map(folder => {
-        const label = projectLabelForRootPath(folder.path)
-        const additions = folder.additions
-        const deletions = folder.deletions
-        return <Section key={folder.path} title={label} icon={<Folder size={15} aria-hidden="true" />}
-          onOpen={open => toggle('folders', folder.path, open)} count={folder.outputOnly ? undefined : <><span data-diff="addition">+{additions}</span>{' '}<span data-diff="deletion">−{deletions}</span></>}>
-          {selection.folders.includes(folder.path) && folder.files.map(file => {
-            const filename = file.path.slice(folder.path.replace(/\/$/, '').length + 1)
-            const openReview = (review: InspectorFileReview) => props.onOpenChanges?.(review.projectPath, {
-              projectPath: review.projectPath, conversationId, turnId: review.turnId, initialFilePath: review.path,
-            })
-            const reviews = folder.isGit && props.onOpenChanges ? file.reviews : []
-            if (folder.isGit && props.onOpenChanges && file.reviewCount > 1) {
-              return <Section key={file.path} title={filename} onOpen={open => toggle('files', file.path, open)} count={`+${file.additions} −${file.deletions}`}>
-                {reviews.map(review => <button key={review.turnId} type="button" className="chat-inspector-row" onClick={() => openReview(review)}>
-                  <span>{review.label}</span><small>+{review.additions} −{review.deletions}</small>
-                </button>)}
-              </Section>
-            }
-            return <button type="button" className="chat-inspector-row" key={file.path} title={file.path}
-              onClick={() => {
-                if (reviews[0]) return openReview(reviews[0])
-                if (!folder.isGit || !props.onOpenChanges || !file.reviewCount) {
-                  void Promise.resolve().then(() => props.onOpenTarget(file.path, 'file')).catch(() => setError('Could not open this file.'))
-                  return
-                }
-                void props.api({ action: 'changes', conversationId, selection: { folders: [], files: [], reviewPath: file.path } })
-                  .then(result => {
-                    const review = result.fileReviews?.[0]
-                    if (review) openReview(review)
-                    else setError('This edit is no longer available.')
-                  }).catch(() => setError('Could not load this edit.'))
-              }}>
-              <span>{filename}</span>
-              <small>{file.outputOnly ? 'Output' : `+${file.additions} −${file.deletions}`}</small>
-            </button>
-          })}
-          {folder.isGit && folder.path !== props.branchPath && props.onOpenChanges
-            ? <button type="button" className="chat-inspector-row" onClick={() => props.onOpenChanges?.(folder.path, { projectPath: folder.path, mode: 'branch' })}>Review branch</button>
-            : null}
-        </Section>
-      })}
   </>
 }

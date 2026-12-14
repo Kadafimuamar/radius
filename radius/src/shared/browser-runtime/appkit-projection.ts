@@ -1,3 +1,4 @@
+import { activeSlotPanes } from '../tabs/adjacent-split-pane'
 import { runtimeModelIconName } from '../chat/runtime-model-icon'
 import { isChatCreationUrl } from '../chat/chat-creation-seed'
 import { readNewtabPresentationSeedFromUrl } from '../internal-pages/newtab-presentation-seed'
@@ -21,7 +22,6 @@ import {
   NATIVE_BROWSER_SHELL_SIDEBAR_WIDTH,
   type NativeBrowserShellState,
   type NativeBrowserShellPaneToolbarLayout,
-  type NativeBrowserShellTabSlotNode,
   type NativeBrowserShellTabGroup,
 } from '../native-shell/contracts'
 
@@ -244,9 +244,6 @@ export class AppKitProjectionCache {
     this.imageSource = undefined; this.imageRevision = undefined
   }
 }
-function leaves(node: NativeBrowserShellTabSlotNode): Array<{ id: string; tabId: number }> {
-  return node.kind === 'leaf' ? [node] : node.children.flatMap(leaves)
-}
 
 /** Resolve UI aliases and empty product groups against native-owned identities. */
 export function projectNativeGroups(model: BrowserWindowModel, supplemental: NativeBrowserShellState | null,
@@ -311,8 +308,7 @@ export function projectAppKitWindow(model: BrowserWindowModel, presentation: Win
       ...extra, tabId, url: tab?.url ?? '', loading: Boolean(tab?.loading), loadProgress: tab?.loadProgress ?? 0,
     }
   }
-  const slot = model.layout.slots.find(slot => slot.id === model.layout.activeSlotId)
-  const visible = slot ? leaves(slot.root) : []
+  const visible = activeSlotPanes(model.layout)
   const single = visible.length === 1 ? visible[0].tabId : null
   const { groupNameProgress, favicons, faviconRevision, ...chromePresentation } = presentation
   const structure = cache?.structure(model)

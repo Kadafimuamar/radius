@@ -64,7 +64,7 @@ export interface ChatInspectorDependencies {
   runsElsewhere: (conversationId: string) => boolean
   projectPath: (conversationId: string) => string | null | Promise<string | null>
   readChanges: (id: string, selection: InspectorChangeSelection) => Promise<InspectorChangesPage>
-  readWorkspace: typeof readInspectorWorkspace
+  readWorkspace: (cwd: string | null, identityOnly: boolean, conversationId: string) => Promise<InspectorWorkspace | null>
   revealFolder: (target: string) => Promise<void>
   readReviewStats: typeof readInspectorReviewStats
   discover: typeof discoverBranchPullRequests
@@ -91,7 +91,8 @@ export class ChatInspectorService {
         const { shell } = await import('electron')
         shell.showItemInFolder(target)
       },
-      readWorkspace: readInspectorWorkspace, readReviewStats: readInspectorReviewStats, discover: discoverBranchPullRequests, readPullRequest: readInspectorPullRequest, ...overrides }
+      readWorkspace: (cwd, identityOnly, id) => readInspectorWorkspace(cwd, identityOnly, () => chatStorage.inspectorWorkDirectories(id)),
+      readReviewStats: readInspectorReviewStats, discover: discoverBranchPullRequests, readPullRequest: readInspectorPullRequest, ...overrides }
   }
   private readonly workspace = new InspectorReadCache<InspectorWorkspace | null>(10_000)
   private readonly discovery = new InspectorReadCache<PullRequestIdentity[]>(60_000)
@@ -228,8 +229,14 @@ export class ChatInspectorService {
     }
     const errors = metadataError ? [metadataError] : []
     let workspace: InspectorWorkspace | null = null
-    try { workspace = await this.workspace.read(JSON.stringify([cwd, request.identityOnly === true]), () => this.bounded(() => this.dependencies.readWorkspace(cwd, request.identityOnly === true)), request.action === 'get' && request.refresh) }
-    catch { errors.push('Local Git status unavailable.') }
+    if (!away) {
+      const identityOnly = request.identityOnly === true
+      try {
+        workspace = await this.workspace.read(JSON.stringify([id, cwd, identityOnly]),
+          () => this.bounded(() => this.dependencies.readWorkspace(cwd, identityOnly, id)),
+          request.action === 'get' && request.refresh)
+      } catch { errors.push('Local Git status unavailable.') }
+    }
     const attachedIdentities = new Map(attachments.flatMap(attachment => {
       const pr = attachment.kind === 'pull_request' ? parsePullRequestUrl(attachment.target) : null
       return pr ? [[pr.key, pr] as const] : []

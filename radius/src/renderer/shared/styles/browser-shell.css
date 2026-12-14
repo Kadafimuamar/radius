@@ -11553,6 +11553,12 @@ diffs-container {
   font-weight: 400;
 }
 
+/* Reserve room for both icons when the branch and its neighbor share a narrow strip. */
+.newtab-controls > .newtab-menu-anchor,
+.newtab-controls > .browser-shell-chat-branch {
+  min-width: 64px;
+}
+
 .newtab-branch-control {
   max-width: min(220px, 100%);
 }

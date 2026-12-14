@@ -1,7 +1,7 @@
 # Tab-switch projection and observation
 
-This branch requires the companion fork's `getBrowserTabObservationToken()`.
-Do not merge the consumer until a release containing that API is pinned.
+Radius pins Electron fork `45.7.0-sandbox.2.0.62`, which provides
+`BrowserWindow.getBrowserTabObservationToken()`.
 There is no model-revision-only fallback: same-revision title, favicon, loading
 and lifecycle changes still require native invalidation.
 
