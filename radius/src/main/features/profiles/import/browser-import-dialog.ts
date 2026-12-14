@@ -1021,7 +1021,9 @@ async function runBrowserImportWizardFlow(
   const warningCounts = countBrowserImportWarnings(importResult, diaTabsRefresh)
   captureBrowserImportFlowEvent('wizard', browserImportTelemetryOutcome(outcome, warningCounts), {
     presentationMode, profileCount: importedProfiles.length,
-    failedProfileCount: selectedProfiles.length - importedProfiles.length,
+    failedProfileCount: outcome.failedProfileCount,
+    warningReasons: outcome.warningReasons,
+    warningSurfaces: outcome.categories?.filter(category => category.warningCount > 0).map(category => category.surface),
     warningCount: warningCounts.total,
     expectedWarningCount: warningCounts.expected,
     lossWarningCount: warningCounts.loss,

@@ -26,6 +26,8 @@ export type BrowserImportFlowAttributes = {
   /** Distinct warnings, since each Space of an account repeats the account's. */
   uniqueWarningCount?: number
   uniqueLossWarningCount?: number
+  warningReasons?: readonly string[]
+  warningSurfaces?: readonly string[]
   failedProfileCount?: number
   unavailableSourceCount?: number
   attempt?: number
@@ -49,6 +51,17 @@ export function logBrowserImportFlowEvent(
   if (attributes.accessMode === 'initial' || attributes.accessMode === 'granted') data.accessMode = attributes.accessMode
   if (attributes.presentationMode === 'nux' || attributes.presentationMode === 'standalone') data.presentationMode = attributes.presentationMode
   if (attributes.sourceBrowser && ['chrome', 'arc', 'dia', 'brave', 'safari', 'firefox'].includes(attributes.sourceBrowser)) data.sourceBrowser = attributes.sourceBrowser
+  // Only emit known categories, once each. Never serialize source diagnostics or profile IDs.
+  for (const [key, allowed] of [
+    ['warningReasons', ['source-access', 'destination-rejected', 'skipped-records', 'unsupported-destination', 'unconfirmed-save', 'other']],
+    ['warningSurfaces', ['tabs', 'tabGroups', 'bookmarks', 'history', 'cookies', 'passwords', 'creditCards',
+      'autofill', 'preferences', 'siteStorage', 'favicons', 'downloadHistory', 'extensions']],
+  ] as const) {
+    const values = attributes[key]
+    if (!Array.isArray(values)) continue
+    const categories = allowed.filter(category => values.includes(category))
+    if (categories.length) data[key] = categories.join(',')
+  }
   for (const key of ['elapsedMs', 'exitCode', 'profileCount', 'warningCount', 'expectedWarningCount', 'lossWarningCount',
     'uniqueWarningCount', 'uniqueLossWarningCount', 'failedProfileCount', 'unavailableSourceCount', 'attempt'] as const) {
     const value = attributes[key]

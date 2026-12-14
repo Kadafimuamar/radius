@@ -109,3 +109,15 @@ test('wizard events report warning kinds; only a reported partial import becomes
     tags: { component: 'browser-import', event: 'browser_import.flow.wizard.partial', stage: 'wizard', outcome: 'partial' },
     extra: { stage: 'wizard', outcome: 'partial', ...withLoss } } }])
 })
+
+test('partial import issues include only bounded, deduplicated warning categories', () => {
+  const h = recorder()
+  logBrowserImportFlowEvent(h.client, 'wizard', 'partial', {
+    warningReasons: ['destination-rejected', 'private diagnostic', 'destination-rejected'],
+    warningSurfaces: ['tabs', 'cookies', 'private profile', 'tabs'],
+  })
+  const serialized = JSON.stringify(h.issues)
+  assert.match(serialized, /"warningReasons":"destination-rejected"/)
+  assert.match(serialized, /"warningSurfaces":"tabs,cookies"/)
+  assert.doesNotMatch(JSON.stringify(h), /private/)
+})

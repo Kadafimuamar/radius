@@ -24,10 +24,14 @@ test('imported account Spaces preserve native sessions and account isolation acr
       builder.onResolve({ filter: /(?:^|\/)profile-registry$/ }, () => ({ path: 'profiles', namespace: 'fixture' }))
       builder.onResolve({ filter: /(?:^|\/)space-store$/ }, () => ({ path: 'spaces', namespace: 'fixture' }))
       builder.onResolve({ filter: /(?:^|\/)tab-session-monitor$/ }, () => ({ path: 'monitor', namespace: 'fixture' }))
+      builder.onResolve({ filter: /^@main\/lib\/observability\/operation$/ }, () => ({ path: 'operation', namespace: 'fixture' }))
+      builder.onLoad({ filter: /^operation$/, namespace: 'fixture' }, () => ({
+        loader: 'js', contents: 'export const observeSyncOperation = (_name, run) => run()',
+      }))
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'js', contents: args.path === 'profiles'
         ? 'export const getProfileRegistry = () => globalThis.__importFixtureProfiles'
         : args.path === 'spaces' ? 'export const getSpaceRegistry = () => globalThis.__importFixtureSpaces'
-          : 'export const reportTabSessionFailure = (...args) => { console.error("Native session failure:", ...args) }',
+          : 'export const reportTabSessionSuccess = () => {}; export const reportTabSessionFailure = (...args) => { console.error("Native session failure:", ...args) }',
       }))
     } }],
   })
