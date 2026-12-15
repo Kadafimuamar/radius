@@ -1,13 +1,81 @@
 {
-  "status": "implemented-local-checks-and-package-verifier-pass-runtime-in-progress",
+  "status": "implemented-local-and-packaged-command-qualification-pass-full-goal-open",
   "releaseReady": false,
   "sourceCommit": "529eb70add11e8ecf878cc0dc191bc0d666cd287",
   "implementation": "The three retained Radius content owners now release in the original dependency order even if a preceding cleanup throws. The callback detaches its own cleanup list before external calls, preventing duplicate disposal on reentry and dropping retained callbacks afterward. Preserve the first thrown value after all owners have been attempted. Ordinary bindings and native model authority are unchanged.",
   "coverage": "Five added regressions cover multiple failures, original failure identity, reentry, replacement owner-list isolation, undefined thrown values and actual NativeWindowSession cleanup of all native observers after product cleanup failure.",
-  "tests": {"broaderPassed": 1825, "failed": 0, "skipped": 1, "log": "radius/tmp/application-cleanup-broad.log"},
-  "checks": {"changedEslint": "passed", "productionMainPreloadRendererBuild": "passed", "whitespace": "passed", "reactDoctor": "131 changed files scanned; three JSON-clone warnings in existing tests, no changed production diagnostic", "typescript": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCurrent": 137, "rendererBaseline": 98, "rendererCurrent": 98, "introduced": 0, "removed": 0, "scope": "Equivalent diagnostic multiset, not a clean typecheck"}},
-  "package": {"nativeSource": "967edb4f67e5ae48f06bfcf646d9f94f523d6716", "path": "tmp/performance-packaged-application-cleanup/mac-arm64/Radius.app", "receipt": "tmp/performance-package-application-cleanup-receipt.json", "verifier": "passed including CLI and Sharp execution", "finishedAt": "2026-12-15T04:49:49.223Z", "asarSha256": "2d0d7f56ee447b1cd20698e4bc79757603a82954e2f5fd23adb4f3a4e251afa1", "frameworkSha256": "66c5b0b744337ba690522d352b7978cbc3f746fcefa4bdbff1f8d131b4c31129", "productionSigning": false, "publication": false, "runtime": "command matrix running, not yet qualified"},
-  "privateSpaceAdmission": {"testCommit": "2db5e10c7b95b1065e34c1ca93713e5ed731e7b4", "testsPassed": 20, "productionChanged": false, "finding": "Current SpaceRegistry excludes actual offTheRecord profiles from migration, creation, reassignment, session lookup and restored catalog listing. Added an actual private fixture; the previous deleted/private-named case only tested deletion. Future retirement registration must explicitly retain this admission guard. This does not qualify generic private checkpoints or permit shared-database private restore."},
-  "earlierPairedMetadataRuntime": {"radiusSource": "effe0c2cd4df6041627cd6755c8098b10ff7482c", "nativeSource": "967edb4f67e5ae48f06bfcf646d9f94f523d6716", "run": "packaged-space-vm-8Q331B", "passed": true, "cpus": 2, "memoryMiB": 4096, "rowCount": 500, "resultSha256": "3d8c53aefa4d80eba724656f2e30b900258e42adaa52e05951c0c99c0c6f4e64", "finishedAt": "2026-12-15T04:50:55.694Z", "cleanupAt": "2026-12-15T04:50:56.903Z", "scope": "Actual renderer/preload/main/storage-worker metadata transport. Guest absence and sync verified before next run. Does not include the later composite-cleanup source."},
+  "tests": {
+    "broaderPassed": 1825,
+    "failed": 0,
+    "skipped": 1,
+    "log": "radius/tmp/application-cleanup-broad.log"
+  },
+  "checks": {
+    "changedEslint": "passed",
+    "productionMainPreloadRendererBuild": "passed",
+    "whitespace": "passed",
+    "reactDoctor": "131 changed files scanned; three JSON-clone warnings in existing tests, no changed production diagnostic",
+    "typescript": {
+      "compiler": "6.0.3",
+      "nodeBaseline": 137,
+      "nodeCurrent": 137,
+      "rendererBaseline": 98,
+      "rendererCurrent": 98,
+      "introduced": 0,
+      "removed": 0,
+      "scope": "Equivalent diagnostic multiset, not a clean typecheck"
+    }
+  },
+  "package": {
+    "nativeSource": "967edb4f67e5ae48f06bfcf646d9f94f523d6716",
+    "path": "tmp/performance-packaged-application-cleanup/mac-arm64/Radius.app",
+    "receipt": "tmp/performance-package-application-cleanup-receipt.json",
+    "verifier": "passed including CLI and Sharp execution",
+    "finishedAt": "2026-12-15T04:49:49.223Z",
+    "asarSha256": "2d0d7f56ee447b1cd20698e4bc79757603a82954e2f5fd23adb4f3a4e251afa1",
+    "frameworkSha256": "66c5b0b744337ba690522d352b7978cbc3f746fcefa4bdbff1f8d131b4c31129",
+    "productionSigning": false,
+    "publication": false,
+    "runtime": {
+      "run": "packaged-space-vm-zOXHxd",
+      "passed": true,
+      "cpus": 2,
+      "memoryMiB": 4096,
+      "tabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCases": 36,
+      "activeCommands": 180,
+      "fullModelReads": 0,
+      "resultSha256": "f0dc2c38b022c7d2d10196ddd3b0f14956d4d58f8b7dbb9a09dd04634b9e68b1",
+      "finishedAt": "2026-12-15T04:53:01.319Z",
+      "cleanupAt": "2026-12-15T04:53:03.329Z",
+      "scope": "Real packaged product capability dispatch with lazy background pages, not keyboard-to-frame latency, retirement or memory-pressure qualification. Guest cleanup/absence/sync and VM stop verified before the next native run."
+    }
+  },
+  "privateSpaceAdmission": {
+    "testCommit": "2db5e10c7b95b1065e34c1ca93713e5ed731e7b4",
+    "testsPassed": 20,
+    "productionChanged": false,
+    "finding": "Current SpaceRegistry excludes actual offTheRecord profiles from migration, creation, reassignment, session lookup and restored catalog listing. Added an actual private fixture; the previous deleted/private-named case only tested deletion. Future retirement registration must explicitly retain this admission guard. This does not qualify generic private checkpoints or permit shared-database private restore."
+  },
+  "earlierPairedMetadataRuntime": {
+    "radiusSource": "effe0c2cd4df6041627cd6755c8098b10ff7482c",
+    "nativeSource": "967edb4f67e5ae48f06bfcf646d9f94f523d6716",
+    "run": "packaged-space-vm-8Q331B",
+    "passed": true,
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "rowCount": 500,
+    "resultSha256": "3d8c53aefa4d80eba724656f2e30b900258e42adaa52e05951c0c99c0c6f4e64",
+    "finishedAt": "2026-12-15T04:50:55.694Z",
+    "cleanupAt": "2026-12-15T04:50:56.903Z",
+    "scope": "Actual renderer/preload/main/storage-worker metadata transport. Guest absence and sync verified before next run. Does not include the later composite-cleanup source."
+  },
   "limits": "Synchronous disposal is not complete asynchronous quiescence. Full product pause/drain, atomic prepared host/extras restoration, project/catalog relocation/deletion reconciliation, retirement admission and packaged memory/physical-frame/input gates remain open. Radius host retirement is not registered or enabled. Native full-cold qualification currently fails a later shared-mailbox checkpoint timeout; its 32 native unit passes do not close that gate."
 }
