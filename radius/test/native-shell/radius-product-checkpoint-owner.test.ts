@@ -7,13 +7,17 @@ import type { createRadiusProductCheckpointOwner } from '../../src/renderer/brow
 import type { HostCheckpointScope } from '../../src/shared/browser-runtime/host-product-lifecycle'
 import { chatBrowserProjectionFromNativeSnapshot } from '../../src/renderer/features/tabs/runtime/renderer-chat-browser-projection'
 import { observedTabState } from './fixtures/observed-tab-state'
+import { installProductCheckpointStartup } from '../../src/renderer/browser-runtime/product-checkpoint-startup'
+import { createHostProductLifecyclePort } from '../../src/preload/lib/host-product-lifecycle'
+import type { HostProductLifecycleHandlers } from '../../src/shared/browser-runtime/host-product-lifecycle'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/browser-runtime/radius-product-checkpoint-owner.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
-function fixture() {
+function fixture(onEvent: (event: string) => void = () => {}) {
   const events: string[] = [], bytes = new Uint8Array([7, 8]), state = {}, extras = {}
+  const emit = (event: string) => { events.push(event); onEvent(event) }
   let scope: HostCheckpointScope | null = { windowId: 1, profileId: 'work', spaceId: 'space', partition: 'persist:work', private: false }
   const activity = { queued: 0, inFlight: 0, dispatching: false }
   const controls = { bootstrapBusy: false, resumeAllowed: true, chatBusy: false,
@@ -29,33 +33,33 @@ function fixture() {
   const chatHost = {
     getSnapshot: () => state,
     installPreparedCheckpoint(_prepared: unknown, expected: unknown, expectedExtras: unknown, projection: unknown) {
-      events.push('install'); assert.equal(expected, state); assert.equal(expectedExtras, extras)
+      emit('install'); assert.equal(expected, state); assert.equal(expectedExtras, extras)
       projections.push(projection); return true
     },
-    tryPauseForCheckpoint() { events.push('chat-pause'); return controls.chatBusy ? null : state },
-    resumeFromCheckpoint() { events.push('chat-resume') },
+    tryPauseForCheckpoint() { emit('chat-pause'); return controls.chatBusy ? null : state },
+    resumeFromCheckpoint() { emit('chat-resume') },
   }
-  const tabExtras = { getSnapshot() { events.push('extras-read'); return extras } }
+  const tabExtras = { getSnapshot() { emit('extras-read'); return extras } }
   const modules: Record<string, unknown> = {
     '@renderer/features/tabs/runtime/renderer-chat-browser-projection': { chatBrowserProjectionFromNativeSnapshot },
     '@renderer/features/chat/host/renderer-chat-host-store': { rendererChatHostStore: chatHost },
     '@renderer/features/chat/host/renderer-chat-runtime-service': { rendererChatRuntimeService: {
-      dispose() { events.push('runtime-stop') }, start() { events.push('runtime-start') },
+      dispose() { emit('runtime-stop') }, start() { emit('runtime-start') },
     } },
     '@renderer/features/tabs/state/tab-extras-store': { browserShellTabExtrasStore: tabExtras },
     '@renderer/features/tabs/runtime/renderer-pending-open-url-service': { rendererPendingOpenUrlService: {
-      getPendingActivity() { events.push('pending-read'); return activity },
+      getPendingActivity() { emit('pending-read'); return activity },
     } },
     '@renderer/features/chat/host/renderer-chat-host-checkpoint': {
       encodeChatHostCheckpoint(receivedScope: unknown, receivedState: unknown, receivedExtras: unknown, limit: number) {
-        events.push('encode')
+        emit('encode')
         assert.equal(receivedScope, scope); assert.equal(receivedState, state); assert.equal(receivedExtras, extras)
         assert.equal(limit, 256)
         return bytes
       },
       async restoreChatHostCheckpoint(value: unknown, receivedScope: unknown, limit: number, signal: AbortSignal,
         host: { getSnapshot(): unknown; installPreparedCheckpoint(prepared: unknown, expected: unknown, extras: unknown): boolean }, store: unknown) {
-        events.push('restore')
+        emit('restore')
         assert.equal(value, bytes); assert.equal(receivedScope, scope); assert.equal(limit, 4 * 1024 * 1024)
         assert.equal(host.getSnapshot(), state); assert.equal(store, tabExtras)
         signal.throwIfAborted()
@@ -70,21 +74,21 @@ function fixture() {
   const exports = {} as { createRadiusProductCheckpointOwner: typeof createRadiusProductCheckpointOwner }
   vm.runInNewContext(executable, { exports, require: (name: string) => { assert(name in modules, name); return modules[name] } })
   const bootstrap = Object.assign(() => {}, {
-    tryPauseForCheckpoint() { events.push('bootstrap-pause'); return !controls.bootstrapBusy },
-    resumeFromCheckpoint() { events.push('bootstrap-resume'); return controls.resumeAllowed },
+    tryPauseForCheckpoint() { emit('bootstrap-pause'); return !controls.bootstrapBusy },
+    resumeFromCheckpoint() { emit('bootstrap-resume'); return controls.resumeAllowed },
   })
   // Only the already-cached native payload and product service methods exist:
   // no native query, tab mutation or lifecycle policy can be invented here.
   const session = {
-    getNativeSnapshot() { events.push('native-read'); return native },
-    pauseApplicationServices() { events.push('services-pause'); if (controls.releaseFails) throw new Error('release failed'); return true },
-    resumeApplicationServices() { events.push('services-resume'); return true },
+    getNativeSnapshot() { emit('native-read'); return native },
+    pauseApplicationServices() { emit('services-pause'); if (controls.releaseFails) throw new Error('release failed'); return true },
+    resumeApplicationServices() { emit('services-resume'); return true },
   } as Parameters<typeof createRadiusProductCheckpointOwner>[0]['session']
   const owner = exports.createRadiusProductCheckpointOwner({
-    session, bootstrap: () => bootstrap, readScope: () => { events.push('scope'); return readScope() },
-    async start() { events.push('start') },
-    unmount() { events.push('unmount'); if (controls.unmountFails) throw new Error('unmount failed') },
-    async mount(signal) { signal.throwIfAborted(); events.push('mount'); if (controls.mountFails) throw new Error('mount failed') },
+    session, bootstrap: () => bootstrap, readScope: () => { emit('scope'); return readScope() },
+    async start() { emit('start') },
+    unmount() { emit('unmount'); if (controls.unmountFails) throw new Error('unmount failed') },
+    async mount(signal) { signal.throwIfAborted(); emit('mount'); if (controls.mountFails) throw new Error('mount failed') },
   })
   return { owner, events, bytes, controls, activity, projections,
     duringMetadata(callback: () => void) { duringMetadata = callback },
@@ -97,6 +101,70 @@ function fixture() {
   }
 }
 const signal = () => new AbortController().signal
+
+for (const boundary of ['bootstrap-pause', 'unmount', 'services-pause', 'runtime-stop', 'pending-read', 'chat-pause']) {
+  test(`cancellation at ${boundary} stops preparation before later product owners run`, async () => {
+    const abort = new AbortController(), reason = new Error('document lifetime cancelled')
+    const f = fixture(event => { if (event === boundary) abort.abort(reason) })
+    await assert.rejects(async () => f.owner.pause(abort.signal), error => error === reason)
+    assert.equal(f.events.at(-1), boundary)
+    assert.equal(f.owner.encode(256), null)
+    // A cancelled native attempt may resume a still-live document. Keep the
+    // progress from its partial pause, rather than losing its cleanup owner.
+    await f.owner.resume(signal())
+    assert.equal(f.events.at(-1), boundary === 'bootstrap-pause' ? 'bootstrap-resume' : 'mount')
+  })
+}
+
+for (const boundary of ['bootstrap-resume', 'services-resume', 'chat-resume', 'runtime-start', 'mount']) {
+  test(`cancellation at ${boundary} cannot restart subsequent writers or acknowledge readiness`, async () => {
+    const abort = new AbortController(), reason = new Error('document lifetime cancelled')
+    const f = fixture(event => { if (event === boundary) abort.abort(reason) })
+    assert.equal(await f.owner.pause(signal()), true)
+    const before = f.events.length
+    await assert.rejects(async () => f.owner.resume(abort.signal), error => error === reason)
+    assert.equal(f.events.at(-1), boundary)
+    assert.equal(f.owner.encode(256), null)
+    assert.deepEqual(f.events.slice(before),
+      ['bootstrap-resume', 'services-resume', 'chat-resume', 'runtime-start', 'mount'].slice(0,
+        ['bootstrap-resume', 'services-resume', 'chat-resume', 'runtime-start', 'mount'].indexOf(boundary) + 1))
+  })
+}
+
+test('the installed lifecycle fences product restart when disposal reenters chat resumption', async () => {
+  let lifecycle!: ReturnType<typeof installProductCheckpointStartup>
+  const f = fixture(event => { if (event === 'chat-resume') lifecycle.dispose() })
+  let native!: HostProductLifecycleHandlers
+  const port = createHostProductLifecyclePort({ isRestorableHostRecovery: false,
+    setRestorableHostLifecycleHandlers: handlers => { native = handlers } })
+  lifecycle = installProductCheckpointStartup(port, f.owner)
+  await lifecycle.start()
+  assert.equal(await native.prepare({ signal: signal(), maximumBytes: 256 }), f.bytes)
+  await assert.rejects(async () => native.abort(), /abort/i)
+  assert.equal(f.events.at(-1), 'chat-resume')
+  assert.equal(f.events.includes('runtime-start'), false)
+  assert.equal(f.events.includes('mount'), false)
+  assert.equal(await native.prepare({ signal: signal(), maximumBytes: 256 }), null)
+})
+
+test('native cancellation of a partial product pause resumes the live owner without encoding', async () => {
+  const cancelled = new AbortController()
+  const f = fixture(event => { if (event === 'unmount') cancelled.abort() })
+  let native!: HostProductLifecycleHandlers
+  const port = createHostProductLifecyclePort({ isRestorableHostRecovery: false,
+    setRestorableHostLifecycleHandlers: handlers => { native = handlers } })
+  const lifecycle = installProductCheckpointStartup(port, f.owner)
+  await lifecycle.start()
+  await assert.rejects(async () => native.prepare({ signal: cancelled.signal, maximumBytes: 256 }), /abort/i)
+  assert.equal(f.events.includes('encode'), false)
+  assert.equal(f.events.includes('services-pause'), false)
+  assert.equal(f.events.includes('runtime-stop'), false)
+  assert.equal(f.events.at(-1), 'mount')
+  const count = f.events.length
+  await native.abort()
+  assert.equal(f.events.length, count, 'Native abort must not resume twice')
+  lifecycle.dispose()
+})
 
 test('Radius stops presentation and retained producers before capturing, then resumes without replaying commands', async () => {
   const f = fixture()

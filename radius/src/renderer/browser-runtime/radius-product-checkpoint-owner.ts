@@ -30,15 +30,22 @@ export function createRadiusProductCheckpointOwner(options: {
       signal.throwIfAborted()
       if (!scope || scope.private || !options.bootstrap()?.tryPauseForCheckpoint()) return false
       bootstrapPaused = true
+      signal.throwIfAborted()
       // Reserve before unmount/cleanup: either can synchronously reenter. A
       // partial failure must still remount through the explicit resume path.
       presentationPaused = true
       options.unmount()
+      signal.throwIfAborted()
       if (!options.session.pauseApplicationServices()) return false
+      signal.throwIfAborted()
       rendererChatRuntimeService.dispose()
+      signal.throwIfAborted()
       const activity = rendererPendingOpenUrlService.getPendingActivity()
+      signal.throwIfAborted()
       if (activity.queued || activity.inFlight || activity.dispatching) return false
-      checkpoint = rendererChatHostStore.tryPauseForCheckpoint()
+      const prepared = rendererChatHostStore.tryPauseForCheckpoint()
+      signal.throwIfAborted()
+      checkpoint = prepared
       return checkpoint !== null
     },
     async resume(signal) {
@@ -47,12 +54,20 @@ export function createRadiusProductCheckpointOwner(options: {
       if (bootstrapPaused) {
         if (!options.bootstrap()?.resumeFromCheckpoint()) throw new Error('Product bootstrap could not resume.')
         bootstrapPaused = false
+        signal.throwIfAborted()
       }
       if (!presentationPaused) return
+      // Each owner can synchronously publish into application code (including
+      // document disposal). Never let that retired lifetime restart the next
+      // producer; completed pause/resume progress remains available for retry.
       options.session.resumeApplicationServices()
+      signal.throwIfAborted()
       rendererChatHostStore.resumeFromCheckpoint()
+      signal.throwIfAborted()
       rendererChatRuntimeService.start()
+      signal.throwIfAborted()
       await options.mount(signal)
+      signal.throwIfAborted()
       presentationPaused = false
     },
     encode(maximumBytes) {
