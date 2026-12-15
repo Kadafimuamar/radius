@@ -4,6 +4,7 @@ import { browserShellTabExtrasFromMetadata, persistedTabExtras } from '@shared/t
 import { chatRestoreMetadataFromNativeMetadata } from '@shared/tabs/chat-restore-metadata'
 import { parseChatConversationsLookupRequest, type BrowserShellChatConversationIndexEntry,
   type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
+import { createProjectRecord, withProjectWorkspace, withScratchWorkspace } from '../lib/chat-project-domain'
 
 import type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
 export type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
@@ -45,6 +46,9 @@ interface Checkpoint {
 }
 
 const maximumTransportBytes = 4 * 1024 * 1024
+// A newly imported binding is speculative until the synchronous native cache
+// check at installation. Weak ownership never retains retired checkpoints.
+const preparedNativeAdditions = new WeakMap<BrowserShellChatHostState, readonly number[]>()
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
 const validLimit = (limit: number) => Number.isSafeInteger(limit) && limit > 0 && limit <= maximumTransportBytes
 const validScope = (scope: ChatHostCheckpointScope) => Object.keys(scope).length === 5 && Number.isSafeInteger(scope.windowId) && scope.windowId > 0
@@ -180,6 +184,9 @@ export function reconcileChatHostCheckpointNativeMetadata(
   const states = new Map(native.states.map(state => [state.id, state]))
   const ids = new Set(native.ids)
   if (ids.size !== native.ids.length || states.size !== native.states.length) throw new Error('Chat restoration has ambiguous native membership.')
+  if (preparedNativeAdditions.get(prepared)?.some(id => !ids.has(id))) {
+    throw new Error('Chat checkpoint new native conversation ownership changed.')
+  }
   const indexed = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
   const tabExtrasById = { ...prepared.tabExtrasById }
   for (const id of native.ids) {
@@ -230,12 +237,44 @@ export function reconcileChatHostCheckpointNativeMetadata(
 export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope: ChatHostCheckpointScope,
   current: BrowserShellChatHostState, maximumBytes: number, signal: AbortSignal,
   lookup: (request: ChatConversationsLookupRequest) => Promise<BrowserShellChatConversationIndexEntry[] | null> =
-    request => window.browserShell.lookupChatConversations(request)): Promise<BrowserShellChatHostState> {
+    request => window.browserShell.lookupChatConversations(request),
+  native?: BrowserShellElectronWebContentsCurrentWindowSnapshot): Promise<BrowserShellChatHostState> {
   signal.throwIfAborted()
   const restored = decodeChatHostCheckpoint(bytes, scope, current, maximumBytes)
   if (scope.private) throw new Error('Private chat host checkpoint restoration requires an isolated metadata owner.')
   const indexed = buildChatConversationIndexEntries(restored, restored.tabExtrasById)
-  const request = parseChatConversationsLookupRequest({ profileId: scope.profileId, conversationIds: indexed.map(entry => entry.conversationId) })
+  // A new tab can be bound while the product host is cold. Capture only owned
+  // native annotations (not handles) before the await, and fetch their durable
+  // records in the SAME bounded lookup as the old catalog. This is preparation,
+  // not permission to publish: the owner rechecks the current native cache at
+  // installation, so a binding changed during I/O cannot install stale data.
+  const additions: Array<{ id: number; conversationId: string; extras: BrowserShellChatHostState['tabExtrasById'][number] }> = []
+  if (native) {
+    if (!native.membershipComplete || !native.validation.valid) throw new Error('Chat restoration requires complete valid native membership.')
+    const states = new Map(native.states.map(state => [state.id, state]))
+    if (new Set(native.ids).size !== native.ids.length || states.size !== native.states.length) throw new Error('Chat restoration has ambiguous native membership.')
+    for (const id of native.ids) {
+      const state = states.get(id)
+      if (!Number.isSafeInteger(id) || id <= 0 || !state) throw new Error('Chat restoration requires complete native tab observations.')
+      const chat = chatRestoreMetadataFromNativeMetadata(state.metadata)
+      const observed = browserShellTabExtrasFromMetadata(state.metadata)
+      if (chat?.profileId && chat.profileId !== scope.profileId || observed?.profileId && observed.profileId !== scope.profileId) {
+        throw new Error('Chat checkpoint native tab profile ownership changed.')
+      }
+      const previous = restored.activeConversationIdByBrowserTabId[id] ?? restored.tabExtrasById[id]?.activeConversationId
+      if (!chat || previous) continue
+      // A pending composer is owned by its old surface. Do not silently attach
+      // that unsent content to a newly observed conversation.
+      if (restored.pendingSeedByBrowserTabId[id] || restored.pendingSeedHtmlContentByBrowserTabId[id]
+        || restored.pendingSeedMentionContextsByBrowserTabId[id]?.length || restored.pendingSeedImageAttachmentsByBrowserTabId[id]?.length) {
+        throw new Error('Chat checkpoint native conversation ownership changed with a pending draft.')
+      }
+      additions.push({ id, conversationId: chat.conversationId,
+        extras: { ...persistedTabExtras(observed), activeConversationId: chat.conversationId } })
+    }
+  }
+  const request = parseChatConversationsLookupRequest({ profileId: scope.profileId,
+    conversationIds: [...indexed.map(entry => entry.conversationId), ...additions.map(entry => entry.conversationId)] })
   if (!request.conversationIds.length) {
     markRestoredChatMetadata(restored, scope.profileId, true)
     return restored
@@ -244,7 +283,16 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
   signal.throwIfAborted()
   if (!entries) throw new Error('Chat host checkpoint metadata ownership changed.')
   const fresh = new Map(entries.map(entry => [entry.conversationId, entry]))
-  if (fresh.size !== entries.length || fresh.size !== indexed.length) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+  if (fresh.size !== entries.length || fresh.size !== request.conversationIds.length
+    || request.conversationIds.some(id => !fresh.has(id))) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+  for (const entry of entries) {
+    const belongs = entry.profileId ? entry.profileId === scope.profileId : entry.scopeId.startsWith(`no-project:${scope.profileId}:`)
+    if (!belongs || entry.sessionId !== entry.conversationId
+      || entry.scopeId.startsWith('no-project:') && !entry.scopeId.startsWith(`no-project:${scope.profileId}:`)
+      || [entry.conversationId, entry.scopeId, entry.projectId].some(id => id === '__proto__' || id === 'constructor' || id === 'prototype')) {
+      throw new Error('Chat host checkpoint conversation ownership changed.')
+    }
+  }
   // Do not resurrect deleted conversations, overwrite a new profile/project
   // owner, or partially accept a snapshot. Preserve the native checkpoint for
   // retry; product relocation needs an explicit ownership transaction.
@@ -279,9 +327,49 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     runtimeByConversationId[entry.conversationId] = selection
     runtimeStatusByConversationId[entry.conversationId] = runtime.status
   }
-  const prepared = { ...restored, conversationsByScopeId: refreshBucket(restored.conversationsByScopeId),
+  const prepared: BrowserShellChatHostState = { ...restored, conversationsByScopeId: refreshBucket(restored.conversationsByScopeId),
     conversationHistoryByScopeId: refreshBucket(restored.conversationHistoryByScopeId),
     runtimeByConversationId, runtimeStatusByConversationId }
+  if (additions.length) {
+    prepared.projectsById = { ...prepared.projectsById }
+    prepared.tabExtrasById = { ...prepared.tabExtrasById }
+    prepared.activeConversationIdByBrowserTabId = { ...prepared.activeConversationIdByBrowserTabId }
+    const known = new Set(indexed.map(entry => entry.conversationId))
+    for (const addition of additions) {
+      const entry = fresh.get(addition.conversationId)
+      if (!entry || addition.extras.projectPath && addition.extras.projectPath !== entry.projectPath
+        || addition.extras.persistenceRootPath && addition.extras.persistenceRootPath !== entry.persistenceRootPath) {
+        throw new Error('Chat checkpoint native workspace ownership changed.')
+      }
+      prepared.tabExtrasById[addition.id] = addition.extras
+      prepared.activeConversationIdByBrowserTabId[addition.id] = entry.conversationId
+      if (known.has(entry.conversationId)) continue
+      known.add(entry.conversationId)
+      const base = { id: entry.conversationId, label: entry.label, createdAt: entry.createdAt,
+        lastUsedAt: entry.lastUsedAt, lastMessageAt: entry.lastMessageAt }
+      const project = entry.workspaceKind === 'project' && entry.projectPath
+        ? createProjectRecord(entry.projectPath, entry.projectLabel, entry.lastUsedAt) : null
+      if (project && !prepared.projectsById[project.id]) prepared.projectsById[project.id] = project
+      const conversation = project ? withProjectWorkspace(base, project)
+        : entry.workspaceKind === 'scratch' ? withScratchWorkspace(base, { persistenceRootPath: entry.persistenceRootPath }) : base
+      // Buckets above are already newly allocated, including empty buckets.
+      const bucket = prepared.conversationsByScopeId[entry.scopeId] ??= []
+      bucket.push(conversation)
+    }
+    // Do not acknowledge a durable identity the existing product domain cannot
+    // represent losslessly (e.g. a relocated root or an inconsistent project id).
+    // One projection for the whole batch, never one catalog scan per new tab.
+    const projected = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
+    for (const { conversationId } of additions) {
+      const entry = fresh.get(conversationId), actual = projected.get(conversationId)
+      if (!entry || !actual || actual.scopeId !== entry.scopeId || actual.sessionId !== entry.sessionId
+        || actual.persistenceRootPath !== entry.persistenceRootPath || actual.workspaceKind !== entry.workspaceKind
+        || actual.projectId !== entry.projectId || actual.projectPath !== entry.projectPath) {
+        throw new Error('Chat host checkpoint conversation ownership cannot be represented.')
+      }
+    }
+    preparedNativeAdditions.set(prepared, additions.map(entry => entry.id))
+  }
   markRestoredChatMetadata(prepared, scope.profileId, true)
   return prepared
 }
@@ -297,6 +385,7 @@ export async function restoreChatHostCheckpoint(
   signal: AbortSignal,
   target: {
     getSnapshot(): BrowserShellChatHostState
+    getNativeSnapshot?(): BrowserShellElectronWebContentsCurrentWindowSnapshot
     installPreparedCheckpoint(prepared: BrowserShellChatHostState, expected: BrowserShellChatHostState,
       expectedExtras: BrowserShellChatHostState['tabExtrasById']): boolean
   },
@@ -305,7 +394,7 @@ export async function restoreChatHostCheckpoint(
 ): Promise<void> {
   signal.throwIfAborted()
   const expected = target.getSnapshot(), expectedExtras = extras.getSnapshot()
-  const prepared = await prepareChatHostCheckpointRestore(bytes, scope, expected, maximumBytes, signal, lookup)
+  const prepared = await prepareChatHostCheckpointRestore(bytes, scope, expected, maximumBytes, signal, lookup, target.getNativeSnapshot?.())
   signal.throwIfAborted()
   if (!target.installPreparedCheckpoint(prepared, expected, expectedExtras)) {
     throw new Error('Chat checkpoint owners changed or are not quiescent.')

@@ -84,6 +84,7 @@ export function createRadiusProductCheckpointOwner(options: {
       // native-owned checkpoint bytes intact and never starts the product.
       await restoreChatHostCheckpoint(bytes, restoreScope, 4 * 1024 * 1024, signal,
         { getSnapshot: rendererChatHostStore.getSnapshot,
+          getNativeSnapshot: () => options.session.getNativeSnapshot(),
           installPreparedCheckpoint: (prepared, expected, extras) => {
             const native = options.session.getNativeSnapshot()
             const reconciled = reconcileChatHostCheckpointNativeMetadata(prepared, native, restoreScope)

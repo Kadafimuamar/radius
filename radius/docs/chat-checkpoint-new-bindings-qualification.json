@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "implementationParent": "f5fcbee4f0e7f465eda220593ac443a5c3e3902d",
+  "scope": "Radius-owned product recovery above native-authoritative membership. No native tab model, budget policy, or production host retirement registration.",
+  "change": "Prepare newly bound native conversations together with checkpoint conversations in one bounded profile-scoped durable lookup. Deduplicate shared conversations, reconstruct existing project/scratch/no-project domain identities, preserve surface-local drafts and other-window entries, then recheck current native ownership before atomic host/extras installation. Two cached native snapshots, no additional native query or tab command.",
+  "algorithm": "One union lookup, map/set membership and one batched catalog projection for additions. No durable query or full catalog projection per new tab. 500-new-conversation controlled fixture checks one lookup, two cached snapshot reads and one atomic installation. No latency claim.",
+  "sourceSha256": {
+    "radius/src/renderer/browser-runtime/radius-product-checkpoint-owner.ts": "3e80bf02c362d47f36724fef3db40a6ab27d32af9b363822ae2b1b09884686c0",
+    "radius/src/renderer/features/chat/host/renderer-chat-host-checkpoint.ts": "a498f33935c0a183cea7c61422ea22ddc317c702c2e161162790272b9ee6fc14",
+    "radius/test/native-shell/chat-checkpoint-native-metadata.test.ts": "eb0ead120353c4b7655a9b4f5d69b4837cc435896346be31fd1287fc7bf1eabd",
+    "radius/test/native-shell/radius-product-checkpoint-owner.test.ts": "f3d081a125a534477fa6734740736368c1695745ab2c1430cfc75c82d9be24e7"
+  },
+  "tests": {
+    "baseline": {
+      "passed": 0,
+      "failed": 6,
+      "method": "Exact f5 product owner loaded from Git against the same current real codec/stores fixture. That owner does not supply native membership during preparation, so the new admission path is never reached; six new-binding successes fail. This is an integration baseline, not a previous packaged binary.",
+      "logSha256": "bc9d5d66024bd1883303a68426661032e69b791afeedf972ccff884e889dbbe0"
+    },
+    "focused": {
+      "passed": 88,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "31f53d3f5aab7a2427489a366e93757e20ca10a4d55a89b01ca34a02c3122ea1"
+    },
+    "broad": {
+      "passed": 2031,
+      "failed": 1,
+      "skipped": 1,
+      "workerConcurrency": 4,
+      "logSha256": "c281da04cd0b8fccaacb134f45c445294def6c09a0962ca6a4d89d66fc5aa2b1",
+      "failure": "Unchanged native Find appearance test could not fetch b3ll/Motion due a network timeout. Failure retained; no product guard relaxed. Final source differs from this run only by an erased TypeScript state annotation."
+    },
+    "isolatedNativeRetry": {
+      "passed": 1,
+      "failed": 0,
+      "details": "Nine Swift cases and legacy native appearance/control/scale assertions pass; no windows shown.",
+      "logSha256": "a57e38ed54dabda3545763a761f2ce758b355397fc12ab7a9f08345dcf00645f"
+    }
+  },
+  "checks": {
+    "eslint": "passed",
+    "diffWhitespace": "passed",
+    "productionMainPreloadRendererBuild": "passed",
+    "buildLogSha256": "6d781a11fc69c58f21ff492557f0742fb0f7b4be9c180f878b633ef0ab7003ff",
+    "typeComparison": {
+      "compiler": "6.0.3",
+      "node": {
+        "baseline": 137,
+        "current": 137,
+        "introduced": 0
+      },
+      "renderer": {
+        "baseline": 98,
+        "current": 98,
+        "introduced": 0
+      },
+      "logSha256": "6416778d8a13fa4de9a97f919837a7fd25f7a1279ef6fb0e282b332a994ddd79",
+      "scope": "Equivalent baseline, not a clean typecheck. A new inferred optional-field error was found and fixed before final validation."
+    }
+  },
+  "limits": [
+    "Controlled native inputs and actual product coordinator/codec/stores; not packaged retired-host end-to-end evidence.",
+    "Deleted or relocated existing conversations, already-bound tab rebinding and draft-bearing surfaces still reject rather than transparently reconcile. Full catalog/rebinding recovery remains open.",
+    "Production host retirement remains unregistered; notification policy unchanged pending direction.",
+    "Latest qualified e59/native20ef package predates both f5 and this change. Its runtime results do not qualify these new sources.",
+    "All five workstreams and resource-pressure/physical-input/frame/typing/visual gates remain in scope."
+  ]
+}

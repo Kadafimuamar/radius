@@ -14,6 +14,7 @@ import { browserShellTabExtrasFromMetadata, browserShellMetadataHasPersistentTab
   resolveBrowserShellTabExtrasSync } from '../../src/shared/tabs/tab-extras'
 import * as projection from '../../src/renderer/features/tabs/runtime/renderer-chat-browser-projection'
 import { observedTabState } from './fixtures/observed-tab-state'
+import type { BrowserShellChatConversationIndexEntry, ChatConversationsLookupRequest } from '../../src/shared/chat/history-contracts'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/browser-runtime/radius-product-checkpoint-owner.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -37,6 +38,7 @@ function fixture(metadata: unknown, configure: (original: BrowserShellChatHostSt
   original.pendingSeedImageAttachmentsByBrowserTabId = { 51: [{ originalName: 'draft.png', dataUrl: 'data:image/png;base64,AA==' }] }
   configure(original)
   const indexed = buildChatConversationIndexEntries(original, original.tabExtrasById)
+  let lookup: (request: ChatConversationsLookupRequest) => Promise<BrowserShellChatConversationIndexEntry[] | null> = async () => indexed
   const bytes = checkpoint.encodeChatHostCheckpoint(scope, original, original.tabExtrasById, 1024 * 1024)!
   assert(bytes)
   let native: BrowserShellElectronWebContentsCurrentWindowSnapshot = {
@@ -53,7 +55,7 @@ function fixture(metadata: unknown, configure: (original: BrowserShellChatHostSt
     '@renderer/features/tabs/runtime/renderer-chat-browser-projection': projection,
     '@renderer/features/chat/host/renderer-chat-host-checkpoint': { ...checkpoint,
       restoreChatHostCheckpoint: (...args: Parameters<typeof checkpoint.restoreChatHostCheckpoint>) =>
-        checkpoint.restoreChatHostCheckpoint(args[0], args[1], args[2], args[3], args[4], args[5], async () => indexed),
+        checkpoint.restoreChatHostCheckpoint(args[0], args[1], args[2], args[3], args[4], args[5], request => lookup(request)),
     },
     '@renderer/features/chat/host/renderer-chat-host-store': { rendererChatHostStore: host },
     '@renderer/features/tabs/state/tab-extras-store': { browserShellTabExtrasStore: extras },
@@ -68,6 +70,7 @@ function fixture(metadata: unknown, configure: (original: BrowserShellChatHostSt
     async start() { starts++ }, unmount() {}, async mount() {},
   })
   return { host, owner, bytes, original,
+    setLookup(next: typeof lookup) { lookup = next },
     replaceNative(patch: Partial<typeof native>) { native = { ...native, ...patch } },
     get nativeReads() { return nativeReads }, get starts() { return starts },
     dispose() { host.dispose(); extras.clear() },
@@ -96,7 +99,7 @@ test('cold product recovery imports newer native tab choices before either owner
     assert.deepEqual(f.host.getSnapshot().pendingSeedByBrowserTabId, f.original.pendingSeedByBrowserTabId)
     assert.deepEqual(f.host.getSnapshot().pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
     assert.deepEqual(extras.getExtras(81), f.original.tabExtrasById[81], 'One window snapshot cannot prune another window')
-    assert.equal(f.nativeReads, 1)
+    assert.equal(f.nativeReads, 2, 'Cached membership for one batched lookup, then current native state at installation')
     assert.equal(f.starts, 0)
   } finally { offHost(); offExtras(); f.dispose() }
 })
@@ -126,6 +129,148 @@ function bindConversation(original: BrowserShellChatHostState) {
   original.conversationsByScopeId['no-project:work:source'] = [{ id: 'chat:bound', label: 'Existing', createdAt: 1, lastUsedAt: 2 }]
   original.activeConversationIdByBrowserTabId[51] = 'chat:bound'
   original.tabExtrasById[51].activeConversationId = 'chat:bound'
+}
+
+function addedConversation(index: number): BrowserShellChatConversationIndexEntry {
+  const scopeId = 'no-project:work:new'
+  return { conversationId: `chat:new-${index}`, sessionId: `chat:new-${index}`, scopeId, persistenceRootPath: scopeId,
+    profileId: 'work', label: `Opened while cold ${index}`, createdAt: 3, lastUsedAt: 4, updatedAt: 4, workspaceKind: 'no-project',
+    runtime: { status: 'conversation-scoped', selection: { model: 'fresh-choice' } } }
+}
+
+function newNativeTabs(entries: BrowserShellChatConversationIndexEntry[]) {
+  const states = entries.map((entry, i) => observedTabState({ id: 100 + i, metadata: {
+    radius: { tabExtras: { profileId: 'work' }, chat: { conversationId: entry.conversationId, profileId: 'work', scopeId: entry.scopeId } },
+  } }))
+  return { ids: states.map(state => state.id), states, activeTabId: states[0].id }
+}
+
+for (const count of [1, 500]) {
+  test(`cold recovery imports ${count} newly bound conversations with one bounded lookup and no draft reassignment`, async () => {
+    const f = fixture({}), entries = Array.from({ length: count }, (_, index) => addedConversation(index))
+    f.replaceNative(newNativeTabs(entries))
+    let lookups = 0
+    f.setLookup(async request => {
+      lookups++
+      assert.deepEqual(request, { profileId: 'work', conversationIds: entries.map(entry => entry.conversationId) })
+      return entries
+    })
+    try {
+      await f.owner.restore(f.bytes, new AbortController().signal)
+      assert.equal(lookups, 1)
+      assert.equal(f.nativeReads, 2)
+      const restored = f.host.getSnapshot()
+      assert.equal(restored.conversationsByScopeId[entries[0].scopeId].length, count)
+      for (let i = 0; i < count; i++) {
+        assert.equal(restored.activeConversationIdByBrowserTabId[100 + i], entries[i].conversationId)
+        assert.equal(extras.getExtras(100 + i)?.activeConversationId, entries[i].conversationId)
+        assert.equal(restored.runtimeByConversationId[entries[i].conversationId].model, 'fresh-choice')
+      }
+      assert.deepEqual(restored.pendingSeedByBrowserTabId, f.original.pendingSeedByBrowserTabId)
+      assert.deepEqual(restored.pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
+      assert.equal(f.starts, 0)
+    } finally { f.dispose() }
+  })
+}
+
+test('two new tabs sharing a conversation deduplicate the durable request and catalog entry', async () => {
+  const f = fixture({}), entry = addedConversation(0)
+  f.replaceNative(newNativeTabs([entry, entry]))
+  f.setLookup(async request => { assert.deepEqual(request.conversationIds, [entry.conversationId]); return [entry] })
+  try {
+    await f.owner.restore(f.bytes, new AbortController().signal)
+    assert.equal(f.host.getSnapshot().conversationsByScopeId[entry.scopeId].length, 1)
+    assert.equal(extras.getExtras(100)?.activeConversationId, entry.conversationId)
+    assert.equal(extras.getExtras(101)?.activeConversationId, entry.conversationId)
+  } finally { f.dispose() }
+})
+
+for (const kind of ['project', 'scratch'] as const) {
+  test(`a newly bound ${kind} conversation preserves its durable root and native annotations`, async () => {
+    const f = fixture({}), entry = addedConversation(0)
+    entry.workspaceKind = kind
+    entry.persistenceRootPath = kind === 'project' ? '/project' : 'browser-shell:scratch:work:new'
+    if (kind === 'project') Object.assign(entry, { projectPath: '/project', projectId: 'project:%2Fproject', projectLabel: 'Project', scopeId: 'scope:project:/project' })
+    const native = newNativeTabs([entry])
+    native.states[0] = observedTabState({ id: 100, metadata: { radius: {
+      tabExtras: { profileId: 'work', persistenceRootPath: entry.persistenceRootPath, ...(kind === 'project' ? { projectPath: '/project' } : {}) },
+      chat: { conversationId: entry.conversationId, scopeId: entry.scopeId, persistenceRootPath: entry.persistenceRootPath },
+    } } })
+    f.replaceNative(native)
+    f.setLookup(async () => [entry])
+    try {
+      await f.owner.restore(f.bytes, new AbortController().signal)
+      const state = f.host.getSnapshot()
+      const projected = buildChatConversationIndexEntries(state, state.tabExtrasById).find(value => value.conversationId === entry.conversationId)
+      assert.equal(projected?.persistenceRootPath, entry.persistenceRootPath)
+      assert.equal(projected?.workspaceKind, kind)
+      assert.equal(projected?.projectId, entry.projectId)
+      assert.equal(extras.getExtras(100)?.persistenceRootPath, entry.persistenceRootPath)
+    } finally { f.dispose() }
+  })
+}
+
+test('new bindings and checkpoint conversations share one fresh lookup', async () => {
+  const f = fixture({}, bindConversation), entry = addedConversation(0)
+  const prior = buildChatConversationIndexEntries(f.original, f.original.tabExtrasById)
+  const native = newNativeTabs([entry])
+  native.ids.unshift(51)
+  native.states.unshift(observedTabState({ id: 51, metadata: { radius: { tabExtras: { profileId: 'work' },
+    chat: { conversationId: prior[0].conversationId, profileId: 'work', scopeId: prior[0].scopeId } } } }))
+  f.replaceNative(native)
+  let reads = 0
+  f.setLookup(async request => {
+    reads++
+    assert.deepEqual(request.conversationIds, [prior[0].conversationId, entry.conversationId])
+    return [...prior.map(value => ({ ...value, label: 'Renamed while cold' })), entry]
+  })
+  try {
+    await f.owner.restore(f.bytes, new AbortController().signal)
+    assert.equal(reads, 1)
+    assert.equal(f.host.getSnapshot().conversationsByScopeId[prior[0].scopeId][0].label, 'Renamed while cold')
+    assert.equal(f.host.getSnapshot().pendingSeedByBrowserTabId[51], 'first draft')
+  } finally { f.dispose() }
+})
+
+for (const field of ['conversationId', 'scopeId'] as const) {
+  test(`new durable ${field} cannot install prototype keys into product maps`, async () => {
+    const f = fixture({}), entry = addedConversation(0)
+    entry[field] = '__proto__'
+    if (field === 'conversationId') entry.sessionId = entry.conversationId
+    f.replaceNative(newNativeTabs([entry]))
+    f.setLookup(async () => [entry])
+    const before = f.host.getSnapshot()
+    try {
+      await assert.rejects(() => f.owner.restore(f.bytes, new AbortController().signal), /ownership/)
+      assert.equal(f.host.getSnapshot(), before)
+    } finally { f.dispose() }
+  })
+}
+
+for (const change of ['deleted', 'foreign', 'foreign-scope', 'unexpected', 'rebound-during-lookup', 'removed-during-lookup', 'closed-during-lookup', 'unrepresentable-root', 'cancelled'] as const) {
+  test(`new cold binding ${change} cannot publish a partial catalog or restart writers`, async () => {
+    const f = fixture({}), entry = addedConversation(0), controller = new AbortController()
+    f.replaceNative(newNativeTabs([entry]))
+    f.setLookup(async () => {
+      if (change === 'deleted') return []
+      if (change === 'foreign') return [{ ...entry, profileId: 'foreign' }]
+      if (change === 'foreign-scope') return [{ ...entry, scopeId: 'no-project:foreign:new' }]
+      if (change === 'unexpected') return [addedConversation(1)]
+      if (change === 'rebound-during-lookup') f.replaceNative(newNativeTabs([addedConversation(1)]))
+      if (change === 'removed-during-lookup') f.replaceNative({ states: [observedTabState({ id: 100 })] })
+      if (change === 'closed-during-lookup') f.replaceNative({ ids: [], states: [], activeTabId: null })
+      if (change === 'unrepresentable-root') return [{ ...entry, persistenceRootPath: '/moved-root' }]
+      if (change === 'cancelled') controller.abort()
+      return [entry]
+    })
+    const before = f.host.getSnapshot(), beforeExtras = extras.getSnapshot()
+    try {
+      await assert.rejects(() => f.owner.restore(f.bytes, controller.signal))
+      assert.equal(f.host.getSnapshot(), before)
+      assert.equal(extras.getSnapshot(), beforeExtras)
+      assert.equal(f.starts, 0)
+    } finally { f.dispose() }
+  })
 }
 
 test('unchanged native conversation ownership preserves surface bindings while refreshing all persisted annotations', async () => {

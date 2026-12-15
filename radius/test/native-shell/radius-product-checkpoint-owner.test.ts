@@ -64,12 +64,13 @@ function fixture(onEvent: (event: string) => void = () => {}) {
         return bytes
       },
       async restoreChatHostCheckpoint(value: unknown, receivedScope: unknown, limit: number, signal: AbortSignal,
-        host: { getSnapshot(): unknown; installPreparedCheckpoint(prepared: unknown, expected: unknown, extras: unknown): boolean }, store: unknown) {
+        host: { getSnapshot(): unknown; getNativeSnapshot(): unknown; installPreparedCheckpoint(prepared: unknown, expected: unknown, extras: unknown): boolean }, store: unknown) {
         emit('restore')
         assert.equal(value, bytes); assert.equal(receivedScope, scope); assert.equal(limit, 4 * 1024 * 1024)
         assert.equal(host.getSnapshot(), state); assert.equal(store, tabExtras)
         signal.throwIfAborted()
         if (controls.restoreFails) throw new Error('fresh metadata unavailable')
+        assert.equal(host.getNativeSnapshot(), native)
         await Promise.resolve()
         duringMetadata?.()
         signal.throwIfAborted()
@@ -253,7 +254,7 @@ for (const operation of ['pause', 'restore'] as const) {
 test('recovery uses fresh authorized scope and atomic restore without starting product writers', async () => {
   const f = fixture()
   await f.owner.restore(f.bytes, signal())
-  assert.deepEqual(f.events, ['scope', 'restore', 'native-read', 'install'])
+  assert.deepEqual(f.events, ['scope', 'restore', 'native-read', 'native-read', 'install'])
   assert.equal(f.reconciliations.length, 1)
   f.controls.restoreFails = true
   await assert.rejects(async () => f.owner.restore(f.bytes, signal()), /fresh metadata/)
@@ -266,7 +267,7 @@ test('recovery uses fresh authorized scope and atomic restore without starting p
 test('cold recovery reads the native cache after awaited metadata, not the empty host or earlier native state', async () => {
   const f = fixture()
   f.duringMetadata(() => {
-    assert.equal(f.events.includes('native-read'), false)
+    assert.equal(f.events.filter(event => event === 'native-read').length, 1)
     f.replaceNative({ revision: 2, ids: [9], activeTabId: 9,
       states: [observedTabState({ id: 9, title: 'Current', url: 'https://example.test/current' })] })
   })
@@ -274,7 +275,7 @@ test('cold recovery reads the native cache after awaited metadata, not the empty
   assert.deepEqual(f.projections, [{ activeBrowserTabId: 9, activeBrowserViewContext: null,
     browserTabs: [{ tabId: 9, title: 'Current', url: 'https://example.test/current', active: true, favicon: undefined }] }])
   assert.equal(f.events.includes('start'), false)
-  assert.equal(f.events.filter(event => event === 'native-read').length, 1)
+  assert.equal(f.events.filter(event => event === 'native-read').length, 2)
 })
 
 test('incomplete recovery membership never installs a checkpoint or starts product services', async () => {
