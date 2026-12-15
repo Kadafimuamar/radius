@@ -103,7 +103,7 @@ test('serialized fixture runs without module closures and both generated rendere
   assert.throws(() => buildRetirementDraftExpression({ asset: 'renderer-chat-host-store-fixture.js', exportName: 's', tabId: -1 }, true), /identity/)
 })
 
-test('packaged fixture stops at an extra native protection before requesting retirement', async () => {
+for (const automaticBudgetMB of [undefined, 32]) test(`packaged fixture stops at extra native protection before requesting retirement or changing budget: ${automaticBudgetMB}`, async () => {
   const before = { notifications: { separateSessions: true, hostPermission: 'denied', hostDefaults: { notifications: 'block' } },
     host: { scope: { spaceId: 'source' }, draft: {
     pendingCommandCount: 0, inputState: { inputValue: 'passive host draft 🌍' },
@@ -124,7 +124,7 @@ test('packaged fixture stops at an extra native protection before requesting ret
     },
     until: async (_label: string, probe: () => Promise<unknown>) => probe(),
     pause: async () => { throw new Error('Must not wait through a non-clock protection') },
-    url: 'http://fixture.test/', report, save: () => {},
+    url: 'http://fixture.test/', report, save: () => {}, automaticBudgetMB,
   }), /permission\/media\/other protection/)
   assert.equal(calls, replies.length)
   assert.equal(requests, 0)

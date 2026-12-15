@@ -51,10 +51,16 @@ export function buildRetirementDraftExpression({ asset, exportName, tabId }, ini
 /** Diagnostic of real packaged Radius callbacks and production registration.
  * The native test request uses ordinary eligibility/protection
  * checks and visibility grace; no clock, discard reason or permission override.
- * This is not automatic-budget, physical-input or memory-saving acceptance. */
-export async function exerciseProductRetirement({ evaluate, until, pause, url, report, save }) {
+ * The optional constrained-budget scenario instead waits for native automatic
+ * reclamation. Neither mode is physical-input or default-budget memory-saving
+ * acceptance. */
+export async function exerciseProductRetirement({ evaluate, until, pause, url, report, save, automaticBudgetMB }) {
+  assert(automaticBudgetMB === undefined || automaticBudgetMB === 32, 'Only the explicit 32 MiB constrained-budget scenario is supported');
   const result = report.productRetirement = { passed: false, observations: [],
-    scope: 'Actual packaged product lifecycle with a passive host draft and retained native guest. Normal native protections; test-requested admission, not automatic pressure qualification.' };
+    mode: automaticBudgetMB ? 'automatic-budget' : 'test-request',
+    scope: automaticBudgetMB
+      ? 'Actual packaged product lifecycle and automatic native budget with an explicit test-only 32 MiB soft limit. Normal protection/grace and real shared memory samples; not a default-limit RSS or physical-pressure benchmark.'
+      : 'Actual packaged product lifecycle with a passive host draft and retained native guest. Normal native protections; test-requested admission, not automatic pressure qualification.' };
   save();
   assert.equal(await evaluate('typeof globalThis.__commandObserver?.command'), 'function', 'Fixture must install its non-owning command observer');
   await evaluate(`(()=>{
@@ -147,7 +153,7 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   save();
   const read = () => evaluate(`(()=>{
     const c=globalThis.__productRetirement.window.webContents;
-    return {state:c.getRestorableHostState(),resource:c.getBrowserResourceState()};
+    return {state:c.getRestorableHostState(),resource:c.getBrowserResourceState(),budget:globalThis.__memoryFixture.e.app.getBrowserResourceBudget()};
   })()`);
   const settled = await until('native source preparation activity settles', async () => {
     const value = await read();
@@ -157,12 +163,22 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   result.observations.push({ at: new Date().toISOString(), ...settled }); save();
   assert.equal(settled.state.retirementBlocker, 'discard-policy', 'Unexpected native retirement prerequisite; do not bypass it');
   assert.deepEqual(settled.state.cannotDiscardReasons, ['Tab is recently visible'], 'A permission/media/other protection cannot be treated as just a clock');
+  if (automaticBudgetMB) {
+    result.budgetConfiguration = await evaluate(`(()=>{
+      const app=globalThis.__memoryFixture.e.app,previous=app.getBrowserResourceBudget();
+      app.setBrowserResourceBudget({memoryLimitMB:${automaticBudgetMB}});
+      return {previous,current:app.getBrowserResourceBudget()};
+    })()`);
+    assert.equal(result.budgetConfiguration.current.enabled, true, 'Do not override a disabled native budget or Memory Saver preference');
+    assert.equal(result.budgetConfiguration.current.memoryLimitMB, automaticBudgetMB);
+    save();
+  }
   const deadline = Date.now() + 710000;
   let lastObservation = 0;
   while (true) {
     const value = await read();
     if (value.state.phase === 'checkpointed') { result.checkpoint = value; save(); break; }
-    if (value.state.phase === 'ready') {
+    if (!automaticBudgetMB && value.state.phase === 'ready') {
       await evaluate('globalThis.__productRetirement.window.webContents._requestRestorableHostRetirementForTesting()');
     }
     if (Date.now() - lastObservation >= 60000) {
@@ -202,5 +218,16 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   assert.equal(result.after.notifications.hostPermission, 'denied');
   assert.deepEqual(result.after.notifications.websitePrefs, result.before.notifications.websitePrefs,
     'Website notification and other content settings must survive host retirement unchanged');
+  if (automaticBudgetMB) {
+    assert(result.checkpoint.budget.reclaimAttempts > result.budgetConfiguration.previous.reclaimAttempts,
+      'Automatic retirement must follow fresh native budget evaluation');
+    result.restoredBudget = await evaluate(`(()=>{
+      const app=globalThis.__memoryFixture.e.app;
+      app.setBrowserResourceBudget({memoryLimitMB:${result.budgetConfiguration.previous.automatic ? 0 : result.budgetConfiguration.previous.memoryLimitMB}});
+      return app.getBrowserResourceBudget();
+    })()`);
+    assert.equal(result.restoredBudget.memoryLimitMB, result.budgetConfiguration.previous.memoryLimitMB);
+    assert.equal(result.restoredBudget.automatic, result.budgetConfiguration.previous.automatic);
+  }
   result.passed = true; save();
 }

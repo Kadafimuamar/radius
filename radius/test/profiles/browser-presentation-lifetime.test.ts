@@ -5,6 +5,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { resolveInitialBrowserWindowState } from '../../src/main/windows/window-session-state'
+import { configureInternalHostNotifications } from '../../src/main/windows/internal-host-notification-policy'
 
 function declaration(path: string, name: string) {
   const text = readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -105,19 +106,39 @@ test('a failed initial lease closes only the new runtime and never exposes an em
 
 function browserFixture(state: { maximize?: boolean; fullscreen?: boolean } = {}) {
   const windows: Window[] = [], shown: Window[] = []
+  let notificationsBlocked = false
+  const hostSession = {
+    setContentSettingsPrefs: (prefs: unknown) => {
+      assert.deepEqual(prefs, { defaults: { notifications: 'block' }, clearExceptions: ['notifications'] })
+      notificationsBlocked = true
+    },
+    getContentSettingsPrefs: () => ({ defaults: { notifications: 'block' }, exceptions: {} }),
+  }
+  const contentSession = {
+    setContentSettingsPrefs: () => assert.fail('Website permissions must not be changed'),
+    getContentSettingsPrefs: () => assert.fail('Website permissions must not be read'),
+  }
   const context = vm.createContext({
     console, process, setTimeout, clearTimeout,
+    configureInternalHostNotifications,
+    session: { defaultSession: contentSession, fromPartition: () => contentSession },
     createStartupTraceId: () => 'fixture', startupDebug: () => {}, recordStartupReadiness: () => {},
-    resolveHostPartition: () => 'fixture', readTabSessionWindowState: () => null, readTabSessionSnapshot: () => null,
+    resolveHostPartition: () => 'persist:browser-shell-host-fixture', readTabSessionWindowState: () => null, readTabSessionSnapshot: () => null,
     initialWindowBoundsOverride: () => null, resolveInitialBrowserWindowState,
     initialTabSessionArguments: () => [], STARTUP_TRACE_ARGUMENT_PREFIX: '--fixture=',
     buildWindowOptions: (bounds: Window['bounds']) => ({ bounds }),
     // W05 adds this construction boundary. These presentation-only cases are
     // foreground roots; its dedicated tests exercise unsupported native APIs.
     assertBrowserTabSessionRestoreSupport: (policy: string) => assert.equal(policy, 'foreground'),
-    BrowserWindow: class extends Window { constructor() { super(windows.length + 1); windows.push(this) } },
+    BrowserWindow: class extends Window {
+      constructor() {
+        super(windows.length + 1)
+        Object.assign(this.webContents, { session: hostSession })
+        windows.push(this)
+      }
+    },
     keepTrafficLightsVisibleInFullscreen: () => {}, syncNativeBrowserTabRestore: () => {},
-    assignTabSessionWindowId: () => {}, loadRenderer: () => {},
+    assignTabSessionWindowId: () => {}, loadRenderer: () => assert(notificationsBlocked),
     showWindowRespectingActivationMode: (window: Window) => { shown.push(window); window.visible = true },
   })
   const create = vm.runInContext(`${declaration('../../src/main/windows/create-browser-window.ts', 'createBrowserWindow')}\ncreateBrowserWindow`, context)
