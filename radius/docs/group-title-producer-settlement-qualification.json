@@ -1,0 +1,30 @@
+{
+  "status": "scoped-product-producer-lifetime-qualified-host-retirement-not-enabled",
+  "sourceCommit": "8dcce4f918acd0083230f1b8050789fcf7a2cf43",
+  "ownership": "Radius owns optional group naming and its model-operation lifetime. Electron owns native IPC, document protection, frame readiness and retirement eligibility; this change does not duplicate native IPC counters.",
+  "finding": "The outer generateLocalGroupTitle Promise.race returned on cancellation before generatePromptApiTitle had completed availability/create/prompt or destroyed its session. This released the provider's two-operation admission slot too early and could report idle while native model work remained outstanding.",
+  "before": {
+    "baselineProduction": "16d54f42dc2f22d21072fd71db3841177bf8387f",
+    "initialPauseTests": "14 existing cases passed;4 new pause/resume cases failed because the lifecycle API was absent.",
+    "realProducerRegression": "After adding the lifecycle API but before correcting the production naming wrapper,18 cases passed and2 failed: both held availability and held prompt work incorrectly allowed tryPauseForCheckpoint after cancellation. This exercises the default dynamically imported production generator, not only an injected top-level generator."
+  },
+  "implementation": [
+    "Keep the admission slot until the actual model promise and synchronous session destruction settle; do not race it with an abort-only result.",
+    "Skip model availability and creation entirely if cancellation occurred during the lazy import.",
+    "Retain the existing eight-second cooperative abort request. Main's separate nine-second deadline and optional fallback are unchanged and do not wait for the producer to clean up.",
+    "Expose callable disposal with idle-only tryPauseForCheckpoint and resumeFromCheckpoint. Paused requests explicitly decline instead of queueing inference or withholding replies.",
+    "Pending work remains busy through response delivery. Disposal is idempotent and permanently revokes resumption. No timers or polling are added for checkpoint readiness."
+  ],
+  "checks": {
+    "focusedTests": {"passed":88,"failed":0,"skipped":0,"files":["test/native-shell/window-group-titles.test.ts","test/tabs/automatic-group-title.test.ts","test/tabs/tab-group-metadata-ipc.test.ts","test/chat-conversations/chat-title-service.test.ts"]},
+    "coverage": "Held availability, creation and prompt operations preserve the two-producer bound after cancellation; all acquired sessions are destroyed before idle is reported; cancelled titles never reply. Also covers lazy-import cancellation,100 paused declines, cancellation of independent producers, reentrant response delivery and dispose/resume fencing.",
+    "lint": "Changed production files and tests pass ESLint with zero warnings; git diff --check passes.",
+    "typecheck": {"compiler":"6.0.3","baselineCommit":"a74fb6894cebca400b17ab68b3b0c0705b51bba4","baselineDiagnostics":98,"currentDiagnostics":98,"introduced":0,"removed":0,"method":"Same compiler/config/dependencies/source list; substitute changed baseline TypeScript contents in memory and compare diagnostic multisets. Not a clean renderer typecheck."},
+    "build": "Zero-env electron-vite main/preload/renderer production build passed; not an application package or native-model runtime benchmark."
+  },
+  "limits": [
+    "The production naming path is tested with controlled LanguageModel promises, not a downloaded on-device model or hardware resource measurement.",
+    "The pause hook is an owner-local building block; whole-host product quiescence, bootstrap cleanup ownership, checkpoint restore and safe Radius retirement integration remain incomplete.",
+    "No Radius host registration/eviction, production release, performance-budget relaxation or new input delay is enabled by this change."
+  ]
+}
