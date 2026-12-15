@@ -48,6 +48,29 @@ export function buildRetirementDraftExpression({ asset, exportName, tabId }, ini
 }
 
 
+/** Order-independent, bounded observation of real native policy progress.
+ * Each eligible host needs a shared memory sample, and ordinary tab reclaim can
+ * precede host reclaim. Allow two extra two-minute sample periods, not a forced
+ * discard or a shortened production visibility grace. */
+export function createAutomaticRetirementMonitor(windowIds, startedAt) {
+  assert(windowIds.length >= 2 && new Set(windowIds).size === windowIds.length,
+    'Automatic regression requires multiple distinct registered hosts');
+  let eligibleAt;
+  const hardDeadline = startedAt + 22 * 60000;
+  const sampleAllowanceMs = (windowIds.length + 2) * 2 * 60000 + 60000;
+  return (value, now) => {
+    const hosts = windowIds.map(id => value.hosts.find(host => host.windowId === id));
+    const checkpointed = hosts.filter(host => host?.state.phase === 'checkpointed' && host.state.checkpointBytes > 0);
+    const eligible = hosts.every(host => host && (host.state.phase === 'checkpointed' ||
+      (host.state.phase === 'ready' && host.state.retirementBlocker === '')));
+    if (eligible && eligibleAt === undefined) eligibleAt = now;
+    return { complete: checkpointed.length === windowIds.length,
+      checkpointedWindowIds: checkpointed.map(host => host.windowId), eligibleAt,
+      samples: value.budget.samples, evaluations: value.budget.evaluations,
+      deadline: Math.min(hardDeadline, eligibleAt === undefined ? hardDeadline : eligibleAt + sampleAllowanceMs) };
+  };
+}
+
 /** Diagnostic of real packaged Radius callbacks and production registration.
  * The native test request uses ordinary eligibility/protection
  * checks and visibility grace; no clock, discard reason or permission override.
@@ -207,12 +230,20 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     assert.equal(result.budgetConfiguration.current.memoryLimitMB, automaticBudgetMB);
     save();
   }
-  const deadline = Date.now() + 710000;
+  const startedAt = Date.now();
+  const deadline = startedAt + 710000;
+  const automaticWindowIds = automaticBudgetMB ? settled.hosts
+    .filter(host => host.windowId !== result.destination.windowId).map(host => host.windowId) : [];
+  if (automaticBudgetMB) assert(automaticWindowIds.includes(result.source.windowId));
+  const automaticMonitor = automaticBudgetMB ? createAutomaticRetirementMonitor(automaticWindowIds, startedAt) : null;
+  result.automaticWindowIds = automaticWindowIds;
   let lastObservation = 0;
   let requestedAdmission = false;
   while (true) {
     const value = await read();
-    if (value.state.phase === 'checkpointed') { result.checkpoint = value; save(); break; }
+    const progress = automaticMonitor?.(value, Date.now());
+    if (progress) result.automaticProgress = progress;
+    if (progress ? progress.complete : value.state.phase === 'checkpointed') { result.checkpoint = value; save(); break; }
     if (!automaticBudgetMB && !requestedAdmission && value.state.phase === 'ready') {
       requestedAdmission = await evaluate('globalThis.__productRetirement.window.webContents._requestRestorableHostRetirementForTesting()');
       if (requestedAdmission) {
@@ -224,7 +255,10 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
       save(); lastObservation = Date.now();
       log(JSON.stringify({ retirement: value.state, at: new Date().toISOString() }));
     }
-    if (Date.now() > deadline) throw Error('Actual product host never checkpointed: ' + JSON.stringify(value));
+    if (Date.now() > (progress?.deadline ?? deadline)) {
+      save();
+      throw Error('Actual product hosts did not reach the required cold state: ' + JSON.stringify({ progress, ...value }));
+    }
     await pause(1000);
   }
   assert(result.checkpoint.state.checkpointBytes > 0);
@@ -234,6 +268,8 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   result.stableCheckpoint = await read(); save();
   assert.equal(result.stableCheckpoint.state.phase, 'checkpointed', 'The inactive host must remain cold before an explicit wake');
   assert(result.stableCheckpoint.state.checkpointBytes > 0);
+  if (automaticMonitor) assert(automaticMonitor(result.stableCheckpoint, Date.now()).complete,
+    'Multiple inactive hosts must remain cold simultaneously before explicit wake');
   result.checkpointGuest = await evaluate(`(async()=>{
     const f=globalThis.__productRetirement,t=f.window.getBrowserTab(f.tabId),guest=t.webContents;
     return {guestId:guest.id,tabIds:f.window.getBrowserTabs().map(tab=>tab.id),

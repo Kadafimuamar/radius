@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Script, runInNewContext } from 'node:vm'
-import { exercisePassiveRetirementDraft, buildRetirementDraftExpression, exerciseProductRetirement } from './fixtures/product-retirement-probe.mjs'
+import { exercisePassiveRetirementDraft, buildRetirementDraftExpression, exerciseProductRetirement, createAutomaticRetirementMonitor } from './fixtures/product-retirement-probe.mjs'
 import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
 import type { BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
 import { RendererChatHostStore } from '../../src/renderer/features/chat/host/renderer-chat-host-store'
@@ -26,6 +26,38 @@ function owner() {
   return { store, extras }
 }
 const settled = () => new Promise<void>(resolve => setImmediate(resolve))
+
+test('automatic qualification requires simultaneous checkpoints regardless of victim order', () => {
+  for (const first of [2, 3]) {
+    const observe = createAutomaticRetirementMonitor([2, 3], 0)
+    const snapshot = (cold: number[], blocker = '') => ({
+      hosts: [2, 3, 4].map(windowId => ({ windowId, state: {
+        phase: cold.includes(windowId) ? 'checkpointed' : 'ready',
+        checkpointBytes: cold.includes(windowId) ? 690 : 0,
+        retirementBlocker: windowId === 4 ? 'active-presentation' : blocker,
+      } })), budget: { samples: 15, evaluations: 14 },
+    })
+    assert.equal(observe(snapshot([], 'discard-policy'), 600000).eligibleAt, undefined)
+    const eligible = observe(snapshot([]), 610000)
+    assert.equal(eligible.eligibleAt, 610000)
+    assert(eligible.deadline > 710000, 'Do not stop just as shared sample evaluation begins')
+    assert.equal(observe(snapshot([first]), 730000).complete, false)
+    assert.equal(observe(snapshot([first === 2 ? 3 : 2]), 850000).complete, false,
+      'Sequential checkpoints with incidental wakes must not pass')
+    assert.equal(observe(snapshot([2, 3]), 970000).complete, true)
+    assert.equal(observe(snapshot([]), 980000).eligibleAt, 610000, 'Progress must not extend the deadline forever')
+    assert.equal(observe(snapshot([4]), 990000).complete, false, 'An unrelated checkpoint cannot qualify the targets')
+  }
+})
+
+test('automatic qualification stays bounded even if native guards never clear', () => {
+  assert.throws(() => createAutomaticRetirementMonitor([2], 0), /multiple/)
+  assert.throws(() => createAutomaticRetirementMonitor([2, 2], 0), /distinct/)
+  const observe = createAutomaticRetirementMonitor([2, 3], 100)
+  const missing = { hosts: [], budget: { samples: 0, evaluations: 0 } }
+  assert.equal(observe(missing, 200).deadline, 100 + 22 * 60000)
+  assert.equal(observe(missing, 100 + 23 * 60000).complete, false)
+})
 
 test('packaged retirement fixture seeds a passive draft that the actual product owner can checkpoint', async () => {
   const { store, extras } = owner()
