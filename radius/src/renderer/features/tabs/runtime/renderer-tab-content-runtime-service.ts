@@ -485,6 +485,9 @@ export class RendererTabContentRuntimeService {
   private owner: object | null = null
   private binding: RendererTabContentRuntimeBinding | null = null
   private source: NativeBrowserShellTabsSource | null = null
+  private bindingRevision = 0
+  private releasing = false
+  private pendingBinding: { owner: object; binding: RendererTabContentRuntimeBinding } | null = null
 
   readonly restoreRecentlyClosedEntry = (
     target?: Parameters<RendererRecentlyClosedService['restoreEntry']>[0],
@@ -1054,13 +1057,16 @@ export class RendererTabContentRuntimeService {
   ) {}
 
   update(owner: object, binding: RendererTabContentRuntimeBinding): void {
-    if (this.owner && this.owner !== owner) {
-      this.activeContentViewCommands.release(this.owner)
-      this.browserPresentationRuntime.release(this.owner)
-      this.tabSwitcher.release(this.owner)
+    const revision = ++this.bindingRevision
+    if (this.releasing) {
+      // Finish retiring every old service before installing a replacement.
+      // This is same-stack ordering, not a timer or an input delay.
+      this.pendingBinding = { owner, binding }
+      return
     }
-    if (this.source && this.source !== binding.source && this.owner) {
-      this.source.release(this.owner)
+    if (this.owner && (this.owner !== owner || this.source !== binding.source)) {
+      this.releaseServices()
+      if (this.bindingRevision !== revision) return
     }
     this.owner = owner
     this.binding = binding
@@ -1257,51 +1263,57 @@ export class RendererTabContentRuntimeService {
   }
 
   release(owner: object): boolean {
+    if (this.releasing) {
+      if (this.pendingBinding?.owner !== owner) return false
+      this.pendingBinding = null
+      this.bindingRevision++
+      return true
+    }
     if (this.owner !== owner) return false
-    this.activeContentViewCommands.release(owner)
-    this.internalPageCommandSubscriptions.release(owner)
-    this.newtabCommands.release(owner)
-    this.newtabFocus.release(owner)
-    this.nativeLayoutReconciliation.release(owner)
-    this.nativeTabMutationAck.release(owner)
-    this.nativeTabWindowEvents.release(owner)
-    this.browserPresentationRuntime.release(owner)
-    this.browserPresentation.release(owner)
-    this.tabSwitcher.release(owner)
-    this.terminalShortcuts.release(owner)
-    this.source?.release(owner)
-    this.tabClose.release(owner)
-    this.recentlyClosed.release(owner)
-    this.tabSessionRestore.release(owner)
-    this.tabSplit.release(owner)
-    this.sidebarDrag.release(owner)
-    this.tabTearOut.release(owner)
-    this.tabTearOutAdoption.release(owner)
-    this.newtabAttachments.release(owner)
-    this.chatPageVisibility.release(owner)
-    this.internalPageProfiles.release(owner)
-    this.pendingOpenUrls.release(owner)
-    this.chatTabRouting.release(owner)
-    this.chatBrowserState.release(owner)
-    this.chatLinkNavigation.release(owner)
-    this.projectGitDiffLiveTurn.release(owner)
-    this.projectGitBridge.release(owner)
-    this.projectGitDiffTabStats.release(owner)
-    this.agentTabsBridge.release(owner)
-    this.automation.release(owner)
-    this.savedProjectGroups.release(owner)
-    this.tabMetadataSync.release(owner)
-    this.tabSessionPersistence.release(owner)
-    this.javaScriptDialogFocus.release(owner)
-    this.internalPageShortcutForwarding.release(owner)
-    this.contentFetch.release(owner)
-    this.tabDisplayMetadata.release(owner)
-    this.projectCommands.clear(owner)
-    this.tabProduct.releaseRuntime(owner)
-    this.contentViews.release(owner)
+    this.bindingRevision++
+    this.releaseServices()
+    return true
+  }
+
+  private releaseServices(): void {
+    const owner = this.owner
+    if (!owner) return
+    const source = this.source
     this.owner = null
     this.binding = null
-    return true
+    this.source = null
+    this.releasing = true
+    let failed = false, failure: unknown
+    const run = (cleanup: () => unknown) => {
+      try { cleanup() } catch (error) {
+        if (!failed) { failed = true; failure = error }
+      }
+    }
+    // Preserve teardown order, but never let one external cleanup strand the
+    // later subscriptions, timers, command adapters or view references.
+    for (const service of [
+      this.activeContentViewCommands, this.internalPageCommandSubscriptions,
+      this.newtabCommands, this.newtabFocus, this.nativeLayoutReconciliation,
+      this.nativeTabMutationAck, this.nativeTabWindowEvents,
+      this.browserPresentationRuntime, this.browserPresentation, this.tabSwitcher,
+      this.terminalShortcuts, source, this.tabClose, this.recentlyClosed,
+      this.tabSessionRestore, this.tabSplit, this.sidebarDrag, this.tabTearOut,
+      this.tabTearOutAdoption, this.newtabAttachments, this.chatPageVisibility,
+      this.internalPageProfiles, this.pendingOpenUrls, this.chatTabRouting,
+      this.chatBrowserState, this.chatLinkNavigation, this.projectGitDiffLiveTurn,
+      this.projectGitBridge, this.projectGitDiffTabStats, this.agentTabsBridge,
+      this.automation, this.savedProjectGroups, this.tabMetadataSync,
+      this.tabSessionPersistence, this.javaScriptDialogFocus,
+      this.internalPageShortcutForwarding, this.contentFetch, this.tabDisplayMetadata,
+    ]) if (service) run(() => service.release(owner))
+    run(() => this.projectCommands.clear(owner))
+    run(() => this.tabProduct.releaseRuntime(owner))
+    run(() => this.contentViews.release(owner))
+    this.releasing = false
+    const pending = this.pendingBinding
+    this.pendingBinding = null
+    if (pending) run(() => this.update(pending.owner, pending.binding))
+    if (failed) throw failure
   }
 
   private currentBinding(owner: object): RendererTabContentRuntimeBinding | null {
