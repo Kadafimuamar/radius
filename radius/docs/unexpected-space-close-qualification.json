@@ -1,0 +1,25 @@
+{
+  "status": "implemented-local-tests-pass-real-electron-qualification-pending",
+  "sourceCommit": "7618d20895859591821507fba500793de0aa6b1d",
+  "baselineCommit": "b7e048eb464f791279f7a6223fdd6b6dde7a700d",
+  "releaseReady": false,
+  "before": "Five behavioral regressions fail: unexpected active backing-window closure directly presents a survivor without native preparation, surviving controller mappings are not retained while recovering, failed recovery cannot retry, and stale readiness/chrome paths are not fenced.",
+  "implementation": "Preserve surviving collection mappings while the fork prepares the target document/frame. Product readiness and native preparation are cancellable, single-owner waits; stale continuations cannot select, focus or cancel a later recovery. Publish active identity only after native presentation commits. Rehost native chrome from that identity; a chrome failure preserves authoritative selection and can retry without reselecting content or repeating persistence. Close vetoes restart recovery, target/host destruction fences old work, and ordinary native focus requests retry failed preparation without timers. No app-owned Chromium eligibility or frame heuristics.",
+  "focused": {"passed":112,"failed":0,"skipped":0,"newCases":8},
+  "profiles": {
+    "passed":1039,"failed":0,"skipped":2,
+    "initialRun":{"passed":1035,"failed":4,"skipped":2,"cause":"AST-extracted production controller configuration referenced the previously added prepareProfileSpacePresentation API absent from the test sandbox. Add an explicit mock that fails if collection preparation attempts selection; all existing assertions retained."}
+  },
+  "productionBuild": "main/preload/renderer electron-vite build passed",
+  "lint": "all changed TypeScript/CJS files pass ESLint with zero warnings; git diff --check passed",
+  "typecheck": {"configuration":"radius/tsconfig.node.json","compiler":"6.0.3","baseline":137,"candidate":137,"introduced":0,"removed":0,"method":"Equivalent compiler/dependencies/config/source list and declarations, baseline source substitution in memory; not a clean typecheck."},
+  "runtime": {"status":"pending","fixture":"radius/test/profiles/fixtures/profile-space-preparation-electron.cjs","addedGate":"Abrupt destruction of the active backing source, asynchronous replacement preparation, preserved document/draft and shared controller/native active identity."},
+  "limitations": [
+    "Controlled production-class tests are not native/AppKit or physical-frame evidence.",
+    "Abrupt closure can require cold readiness; no latency claim or elimination of the unavoidable lost source frame.",
+    "The real-Electron consumer's new abrupt-close case must pass on an exact-source Preview before native compatibility is claimed.",
+    "Complete product host checkpoint/restoration, constrained memory/pressure, physical-frame/typing and final fresh/restored latency matrix remain open.",
+    "No Radius host eviction, dependency promotion or production publication enabled."
+  ],
+  "logs": ["radius/tmp/unexpected-space-close-before.log","radius/tmp/unexpected-space-close-final.log","radius/tmp/unexpected-space-close-profile-suite.log","radius/tmp/unexpected-space-close-profile-suite-rerun.log","radius/tmp/unexpected-space-close-typecheck.json","radius/tmp/unexpected-space-close-production-build.log"]
+}
