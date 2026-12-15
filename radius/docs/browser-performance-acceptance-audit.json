@@ -4,15 +4,15 @@
   "status": "implementation-and-scoped-runtime-verified-full-acceptance-open",
   "releaseReady": false,
   "radiusImplementation": "ad510ad89d5bb5011cd47cb49229b4b4a1497275",
-  "electronImplementation": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
-  "electronReviewHead": "3aac6313955c79ae0a859463e8f25c1b140031f2",
+  "electronImplementation": "3b59b2e0441d8f4d80235e5533279598ca6836df",
+  "electronReviewHead": "3b59b2e0441d8f4d80235e5533279598ca6836df",
   "latestPackageQualification": "internal-host-policy-qualification.json",
   "recheckedNativeEvidence": [
     { "run": "candidate-tart-9mWK0v", "resultSha256": "1167075259dd6b482c56bf644d6e788d2209b0641447d6f4774353f505b9576f", "cleanupVerified": true },
     { "run": "candidate-tart-TmzKzc", "resultSha256": "6227eaed48dac71e1ae718a99136a0a691df8face0a1e1b84166772a1b92bac2", "cleanupVerified": true },
     { "run": "candidate-tart-srXRVD", "resultSha256": "9b03aaf4069bebea4ac9cb739113da8da5e738d3f1f708182784d80996b8579f", "cleanupVerified": true }
   ],
-  "nativeSourceIdentity": "The only changes from the built native implementation to the review head are the qualification document and api-native-tab-performance.spec.ts. No later native runtime implementation is attributed to that binary.",
+  "nativeSourceIdentity": "Historical native evidence above is pinned to20efb614 and is not attributed to3b59b2e044. The new exact Preview fixes outgoing-document IPC reply wake during retirement; its focused native unload before/after and real Radius single-host cold lifetime pass. Full latest-source acceptance remains open.",
   "ownership": {
     "fork": ["Authoritative tab commands and ownership", "Immutable observation store and revision recovery", "Target validation and topology-proof invalidation", "Native presentation preparation and focus", "Resource eligibility, adaptive budgets and bounded prewarm"],
     "radius": ["Space/chat/profile intent and presentation", "Checkpointable product state and readiness/protection signals", "Rendering and durable product persistence", "Agent-harness event routing"],
@@ -55,13 +55,13 @@
       "id": "resource-budgets",
       "acceptance": [
         { "item": "Catalog startup does not require every live runtime", "status": "implemented-and-tested" },
-        { "item": "Active and bounded recent Spaces; cold on-demand preparation", "status": "partial", "limit": "Authorized non-private hosts are registered in the draft after user policy approval. Whole-product retirement/recovery qualification is in progress; no bounded visited-Space claim." },
+        { "item": "Active and bounded recent Spaces; cold on-demand preparation", "status": "partial", "limit": "Authorized non-private hosts are registered after user policy approval. One actual product host now checkpoints, stays cold and restores with chat/guest drafts preserved on2CPU/4GiB using default budget and a test-requested admission. No automatic or bounded visited-Space memory claim." },
         { "item": "Explicit preview/image/warm-surface budgets", "status": "native-budgets-implemented", "limit": "Bound presentation resources may exceed a soft limit; this is not a total application RSS cap or proof that every image cache is bounded." },
         { "item": "Calls, recording, playback, unsaved state and in-flight work protected", "status": "native-eligibility-and-product-guards-tested", "limit": "No blanket discard or notification-protection bypass." },
-        { "item": "Pressure/eviction and constrained-machine bounded behavior", "status": "partial", "limit": "Native component scenarios pass; whole-product retirement/recovery and bounded visited-host memory remain unqualified." }
+        { "item": "Pressure/eviction and constrained-machine bounded behavior", "status": "partial", "limit": "Native component scenarios and one actual product cold lifetime pass in their pinned scopes. Automatic pressure and bounded visited-host memory remain unqualified." }
       ],
       "evidence": ["internal-host-policy-qualification.json", "host-product-lifecycle-qualification.json", "product-checkpoint-startup-qualification.json", "product-pause-guards-qualification.json", "Electron docs/development/tab-layout-normalization-qualification.json"],
-      "remaining": "User approved internal-service-host-only notification denial. Complete product retirement/recovery under unchanged eligibility/grace rules and measure memory pressure. Website and native application notifications must remain unaffected."
+      "remaining": "User-approved internal-service-host-only notification denial and one normal-grace product cold roundtrip pass. Complete automatic pressure and long visited-Space memory qualification, including real call/recording/playback scenarios. Website and native application notifications must remain unaffected."
     },
     {
       "id": "first-usable-frame",

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "implementation-tested-retirement-qualification-failed-investigation-continues",
+  "status": "single-product-cold-lifetime-qualified-automatic-memory-acceptance-open",
   "releaseReady": false,
   "authorization": "User approved proceeding after the UX tradeoff discussion. Internal service-host Web Notification denial is approved; website permissions and native app notifications remain unchanged.",
   "implementation": {
@@ -72,7 +72,36 @@
       "observation": "Exact-symbol LLDB captured the first wake through native IPC reply protection while retiring. Separate recorded tracing admissions identified browser-runtime:disconnect from outgoing-document unload, followed by preload availability/sync requests. The fork must not interpret an old-document reply as demand to restore a new document; no Radius channel suppression or protection override was applied.",
       "nativeFix": "3b59b2e0441d8f4d80235e5533279598ca6836df",
       "nativePreview": "candidate_G9tbfSsqu6Uk14ntGgIgLg9y",
-      "qualification": "Native build/regression and a fresh corrected-fork Radius package are pending. This trace is not performance evidence."
+      "qualification": "Native unload before/after and corrected-fork product follow-up now pass. This debugger trace is not performance evidence."
+    },
+    "correctedForkProduct": {
+      "run": "packaged-space-vm-aVk7aK",
+      "status": "passed",
+      "radiusPackageSource": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+      "fixtureSource": "15a2815103a818a332c1ec6dfbdb19b14ba5af41",
+      "electron": "3b59b2e0441d8f4d80235e5533279598ca6836df",
+      "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb",
+      "frameworkSha256": "dbc5b3f4e176e54d28fccc8c3ffe5af65ac185f73077a43cba3388eedbe92cda",
+      "resultSha256": "324ed7f983c36b638d6f4097e3002a6c944fe6eec67fa442608ed31a4a508a87",
+      "cleanupVerifiedAt": "2026-12-15T19:12:51.658Z",
+      "checkpointBytes": 1045,
+      "scope": "Actual packaged Radius, 2 CPUs / 4 GiB, default native budget and normal600s grace. One test-requested admission; not automatic-pressure or latency acceptance.",
+      "observations": [
+        "The native host retained a1045-byte checkpoint with no queued operations and stayed checkpointed across the explicit1s observation before wake.",
+        "Explicit wake succeeded; product mounted in a new document with recovery=true, matching chat text/HTML draft and authorized scope, then released checkpoint bytes.",
+        "Native guest identity, tab IDs, guest document time origin and genuine native-input unsent draft remained unchanged.",
+        "Internal-host Notification.permission remained denied. All website content-setting defaults, exceptions and metadata remained unchanged.",
+        "The application archive is byte-identical to the failed before-package. Only the Electron framework changed; no Radius unload channel suppression was introduced."
+      ],
+      "fixtureChecks": { "passed": 11, "lint": "pass", "ci": 49620078240, "ciStatus": "success", "codeQL": 49620078244, "codeQLStatus": "success" }
+    },
+    "correctedForkProtectionChecks": {
+      "run": "candidate-tart-qsey56",
+      "passed": 122,
+      "failed": 0,
+      "scope": "Host lifecycle/protections, MessagePort, heap snapshots, page resource state, active focus and window surfaces on exact3b59. Separate unload before/after also passes; long queued-recovery and automatic product pressure are not included.",
+      "resultSha256": "d3b8892a3fbac3c0289826e67adabe1693ba920f67a6143d2b52cd6a4194d4eb",
+      "cleanupVerifiedAt": "2026-12-15T19:15:02.854Z"
     }
   },
   "startupFollowup": {
