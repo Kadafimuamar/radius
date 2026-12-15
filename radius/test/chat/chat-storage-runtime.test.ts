@@ -28,6 +28,18 @@ test('storage is lazy, including shutdown without first use', async () => {
   assert.equal(f.spawns(), 0)
 })
 
+test('500 conversation snapshot identities use one worker RPC', async () => {
+  const f = fixture()
+  const request = { profileId: 'profile', conversationIds: Array.from({ length: 500 }, (_, i) => `chat-${i}`) }
+  const result = f.service.lookupConversations(request)
+  assert.equal(f.requests.length, 1)
+  assert.deepEqual(f.requests[0].args, [request])
+  assert.equal(f.requests[0].method, 'lookupConversations')
+  f.reply(0, [])
+  assert.deepEqual(await result, [])
+  const closed = f.close(); f.reply(1); await closed
+})
+
 test('concurrent storage requests share one worker and shutdown drains accepted writes in order', async () => {
   const f = fixture()
   const first = f.service.listRecent(45)

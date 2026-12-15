@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "scoped-metadata-preparation-and-writer-authority-qualified-not-full-host-retirement",
+  "releaseReady": false,
+  "baseline": "cba8e6e1d883cd6259deee73be7e765757900c3d",
+  "implementation": [
+    "A bounded profile-scoped metadata lookup crosses preload/main/worker once. One prepared SQLite SELECT reads the requested rows at one snapshot, includes archived/empty conversations and omits transcript previews. Deduplicate IDs and preserve request order. Reject more than4096 IDs or65536 total ID code units without truncation.",
+    "Validate the request before storage work; refuse mismatched profiles and results arriving after profile, sender or owning BrowserWindow changes. Explicit-profile rows and matching legacy no-project scopes are eligible; unidentified legacy project rows are not.",
+    "Prepare a decoded checkpoint without publishing it: reconcile durable labels/activity/runtime choices, preserve per-surface drafts/attachments and retain the supplied native projection. Abort, incomplete rows or changed durable ownership refuse preparation. Private preparation refuses before querying shared storage.",
+    "Keep restored metadata observational even after a successful read. Store only profile-scoped semantic signatures, separate from runtime authority and activity. Draft/activity object churn or adoption of the known native profile does not become a rename. Explicit changed semantic metadata regains ordinary write authority; explicit runtime changes can save independently.",
+    "Cached metadata writes update runtime/activity only, never replay labels/project ownership/archive fields or INSERT a deleted row. They require the expected profile/scope/persistence root and use UPDATE RETURNING to reject lost ownership. A refused identity rolls back the entire worker batch; failed publication never acknowledges checkpoint readiness.",
+    "Prune cached signatures to the live conversation index. Ordinary un-restored stores do not compute these additional metadata fingerprints, and unchanged native selection still takes the existing input-identity fast path."
+  ],
+  "checks": {
+    "focused": { "pass": 67, "fail": 0, "skip": 0 },
+    "broaderNativeShell": { "pass": 1786, "fail": 0, "skip": 1 },
+    "conversationAndStorage": { "pass": 230, "fail": 0, "skip": 0 },
+    "actualBuiltWorker": "One integration test passes against the production-built worker/chunks under Node:500-row batch read, retained newer rename, refusal to resurrect a row, bounded-request rejection, process restart, history/artifact retention and parent responsiveness during a real SQLite write lock.",
+    "actualSQLite": "Production decoder/preparation/store plus real SQLite preserve newer labels/model choices written both before and after the restore read. Draft/activity changes retain cached authority; explicit user choice/rename still saves. Cross-profile refusal leaves checkpoint readiness false. A failed multi-row batch rolls back earlier changes.",
+    "workCounts": "500 identities:one SQLite read and one worker RPC; empty identity set:no SQL read.500 metadata signatures shrink to1 then0 when conversations leave the host. These are work/cardinality checks, not process memory or latency distributions.",
+    "build": "Production main/preload/renderer electron-vite build passes.",
+    "lint": "Changed source/tests ESLint passes with zero warnings; git diff --check passes.",
+    "types": "Equivalent TypeScript6.0.3 baseline/current with identical dependencies/configurations:Node137/137, renderer98/98; zero introduced or removed diagnostics. Not a clean project typecheck."
+  },
+  "remaining": [
+    "Connect prepared state to complete product-service quiescence and atomic host/tab-extras application before any writers resume. No native Radius retirement registration is enabled.",
+    "Reconcile project catalog presentation and ownership changes explicitly; relocated/missing durable identities currently refuse restoration instead of silently overwriting or resurrecting them.",
+    "Private host metadata needs an isolated owner. Do not bypass the private refusal or query the shared durable store to satisfy readiness.",
+    "Verify the new preload route and complete retirement/restoration in the exact packaged Electron/Tart application. The earlier111-native-case result predates this Radius-only change.",
+    "Finish constrained packaged memory/pressure and fresh/restored physical-frame/input-latency acceptance. Existing ColorSync/capture-clock gates are unchanged."
+  ]
+}

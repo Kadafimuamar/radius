@@ -18,6 +18,8 @@ import {
 } from './browser-shell-chat-host-reducer'
 import {
   buildChatConversationIndexEntries,
+  chatMetadataSignature,
+  restoredChatMetadata,
 } from './chat-conversation-index-sync'
 import {
   conversationRuntimePersistence,
@@ -31,6 +33,8 @@ export interface RendererChatHostPersistenceHost {
   publishConversationIndex: (
     entries: ReturnType<typeof buildChatConversationIndexEntries>,
     backfillRuntime: boolean,
+    cachedMetadata?: boolean,
+    cachedMetadataProfileId?: string,
   ) => Promise<void>
 }
 
@@ -47,8 +51,8 @@ interface RendererChatHostTabExtrasSource {
 function createWindowRendererChatHostPersistenceHost(): RendererChatHostPersistenceHost {
   return {
     persist: persistChatConversationsState,
-    publishConversationIndex: async (conversations, backfillRuntime) => {
-      const result = await window.browserShell.upsertChatConversations({ conversations, backfillRuntime })
+    publishConversationIndex: async (conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId) => {
+      const result = await window.browserShell.upsertChatConversations({ conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId })
       if (!result.ok) throw new Error('Chat conversation index update failed')
     },
   }
@@ -73,6 +77,7 @@ export class RendererChatHostStore {
   private persistedInputs: readonly unknown[] | null = null
   private indexedInputs: readonly unknown[] | null = null
   private readonly listeners = new Set<() => void>()
+  private cachedMetadata: { profileId: string; signatures: Map<string, string> } | null = null
 
   constructor(
     initialState: BrowserShellChatHostState = createInitialBrowserShellChatHostState(),
@@ -87,6 +92,7 @@ export class RendererChatHostStore {
     ),
   ) {
     this.snapshot = initialState
+    this.adoptRestoredMetadata(initialState)
     for (const runtime of Object.values(initialState.runtimeByConversationId)) conversationRuntimePersistence.set(runtime, 'cached')
   }
 
@@ -102,6 +108,7 @@ export class RendererChatHostStore {
     const next = typeof update === 'function' ? update(this.snapshot) : update
     if (next === this.snapshot) return false
     this.snapshot = next
+    this.adoptRestoredMetadata(next)
     for (const listener of this.listeners) listener()
     if (this.started) this.publishSideEffects()
     return true
@@ -283,10 +290,18 @@ export class RendererChatHostStore {
     const inputs = this.indexInputs(snapshot, extras)
     if (sameInputs(this.indexedInputs, inputs)) return
     const entries = buildChatConversationIndexEntries(snapshot, extras)
+    const cachedMetadata = this.cachedMetadata
+    const cachedIds = new Set(cachedMetadata ? entries.filter(entry => cachedMetadata.signatures.has(entry.conversationId)
+      && cachedMetadata.signatures.get(entry.conversationId) === chatMetadataSignature(entry, cachedMetadata.profileId))
+      .map(entry => entry.conversationId) : [])
+    if (cachedMetadata) {
+      const ids = new Set(entries.map(entry => entry.conversationId))
+      for (const id of cachedMetadata.signatures.keys()) if (!ids.has(id)) cachedMetadata.signatures.delete(id)
+    }
     const isBackfill = (id: string) => conversationRuntimePersistence.get(snapshot.runtimeByConversationId[id]) === 'cached'
     // Choosing the same model shown by a stale startup snapshot is still a
     // user write. Only the cached version is restricted to filling empty rows.
-    const signature = JSON.stringify(entries.map(entry => [entry, isBackfill(entry.conversationId)]))
+    const signature = JSON.stringify(entries.map(entry => [entry, isBackfill(entry.conversationId), cachedIds.has(entry.conversationId)]))
     if (!entries.length || signature === this.publishedConversationIndexSignature) {
       if (!entries.length) {
         this.publishedRuntimeSignatures.clear()
@@ -298,19 +313,23 @@ export class RendererChatHostStore {
 
     const backfills: typeof entries = []
     const updates: typeof entries = []
+    const cachedBackfills: typeof entries = []
+    const cachedUpdates: typeof entries = []
     const runtimeIds = new Set<string>()
     for (const entry of entries) {
       const { runtime, ...metadata } = entry
       const id = entry.conversationId
       const backfill = isBackfill(id)
+      const backfillBatch = cachedIds.has(id) ? cachedBackfills : backfills
+      const updateBatch = cachedIds.has(id) ? cachedUpdates : updates
       const runtimeSignature = runtime && JSON.stringify([runtime, backfill])
       if (runtime) runtimeIds.add(id)
       if (!runtimeSignature || this.publishedRuntimeSignatures.get(id) === runtimeSignature) {
-        updates.push(metadata)
+        updateBatch.push(metadata)
       } else if (backfill) {
-        backfills.push(entry)
+        backfillBatch.push(entry)
       } else {
-        updates.push(entry)
+        updateBatch.push(entry)
       }
     }
 
@@ -323,18 +342,21 @@ export class RendererChatHostStore {
     }
     this.publishingIndex = true
     try {
-      for (const batch of [backfills, updates]) {
+      for (const batch of [backfills, updates, cachedBackfills, cachedUpdates]) {
         if (!batch.length) continue
         if (!this.started || this.lifecycle !== lifecycle) return
-        await this.persistence.publishConversationIndex(batch, batch === backfills)
+        const cached = batch === cachedBackfills || batch === cachedUpdates
+        const backfill = batch === backfills || batch === cachedBackfills
+        await this.persistence.publishConversationIndex(batch, backfill, cached, cached ? cachedMetadata?.profileId : undefined)
         // Disposal cannot retract an already-issued write. It must prevent
         // follow-up batches and cache acknowledgements from the old lifetime,
         // especially when the replacement owner has newer product metadata.
         if (!this.started || this.lifecycle !== lifecycle) return
         for (const entry of batch) {
+          if (!cached && this.cachedMetadata === cachedMetadata) cachedMetadata?.signatures.delete(entry.conversationId)
           if (entry.runtime) {
-            if (batch === updates) conversationRuntimePersistence.set(snapshot.runtimeByConversationId[entry.conversationId], 'saved')
-            this.publishedRuntimeSignatures.set(entry.conversationId, JSON.stringify([entry.runtime, batch === backfills]))
+            if (!backfill) conversationRuntimePersistence.set(snapshot.runtimeByConversationId[entry.conversationId], 'saved')
+            this.publishedRuntimeSignatures.set(entry.conversationId, JSON.stringify([entry.runtime, backfill]))
           }
         }
       }
@@ -357,6 +379,11 @@ export class RendererChatHostStore {
     extras: ReturnType<RendererChatHostTabExtrasSource['getSnapshot']>): readonly unknown[] {
     return [snapshot.conversationsByScopeId, snapshot.conversationHistoryByScopeId,
       snapshot.projectsById, snapshot.runtimeByConversationId, snapshot.runtimeStatusByConversationId, extras]
+  }
+
+  private adoptRestoredMetadata(state: BrowserShellChatHostState): void {
+    const restored = restoredChatMetadata.get(state)
+    if (restored) this.cachedMetadata = { profileId: restored.profileId, signatures: new Map(restored.signatures) }
   }
 }
 

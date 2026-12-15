@@ -1,4 +1,7 @@
 import { conversationRuntimePersistence, type BrowserShellChatHostState } from './browser-shell-chat-host-state'
+import { buildChatConversationIndexEntries, markRestoredChatMetadata } from './chat-conversation-index-sync'
+import { parseChatConversationsLookupRequest, type BrowserShellChatConversationIndexEntry,
+  type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
 
 export interface ChatHostCheckpointScope {
   windowId: number
@@ -156,5 +159,69 @@ export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheck
   for (const runtime of Object.values(restored.runtimeByConversationId)) {
     conversationRuntimePersistence.set(runtime, 'cached')
   }
+  markRestoredChatMetadata(restored, scope.profileId)
   return restored
+}
+
+/** Prepare an acknowledged, quiescent checkpoint before ANY product writer
+ * resumes. This is deliberately non-mutating: the lifecycle owner must apply
+ * host state and the separate tab-extras owner atomically, with a current native
+ * projection, before acknowledging restore. Shared metadata can change after
+ * this read: the writer must also use conditional/cached metadata authority.
+ * A prepared snapshot alone does not register or qualify host retirement.
+ * Private state never enters the shared durable database through this path. */
+export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope: ChatHostCheckpointScope,
+  current: BrowserShellChatHostState, maximumBytes: number, signal: AbortSignal,
+  lookup: (request: ChatConversationsLookupRequest) => Promise<BrowserShellChatConversationIndexEntry[] | null> =
+    request => window.browserShell.lookupChatConversations(request)): Promise<BrowserShellChatHostState> {
+  signal.throwIfAborted()
+  const restored = decodeChatHostCheckpoint(bytes, scope, current, maximumBytes)
+  if (scope.private) throw new Error('Private chat host checkpoint restoration requires an isolated metadata owner.')
+  const indexed = buildChatConversationIndexEntries(restored, restored.tabExtrasById)
+  const request = parseChatConversationsLookupRequest({ profileId: scope.profileId, conversationIds: indexed.map(entry => entry.conversationId) })
+  if (!request.conversationIds.length) return restored
+  const entries = await lookup(request)
+  signal.throwIfAborted()
+  if (!entries) throw new Error('Chat host checkpoint metadata ownership changed.')
+  const fresh = new Map(entries.map(entry => [entry.conversationId, entry]))
+  if (fresh.size !== entries.length || fresh.size !== indexed.length) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+  // Do not resurrect deleted conversations, overwrite a new profile/project
+  // owner, or partially accept a snapshot. Preserve the native checkpoint for
+  // retry; product relocation needs an explicit ownership transaction.
+  for (const old of indexed) {
+    const entry = fresh.get(old.conversationId)
+    const belongs = entry && (entry.profileId ? entry.profileId === scope.profileId
+      : entry.scopeId.startsWith(`no-project:${scope.profileId}:`))
+    if (!belongs || !entry || entry.scopeId !== old.scopeId || entry.sessionId !== old.sessionId
+      || entry.persistenceRootPath !== old.persistenceRootPath || entry.workspaceKind !== old.workspaceKind
+      || entry.projectId !== old.projectId || entry.projectPath !== old.projectPath) {
+      throw new Error('Chat host checkpoint conversation ownership changed.')
+    }
+  }
+  const refreshBucket = (buckets: BrowserShellChatHostState['conversationsByScopeId']) => Object.fromEntries(
+    Object.entries(buckets).map(([id, conversations]) => [id, conversations.map(conversation => {
+      const entry = fresh.get(conversation.id)
+      if (!entry) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+      return { ...conversation, label: entry.label, createdAt: entry.createdAt,
+        lastUsedAt: entry.lastUsedAt, lastMessageAt: entry.lastMessageAt }
+    })]),
+  )
+  const runtimeByConversationId = { ...restored.runtimeByConversationId }
+  const runtimeStatusByConversationId = { ...restored.runtimeStatusByConversationId }
+  for (const entry of entries) {
+    const previous = runtimeByConversationId[entry.conversationId]
+    const runtime = entry.runtime ?? (!previous?.model ? entry.lastTurnRuntime : undefined)
+    if (!runtime) continue
+    const { provider: _provider, model: _model, credentialSource: _credentialSource,
+      intelligenceLevel: _level, speed: _speed, ...local } = previous ?? {}
+    const selection = { ...local, ...runtime.selection }
+    conversationRuntimePersistence.set(selection, 'cached')
+    runtimeByConversationId[entry.conversationId] = selection
+    runtimeStatusByConversationId[entry.conversationId] = runtime.status
+  }
+  const prepared = { ...restored, conversationsByScopeId: refreshBucket(restored.conversationsByScopeId),
+    conversationHistoryByScopeId: refreshBucket(restored.conversationHistoryByScopeId),
+    runtimeByConversationId, runtimeStatusByConversationId }
+  markRestoredChatMetadata(prepared, scope.profileId)
+  return prepared
 }

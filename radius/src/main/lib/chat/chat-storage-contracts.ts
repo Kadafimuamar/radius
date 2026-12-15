@@ -1,5 +1,5 @@
 import type { BrowserShellChatConversationIndexEntry,
-  ChatConversationsUpsertRequest, ChatHistoryLoadRequest, ChatHistorySaveRequest } from '@shared/chat/history-contracts'
+  ChatConversationsLookupRequest, ChatConversationsUpsertRequest, ChatHistoryLoadRequest, ChatHistorySaveRequest } from '@shared/chat/history-contracts'
 import type { VisualizationIdentity, VisualizationSnapshot } from '@inspector/chat-core/visualization'
 import type { VisualizationStateRequest } from '@shared/chat/visualization-contracts'
 import type { InspectorAttachment, InspectorChangeSelection, InspectorChangesPage } from '@shared/chat/inspector'
@@ -12,6 +12,7 @@ export interface ChatStorage {
   saveHistory(request: ChatHistorySaveRequest): Promise<void>
   upsertConversations(request: ChatConversationsUpsertRequest): Promise<void>
   lookupConversation(id: string): Promise<BrowserShellChatConversationIndexEntry | null>
+  lookupConversations(request: ChatConversationsLookupRequest): Promise<BrowserShellChatConversationIndexEntry[]>
   listRecent(limit: number): Promise<BrowserShellChatConversationIndexEntry[]>
   loadVisualization(identity: VisualizationIdentity): Promise<VisualizationSnapshot>
   saveVisualization(request: VisualizationStateRequest): Promise<void>
@@ -24,7 +25,7 @@ export interface ChatStorage {
 }
 
 export const CHAT_STORAGE_METHODS = ['loadHistory', 'saveHistory', 'upsertConversations',
-  'lookupConversation', 'listRecent', 'loadVisualization', 'saveVisualization',
+  'lookupConversation', 'lookupConversations', 'listRecent', 'loadVisualization', 'saveVisualization',
   'inspectorWorkDirectories', 'readInspectorChanges', 'readInspectorState', 'saveInspectorSnapshot', 'setInspectorPreferences', 'deleteInspectorAttachments'] as const satisfies readonly (keyof ChatStorage)[]
 export type ChatStorageRequest = { id: number; method: keyof ChatStorage | 'close'; args: unknown[] }
 export type ChatStorageReply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string }

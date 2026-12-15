@@ -500,11 +500,13 @@ import {
   CHAT_CONVERSATION_OPEN_FROM_HISTORY_EVENT,
   CHAT_CONVERSATIONS_UPSERT_CHANNEL,
   CHAT_CONVERSATION_LOOKUP_CHANNEL,
+  CHAT_CONVERSATIONS_LOOKUP_CHANNEL,
   CHAT_HISTORY_LOAD_CHANNEL,
   CHAT_HISTORY_SAVE_CHANNEL,
   type BrowserShellPersistedChatSession,
   type BrowserShellChatConversationIndexEntry,
   type ChatConversationLookupRequest,
+  type ChatConversationsLookupRequest,
   type ChatConversationOpenFromHistoryRequest,
   type ChatConversationsUpsertRequest,
   type ChatConversationsUpsertResponse,
@@ -3002,6 +3004,9 @@ export const browserShell = {
   },
   lookupChatConversation: (request: ChatConversationLookupRequest) => {
     return ipcRenderer.invoke(CHAT_CONVERSATION_LOOKUP_CHANNEL, request) as Promise<BrowserShellChatConversationIndexEntry | null>
+  },
+  lookupChatConversations: (request: ChatConversationsLookupRequest) => {
+    return ipcRenderer.invoke(CHAT_CONVERSATIONS_LOOKUP_CHANNEL, request) as Promise<BrowserShellChatConversationIndexEntry[] | null>
   },
   onOpenChatFromHistory,
   generateChatTitle: (request: GenerateChatTitleRequest) => {

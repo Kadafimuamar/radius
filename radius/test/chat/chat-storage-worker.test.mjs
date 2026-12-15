@@ -48,6 +48,21 @@ test('built storage worker persists ordered history, restores after restart, and
     createdAt: 1, updatedAt: 2, lastUsedAt: 2, workspaceKind: 'no-project', profileId: 'profile' }
   const messages = [{ id: 'user-one', role: 'user', parts: [{ type: 'text', text: 'durable worker input' }] }]
   await call('upsertConversations', { conversations: [entry] })
+  const snapshotEntries = Array.from({ length: 500 }, (_, i) => ({ ...entry,
+    conversationId: `snapshot-${i}`, sessionId: `snapshot-${i}`, label: `Snapshot ${i}` }))
+  await call('upsertConversations', { conversations: [...snapshotEntries,
+    { ...entry, conversationId: 'foreign-snapshot', profileId: 'other' }] })
+  const snapshotRequest = { profileId: 'profile', conversationIds: [
+    ...snapshotEntries.map(e => e.conversationId), 'foreign-snapshot', 'missing-snapshot',
+  ] }
+  assert.deepEqual((await call('lookupConversations', snapshotRequest)).map(e => e.label), snapshotEntries.map(e => e.label))
+  await call('upsertConversations', { conversations: [{ ...snapshotEntries[0], label: 'Newer durable name' }] })
+  await call('upsertConversations', { conversations: [snapshotEntries[0]], cachedMetadata: true, cachedMetadataProfileId: 'profile', backfillRuntime: true })
+  assert.equal((await call('lookupConversation', 'snapshot-0')).label, 'Newer durable name')
+  await assert.rejects(call('upsertConversations', { conversations: [{ ...entry, conversationId: 'deleted-checkpoint' }],
+    cachedMetadata: true, cachedMetadataProfileId: 'profile', backfillRuntime: true }), /ownership changed/)
+  assert.equal(await call('lookupConversation', 'deleted-checkpoint'), null)
+  await assert.rejects(call('lookupConversations', { ...snapshotRequest, conversationIds: Array(4097).fill('too-many') }), /Invalid conversation snapshot/)
   // Deliberately do not await the write before sending the read.
   const save = call('saveHistory', { ...identity, state: { messages } })
   const loaded = call('loadHistory', identity)
@@ -120,6 +135,7 @@ test('built storage worker persists ordered history, restores after restart, and
   await call('close')
   assert.equal((await exit)[0], 0)
   call = start()
+  assert.equal((await call('lookupConversations', snapshotRequest)).length, 500)
   assert.equal((await call('lookupConversation', 'worker-chat')).label, 'Saved after lock')
   assert.deepEqual((await call('loadHistory', identity)).messages, messages)
   assert.deepEqual((await call('loadVisualization', visualization)).designState, { note: 'retained' })

@@ -17,6 +17,21 @@ import {
   persistenceRootForConversation,
 } from '../lib/conversation-persistence-root'
 
+/** An immutable checkpoint may outlive the durable metadata it observed.
+ * Keep semantic metadata authority separate from runtime choice and activity.
+ * The store retains only these bounded signatures, never the checkpoint graph. */
+export const restoredChatMetadata = new WeakMap<BrowserShellChatHostState, { profileId: string; signatures: ReadonlyMap<string, string> }>()
+
+export function chatMetadataSignature(entry: BrowserShellChatConversationIndexEntry, profileId: string): string {
+  return JSON.stringify([entry.scopeId, entry.sessionId, entry.persistenceRootPath, entry.label,
+    entry.workspaceKind, entry.projectId, entry.projectPath, entry.projectLabel, entry.profileId ?? profileId])
+}
+
+export function markRestoredChatMetadata(state: BrowserShellChatHostState, profileId: string): void {
+  restoredChatMetadata.set(state, { profileId, signatures: new Map(buildChatConversationIndexEntries(state, state.tabExtrasById)
+    .map(entry => [entry.conversationId, chatMetadataSignature(entry, profileId)])) })
+}
+
 function nonEmptyString(value: string | null | undefined): string | undefined {
   const normalized = value?.trim()
   return normalized || undefined

@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openAgentChatDatabase } from '../../src/main/lib/chat/chat-sqlite'
+import { SqliteChatConversationIndexStore } from '../../src/main/lib/chat/chat-conversation-index'
 import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
 import { conversationRuntimePersistence, type BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
-import { encodeChatHostCheckpoint, decodeChatHostCheckpoint, type ChatHostCheckpointScope } from '../../src/renderer/features/chat/host/renderer-chat-host-checkpoint'
+import { encodeChatHostCheckpoint, decodeChatHostCheckpoint, prepareChatHostCheckpointRestore, type ChatHostCheckpointScope } from '../../src/renderer/features/chat/host/renderer-chat-host-checkpoint'
+import { buildChatConversationIndexEntries } from '../../src/renderer/features/chat/host/chat-conversation-index-sync'
 import { RendererChatHostStore, type RendererChatHostPersistenceHost } from '../../src/renderer/features/chat/host/renderer-chat-host-store'
 
 const scope: ChatHostCheckpointScope = { windowId: 7, profileId: 'profile-a', spaceId: 'space-a', partition: 'profile-a', private: false }
@@ -82,6 +88,150 @@ test('restoring an acknowledged old choice cannot overwrite newer durable runtim
     assert.equal(writes.at(-1)?.[1], false, 'An actual user edit remains authoritative')
     assert.equal(durableModel, 'codex-bridge/explicit-new-choice')
   } finally { store.dispose() }
+})
+
+function restoreFixture(count = 1) {
+  const original = state()
+  original.conversationsByScopeId[`no-project:${scope.profileId}:source`] = Array.from({ length: count }, (_, i) => ({
+    id: `chat-${i}`, label: `Old ${i}`, createdAt: 1, lastUsedAt: 2,
+    inputState: { inputValue: `unsent ${i}`, inputHtmlValue: `<p>unsent ${i}</p>` },
+  }))
+  original.runtimeByConversationId['chat-0'] = { model: 'old-model' }
+  const entries = buildChatConversationIndexEntries(original, original.tabExtrasById)
+  const bytes = encodeChatHostCheckpoint(scope, original, original.tabExtrasById, limit)
+  assert(bytes)
+  return { original, entries, bytes }
+}
+
+test('restore preparation refreshes 500 durable labels and choices in one lookup without touching drafts or native state', async () => {
+  const f = restoreFixture(500), current = state()
+  current.activeBrowserTabId = 999
+  let reads = 0
+  const restored = await prepareChatHostCheckpointRestore(f.bytes, scope, current, limit, new AbortController().signal, async request => {
+    reads++
+    assert.equal(request.profileId, scope.profileId)
+    assert.equal(request.conversationIds.length, 500)
+    return f.entries.map(entry => ({ ...entry, label: `New ${entry.conversationId}`, lastUsedAt: 5,
+      runtime: { status: 'conversation-scoped', selection: { model: 'fresh-model', provider: 'codex-bridge' } } }))
+  })
+  assert.equal(reads, 1)
+  assert.equal(restored.activeBrowserTabId, 999)
+  assert.equal(restored.browserTabs, current.browserTabs)
+  assert.deepEqual(restored.pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
+  const conversations = Object.values(restored.conversationsByScopeId).flat()
+  assert.equal(conversations[0].label, 'New chat-0')
+  assert.deepEqual(conversations.map(c => c.inputState), Object.values(f.original.conversationsByScopeId).flat().map(c => c.inputState))
+  assert.equal(restored.runtimeByConversationId['chat-0'].model, 'fresh-model')
+  assert.equal(conversationRuntimePersistence.get(restored.runtimeByConversationId['chat-0']), 'cached')
+  assert.deepEqual(current.conversationsByScopeId, {}, 'Preparation does not publish partially restored state')
+})
+
+test('checkpoint preparation reads newer metadata from real SQLite while preserving unsent surface state', async () => {
+  const f = restoreFixture(), dir = await mkdtemp(join(tmpdir(), 'radius-checkpoint-snapshot-'))
+  try {
+    const index = new SqliteChatConversationIndexStore(openAgentChatDatabase({ dbPath: join(dir, 'chat.sqlite') }))
+    index.upsertMany({ conversations: f.entries })
+    index.upsertMany({ conversations: f.entries.map(entry => ({ ...entry, label: 'Renamed while cold',
+      runtime: { status: 'conversation-scoped', selection: { provider: 'codex-bridge', model: 'newer-model' } } })) })
+    const restored = await prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit,
+      new AbortController().signal, async request => index.getByConversationIds(request))
+    assert.equal(Object.values(restored.conversationsByScopeId)[0][0].label, 'Renamed while cold')
+    assert.equal(Object.values(restored.conversationsByScopeId)[0][0].inputState?.inputValue, 'unsent 0')
+    assert.equal(restored.runtimeByConversationId['chat-0'].model, 'newer-model')
+    assert.deepEqual(restored.pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
+    // A second window writes AFTER the restore read. Resuming this host must
+    // not undo that newer save, including when draft/activity updates allocate
+    // new conversation objects. Actual user runtime edits/renames still work.
+    index.upsertMany({ conversations: f.entries.map(entry => ({ ...entry, profileId: scope.profileId, label: 'Even newer rename', runtime: {
+      status: 'conversation-scoped', selection: { model: 'even-newer-model' },
+    } })) })
+    let extras = restored.tabExtrasById
+    const store = new RendererChatHostStore(state(), undefined, { subscribe: () => () => {} },
+      { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+      { persist: () => true, publishConversationIndex: async (conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId) => {
+        index.upsertMany({ conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId })
+      } }, async () => ({ ids: [51, 52], persistedIds: [], windowCount: 1 }))
+    try {
+      store.setState(restored)
+      store.start()
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.label, 'Even newer rename')
+      assert.equal(index.getByConversationId('chat-0')?.runtime?.selection.model, 'even-newer-model')
+      extras = { 51: { activeConversationId: 'chat-0', profileId: scope.profileId } }
+      store.setState(previous => ({ ...previous, activeBrowserTabId: 51 }))
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.label, 'Even newer rename', 'Adopting the native profile is not a user rename')
+      const bucket = Object.keys(restored.conversationsByScopeId)[0]
+      store.setState(previous => ({ ...previous, conversationsByScopeId: { [bucket]: previous.conversationsByScopeId[bucket].map(c => ({
+        ...c, lastUsedAt: 20, inputState: { inputValue: 'new unsent draft' },
+      })) } }))
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.label, 'Even newer rename')
+      assert.equal(index.getByConversationId('chat-0')?.lastUsedAt, 20)
+      store.dispatch({ kind: 'setRuntimeSelection', conversationId: 'chat-0', patch: { model: 'explicit-user-model' } })
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.runtime?.selection.model, 'explicit-user-model')
+      assert.equal(index.getByConversationId('chat-0')?.label, 'Even newer rename')
+      const durable = index.getByConversationId('chat-0')
+      assert(durable)
+      index.upsertMany({ conversations: [{ ...durable, profileId: 'foreign' }] })
+      store.setState(previous => ({ ...previous, conversationsByScopeId: { [bucket]: previous.conversationsByScopeId[bucket].map(c => ({ ...c, lastUsedAt: 30 })) } }))
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.profileId, 'foreign')
+      assert.equal(store.tryPauseForCheckpoint(), null, 'Refused metadata cannot be acknowledged as ready for retirement')
+      index.upsertMany({ conversations: [durable] })
+      store.setState(previous => ({ ...previous, conversationsByScopeId: { [bucket]: previous.conversationsByScopeId[bucket].map(c => ({ ...c, label: 'Explicit user rename' })) } }))
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(index.getByConversationId('chat-0')?.label, 'Explicit user rename')
+    } finally { store.dispose() }
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('restored metadata signatures remain bounded when conversations leave the host', async () => {
+  const f = restoreFixture(500)
+  const restored = await prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, new AbortController().signal, async () => f.entries)
+  const store = new RendererChatHostStore(restored, undefined, { subscribe: () => () => {} },
+    { getSnapshot: () => restored.tabExtrasById, subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, async () => ({ ids: [], persistedIds: [], windowCount: 0 }))
+  const signatures = () => (Reflect.get(store, 'cachedMetadata') as { signatures: Map<string, string> }).signatures.size
+  try {
+    store.start(); await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(signatures(), 500)
+    const bucket = Object.keys(restored.conversationsByScopeId)[0]
+    store.setState(previous => ({ ...previous, conversationsByScopeId: { [bucket]: previous.conversationsByScopeId[bucket].slice(0, 1) } }))
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(signatures(), 1)
+    store.setState(previous => ({ ...previous, conversationsByScopeId: {} }))
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(signatures(), 0)
+  } finally { store.dispose() }
+})
+
+test('restore preparation refuses absent, foreign, duplicate and relocated durable identities', async () => {
+  const f = restoreFixture()
+  for (const entries of [null, [], [f.entries[0], f.entries[0]],
+    [{ ...f.entries[0], profileId: 'foreign' }], [{ ...f.entries[0], scopeId: 'new-scope' }],
+    [{ ...f.entries[0], persistenceRootPath: '/other' }], [{ ...f.entries[0], conversationId: 'other' }]]) {
+    await assert.rejects(prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, new AbortController().signal, async () => entries), /metadata|ownership/)
+  }
+})
+
+test('restore preparation never accepts a cancelled read or sends private checkpoint metadata to shared storage', async () => {
+  const f = restoreFixture(), cancelled = new AbortController()
+  let reads = 0
+  cancelled.abort()
+  await assert.rejects(prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, cancelled.signal, async () => { reads++; return f.entries }))
+  assert.equal(reads, 0)
+  const pending = new AbortController()
+  await assert.rejects(prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, pending.signal, async () => {
+    reads++; pending.abort(); return f.entries
+  }))
+  const privateScope = { ...scope, private: true }
+  const privateBytes = encodeChatHostCheckpoint(privateScope, f.original, {}, limit)
+  assert(privateBytes)
+  await assert.rejects(prepareChatHostCheckpointRestore(privateBytes, privateScope, state(), limit, new AbortController().signal,
+    async () => { reads++; return f.entries }), /isolated metadata owner/)
+  assert.equal(reads, 1)
 })
 
 test('checkpoint rejects every cross-window, profile, Space, partition and privacy boundary', () => {

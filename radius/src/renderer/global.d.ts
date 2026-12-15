@@ -307,6 +307,7 @@ import type {
   BrowserShellPersistedChatSession,
   BrowserShellChatConversationIndexEntry,
   ChatConversationLookupRequest,
+  ChatConversationsLookupRequest,
   ChatConversationOpenFromHistoryRequest,
   ChatConversationsUpsertRequest,
   ChatConversationsUpsertResponse,
@@ -2791,6 +2792,7 @@ declare global {
       listWorkspaceFiles: (request: BrowserShellListWorkspaceFilesRequest) => Promise<BrowserShellListWorkspaceFilesResponse>
       loadChatHistory: (request: ChatHistoryLoadRequest) => Promise<BrowserShellPersistedChatSession>
       lookupChatConversation: (request: ChatConversationLookupRequest) => Promise<BrowserShellChatConversationIndexEntry | null>
+      lookupChatConversations: (request: ChatConversationsLookupRequest) => Promise<BrowserShellChatConversationIndexEntry[] | null>
       saveChatHistory: (request: ChatHistorySaveRequest) => Promise<void>
       upsertChatConversations: (
         request: ChatConversationsUpsertRequest,

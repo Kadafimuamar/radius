@@ -60,6 +60,7 @@ export function createChatStorageClient(spawn: () => WorkerPort, timeoutMs = 60_
     saveHistory: request => call('saveHistory', request),
     upsertConversations: request => call('upsertConversations', request),
     lookupConversation: id => call('lookupConversation', id),
+    lookupConversations: request => call('lookupConversations', request),
     listRecent: limit => call('listRecent', limit),
     loadVisualization: identity => call('loadVisualization', identity),
     saveVisualization: request => call('saveVisualization', request),

@@ -42,6 +42,7 @@ export function createChatStorage(dbPath?: string): ChatStorage {
       messages: request.state.messages.map(message => ({ ...message })) } }) },
     upsertConversations: async request => { index.upsertMany(request) },
     lookupConversation: async id => index.getByConversationId(id),
+    lookupConversations: async request => index.getByConversationIds(request),
     listRecent: async limit => index.listRecent(limit),
     loadVisualization: async identity => visualizations.load(identity),
     saveVisualization: async request => { visualizations.saveState(request) },

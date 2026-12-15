@@ -6,6 +6,7 @@ import {
 } from './chat-sqlite.ts'
 
 import { isPiCodexIntelligenceLevel, isPiCodexSpeed } from '@shared/pi/codex-runtime-settings'
+import { parseChatConversationsLookupRequest, type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
 import type {
   BrowserShellChatConversationIndexEntry,
   BrowserShellChatConversationRuntime,
@@ -199,8 +200,10 @@ export class SqliteChatConversationIndexStore {
   private readonly touchConversation: StatementLike
   private readonly selectRecent: StatementLike
   private readonly selectByConversationId: StatementLike
+  private readonly selectByConversationIds: StatementLike
+  private readonly refreshCachedConversation: StatementLike
   private readonly writeManyTransaction: (
-    entries: BrowserShellChatConversationIndexEntry[], backfillRuntime: boolean,
+    entries: BrowserShellChatConversationIndexEntry[], backfillRuntime: boolean, cachedProfileId: string | undefined,
   ) => void
 
   constructor(db: AgentChatDatabase = openAgentChatDatabase()) {
@@ -350,19 +353,45 @@ export class SqliteChatConversationIndexStore {
       FROM chat_conversations
       WHERE conversation_id = ?
     `)
-    this.writeManyTransaction = this.db.transaction((entries: unknown, backfillRuntime: unknown) => {
+    this.selectByConversationIds = this.db.prepare(`
+      SELECT conversation_id, session_id, scope_id, persistence_root_path,
+        label, created_at, updated_at, last_used_at, last_message_at,
+        workspace_kind, project_id, project_path, project_label, profile_id,
+        runtime_json, ${LAST_TURN_RUNTIME}, archived
+      FROM chat_conversations
+      WHERE conversation_id IN (SELECT value FROM json_each(?))
+        AND (profile_id = ? OR (profile_id IS NULL AND substr(scope_id, 1, length(?)) = ?))
+    `)
+    // A restored host may refresh activity/runtime, but cannot replay a rename,
+    // ownership transfer, archive state or a deleted row from its checkpoint.
+    // RETURNING distinguishes a refused identity from an acknowledged save.
+    this.refreshCachedConversation = this.db.prepare(`
+      UPDATE chat_conversations SET
+        runtime_json = CASE WHEN ? = 1 THEN COALESCE(runtime_json, ?)
+          ELSE COALESCE(?, runtime_json) END,
+        last_used_at = MAX(last_used_at, ?),
+        last_message_at = CASE WHEN ? IS NULL THEN last_message_at
+          WHEN last_message_at IS NULL THEN ? ELSE MAX(last_message_at, ?) END,
+        updated_at = MAX(updated_at, ?)
+      WHERE conversation_id = ? AND scope_id = ? AND persistence_root_path = ?
+        AND (profile_id = ? OR (profile_id IS NULL AND substr(scope_id, 1, length(?)) = ?))
+      RETURNING conversation_id
+    `)
+    this.writeManyTransaction = this.db.transaction((entries: unknown, backfillRuntime: unknown, cachedProfileId: unknown) => {
       for (const entry of entries as BrowserShellChatConversationIndexEntry[]) {
-        this.writeOne(entry, backfillRuntime === true)
+        this.writeOne(entry, backfillRuntime === true, typeof cachedProfileId === 'string' ? cachedProfileId : undefined)
       }
     }) as typeof this.writeManyTransaction
   }
 
   upsertMany(request: ChatConversationsUpsertRequest): void {
+    const cachedProfileId = request.cachedMetadata === true ? nonEmptyString(request.cachedMetadataProfileId) : undefined
+    if (request.cachedMetadata === true && !cachedProfileId) throw new Error('Cached conversation metadata requires profile ownership')
     const entries = (Array.isArray(request.conversations) ? request.conversations : [])
       .map(normalizeIndexEntry)
       .filter((entry): entry is BrowserShellChatConversationIndexEntry => entry !== null)
     if (entries.length === 0) return
-    this.writeManyTransaction(entries, request.backfillRuntime === true)
+    this.writeManyTransaction(entries, request.backfillRuntime === true, cachedProfileId)
   }
 
   getByConversationId(conversationId: string): BrowserShellChatConversationIndexEntry | null {
@@ -372,6 +401,25 @@ export class SqliteChatConversationIndexStore {
     if (!row) return null
     const entry = toIndexEntry(row)
     return entry.conversationId && entry.scopeId ? entry : null
+  }
+
+  /** One SQLite statement gives one read snapshot, including archived and empty
+   * conversations. Restore must not use the recent-menu limit or load transcript
+   * previews. Legacy project rows without profile ownership are not recoverable
+   * through this profile-scoped API. */
+  getByConversationIds(request: ChatConversationsLookupRequest): BrowserShellChatConversationIndexEntry[] {
+    const { profileId, conversationIds } = parseChatConversationsLookupRequest(request)
+    if (!conversationIds.length) return []
+    const prefix = `no-project:${profileId}:`
+    const rows = this.selectByConversationIds.all(JSON.stringify(conversationIds), profileId, prefix, prefix)
+    const byId = new Map(rows.map(row => {
+      const entry = toIndexEntry(row as Record<string, unknown>)
+      return [entry.conversationId, entry] as const
+    }))
+    return conversationIds.flatMap(id => {
+      const entry = byId.get(id)
+      return entry?.scopeId ? [entry] : []
+    })
   }
 
   listRecent(limit = MAX_RECENT_CHAT_CONVERSATIONS): BrowserShellChatConversationIndexEntry[] {
@@ -402,7 +450,16 @@ export class SqliteChatConversationIndexStore {
     )
   }
 
-  private writeOne(entry: BrowserShellChatConversationIndexEntry, backfillRuntime: boolean): void {
+  private writeOne(entry: BrowserShellChatConversationIndexEntry, backfillRuntime: boolean, cachedProfileId: string | undefined): void {
+    if (cachedProfileId) {
+      const runtime = entry.runtime ? JSON.stringify(entry.runtime) : null
+      const prefix = `no-project:${cachedProfileId}:`
+      const result = this.refreshCachedConversation.get(backfillRuntime ? 1 : 0, runtime, runtime,
+        entry.lastUsedAt, entry.lastMessageAt ?? null, entry.lastMessageAt ?? null, entry.lastMessageAt ?? null,
+        entry.updatedAt, entry.conversationId, entry.scopeId, entry.persistenceRootPath, cachedProfileId, prefix, prefix)
+      if (!result) throw new Error('Cached conversation metadata ownership changed')
+      return
+    }
     this.upsertConversation.run(
       entry.conversationId,
       entry.sessionId,
