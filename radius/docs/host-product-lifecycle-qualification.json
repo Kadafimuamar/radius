@@ -1,5 +1,18 @@
 {
-  "status": "production-adapters-and-real-sandboxed-context-transport-pass",
+  "status": "production-adapters-real-native-registration-and-sandboxed-context-transport-pass-product-retirement-open",
+  "latestRuntime": {
+    "run": "candidate-tart-LBRxO8",
+    "radiusSource": "8c49f5c003b18f846772e67357a3f700cb7ec739",
+    "nativeSource": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+    "passed": true,
+    "realNativeRegistration": true,
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "resultSha256": "2fef1707fa8b1490601d705959a1014ace2cf75469dbe0ede0de902f1c5a5a8a",
+    "finishedAt": "2026-12-15T05:37:31.494Z",
+    "cleanupAt": "2026-12-15T05:37:36.129Z",
+    "scope": "The production preload adapter now must successfully call the actual native sandbox setter. Requests still use a controlled driver to test contextBridge bytes, early restore, cancellation, acknowledgement timing and errors. The full paired short run passes112selected native cases and all consumers/AppKit. Does not prove full Radius pause/drain or native-driven product retirement. Earlier runtime receipts below used a controlled registration endpoint and could not catch the missing sandbox setter."
+  },
   "releaseReady": false,
   "ownership": "The fork owns admission, operation identity, native activity, sequencing, checkpoint storage and wake-up. Radius supplies product preparation, abort/resume and restore callbacks. Installing the bridge does not register a host for retirement.",
   "implementation": "Expose callback-based cancellation through the isolated preload; construct an AbortSignal in the renderer's own world. Forward byte payloads and actual product promise settlement. Remove cancellation listeners after settlement or rejection. Native protocol sequencing remains in Electron.",

@@ -39,6 +39,18 @@
     "introduced": 0,
     "removed": 0
   },
+  "packageBuild": {
+    "sourceCommit": "8c49f5c003b18f846772e67357a3f700cb7ec739",
+    "electronSourceCommit": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+    "completePackageVerifier": "passed including CLI and Sharp execution",
+    "finishedAt": "2026-12-15T05:36:17.351Z",
+    "asarSha256": "334b0c0fc7a5d328a905aec3ae62af56bfcfd449c98446195005a7471bff9f74",
+    "frameworkSha256": "ba49cf47ae221e47a4078c0260ec541e79b24e0262824cbf9d2fc3af4453eef4",
+    "receipt": "tmp/performance-package-host-native-registration-receipt.json",
+    "packagedApplicationVm": "pending after the active full native VM run",
+    "productionSigning": false,
+    "published": false
+  },
   "limitations": [
     "Does not implement complete product service pause/drain",
     "Producers must stop before activity inspection; a momentarily empty queue is not retirement authority",
