@@ -588,7 +588,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
     return true
   }
 
-  forget(windowId: number, options: { activeWindow?: W | null; dissolve?: boolean; persistSelection?: boolean } = {}): void {
+  forget(windowId: number, options: { activeWindow?: W | null; dissolve?: boolean; persistSelection?: boolean; preserveSurface?: boolean } = {}): void {
     const surface = this.surfaces.get(windowId)
     this.surfaces.delete(windowId)
     this.readiness.delete(windowId)
@@ -614,7 +614,7 @@ export class ProfileSpacesController<W extends ProfileSpaceWindow> {
       this.identities.select(surface.identity, options.activeWindow)
       const id = this.host.spaceId(options.activeWindow)
       if (id && options.persistSelection !== false) this.host.selected(id)
-    } else if (options.dissolve || surface.identity.active.id === windowId) {
+    } else if (options.dissolve || (surface.identity.active.id === windowId && !options.preserveSurface)) {
       if (!this.host.collection) {
         for (const target of [...surface.prewarmed]) this.discardPrewarm(surface, target)
       }

@@ -27,6 +27,8 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
   private readonly allowedCloses = new Set<number>()
   private readonly closeCancellations = new Map<BrowserSurface<W>, () => void>()
   private readonly deactivationListeners = new Map<W, Set<() => void>>()
+  private readonly recoveries = new Map<BrowserSurface<W>, { target: W; cancel(): void }>()
+  private readonly chromeRecovery = new WeakSet<W>()
 
   constructor(private readonly chrome: {
     present(source: W, target: W): boolean
@@ -109,8 +111,77 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
 
   focusActive(window: W): void {
     const surface = this.surfaces.get(window.id)
-    if (!surface || surface.closing || surface.host.isDestroyed() || surface.active.isDestroyed()) return
+    if (!surface || surface.closing || surface.host.isDestroyed()) return
+    if (surface.active.isDestroyed()) { this.recoverActive(surface); return }
+    if (this.chromeRecovery.has(surface.active)) {
+      const target = surface.active
+      try {
+        this.lifecycle?.rehost(target)
+        this.chromeRecovery.delete(target)
+      } catch (error) { this.lifecycle?.reportError(error); return }
+      if (surface.active !== target || target.isDestroyed() || surface.host.isDestroyed() || surface.closing) return
+    }
     this.chrome.focus(surface.active)
+  }
+
+  private cancelRecovery(surface: BrowserSurface<W>): void {
+    this.recoveries.get(surface)?.cancel()
+  }
+
+  /** A destroyed source cannot be used for an ordinary switch or rollback.
+   * Keep its collection intact while the fork prepares a surviving document.
+   * Never publish the replacement as active merely to make readiness work. */
+  private recoverActive(surface: BrowserSurface<W>): void {
+    const lifecycle = this.lifecycle
+    if (!lifecycle || !surface.neutral || surface.closing || surface.host.isDestroyed()
+      || !surface.active.isDestroyed() || this.recoveries.has(surface)) return
+    const target = [...surface.members].find(member => !member.isDestroyed())
+    if (!target) return
+    const source = surface.active, revision = surface.revision, host = surface.host
+    let nativePreparation = false, settleCancellation!: (value: false) => void
+    const cancelled = new Promise<false>(resolve => { settleCancellation = resolve })
+    const recovery = { target, cancel: () => {
+      // Old continuations must never cancel a newer request on the same host.
+      if (this.recoveries.get(surface) !== recovery) return
+      this.recoveries.delete(surface)
+      settleCancellation(false)
+      if (nativePreparation && !host.isDestroyed()) host.cancelBrowserWindowPresentationPreparation()
+    } }
+    this.recoveries.set(surface, recovery)
+    const current = () => this.recoveries.get(surface) === recovery
+      && this.surfaces.get(host.id) === surface && this.surfaces.get(target.id) === surface
+      && surface.active === source && surface.revision === revision && !surface.closing
+      && !host.isDestroyed() && !target.isDestroyed()
+    // Teardown and controller.forget run synchronously before this work starts.
+    void Promise.resolve().then(async () => {
+      if (!current()) return
+      for (const member of surface.members) lifecycle.cancelSwitches(member)
+      const ready = await Promise.race([lifecycle.ready(target).then(() => true), cancelled])
+      if (!ready || !current()) return
+      nativePreparation = true
+      const prepared = await Promise.race([host.prepareBrowserWindowPresentation(target), cancelled])
+      if (!current()) return
+      if (!prepared) throw new Error('Could not prepare the surviving Space.')
+      if (!host.presentBrowserViewportSource(target)) throw new Error('Could not present the surviving Space.')
+      if (!current()) return
+      this.surfaces.select(surface, target)
+      surface.presentedAt = Date.now()
+      // There is no live source to roll back to. Once native selection commits,
+      // identity and persistence must reflect it even if optional chrome fails.
+      this.chromeRecovery.add(target)
+      let chromeFailed = false, chromeError: unknown
+      try { lifecycle.rehost(target); this.chromeRecovery.delete(target) }
+      catch (error) { chromeFailed = true; chromeError = error }
+      if (surface.active !== target || target.isDestroyed() || host.isDestroyed() || surface.closing) return
+      lifecycle.selected(target, true)
+      if (chromeFailed) throw chromeError
+      if (surface.active === target && !target.isDestroyed() && !host.isDestroyed()
+        && !this.chromeRecovery.has(target)) this.chrome.focus(target)
+    }).catch(error => {
+      if (this.recoveries.get(surface) === recovery) lifecycle.reportError(error)
+    }).finally(recovery.cancel).catch(error => {
+      console.warn('[spaces] Recovery error reporting failed', error)
+    })
   }
   interceptClose(window: W): boolean {
     const surface = this.surfaces.get(window.id)
@@ -137,6 +208,8 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
 
   present(source: W, target: W): void {
     if (this.isClosing(source)) throw new Error('The browser surface is closing.')
+    const surface = this.surfaces.get(source.id)
+    if (surface?.active === source && !source.isDestroyed()) this.cancelRecovery(surface)
     this.commitPresentation(source, target)
   }
 
@@ -144,6 +217,8 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
    * selection/chrome/focus remain unchanged until the synchronous commit. */
   prepare(source: W, target: W): SpacePresentationPreparation {
     if (this.isClosing(source)) throw new Error('The browser surface is closing.')
+    const surface = this.surfaces.get(source.id)
+    if (surface?.active === source && !source.isDestroyed()) this.cancelRecovery(surface)
     return this.preparePresentation(source, target)
   }
 
@@ -219,10 +294,14 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
     const surface = this.surfaces.get(window.id)
     if (!surface || !this.lifecycle) return Promise.reject(new Error('No retained browser surface.'))
     if (surface.closing) return surface.closing
+    this.cancelRecovery(surface)
     const lifecycle = this.lifecycle
     let settleCancellation: (accepted: boolean) => void = () => {}
     const cancellation = new Promise<boolean>(resolve => { settleCancellation = resolve })
     const restore = () => {
+      if (!surface.host.isDestroyed() && surface.active.isDestroyed()) {
+        this.recoverActive(surface)
+      }
       if (!surface.host.isDestroyed() && !surface.active.isDestroyed()) {
         lifecycle.selected(surface.active, true)
         lifecycle.show(surface.host)
@@ -282,6 +361,7 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
     if (!lifecycle) return Promise.reject(new Error('Space lifecycle unavailable.'))
     if (!surface) return lifecycle.requestClose(window)
     if (surface.closing) return Promise.reject(new Error('The browser surface is closing.'))
+    this.cancelRecovery(surface)
     const pending = Promise.resolve().then(async () => {
       for (const member of surface.neutral ? surface.members : [surface.host]) lifecycle.cancelSwitches(member)
       await traceCloseWait('member-ready', window.id, () => lifecycle.ready(window))
@@ -307,6 +387,7 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
       }
     }).finally(() => {
       if (surface.closing === pending) surface.closing = null
+      if (!surface.host.isDestroyed() && surface.active.isDestroyed()) this.recoverActive(surface)
       if (!surface.host.isDestroyed() && !surface.active.isDestroyed()) {
         if (!surface.neutral) prepareHost?.(surface.host)
         lifecycle.selected(surface.active, true)
@@ -323,18 +404,20 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
 
   /** Called synchronously at window teardown, before registry cleanup. Native
    * leases have already returned renderers home; repair app chrome and maps. */
-  closed(windowId: number): { hostClosed: boolean; active: W | null; closing: boolean } | null {
+  closed(windowId: number): { hostClosed: boolean; active: W | null; closing: boolean; preserveSurface?: boolean } | null {
     for (const window of [...this.deactivationListeners.keys()]) {
       if (window.id === windowId) this.notifyDeactivated(window)
     }
     const surface = this.surfaces.get(windowId)
     if (!surface) return null
+    if (surface.host.id === windowId || surface.active.id === windowId
+      || this.recoveries.get(surface)?.target.id === windowId) this.cancelRecovery(surface)
     const closing = Boolean(surface.closing)
     this.surfaces.delete(windowId)
     for (const member of surface.members) if (member.id === windowId) surface.members.delete(member)
     const hostClosed = surface.host.id === windowId
     if (surface.neutral && !hostClosed) {
-      if (surface.active.id !== windowId) {
+      if (surface.active.id !== windowId && !surface.active.isDestroyed()) {
         // closeMember selects the survivor before native unload. Publish that
         // selection with the synchronous teardown notification as well: the
         // collection controller still names the retiring runtime until its
@@ -350,14 +433,8 @@ export class StableProfileSpacePresentation<W extends StableSpaceWindow> {
         }
         return { hostClosed: false, active: null, closing }
       }
-      if (!surface.host.presentBrowserViewportSource(next)) {
-        this.lifecycle?.reportError(new Error('Could not present the surviving Space.'))
-        return { hostClosed: false, active: null, closing }
-      }
-      this.surfaces.select(surface, next)
-      try { this.lifecycle?.rehost(next) }
-      catch (error) { this.lifecycle?.reportError(error) }
-      return { hostClosed: false, active: next, closing }
+      this.recoverActive(surface)
+      return { hostClosed: false, active: null, closing, preserveSurface: true }
     }
     if (hostClosed && this.removingMembers.has(windowId) && surface.members.size) {
       const survivors = [...surface.members].filter(member => !member.isDestroyed())

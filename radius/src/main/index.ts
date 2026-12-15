@@ -5665,7 +5665,7 @@ function createManagedWindow(options: CreateManagedWindowOptions = {}): BrowserW
       spaceCreationRequests.delete(windowId)
       for (const key of createdSpaceDrafts.keys()) if (key.startsWith(`${windowId}:`)) createdSpaceDrafts.delete(key)
       profileSpaces.forget(windowId, { activeWindow: presentation?.active, dissolve: presentation?.hostClosed,
-        persistSelection: !presentation?.closing })
+        persistSelection: !presentation?.closing, preserveSurface: presentation?.preserveSurface })
       refreshApplicationMenu()
     },
   })
@@ -5689,7 +5689,11 @@ function ensureBrowserPresentationSurface(window: BrowserWindow): void {
     () => appQuitRequested || updateRestartWindowCloseGuarded,
     error => console.error('[spaces] Presentation close failed', error))
   externalLinkWindowHistory.observe(host)
-  host.on('focus', () => profileSpaces.schedulePrewarm(activeProfileSpaceWindow(host)))
+  host.on('focus', () => {
+    const active = activeProfileSpaceWindow(host)
+    if (active.isDestroyed()) focusActiveProfileSpace(host)
+    else profileSpaces.schedulePrewarm(active)
+  })
   host.once('closed', () => { forgetProfileSpacePresentation(host.id) })
 }
 

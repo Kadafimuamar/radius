@@ -15,6 +15,7 @@ app.whenReady().then(async () => {
   const windows = [], loads = new Map(), ids = new Map(), chrome = [], selected = [], focus = []
   const registry = new BrowserSurfaceRegistry()
   let rejectChrome = false, veto = false
+  let recovered, rejectRecovery
   const create = id => {
     const window = new BrowserWindow({ show: false, width: 640, height: 480 })
     windows.push(window); ids.set(window.id, id)
@@ -32,11 +33,14 @@ app.whenReady().then(async () => {
       if (veto) return false
       window.destroy()
       const closed = stable.closed(window.id)
-      controller.forget(window.id, { activeWindow: closed?.active })
+      controller.forget(window.id, { activeWindow: closed?.active, preserveSurface: closed?.preserveSurface })
       return true
     },
-    hide: () => {}, show: () => {}, selected: () => {}, rehost: () => {},
-    reportError: error => { throw error },
+    hide: () => {}, show: () => {}, selected: (window, persistSelection) => {
+      controller.activate(window, { persistSelection })
+      recovered?.(window)
+    }, rehost: () => {},
+    reportError: error => { if (rejectRecovery) rejectRecovery(error); else throw error },
   }, registry)
   stable.createSurface(host, initial)
   const controller = new ProfileSpacesController({
@@ -83,8 +87,20 @@ app.whenReady().then(async () => {
     assert.equal(await stable.closeMember(original), true)
     assert.equal(original.isDestroyed(), true)
     assert.equal(stable.active(host).getBrowserViewportPresentation().active, true)
+    const unexpectedlyClosed = stable.active(host)
+    const recovery = new Promise((resolve, reject) => { recovered = resolve; rejectRecovery = reject })
+    unexpectedlyClosed.destroy()
+    const closed = stable.closed(unexpectedlyClosed.id)
+    controller.forget(unexpectedlyClosed.id, { activeWindow: closed?.active, preserveSurface: closed?.preserveSurface })
+    const survivor = await recovery
+    assert.equal(stable.active(host), survivor)
+    assert.equal(controller.activeWindowFor(survivor), survivor)
+    assert.equal(survivor.getBrowserViewportPresentation().active, true)
+    assert.equal(focus.at(-1), survivor.id)
+    const retained = await survivor.webContents.executeJavaScript('({origin:performance.timeOrigin,draft:document.querySelector("textarea").value})')
+    assert.deepEqual(retained, documents.get(ids.get(survivor.id)))
     const result = { passed: true, warmSwitches: 36, distinctRetainedDocuments: documents.size,
-      rollbackPassed: true, closeVetoPassed: true, replacementPassed: true, versions: process.versions,
+      rollbackPassed: true, closeVetoPassed: true, replacementPassed: true, unexpectedClosureRecoveryPassed: true, versions: process.versions,
       scope: 'Production controller and stable presentation with real Electron windows, hidden only, test chrome/focus callbacks; not full AppKit, cold restoration, typing or physical-frame evidence.' }
     writeFileSync(join(process.env.PERF_OUTPUT, 'space-preparation-consumer.json'), JSON.stringify(result, null, 2))
     console.log('SPACE_PREPARATION_CONSUMER passed', JSON.stringify(result))

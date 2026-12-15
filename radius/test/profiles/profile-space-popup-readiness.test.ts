@@ -34,6 +34,7 @@ function fixture(mode: Window['mode']) {
     browserSurfaces: { snapshot() {} },
     setImmediate, clearImmediate,
     stableProfileWindowEnabled: true,
+    prepareProfileSpacePresentation() { assert.fail('Collection preparation must not select a Space') },
     presentProfileSpace() {},
     spaceForWindow: (window: Window) => ({ id: window.space }),
     getWindowContext: (window: Window) => ({ mode: window.mode }),
