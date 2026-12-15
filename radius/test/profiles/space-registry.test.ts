@@ -69,7 +69,7 @@ test('multiple Spaces share a Profile but never adopt each other’s window sess
   assert.equal(registry.spaceForSession('default', 'space:unknown:window'), null)
   assert.equal(registry.project(play.id).filter(space => space.active).length, 1)
 })
-test('invalid names, deleted/private Profiles and invalid colors cannot create Spaces', () => {
+test('invalid names, deleted Profiles and invalid colors cannot create Spaces', () => {
   const { registry } = fixture()
   for (const input of [{ profileId: 'missing', name: 'Work', color: 'blue' },
     { profileId: 'default', name: ' ', color: 'blue' },
@@ -78,6 +78,27 @@ test('invalid names, deleted/private Profiles and invalid colors cannot create S
     assert.throws(() => registry.create(input as never))
   }
   assert.equal(registry.list().length, 1)
+})
+test('private Profiles cannot enter the retained Space catalog by migration, creation, reassignment or restored data', () => {
+  const privateProfile: BrowserShellProfileRecord = { ...profiles[0], id: 'private-profile',
+    partition: 'private-session', offTheRecord: true }
+  const available = [...profiles, privateProfile]
+  let data: SpaceStoreData | null = null
+  const registry = new SpaceRegistry({ profiles: () => available, load: () => data,
+    save: value => { data = structuredClone(value) } })
+  const standard = registry.list()
+  assert.equal(standard.length, 1)
+  assert.equal(standard[0].profileId, 'default')
+  assert.throws(() => registry.create({ profileId: privateProfile.id, name: 'Private', color: 'blue' }))
+  assert.throws(() => registry.setProfile(standard[0].id, privateProfile.id))
+  assert.equal(registry.spaceForSession(privateProfile.id, 'private-window'), null)
+  assert.equal(registry.list().some(space => space.profileId === privateProfile.id), false)
+  const injected = { ...standard[0], id: 'private-space', profileId: privateProfile.id }
+  const restored = new SpaceRegistry({ profiles: () => available,
+    load: () => ({ version: 1, spaces: [...standard, injected] }), save() {} })
+  assert.equal(restored.get(injected.id), null)
+  assert.equal(restored.spaceForSession(privateProfile.id, 'space:private-space:window'), null)
+  assert.deepEqual(restored.list(), standard)
 })
 test('a failed save leaves the in-memory catalog unchanged', () => {
   const f = fixture(); f.registry.list()
