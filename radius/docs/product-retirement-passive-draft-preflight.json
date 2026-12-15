@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "status": "retirement-blocked-not-qualified",
+  "fixtureCommit": "7cdaf4ef6712abadf117249c6300416dddc5bae6",
+  "packageCommit": "496dad830044825b3e0815d10c284c6761818651",
+  "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+  "asarSha256": "34a51e50c1026bcec76e069828a1b8531d0dac69802228d44d025584593e1835",
+  "fixtureSha256": "6ab65697006a32c983a50fc1a89ab848a01536824035e364ce1b64c99b1fd0c2",
+  "run": "packaged-space-vm-FD7VyX",
+  "resultSha256": "5ccec72b0167d310f3e0eeb63ce68d571c19ac20b93514574004149e4740b118",
+  "finishedAt": "2026-12-15T11:42:49.290Z",
+  "cpus": 2,
+  "memoryMiB": 4096,
+  "fixtureChange": "The previous diagnostic used pending submission seeds as if they were passive drafts. The committed fixture now seeds a real conversation.inputState with durable profile-scoped identity, preserves native tab ownership, and refuses to consume any existing prompt/HTML/mention/image command. Before/after renderer expressions share the same closure-free helper. The owned staging runner now copies this committed fixture.",
+  "verifiedBeforeRetirement": {
+    "initialProductReady": true,
+    "sourceAndDestinationSpacesCreated": true,
+    "hostMounted": true,
+    "scopeAuthorized": true,
+    "passiveHostDraft": {
+      "inputValue": "passive host draft 🌍",
+      "inputHtmlValue": "<b>passive host draft 🌍</b>"
+    },
+    "guestDraft": "retained guest draft",
+    "pendingCommandCount": 0,
+    "disposableNativeHostRegistered": true
+  },
+  "retirement": {
+    "passed": false,
+    "phase": "ready",
+    "checkpointBytes": 0,
+    "blocker": "discard-policy",
+    "cannotDiscardReasons": [
+      "Tab is recently visible",
+      "Notification permission is granted"
+    ],
+    "nativeRetirementRequestIssued": false,
+    "wakeAttempted": false,
+    "explanation": "Fixture stops before its retirement-request loop when any protection besides normal recent visibility is present. Notification policy is unchanged; the cooldown is not permission to ignore this protection."
+  },
+  "checks": {
+    "focused": {
+      "passed": 109,
+      "failed": 0,
+      "logSha256": "3d6bb32c218b4d9bfd4d5308b37adc9f090a9da828b18dec2ec83d4c1cf87f4a"
+    },
+    "broadNativeShell": {
+      "passed": 2059,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4,
+      "logSha256": "e8d46ad05895339a4109b470dc41641b2c58789d2124c91a24f2e6e26f602afd"
+    },
+    "eslint": "Passed for both new fixture and tests.",
+    "runtime": "Nonzero test exit retained as a blocked preflight. No retry with changed eligibility, clocks or permissions."
+  },
+  "cleanup": {
+    "fixtureRemoved": true,
+    "verifiedAbsent": true,
+    "synchronized": true,
+    "completedAt": "2026-12-15T11:42:50.695Z",
+    "dedicatedVM": "stopped",
+    "otherVM": "untouched"
+  },
+  "limits": [
+    "No production runtime code change, new package, release, notification override or virtual display in this follow-up.",
+    "Disposable test-host registration is not production retirement enablement; production registration remains off.",
+    "Passive helper checkpoint/readback is unit-tested against the actual store and codec. This runtime did not retire or wake a host, so there is no end-to-end cold-state preservation claim.",
+    "Guest input is a synthetic local textarea, not physical typing or a full chat composer/attachment test.",
+    "The full five-workstream goal, memory-pressure bounds and physical-input/frame/typing/visual gates remain open."
+  ]
+}
