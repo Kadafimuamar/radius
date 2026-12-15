@@ -62,6 +62,8 @@ export type RendererChatHostStateUpdate =
 export class RendererChatHostStore {
   private snapshot: BrowserShellChatHostState
   private started = false
+  private checkpointPaused = false
+  private pendingReconciliations = 0
   private lifecycle = 0
   private unsubscribeProjectBindings: (() => void) | null = null
   private unsubscribeTabExtras: (() => void) | null = null
@@ -97,6 +99,7 @@ export class RendererChatHostStore {
   }
 
   readonly setState = (update: RendererChatHostStateUpdate): boolean => {
+    if (this.checkpointPaused) throw new Error('Chat host state is paused for checkpointing.')
     const next = typeof update === 'function' ? update(this.snapshot) : update
     if (next === this.snapshot) return false
     this.snapshot = next
@@ -110,7 +113,7 @@ export class RendererChatHostStore {
   )
 
   start(): boolean {
-    if (this.started) return false
+    if (this.started || this.checkpointPaused) return false
     this.started = true
     const lifecycle = ++this.lifecycle
     this.persistedInputs = null
@@ -129,6 +132,38 @@ export class RendererChatHostStore {
   }
 
   dispose(): boolean {
+    const paused = this.checkpointPaused
+    this.checkpointPaused = false
+    return this.stop() || paused
+  }
+
+  /** Quiesce only this product-state owner, not the entire renderer. The
+   * enclosing product lifecycle must first stop its other writers/interactions.
+   * No timers, native eligibility policy or browser-state ownership live here.
+   * A failed/declined native retirement calls resumeFromCheckpoint; explicit
+   * disposal revokes that resumption so it cannot resurrect a retired owner. */
+  tryPauseForCheckpoint(): BrowserShellChatHostState | null {
+    if (!this.started || this.checkpointPaused || this.pendingReconciliations
+      || this.publishingIndex || this.indexPublishQueued) return null
+    const extras = this.tabExtras.getSnapshot()
+    const persisted = chatConversationsPersistenceState(this.snapshot)
+    persisted.tabExtrasById = extras
+    // Non-null caches alone are insufficient: a failed newer write may have
+    // left the last successful inputs behind. Require the current exact inputs.
+    if (!sameInputs(this.persistedInputs, Object.values(persisted))
+      || !sameInputs(this.indexedInputs, this.indexInputs(this.snapshot, extras))) return null
+    this.checkpointPaused = true
+    this.stop()
+    return this.snapshot
+  }
+
+  resumeFromCheckpoint(): boolean {
+    if (!this.checkpointPaused) return false
+    this.checkpointPaused = false
+    return this.start()
+  }
+
+  private stop(): boolean {
     if (!this.started) return false
     this.started = false
     this.persistedInputs = null
@@ -145,10 +180,11 @@ export class RendererChatHostStore {
     // Only reconcile state that existed when this owner started. A tab or
     // binding created while IPC is pending must not be removed by an older
     // native snapshot. Readiness is owned by main, not a React mount timer.
-    const initialExtras = this.tabExtras.getSnapshot()
-    const initialHostExtras = this.snapshot.tabExtrasById
-    const initialActive = this.snapshot.activeConversationIdByBrowserTabId
+    this.pendingReconciliations++
     try {
+      const initialExtras = this.tabExtras.getSnapshot()
+      const initialHostExtras = this.snapshot.tabExtrasById
+      const initialActive = this.snapshot.activeConversationIdByBrowserTabId
       const { ids, persistedIds, windowCount } = await this.readTabIds()
       if (!this.started || this.lifecycle !== lifecycle) return
       const currentExtras = this.tabExtras.getSnapshot()
@@ -189,6 +225,8 @@ export class RendererChatHostStore {
       if (this.started && this.lifecycle === lifecycle) {
         console.warn('[chat-host] preserving per-tab state because reconciliation failed', error)
       }
+    } finally {
+      this.pendingReconciliations--
     }
   }
 
@@ -213,8 +251,7 @@ export class RendererChatHostStore {
     const lifecycle = this.lifecycle
     const snapshot = this.snapshot
     const extras = this.tabExtras.getSnapshot()
-    const inputs = [snapshot.conversationsByScopeId, snapshot.conversationHistoryByScopeId,
-      snapshot.projectsById, snapshot.runtimeByConversationId, snapshot.runtimeStatusByConversationId, extras]
+    const inputs = this.indexInputs(snapshot, extras)
     if (sameInputs(this.indexedInputs, inputs)) return
     const entries = buildChatConversationIndexEntries(snapshot, extras)
     const isBackfill = (id: string) => conversationRuntimePersistence.get(snapshot.runtimeByConversationId[id]) === 'cached'
@@ -272,6 +309,12 @@ export class RendererChatHostStore {
         if (this.started) void this.publishIndex()
       }
     }
+  }
+
+  private indexInputs(snapshot: BrowserShellChatHostState,
+    extras: ReturnType<RendererChatHostTabExtrasSource['getSnapshot']>): readonly unknown[] {
+    return [snapshot.conversationsByScopeId, snapshot.conversationHistoryByScopeId,
+      snapshot.projectsById, snapshot.runtimeByConversationId, snapshot.runtimeStatusByConversationId, extras]
   }
 }
 

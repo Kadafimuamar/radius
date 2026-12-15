@@ -336,3 +336,118 @@ for (const restartBeforeCompletion of [false, true]) {
     } finally { pending.resolve(); store.dispose() }
   })
 }
+
+function checkpointFixture() {
+  const state = initialState()
+  state.conversationsByScopeId.scope = [{ id: 'checkpoint', label: 'Original', createdAt: 1, lastUsedAt: 1 }]
+  state.pendingSeedByBrowserTabId[7] = 'unsent prompt'
+  const extras = {}
+  const subscriptions = new Set<unknown>()
+  const queries: ReturnType<typeof deferred<LiveBrowserTabIdsResponse>>[] = []
+  const writes: Array<{ complete: ReturnType<typeof deferred<void>>; entries: unknown }> = []
+  let persistOk = true
+  const store = new RendererChatHostStore(state, undefined,
+    { subscribe: listener => { subscriptions.add(listener); return () => { subscriptions.delete(listener) } } },
+    { getSnapshot: () => extras, subscribe: listener => { subscriptions.add(listener); return () => { subscriptions.delete(listener) } }, removeExtras: () => {} },
+    { persist: () => persistOk, publishConversationIndex: entries => {
+      const complete = deferred<void>(); writes.push({ complete, entries }); return complete.promise
+    } },
+    () => { const query = deferred<LiveBrowserTabIdsResponse>(); queries.push(query); return query.promise })
+  return { store, subscriptions, queries, writes, persist: (ok: boolean) => { persistOk = ok },
+    cleanup: async () => {
+      store.dispose()
+      for (const query of queries) query.resolve({ ids: [7], persistedIds: [], windowCount: 1 })
+      for (const write of writes) write.complete.resolve()
+      await new Promise<void>(resolve => setImmediate(resolve))
+    } }
+}
+
+const settleProductWork = () => new Promise<void>(resolve => setImmediate(resolve))
+const liveCheckpointTabs = { ids: [7], persistedIds: [], windowCount: 1 }
+
+test('chat checkpoint preparation waits for real reconciliation and index completion, then fences writers', async () => {
+  const f = checkpointFixture()
+  try {
+    assert.equal(f.store.tryPauseForCheckpoint(), null, 'An unstarted owner is not ready')
+    f.store.start()
+    assert.equal(f.store.tryPauseForCheckpoint(), null)
+    f.queries[0].resolve(liveCheckpointTabs)
+    await settleProductWork()
+    assert.equal(f.store.tryPauseForCheckpoint(), null, 'An issued index write is still live')
+    f.writes[0].complete.resolve()
+    await settleProductWork()
+    const state = f.store.tryPauseForCheckpoint()
+    assert.equal(state, f.store.getSnapshot())
+    assert.equal(state?.pendingSeedByBrowserTabId[7], 'unsent prompt')
+    assert.equal(f.subscriptions.size, 0)
+    let called = false
+    assert.throws(() => f.store.setState(previous => { called = true; return previous }), /paused for checkpointing/)
+    assert.equal(called, false, 'Do not execute a mutating producer while paused')
+    assert.equal(f.store.start(), false, 'Only the checkpoint resume path may restart this pause')
+    assert.equal(f.store.tryPauseForCheckpoint(), null, 'Do not overlap checkpoint owners')
+    assert.equal(f.store.resumeFromCheckpoint(), true)
+    assert.equal(f.store.resumeFromCheckpoint(), false)
+    assert.equal(f.subscriptions.size, 2)
+    assert.equal(f.store.getSnapshot(), state, 'Abort resumes the same live product state')
+    assert.equal(f.writes.length, 1, 'Acknowledged metadata does not need another IPC write')
+  } finally { await f.cleanup() }
+})
+
+test('a newer failed durable write cannot checkpoint using stale successful input caches', async () => {
+  const f = checkpointFixture()
+  try {
+    f.store.start(); f.queries[0].resolve(liveCheckpointTabs); f.writes[0].complete.resolve()
+    await settleProductWork()
+    f.persist(false)
+    f.store.setState(previous => ({ ...previous, dismissedCurrentTabByConversationId: { checkpoint: true } }))
+    await settleProductWork()
+    assert.equal(f.store.tryPauseForCheckpoint(), null)
+    f.persist(true)
+    f.store.setState(previous => ({ ...previous, activeBrowserTabId: 8 }))
+    await settleProductWork()
+    assert.equal(f.store.tryPauseForCheckpoint()?.dismissedCurrentTabByConversationId.checkpoint, true)
+  } finally { await f.cleanup() }
+})
+
+test('failed index persistence remains unready until the current metadata is acknowledged', async () => {
+  const f = checkpointFixture()
+  try {
+    f.store.start(); f.queries[0].resolve(liveCheckpointTabs); f.writes[0].complete.reject(new Error('Synthetic write failure'))
+    await settleProductWork()
+    assert.equal(f.store.tryPauseForCheckpoint(), null)
+    f.store.setState(previous => ({ ...previous, activeBrowserTabId: 8 }))
+    assert.equal(f.writes.length, 2)
+    assert.equal(f.store.tryPauseForCheckpoint(), null)
+    f.writes[1].complete.resolve()
+    await settleProductWork()
+    assert.ok(f.store.tryPauseForCheckpoint())
+  } finally { await f.cleanup() }
+})
+
+test('an obsolete reconciliation is counted until settlement even after a replacement start', async () => {
+  const f = checkpointFixture()
+  try {
+    f.store.start(); f.store.dispose(); f.store.start()
+    f.queries[1].resolve(liveCheckpointTabs); f.writes[0].complete.resolve()
+    await settleProductWork()
+    for (const write of f.writes) write.complete.resolve()
+    await settleProductWork()
+    assert.equal(f.store.tryPauseForCheckpoint(), null, 'The previous native query has not actually settled')
+    f.queries[0].resolve(liveCheckpointTabs)
+    await settleProductWork()
+    assert.ok(f.store.tryPauseForCheckpoint())
+  } finally { await f.cleanup() }
+})
+
+test('explicit disposal revokes checkpoint resumption without resurrecting subscriptions', async () => {
+  const f = checkpointFixture()
+  try {
+    f.store.start(); f.queries[0].resolve(liveCheckpointTabs); f.writes[0].complete.resolve()
+    await settleProductWork()
+    assert.ok(f.store.tryPauseForCheckpoint())
+    assert.equal(f.store.dispose(), true)
+    assert.equal(f.store.resumeFromCheckpoint(), false)
+    assert.equal(f.subscriptions.size, 0)
+    assert.equal(f.store.dispose(), false)
+  } finally { await f.cleanup() }
+})
