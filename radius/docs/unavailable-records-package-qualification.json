@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "implementationCommit": "496dad830044825b3e0815d10c284c6761818651",
+  "sourceEquivalentTestFixCommit": "35e75a69861403b578a78fe25cf68d46f8cb622a",
+  "package": {
+    "path": "tmp/performance-packaged-unavailable-records/mac-arm64/Radius.app",
+    "electronSourceCommit": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "electronCandidateId": "candidate_0bG6-0jSpRPi7oNof-8V9dY2",
+    "artifactIdentity": {
+      "asarSha256": "34a51e50c1026bcec76e069828a1b8531d0dac69802228d44d025584593e1835",
+      "frameworkSha256": "dbb9f8a1dc0ec4078bfcbe8f85fa2772b6e8ea29b3d7eb88a438e56388698182",
+      "mainSha256": "7176f3578d1ca77dbbf14d33fa189b71180b32025197c014a01d562b71fc8690",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "1e1b62936567c53f5107b4f5b0c7a0c19e9f8b87bb5c02aaac8ccf09d95da2e0"
+    },
+    "fullCanonicalAppBuild": true,
+    "completePackageVerifier": "passed",
+    "finishedAt": "2026-12-15T11:27:10.990Z",
+    "productionSigning": false,
+    "notarized": false,
+    "published": false
+  },
+  "runtime": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "496dad830044825b3e0815d10c284c6761818651",
+    "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "asarSha256": "34a51e50c1026bcec76e069828a1b8531d0dac69802228d44d025584593e1835",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-4auW2r",
+      "resultSha256": "f0fbe05f94c99a24b33f3d07ec36aa4a0472a8348656b276ae96abbac2b9e3b1",
+      "finishedAt": "2026-12-15T11:29:05.966Z",
+      "cleanupVerifiedAt": "2026-12-15T11:29:07.677Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-MPaW9A",
+        "resultSha256": "a6358cd74ebf190744743b9c565968cbfa13caf221b232564835d94cc96cfe90",
+        "finishedAt": "2026-12-15T11:31:19.795Z",
+        "cleanupVerifiedAt": "2026-12-15T11:31:21.334Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-uGtFGy",
+        "resultSha256": "75962d833cdb2ce69f3cb8a6363cf445e49cb2604998bd32624d280b3db8f336",
+        "finishedAt": "2026-12-15T11:32:26.884Z",
+        "cleanupVerifiedAt": "2026-12-15T11:32:28.541Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-rQ0Lqt",
+        "resultSha256": "f074efcccbfa0421308b41266dd6c7a4419c701e8989cc5d997fc75e3566b609",
+        "finishedAt": "2026-12-15T11:33:38.464Z",
+        "cleanupVerifiedAt": "2026-12-15T11:33:39.772Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-PfOl36",
+        "resultSha256": "60dd39668342e9fd9caca0d439037a4dfc0fad6c8811d83a8541a3f52b651f64",
+        "finishedAt": "2026-12-15T11:34:47.729Z",
+        "cleanupVerifiedAt": "2026-12-15T11:34:49.504Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-2z9Q0M",
+      "resultSha256": "5170119a89d3f1b3a489b16a5365c98461f8187805fdeef0c48ca0b32777a183",
+      "finishedAt": "2026-12-15T11:30:16.409Z",
+      "cleanupVerifiedAt": "2026-12-15T11:30:17.898Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim."
+  },
+  "ci": {
+    "implementationAndTestFixCommit": "35e75a69861403b578a78fe25cf68d46f8cb622a",
+    "primaryWorkflowRun": 49529680113,
+    "primaryJobsPassed": 7,
+    "codeQLWorkflowRun": 49529680068,
+    "codeQLAnalyses": "actions, c-cpp and javascript-typescript passed; swift skipped",
+    "previousFailure": {
+      "commit": "496dad830044825b3e0815d10c284c6761818651",
+      "run": 49529072698,
+      "job": 152488284279,
+      "cause": "Browser harness source contract expected the old unguarded emit callback. Updated to require emitBound and its current-scope comparison; runtime implementation unchanged.",
+      "localFullBrowserHarness": {
+        "passed": 952,
+        "skipped": 2,
+        "failed": 0
+      }
+    },
+    "scope": "Result observed for 35e75a69, not an assertion about this subsequent documentation commit."
+  },
+  "limits": [
+    "This supersedes only the prior package/runtime gap for the latest application source. It does not qualify actual product host retirement or wake-up.",
+    "Production retirement remains unregistered; notification policy/protections unchanged. The metadata/startup scenario explicitly asserts an unregistered native lifecycle.",
+    "All commands are actual packaged capability commands using synthetic local content and a disposable test identity. They are not physical pointer/keyboard input measurements.",
+    "No physical-input-to-first-correct-frame p95/p99, long-frame, typing, memory-pressure/bound or new before/after visual acceptance claim.",
+    "No new virtual display was created. The VM ColorSync cleanup and capture-clock calibration gates remain unresolved.",
+    "All six fixture roots were removed with absence and sync receipts; the dedicated VM was verified stopped. The other VM was untouched."
+  ]
+}
