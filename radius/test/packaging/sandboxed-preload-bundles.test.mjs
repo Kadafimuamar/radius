@@ -31,8 +31,9 @@ after(async () => {
   if (output) await rm(output, { recursive: true, force: true })
 })
 
-function sandbox() {
+function sandbox({ isRecovery = false } = {}) {
   const exposed = new Map(), listeners = new Map(), calls = [], timers = []
+  const lifecycleHandlers = []
   const document = {
     readyState: 'complete',
     addEventListener: (name, listener) => listeners.set(name, listener),
@@ -57,6 +58,10 @@ function sandbox() {
     ipcRenderer,
     contextBridge: { exposeInMainWorld: (name, api) => exposed.set(name, api) },
     webUtils: {},
+    webFrame: {
+      isRestorableHostRecovery: isRecovery,
+      setRestorableHostLifecycleHandlers: handlers => lifecycleHandlers.push(handlers),
+    },
   }
   const context = vm.createContext({
     window, document, location: window.location,
@@ -72,7 +77,7 @@ function sandbox() {
       throw new Error(`module not found: ${name}`)
     },
   })
-  return { context, exposed, listeners, calls, timers, ipcRenderer }
+  return { context, exposed, listeners, calls, timers, ipcRenderer, lifecycleHandlers }
 }
 
 test('host preload loads with sandbox require and exposes working downloads IPC', async () => {
@@ -85,6 +90,23 @@ test('host preload loads with sandbox require and exposes working downloads IPC'
   assert.deepEqual(await shell.downloads.list(), [])
   assert.equal(fixture.calls.at(-1).channel, 'browser-shell:downloads:list')
 })
+
+for (const isRecovery of [false, true]) {
+  test(`host bundle installs native lifecycle transport before product code, recovery=${isRecovery}`, async () => {
+    const source = await readFile(resolve(output, 'preload/preload.js'), 'utf8')
+    const fixture = sandbox({ isRecovery })
+    vm.runInContext(source, fixture.context, { filename: 'preload.js', timeout: 2000 })
+    const lifecycle = fixture.exposed.get('browserShell').hostProductLifecycle
+    const startupCalls = fixture.calls.slice()
+    assert.equal(lifecycle.isRecovery, isRecovery)
+    assert.equal(fixture.lifecycleHandlers.length, 1)
+    const native = fixture.lifecycleHandlers[0]
+    assert.equal(typeof native.restore, 'function')
+    assert.equal(await native.prepare({ signal: new globalThis.AbortController().signal, maximumBytes: 16 }), null)
+    await native.abort()
+    assert.deepEqual(fixture.calls, startupCalls, 'Uninitialized lifecycle callbacks add no application IPC')
+  })
+}
 
 test('host preload preserves settings and clipboard IPC names and delivery modes', async () => {
   const source = await readFile(resolve(output, 'preload/preload.js'), 'utf8')

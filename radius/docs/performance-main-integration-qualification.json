@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-integration-qualified-ci-fixtures-corrected-rerun-pending",
+  "releaseReady": false,
+  "radiusSource": "5d4bea4f948f3185646e0e860147e8754bd7cffa",
+  "mainParent": "d890f328309b9f7d73e4542487ae2f9614540c8c",
+  "previousPerformanceParent": "d79c95983248f67ea36160b4de95b206e93b9857",
+  "electronSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+  "integration": "Resolved the shared NativeSessionWindow interface conflict by retaining both branches' native APIs: singular active-tab lookup and incremental store, plus native membership/identity/observation-token methods. Preserved main's preload focus, terminal subscription, localization, prewarm removal and sidebar changes.",
+  "sourceVerification": {
+    "nativeShell": { "passed": 1912, "failed": 0, "skipped": 1 },
+    "preloadAndSpaces": { "passed": 87, "failed": 0 },
+    "terminalSubscriptions": { "passed": 7, "failed": 0 },
+    "eslint": "passed configured lint:eslint scope",
+    "browserRuntimePackageTypes": "passed",
+    "nativeProtocol": "v58 outputs in sync",
+    "types": {
+      "compiler": "6.0.3",
+      "baseline": "d890f328309b9f7d73e4542487ae2f9614540c8c",
+      "nodeBaseline": 137,
+      "nodeCandidate": 137,
+      "rendererBaseline": 98,
+      "rendererCandidate": 98,
+      "introduced": 0,
+      "reportSha256": "4ea52bcff2308c165bb5ee0cd29eaf6b0328598a07779c306a738bbbd2407a75",
+      "method": "Diagnostic multiset comparison with identical installed compiler, dependencies and configuration; baseline overlays include Radius and shared package sources. Not a clean whole-app typecheck."
+    },
+    "initialSetupFailures": [
+      "The first broad test run lacked newly merged i18next dependencies. Installed four lockfile-pinned dependencies with frozen lockfile and scripts disabled, then reran successfully.",
+      "An overly broad eslint invocation included generated native vendor files and local test helpers. The repository-configured lint:eslint invocation passed.",
+      "The first type comparison overlapped dependency installation and is not used as evidence; final comparison ran after installation completed."
+    ]
+  },
+  "package": {
+    "path": "tmp/performance-packaged-main-integration/mac-arm64/Radius.app",
+    "fullCanonicalBuildApp": "passed",
+    "nativeLintAndBuild": "passed; native browser-shell and settings addons rebuilt for changed inputs",
+    "completePackageVerifier": "passed, including CLI and executed native Sharp resources",
+    "verifiedAt": "2026-12-15T07:34:21.336Z",
+    "asarSha256": "37bf8dc81d5e8d1b764faa742f1aa8e32657432d749268943f51b54ebc4cfa92",
+    "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+    "mainSha256": "7176f3578d1ca77dbbf14d33fa189b71180b32025197c014a01d562b71fc8690",
+    "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+    "webuiChatTreeSha256": "2f0f4637331aa30658b2fe187fd8c4984bc5270ebfd4ebcb94cc0968dbfed7ca",
+    "productionSigning": false,
+    "published": false,
+    "previousResourceReuse": false
+  },
+  "commandRuntime": {
+    "run": "packaged-space-vm-EFrwjZ",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "startingTabCounts": [1, 30, 40, 70, 200, 500],
+    "createCloseCasesPassed": 36,
+    "activeCommandsPassed": 180,
+    "fullModelReads": 0,
+    "resultSha256": "3f2ed77787ba57c215a2366ec1de6355678cfdc0b5f80283dfd24a08208ac7b4",
+    "finishedAt": "2026-12-15T07:35:52.500Z",
+    "cleanupVerifiedAt": "2026-12-15T07:35:54.621Z",
+    "guestAbsenceAndSyncVerified": true,
+    "vmStoppedBeforeNextRun": true,
+    "scope": "Actual packaged product capability dispatch with lazy background fixture tabs. Correctness and work-count checks, not physical keyboard input, visible frame timing, memory bounds or restored-session qualification."
+  },
+  "metadataRuntime": {
+    "run": "packaged-space-vm-ZFHwyC",
+    "status": "passed",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "rows": 500,
+    "actualMountedRootAndAuthorizedScope": true,
+    "productionRetirementRegistered": false,
+    "coverage": "Actual packaged renderer/preload/main/storage-worker transport; ordering, preview omission, archived rows, profile isolation, bounded requests, preservation of newer metadata, explicit edits, deleted-row non-resurrection and batch rollback.",
+    "resultSha256": "5ac8b9e79193a66080b8c3ae3d6752bfc1cebfc04026eef1f26d93a82cc966ab",
+    "finishedAt": "2026-12-15T07:37:20.492Z",
+    "cleanupVerifiedAt": "2026-12-15T07:37:22.254Z",
+    "guestAbsenceAndSyncVerified": true,
+    "vmStopped": true
+  },
+  "ciFixtureCorrections": {
+    "failedRun": 49488998154,
+    "failedLinuxJob": 152350703735,
+    "reproducedBefore": { "passed": 2, "failed": 28 },
+    "change": "Supply the actual fork webFrame lifecycle contract in the sandbox preload mock, and provide main's new site-search dependencies in the synthetic Settings snapshot fixture. No production code or original assertions removed; two new bundled-preload tests cover native transport installation and recovery identity before product initialization.",
+    "focusedAfter": { "passed": 32, "failed": 0 },
+    "settingsSuite": { "passed": 382, "failed": 0, "skipped": 5 },
+    "releasePackagingSuites": { "passed": 136, "failed": 0, "skipped": 0 },
+    "packageIdentity": "Changes are tests/docs only after the qualified 5d4bea4f package."
+  },
+  "remaining": [
+    "CodeQL passed on the integration commit. CI Linux shard4 exposed two stale test fixtures; local corrections pass, remote rerun remains required. No green-CI claim.",
+    "Explicit internal-host notification policy, complete producer/catalog/native metadata reconciliation and actual product cold recovery before production retirement registration.",
+    "Constrained memory/pressure, calibrated physical input/frame/typing and visual acceptance; saved-session matrix on the new merged package."
+  ]
+}

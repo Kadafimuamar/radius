@@ -73,11 +73,16 @@ function harness({ count = 5, cancelled = false, focusedProfileId = 'default' } 
     getHarnessSetupLaneCredentialSnapshots: () => credentials(),
     NATIVE_PANE_DEFINITIONS: [{ sectionId: 'profiles', toolbarLabel: 'Profiles', toolbarIcon: 'person' }],
     NATIVE_TOOLBAR_SECTION_ORDER: ['profiles'], SETTINGS_SECTION_LABELS: { profiles: 'Profiles' },
-    getProfileRegistry: () => ({ listProfiles: () => profiles, getDefaultProfileId: () => 'default' }),
+    getProfileRegistry: () => ({ listProfiles: () => profiles, getDefaultProfileId: () => 'default',
+      getProfile: id => profiles.find(profile => profile.id === id) }),
     getSpaceRegistry: () => ({ list: () => profiles.map(p => ({ id: `space-${p.id}`, profileId: p.id, name: p.name })) }),
     resolveProfileColor: () => ({ hex: '#000000', id: 'blue' }), PROFILE_COLOR_PALETTE: [],
     infoRow: (id, label, rest) => ({ id, label, ...rest }),
     generalDownloadSession: () => ({ getDownloadPrefs: () => ({}) }), buildGeneralSettingsRows: () => [],
+    // The real snapshot now also includes site-search settings. Keep that
+    // unrelated pane synthetic without loading profile storage or user files.
+    builtInSites: [], siteSearchStore: () => ({ space: true, sites: [] }),
+    siteKeywords: () => assert.fail('The synthetic site catalog is empty'),
     arrangeNativeSettingsPanes() {}, buildSavedDataPane: id => ({ id }), getSavedDataLibrarySnapshot: () => ({}),
     arrangeSettingsImports() {}, getSettingsImportFlow: () => ({}), buildSettingsImportPane: () => ({}),
     removeUnavailableSettingsPanes: (_panes, selected) => selected,
