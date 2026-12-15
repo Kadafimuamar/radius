@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "implementationCommit": "fac891bf4fdd26570eaf98af3498dff810680c0e",
+  "package": {
+    "path": "tmp/performance-packaged-tab-row-projection/mac-arm64/Radius.app",
+    "electronSourceCommit": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "electronCandidateId": "candidate_0bG6-0jSpRPi7oNof-8V9dY2",
+    "artifactIdentity": {
+      "asarSha256": "2e8cc0985c89638cdcd647a9a7a1b112970e4026c3b4e06dd011c987befe9907",
+      "frameworkSha256": "dbb9f8a1dc0ec4078bfcbe8f85fa2772b6e8ea29b3d7eb88a438e56388698182",
+      "mainSha256": "7176f3578d1ca77dbbf14d33fa189b71180b32025197c014a01d562b71fc8690",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "1e1b62936567c53f5107b4f5b0c7a0c19e9f8b87bb5c02aaac8ccf09d95da2e0"
+    },
+    "fullCanonicalAppBuild": true,
+    "completePackageVerifier": "passed",
+    "finishedAt": "2026-12-15T12:12:34.288Z",
+    "productionSigning": false,
+    "notarized": false,
+    "published": false
+  },
+  "runtime": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "fac891bf4fdd26570eaf98af3498dff810680c0e",
+    "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "asarSha256": "2e8cc0985c89638cdcd647a9a7a1b112970e4026c3b4e06dd011c987befe9907",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-OjGH5E",
+      "resultSha256": "df82128bf21556ba4ce0edac5918a1c40095bd4aff6b1cc21942aeb7b43dd0ab",
+      "finishedAt": "2026-12-15T12:14:09.665Z",
+      "cleanupVerifiedAt": "2026-12-15T12:14:11.256Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-ENMEDW",
+        "resultSha256": "867b237dbe297a411ee91b52f92a066eda351e3905601c395f3d2ee62cd43ac9",
+        "finishedAt": "2026-12-15T12:16:36.973Z",
+        "cleanupVerifiedAt": "2026-12-15T12:16:38.303Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-mSdw3g",
+        "resultSha256": "ad70e0e608f668cd40a8118a221ab90aa5e847e7e23684061979d93c28a0e7e4",
+        "finishedAt": "2026-12-15T12:17:50.678Z",
+        "cleanupVerifiedAt": "2026-12-15T12:17:51.794Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-nlNHPU",
+        "resultSha256": "966df11a35e592275975da5ed129a70a8662b27edc32908e723fb3f40ec93478",
+        "finishedAt": "2026-12-15T12:19:02.049Z",
+        "cleanupVerifiedAt": "2026-12-15T12:19:03.432Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-sBmM72",
+        "resultSha256": "881558d2ba18d79241363c27a83568249a1adc3aa2c5823aee97a1e55d8cadec",
+        "finishedAt": "2026-12-15T12:20:13.277Z",
+        "cleanupVerifiedAt": "2026-12-15T12:20:14.724Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-YGXz6B",
+      "resultSha256": "b5e49c8c01c6fef225850000855ade7fb65622352bc4cf886b1fac5595c49311",
+      "finishedAt": "2026-12-15T12:15:25.103Z",
+      "cleanupVerifiedAt": "2026-12-15T12:15:26.555Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim."
+  },
+  "ci": {
+    "implementationCommit": "fac891bf4fdd26570eaf98af3498dff810680c0e",
+    "primaryRun": 49537071866,
+    "primaryJobsPassed": 7,
+    "codeQLRun": 49537071918,
+    "codeQL": "success"
+  },
+  "limitations": [
+    "Work-count reductions are documented separately in tab-row-projection-work-counts.json; runtime command tests are not physical-input or presentation-latency measurements.",
+    "Exact-source Preview package, not a production signed release. No dependency promotion.",
+    "Production retirement remains unregistered. Internal service-host notification policy remains unchanged.",
+    "Actual product cold recovery, memory-pressure bounds, calibrated first-correct-frame p95/p99, typing, long frames and latest-source paired visual recordings remain open.",
+    "VM display cleanup and capture-clock calibration gates were not weakened. Only the dedicated test VM was run; it was stopped after verified fixture cleanup."
+  ]
+}
