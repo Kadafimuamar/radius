@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "implementationParent": "e59f9ce35574d4b05020f95ef8ff45469107e86c",
+  "scope": "Radius-owned cold checkpoint annotation reconciliation, over the fork's current authoritative native snapshot. Not a fork tab model or native-policy override.",
+  "problem": "Cold restoration installed prior tab extras before first metadata sync. For a non-persistent tab, that sync could treat an old runtime choice as a local edit and write it over a newer native choice. Missing native annotations were resurrected and foreign annotations were not rejected before publication.",
+  "fix": "Read the already-cached native snapshot once after asynchronous durable preparation. Reconcile current-window tab annotations before atomic host/extras installation, preserve surface-local drafts and other-window records, maintain cached conversation metadata authority, and reject unresolved ownership changes without partial publication. No native read request, tab command, new animation or notification change.",
+  "sourceSha256": {
+    "radius/src/renderer/browser-runtime/radius-product-checkpoint-owner.ts": "1b7103ac50a43078754feb0ccef7aa3511c5c54cc8f694905b496b9ee5b0f8f9",
+    "radius/src/renderer/features/chat/host/renderer-chat-host-checkpoint.ts": "12901f17a2e99933b4c6b9d61f2f846e4a2339c2f5bb36241b1a050036b2aef2",
+    "radius/test/native-shell/chat-checkpoint-native-metadata.test.ts": "31f53b79893c523cb6984f4c1d76c027d23fecd2e5d8e2dcd062d04c755f4568",
+    "radius/test/native-shell/radius-product-checkpoint-owner.test.ts": "39c087caaa577c4ffd5ec162602b1c541bcbe20044594c58deb0a2fca8602e25"
+  },
+  "tests": {
+    "baseline": {
+      "passed": 2,
+      "failed": 13,
+      "method": "Exact e59f9ce3 product owner executed against the same real codec/install path and controlled native input. The new reconciliation helper is not called by that baseline owner.",
+      "logSha256": "2112bd5a3d7b724360424f6c39a3ddeac0dda5e6e3453ef85b9be595b15358cb"
+    },
+    "focused": {
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "53c30f85452420539b581317eb0b2d60ca9bfd495f6f473e3f0ab9f0d9dd8e88"
+    },
+    "broad": {
+      "passed": 2015,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4,
+      "logSha256": "5a0382f534a3737494b5bc31b21322da36e978e227895f4e59606766646add4a"
+    },
+    "firstBroad": {
+      "passed": 2014,
+      "failed": 1,
+      "skipped": 1,
+      "logSha256": "a20e10239030aba9f047ec28969ab43a84077962feb2baeba0c49b741f5ca67b",
+      "failure": "Unchanged renderer-worktree-lifecycle-service retry test uses a 5ms nextAttempt timer; saw one transaction instead of two under full parallel load. All seven tests in that file pass alone. Its source and test were not changed, product timers were not relaxed, and the failed log is retained."
+    },
+    "fixtureCorrection": "Initial runtime fixture omitted required intelligence/speed/execution-mode fields and was rejected by the native metadata parser. Corrected fixtures explicitly pass the production normalizer, then reproduce the baseline failure and pass the new full-owner flow."
+  },
+  "checks": {
+    "eslint": "passed",
+    "diffWhitespace": "passed",
+    "productionMainPreloadRendererBuild": "passed",
+    "typeComparison": {
+      "compiler": "6.0.3",
+      "node": {
+        "baseline": 137,
+        "current": 137,
+        "introduced": 0
+      },
+      "renderer": {
+        "baseline": 98,
+        "current": 98,
+        "introduced": 0
+      },
+      "scope": "Equivalent baseline diagnostic multiset, not a clean typecheck."
+    }
+  },
+  "limits": [
+    "Tests use actual production coordinator/codec/stores and metadata resolver with controlled native inputs; not a retired-host end-to-end runtime result.",
+    "Newly rebound conversations, missing native bindings and relocated workspace identities are rejected safely, not transparently recovered. Complete fresh rebind/catalog reconciliation still must be implemented for the full goal.",
+    "This change does not opt production hosts into retirement. Notification policy remains unchanged and awaiting explicit direction.",
+    "The qualified e59f9ce3/native20ef package predates this source change. Do not attribute its packaged runtime results to this fix.",
+    "All five workstreams and physical-frame/input/typing/memory/visual acceptance gates remain in scope."
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "packageSource": "e59f9ce35574d4b05020f95ef8ff45469107e86c",
+  "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+  "asarSha256": "ffbb0435f85a4c2e62f4b646ac3940d0b211be59099e1d42596b5e36714aa04f",
+  "cpus": 2,
+  "memoryMiB": 4096,
+  "commandScaling": {
+    "run": "packaged-space-vm-ehHHw1",
+    "resultSha256": "fbe84a5525fa2c003d40793cdf36be9b0d96d94909d92bfed2718aa5f8d0739b",
+    "finishedAt": "2026-12-15T10:11:58.708Z",
+    "cleanupVerifiedAt": "2026-12-15T10:12:00.338Z",
+    "restoredTabCount": 1,
+    "startingTabCounts": [
+      1,
+      30,
+      40,
+      70,
+      200,
+      500
+    ],
+    "createCloseCasesPassed": 36,
+    "activeCommandsPassed": 180,
+    "fullModelReads": 0
+  },
+  "savedSessionRuns": [
+    {
+      "run": "packaged-space-vm-UKFUoI",
+      "resultSha256": "fb7098e00c7e7480acb0dbaa3ad3659c826f22547c5438d18f24b4526520ee89",
+      "finishedAt": "2026-12-15T10:14:19.054Z",
+      "cleanupVerifiedAt": "2026-12-15T10:14:20.099Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1
+      ],
+      "createCloseCasesPassed": 6,
+      "activeCommandsPassed": 30,
+      "fullModelReads": 0
+    },
+    {
+      "run": "packaged-space-vm-C6YU61",
+      "resultSha256": "5b5410e125fa314fa1293f8826ed1f29f04fb6ecbd9b4dd2f1db8c9669c8a3b4",
+      "finishedAt": "2026-12-15T10:15:30.340Z",
+      "cleanupVerifiedAt": "2026-12-15T10:15:31.692Z",
+      "restoredTabCount": 30,
+      "startingTabCounts": [
+        30
+      ],
+      "createCloseCasesPassed": 6,
+      "activeCommandsPassed": 30,
+      "fullModelReads": 0
+    },
+    {
+      "run": "packaged-space-vm-m4xvbr",
+      "resultSha256": "0337076cd1592c2c67bea9ed904a2bcfb06b7b179dfc3bdfbca32d5ea10c17e9",
+      "finishedAt": "2026-12-15T10:16:37.422Z",
+      "cleanupVerifiedAt": "2026-12-15T10:16:38.825Z",
+      "restoredTabCount": 40,
+      "startingTabCounts": [
+        40
+      ],
+      "createCloseCasesPassed": 6,
+      "activeCommandsPassed": 30,
+      "fullModelReads": 0
+    },
+    {
+      "run": "packaged-space-vm-Uq5TWm",
+      "resultSha256": "7a8721a0fae64edf8906efe9a09e254f9096b87d6fc16fd3f98bd51523bff621",
+      "finishedAt": "2026-12-15T10:17:43.412Z",
+      "cleanupVerifiedAt": "2026-12-15T10:17:45.274Z",
+      "restoredTabCount": 70,
+      "startingTabCounts": [
+        70
+      ],
+      "createCloseCasesPassed": 6,
+      "activeCommandsPassed": 30,
+      "fullModelReads": 0
+    }
+  ],
+  "savedSessionTotals": {
+    "createCloseCasesPassed": 24,
+    "activeCommandsPassed": 120,
+    "fullModelReads": 0
+  },
+  "metadataAndStartup": {
+    "run": "packaged-space-vm-7Vv7So",
+    "resultSha256": "1ce9a97179251b28c83a2f0b9b87a4cef1daf21f63d117c47456c5126827c506",
+    "finishedAt": "2026-12-15T10:13:07.699Z",
+    "cleanupVerifiedAt": "2026-12-15T10:13:09.039Z",
+    "rows": 500,
+    "checksPassed": 9,
+    "productionRetirementRegistered": false
+  },
+  "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim.",
+  "frameworkSha256": "dbb9f8a1dc0ec4078bfcbe8f85fa2772b6e8ea29b3d7eb88a438e56388698182",
+  "build": {
+    "fullCanonicalAppBuild": true,
+    "completePackageVerifier": "passed",
+    "finishedAt": "2026-12-15T10:06:23.243Z",
+    "productionSigning": false,
+    "publication": false
+  },
+  "limits": [
+    "Qualifies the exact Radius e59f9ce3 package, not subsequent cold-native-metadata source edits.",
+    "Application archive equals the prior qualified daadc package; only the pinned Electron framework differs.",
+    "Production host retirement remains unregistered; no notification or safety protection changed.",
+    "Full product cold recovery, bounded memory, physical-frame/input/typing and visual gates remain open."
+  ]
+}

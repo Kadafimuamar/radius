@@ -1,5 +1,7 @@
 import { conversationRuntimePersistence, type BrowserShellChatHostState } from './browser-shell-chat-host-state'
-import { buildChatConversationIndexEntries, markRestoredChatMetadata } from './chat-conversation-index-sync'
+import { buildChatConversationIndexEntries, markRestoredChatMetadata, restoredChatMetadata } from './chat-conversation-index-sync'
+import { browserShellTabExtrasFromMetadata, persistedTabExtras } from '@shared/tabs/tab-extras'
+import { chatRestoreMetadataFromNativeMetadata } from '@shared/tabs/chat-restore-metadata'
 import { parseChatConversationsLookupRequest, type BrowserShellChatConversationIndexEntry,
   type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
 
@@ -156,6 +158,66 @@ export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheck
   }
   markRestoredChatMetadata(restored, scope.profileId)
   return restored
+}
+
+/** A paused host is not the authority for annotations that native tab commands
+ * can change while it is cold. Reconcile before either product owner publishes,
+ * not through the first normal metadata writer (which would see a local edit).
+ * Only the current window's complete native membership is in scope; absent IDs
+ * can belong to other windows or persistent sessions and are not pruned here.
+ * Conversation relocation/rebinding still needs fresh product preparation;
+ * reject that ownership change rather than silently reusing old transcripts. */
+export function reconcileChatHostCheckpointNativeMetadata(
+  prepared: BrowserShellChatHostState,
+  native: BrowserShellElectronWebContentsCurrentWindowSnapshot,
+  scope: ChatHostCheckpointScope,
+): BrowserShellChatHostState {
+  const authority = restoredChatMetadata.get(prepared)
+  if (!authority?.prepared || authority.profileId !== scope.profileId) {
+    throw new Error('Chat checkpoint metadata must be prepared for its profile.')
+  }
+  if (!native.membershipComplete || !native.validation.valid) throw new Error('Chat restoration requires complete valid native membership.')
+  const states = new Map(native.states.map(state => [state.id, state]))
+  const ids = new Set(native.ids)
+  if (ids.size !== native.ids.length || states.size !== native.states.length) throw new Error('Chat restoration has ambiguous native membership.')
+  const indexed = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
+  const tabExtrasById = { ...prepared.tabExtrasById }
+  for (const id of native.ids) {
+    const state = states.get(id)
+    if (!Number.isSafeInteger(id) || id <= 0 || !state) throw new Error('Chat restoration requires complete native tab observations.')
+    const observed = browserShellTabExtrasFromMetadata(state.metadata)
+    const chat = chatRestoreMetadataFromNativeMetadata(state.metadata)
+    if (observed?.profileId && observed.profileId !== scope.profileId
+      || chat?.profileId && chat.profileId !== scope.profileId) {
+      throw new Error('Chat checkpoint native tab profile ownership changed.')
+    }
+    const previous = prepared.tabExtrasById[id]
+    const bound = prepared.activeConversationIdByBrowserTabId[id] ?? previous?.activeConversationId
+    if (bound || chat) {
+      const entry = bound ? indexed.get(bound) : undefined
+      if (!bound || !entry || chat?.conversationId !== bound
+        || chat.scopeId && chat.scopeId !== entry.scopeId
+        || chat.persistenceRootPath && chat.persistenceRootPath !== entry.persistenceRootPath
+        || chat.projectPath && chat.projectPath !== entry.projectPath
+        || prepared.activeConversationIdByBrowserTabId[id] && previous?.activeConversationId
+          && prepared.activeConversationIdByBrowserTabId[id] !== previous.activeConversationId) {
+        throw new Error('Chat checkpoint native conversation ownership changed.')
+      }
+      for (const key of ['projectPath', 'workspaceKind', 'workspaceId', 'sourceProjectPath', 'browsingSessionId', 'persistenceRootPath'] as const) {
+        if (previous?.[key] !== observed?.[key]) throw new Error('Chat checkpoint native workspace ownership changed.')
+      }
+    }
+    if (!previous && !observed) continue
+    tabExtrasById[id] = { ...persistedTabExtras(observed),
+      ...(previous?.activeConversationId ? { activeConversationId: previous.activeConversationId } : {}),
+      ...(previous?.worktreeRetrying && previous.workspaceId === observed?.workspaceId ? { worktreeRetrying: true } : {}),
+    }
+  }
+  const reconciled = { ...prepared, tabExtrasById }
+  // Importing native annotations is not a new user edit or permission to
+  // overwrite conversation metadata saved by another window.
+  markRestoredChatMetadata(reconciled, scope.profileId, true)
+  return reconciled
 }
 
 /** Prepare an acknowledged, quiescent checkpoint before ANY product writer

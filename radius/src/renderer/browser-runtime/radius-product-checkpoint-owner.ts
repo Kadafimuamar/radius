@@ -4,7 +4,7 @@ import type { NativeWindowSession } from './native-window-session'
 import type { RadiusWindowBootstrap } from './radius-window-bootstrap'
 import { rendererChatHostStore } from '@renderer/features/chat/host/renderer-chat-host-store'
 import { rendererChatRuntimeService } from '@renderer/features/chat/host/renderer-chat-runtime-service'
-import { encodeChatHostCheckpoint, restoreChatHostCheckpoint } from '@renderer/features/chat/host/renderer-chat-host-checkpoint'
+import { encodeChatHostCheckpoint, restoreChatHostCheckpoint, reconcileChatHostCheckpointNativeMetadata } from '@renderer/features/chat/host/renderer-chat-host-checkpoint'
 import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-extras-store'
 import { rendererPendingOpenUrlService } from '@renderer/features/tabs/runtime/renderer-pending-open-url-service'
 import { chatBrowserProjectionFromNativeSnapshot } from '@renderer/features/tabs/runtime/renderer-chat-browser-projection'
@@ -78,14 +78,18 @@ export function createRadiusProductCheckpointOwner(options: {
       scope = await options.readScope()
       signal.throwIfAborted()
       if (!scope || scope.private) throw new Error('This document has no authorized restorable Space scope.')
+      const restoreScope = scope
       // No normal product writer has started in a recovery document. The codec
       // revalidates scope and fresh durable metadata; failed preparation leaves
       // native-owned checkpoint bytes intact and never starts the product.
-      await restoreChatHostCheckpoint(bytes, scope, 4 * 1024 * 1024, signal,
+      await restoreChatHostCheckpoint(bytes, restoreScope, 4 * 1024 * 1024, signal,
         { getSnapshot: rendererChatHostStore.getSnapshot,
-          installPreparedCheckpoint: (prepared, expected, extras) => rendererChatHostStore.installPreparedCheckpoint(
-            prepared, expected, extras,
-            chatBrowserProjectionFromNativeSnapshot(options.session.getNativeSnapshot())),
+          installPreparedCheckpoint: (prepared, expected, extras) => {
+            const native = options.session.getNativeSnapshot()
+            const reconciled = reconcileChatHostCheckpointNativeMetadata(prepared, native, restoreScope)
+            return rendererChatHostStore.installPreparedCheckpoint(reconciled, expected, extras,
+              chatBrowserProjectionFromNativeSnapshot(native))
+          },
         }, browserShellTabExtrasStore)
     },
   }

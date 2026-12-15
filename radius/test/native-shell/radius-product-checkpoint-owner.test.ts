@@ -30,6 +30,7 @@ function fixture(onEvent: (event: string) => void = () => {}) {
     validation: { valid: true, issues: [] }, layout: { slots: [], activeSlotId: null, focusedCellId: null },
   }
   const projections: unknown[] = []
+  const reconciliations: unknown[] = []
   const chatHost = {
     getSnapshot: () => state,
     installPreparedCheckpoint(_prepared: unknown, expected: unknown, expectedExtras: unknown, projection: unknown) {
@@ -51,6 +52,11 @@ function fixture(onEvent: (event: string) => void = () => {}) {
       getPendingActivity() { emit('pending-read'); return activity },
     } },
     '@renderer/features/chat/host/renderer-chat-host-checkpoint': {
+      reconcileChatHostCheckpointNativeMetadata(prepared: unknown, nativeState: unknown, receivedScope: unknown) {
+        assert.equal(receivedScope, scope)
+        reconciliations.push(nativeState)
+        return prepared
+      },
       encodeChatHostCheckpoint(receivedScope: unknown, receivedState: unknown, receivedExtras: unknown, limit: number) {
         emit('encode')
         assert.equal(receivedScope, scope); assert.equal(receivedState, state); assert.equal(receivedExtras, extras)
@@ -90,7 +96,7 @@ function fixture(onEvent: (event: string) => void = () => {}) {
     unmount() { emit('unmount'); if (controls.unmountFails) throw new Error('unmount failed') },
     async mount(signal) { signal.throwIfAborted(); emit('mount'); if (controls.mountFails) throw new Error('mount failed') },
   })
-  return { owner, events, bytes, controls, activity, projections,
+  return { owner, events, bytes, controls, activity, projections, reconciliations,
     duringMetadata(callback: () => void) { duringMetadata = callback },
     replaceNative(patch: Partial<typeof native>) { native = { ...native, ...patch } },
     setScope(value: HostCheckpointScope | null) { scope = value },
@@ -132,12 +138,11 @@ for (const boundary of ['bootstrap-resume', 'services-resume', 'chat-resume', 'r
 }
 
 test('the installed lifecycle fences product restart when disposal reenters chat resumption', async () => {
-  let lifecycle!: ReturnType<typeof installProductCheckpointStartup>
   const f = fixture(event => { if (event === 'chat-resume') lifecycle.dispose() })
   let native!: HostProductLifecycleHandlers
   const port = createHostProductLifecyclePort({ isRestorableHostRecovery: false,
     setRestorableHostLifecycleHandlers: handlers => { native = handlers } })
-  lifecycle = installProductCheckpointStartup(port, f.owner)
+  const lifecycle: ReturnType<typeof installProductCheckpointStartup> = installProductCheckpointStartup(port, f.owner)
   await lifecycle.start()
   assert.equal(await native.prepare({ signal: signal(), maximumBytes: 256 }), f.bytes)
   await assert.rejects(async () => native.abort(), /abort/i)
@@ -249,6 +254,7 @@ test('recovery uses fresh authorized scope and atomic restore without starting p
   const f = fixture()
   await f.owner.restore(f.bytes, signal())
   assert.deepEqual(f.events, ['scope', 'restore', 'native-read', 'install'])
+  assert.equal(f.reconciliations.length, 1)
   f.controls.restoreFails = true
   await assert.rejects(async () => f.owner.restore(f.bytes, signal()), /fresh metadata/)
   assert.equal(f.events.includes('start'), false)
