@@ -8,8 +8,10 @@ export async function startLoopbackMedia() {
   if (window.__combinedMedia) throw Error('Media fixture already started')
   const canvas = document.querySelector('canvas'), context = canvas.getContext('2d')
   const audio = new AudioContext(), oscillator = audio.createOscillator(), destination = audio.createMediaStreamDestination()
+  const state = window.__combinedMedia = { audio, oscillator, errors: [], phase: 'audio-resume' }
   oscillator.frequency.value = 440
   oscillator.connect(destination); oscillator.start(); await audio.resume()
+  state.phase = 'capture-and-peer-setup'
   let tick = 0
   const timer = setInterval(() => {
     context.fillStyle = tick % 2 ? '#268040' : '#204080'; context.fillRect(0, 0, canvas.width, canvas.height)
@@ -19,8 +21,8 @@ export async function startLoopbackMedia() {
   for (const track of destination.stream.getAudioTracks()) stream.addTrack(track)
   const sender = new RTCPeerConnection({ iceServers: [] }), receiver = new RTCPeerConnection({ iceServers: [] })
   const errors = [], received = new MediaStream(), video = document.querySelector('video')
-  const state = window.__combinedMedia = { canvas, audio, oscillator, timer, stream, sender, receiver, video,
-    errors, received, presentedFrames: 0, maxFrameCallbackGapMs: 0 }
+  Object.assign(state, { canvas, timer, stream, sender, receiver, video,
+    errors, received, presentedFrames: 0, maxFrameCallbackGapMs: 0 })
   const toReceiver = [], toSender = []
   const transfer = (peer, pending, candidate) => {
     if (!candidate) return
@@ -31,12 +33,14 @@ export async function startLoopbackMedia() {
   receiver.onicecandidate = event => transfer(sender, toSender, event.candidate)
   receiver.ontrack = event => received.addTrack(event.track)
   for (const track of stream.getTracks()) sender.addTrack(track, stream)
+  state.phase = 'offer'
   await sender.setLocalDescription(await sender.createOffer())
   await receiver.setRemoteDescription(sender.localDescription)
   for (const candidate of toReceiver.splice(0)) await receiver.addIceCandidate(candidate)
   await receiver.setLocalDescription(await receiver.createAnswer())
   await sender.setRemoteDescription(receiver.localDescription)
   for (const candidate of toSender.splice(0)) await sender.addIceCandidate(candidate)
+  state.phase = 'video-play'
   video.srcObject = received
   await video.play()
   let previous
@@ -46,6 +50,7 @@ export async function startLoopbackMedia() {
     state.callback = video.requestVideoFrameCallback(onFrame)
   }
   state.callback = video.requestVideoFrameCallback(onFrame)
+  state.phase = 'ready'
   return true
 }
 
@@ -64,16 +69,17 @@ export async function stopLoopbackMedia() {
   const m = window.__combinedMedia
   if (!m) return
   if (document.pictureInPictureElement) await document.exitPictureInPicture()
-  clearInterval(m.timer); m.video.cancelVideoFrameCallback(m.callback)
-  for (const track of [...m.stream.getTracks(), ...m.received.getTracks()]) track.stop()
-  m.sender.close(); m.receiver.close(); m.oscillator.stop(); await m.audio.close()
-  m.video.srcObject = null; delete window.__combinedMedia
+  clearInterval(m.timer); m.video?.cancelVideoFrameCallback(m.callback)
+  for (const track of [...(m.stream?.getTracks() ?? []), ...(m.received?.getTracks() ?? [])]) track.stop()
+  m.sender?.close(); m.receiver?.close(); m.oscillator.stop(); await m.audio.close()
+  if (m.video) m.video.srcObject = null
+  delete window.__combinedMedia
 }
 
 export function combinedPageHtml() {
   return '<!doctype html><meta charset="utf-8"><title>Combined local workload</title>' +
     '<style>body{font:16px system-ui;margin:20px}textarea{width:80%;height:100px}canvas,video{width:320px;height:180px}</style>' +
-    '<h1>Isolated combined workload</h1><textarea id="document">Unsaved document draft</textarea>' +
+    '<h1>Isolated combined workload</h1><button id="media-start">Start loopback call</button><button id="pip-start">Picture in Picture</button><textarea id="document">Unsaved document draft</textarea>' +
     '<canvas width="640" height="360"></canvas><video muted playsinline></video>' +
     Array.from({ length: 500 }, (_, i) => '<p>Document row ' + i + ': deterministic browser workload text.</p>').join('')
 }
@@ -99,6 +105,33 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     assert.equal(value.pip, true); assert.equal(value.paused, false); assert.deepEqual(value.errors, [])
     for (const kind of ['audio', 'video']) assert(value.inbound.some(s => s.kind === kind && s.bytesReceived > 0), kind + ' must actually arrive')
     result.mediaSamples.push({ at: new Date().toISOString(), ...value }); save(); return value
+  }
+  const initializeMedia = async id => {
+    mediaPage = id
+    const button = await page(id, `(()=>{const b=document.querySelector('#media-start');
+      b.onclick=event=>{window.__mediaStart={trusted:event.isTrusted,active:navigator.userActivation.isActive};
+        (${startLoopbackMedia.toString()})().then(()=>{window.__mediaStart.done=true},error=>{window.__mediaStart.error=String(error)});};
+      const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`)
+    await main(`const d=e.webContents.fromId(${id}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
+    try {
+      await main(`const d=e.webContents.fromId(${id}).debugger;for(const type of ['mousePressed','mouseReleased'])await d.sendCommand('Input.dispatchMouseEvent',{type,x:${button.x},y:${button.y},button:'left',clickCount:1});return true;`)
+      await until('trusted media start finishes', async () => {
+        const value = await page(id, `(()=>{const m=window.__combinedMedia;return {start:window.__mediaStart,phase:m?.phase,audio:m?.audio.state,
+          visibility:document.visibilityState,connection:m?.receiver?.connectionState,ice:m?.receiver?.iceConnectionState,
+          video:m?.video?{readyState:m.video.readyState,paused:m.video.paused,time:m.video.currentTime,tracks:m.received.getTracks().map(t=>({kind:t.kind,readyState:t.readyState,muted:t.muted}))}:null}})()`)
+        result.mediaSetup = value; save()
+        return value.start?.done && value
+      }, 15000)
+      assert.equal(result.mediaSetup.start.trusted, true)
+      assert.equal(result.mediaSetup.start.active, true)
+      await until('loopback audio and video received', () => page(id, `(${readLoopbackMedia.toString()})().then(v=>v.connection==='connected'&&v.inbound.some(s=>s.kind==='audio'&&s.bytesReceived>0)&&v.inbound.some(s=>s.kind==='video'&&s.framesDecoded>0))`))
+      const pipButton = await page(id, `(()=>{const b=document.querySelector('#pip-start');b.onclick=()=>{
+        document.querySelector('video').requestPictureInPicture().catch(error=>{window.__pipError=String(error)});};
+        const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`)
+      await main(`const d=e.webContents.fromId(${id}).debugger;for(const type of ['mousePressed','mouseReleased'])await d.sendCommand('Input.dispatchMouseEvent',{type,x:${pipButton.x},y:${pipButton.y},button:'left',clickCount:1});return true;`)
+      await until('trusted PiP click acknowledged', () => page(id, 'Boolean(document.pictureInPictureElement)'), 10000)
+      await readMedia()
+    } finally { await main(`const d=e.webContents.fromId(${id}).debugger;if(d.isAttached())d.detach();return true;`) }
   }
   return {
     async prepare() {
@@ -142,13 +175,10 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         const draft = await until('native document edit acknowledged', () => page(id, '(()=>{const value=document.querySelector("#document").value;return value.includes("x")&&value})()'), 10000)
         result.documents.push({ pageId: id, tabId: browser.id, windowId: space.windowId, draft })
         log('combined: materialized Space', spaceIndex, 'tabs', tabs.length); save()
+        if (spaceIndex === 0) await initializeMedia(id)
       }
       result.materializedTabs = await main(`return ${JSON.stringify(result.spaces.map(s => s.windowId))}.reduce((n,id)=>n+e.BrowserWindow.fromId(id).getBrowserTabs().filter(t=>t.materialized).length,0);`)
       assert.equal(result.materializedTabs, 70)
-      const media = result.documents.at(-1); mediaPage = media.pageId
-      await page(mediaPage, `(${startLoopbackMedia.toString()})()`, true)
-      await until('loopback audio and video received', () => page(mediaPage, `(${readLoopbackMedia.toString()})().then(v=>v.connection==='connected'&&v.inbound.some(s=>s.kind==='audio'&&s.bytesReceived>0)&&v.inbound.some(s=>s.kind==='video'&&s.framesDecoded>0))`))
-      await page(mediaPage, 'document.querySelector("video").requestPictureInPicture().then(()=>true)', true)
       await readMedia()
       downloadURL = url + 'combined-download'
       await main(`const fs=process.mainModule.require('node:fs'),p=process.mainModule.require('node:path');
