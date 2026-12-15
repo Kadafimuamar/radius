@@ -181,12 +181,15 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
   const config = { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
     historyTurnsPerConversation: 625, hz: 60, durationSeconds: 30 }
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
+    inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'CDP Input.dispatchMouseEvent; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
   const step = name => { result.steps.push({ name, at: new Date().toISOString() }); save(); log('heavy-chat:', name) }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const host = script => main(`return w.webContents.executeJavaScript(${JSON.stringify(script)});`)
   const page = (id, script) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)});`)
   const tabs = []
+  const attachedDebuggers = new Set()
+  let selectedTab
   try {
     await until('heavy chat test bridge', () => host('Boolean(window.__browserShellBenchmark?.seedChatConversation)'))
     result.runtime = await evaluate(`(${installSyntheticRuntime.toString()})(${JSON.stringify(config)},(${installScopedRuntimeHandler.toString()}))`)
@@ -226,6 +229,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     step('eight-streams-running')
     for (let iteration = 0; iteration < 16; iteration++) {
       const tab = tabs[iteration % tabs.length], before = performance.now()
+      selectedTab = tab
       await host(`window.__browserShellBenchmark.focusTab(${tab.tabId},{settleMs:0,forceFocus:true})`)
       await until('native chat selected', () => host(`window.webContents.tabStripStore.getSnapshot().activeTabId===${tab.tabId}`))
       result.switching.push({ iteration, automationRoundTripMs: performance.now() - before })
@@ -242,16 +246,13 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       const scroll = await page(tab.pageId, `(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');if(!s)throw Error('Missing transcript scroller');window.__heavyWheel=null;s.addEventListener('wheel',event=>{window.__heavyWheel={trusted:event.isTrusted,deltaY:event.deltaY}},{once:true,passive:true});const r=s.getBoundingClientRect();return {top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
       assert(scroll.height > scroll.client, 'Historical transcript must really be scrollable')
       assert(scroll.top > 50, 'Need room to scroll upward before the wheel check')
-      await main(`e.webContents.fromId(${tab.pageId}).sendInputEvent({type:'mouseWheel',x:${scroll.x},y:${scroll.y},deltaY:-600,canScroll:true});return true;`)
-      await pause(200)
-      // At an edge, calibrate the opposite native wheel direction instead of
-      // mistaking a clamped scroll for a renderer stall. Never fake DOM scroll.
-      if (await page(tab.pageId, `document.querySelector('[data-streaming-style-part="chat-scroll-container"]').scrollTop`) >= scroll.top - 20) {
-        await page(tab.pageId, `(()=>{window.__heavyWheel=null;document.querySelector('[data-streaming-style-part="chat-scroll-container"]').addEventListener('wheel',event=>{window.__heavyWheel={trusted:event.isTrusted,deltaY:event.deltaY}},{once:true,passive:true});return true})()`)
-        await main(`e.webContents.fromId(${tab.pageId}).sendInputEvent({type:'mouseWheel',x:${scroll.x},y:${scroll.y},deltaY:600,canScroll:true});return true;`)
-      }
+      await main(`const d=e.webContents.fromId(${tab.pageId}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
+      attachedDebuggers.add(tab.pageId)
+      await main(`await e.webContents.fromId(${tab.pageId}).debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseWheel',x:${scroll.x},y:${scroll.y},deltaX:0,deltaY:-600});return true;`)
       const scrolled = await until('trusted wheel moves upward during streaming', () => page(tab.pageId,
         `(()=>{const top=document.querySelector('[data-streaming-style-part="chat-scroll-container"]').scrollTop;return window.__heavyWheel?.trusted&&top<${scroll.top}-20&&{top,wheel:window.__heavyWheel}})()`))
+      await main(`e.webContents.fromId(${tab.pageId}).debugger.detach();return true;`)
+      attachedDebuggers.delete(tab.pageId)
       result.scrolling.push({ iteration, before: scroll.top, after: scrolled.top, wheel: scrolled.wheel })
       await pause(150)
       if (iteration === 7) await sample('heavy-chat-streaming')
@@ -283,7 +284,13 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       switchingAutomationRoundTripP95Ms: percentile(result.switching.map(x=>x.automationRoundTripMs),0.95) }
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
+  } catch (error) {
+    result.failureDiagnostic = await main(`const c=e.webContents.fromId(${selectedTab?.pageId ?? 0});return {runtime:globalThis.__heavyRuntime?.state?.(),
+      page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)
+      .catch(failure => ({ error: String(failure) }))
+    throw error
   } finally {
+    for (const id of attachedDebuggers) await main(`const d=e.webContents.fromId(${id})?.debugger;if(d?.isAttached())d.detach();return true;`).catch(() => {})
     await main('globalThis.__heavyRuntime?.cleanup();return true;').catch(() => {})
     save()
   }
