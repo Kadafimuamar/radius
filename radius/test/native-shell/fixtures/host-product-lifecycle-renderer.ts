@@ -9,6 +9,7 @@ declare const window: Window & {
     abort(): Promise<void>
     restore(): Promise<void>
     isolatedWorld(): boolean
+    nativeRegistered(): boolean
   }
 }
 
@@ -19,6 +20,7 @@ function check(condition: unknown, message: string): asserts condition {
 export async function run() {
   const driver = window.lifecycleDriver
   check(driver.isolatedWorld(), 'Fixture must use a sandboxed isolated preload')
+  check(driver.nativeRegistered(), 'Production adapter did not register the real native lifecycle endpoint')
   check(window.lifecyclePort.isRecovery === false, 'Native startup reason was not exposed')
   let mode = 'bytes', signal: AbortSignal | undefined
   let finish: (() => void) | undefined
@@ -84,7 +86,7 @@ export async function run() {
   driver.cancel()
   check(!signal!.aborted, 'Rejected preparation retained its cancellation subscription')
   return { passed: true, sandboxed: true, contextIsolated: true, prepareBytes: true,
-    preloadRegistration: true, earlyRestore: true,
+    preloadRegistration: true, realNativeRegistration: true, earlyRestore: true,
     cancellation: true, earlyCancellation: true, settledCleanup: true,
     abortAcknowledgement: true, restoreAcknowledgement: true, rejectionPropagation: true }
 }

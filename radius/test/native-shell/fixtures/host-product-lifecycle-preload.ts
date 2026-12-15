@@ -1,15 +1,18 @@
-import { contextBridge } from 'electron'
-import { createHostProductLifecyclePort } from '../../../src/preload/lib/host-product-lifecycle'
+import { contextBridge, webFrame } from 'electron'
+import { createHostProductLifecyclePort, type RestorableHostFrame } from '../../../src/preload/lib/host-product-lifecycle'
 import type { HostProductLifecycleHandlers } from '../../../src/shared/browser-runtime/host-product-lifecycle'
 
-// Only the native protocol endpoint is controlled. Transport crosses the real
-// sandboxed contextBridge in both directions with the production adapters.
+// Register through the actual native endpoint as well as keeping the callbacks
+// for controlled transport cases. These requests do not exercise retirement;
+// registration must nevertheless succeed in the real sandboxed preload.
 let handlers: HostProductLifecycleHandlers | undefined
 let controller: AbortController | undefined
+const nativeFrame = webFrame as unknown as RestorableHostFrame
 contextBridge.exposeInMainWorld('lifecyclePort', createHostProductLifecyclePort({
-  isRestorableHostRecovery: false,
+  isRestorableHostRecovery: nativeFrame.isRestorableHostRecovery,
   setRestorableHostLifecycleHandlers(value) {
     if (handlers) throw new Error('Duplicate lifecycle installation')
+    nativeFrame.setRestorableHostLifecycleHandlers(value)
     handlers = value
   },
 }))
@@ -26,4 +29,5 @@ contextBridge.exposeInMainWorld('lifecycleDriver', {
   abort() { return handlers!.abort() },
   restore() { return handlers!.restore(new Uint8Array([7, 0, 255])) },
   isolatedWorld() { return process.contextIsolated && process.sandboxed },
+  nativeRegistered() { return Boolean(handlers) },
 })

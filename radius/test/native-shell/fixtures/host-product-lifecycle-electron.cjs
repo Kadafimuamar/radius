@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
     const result = await window.webContents.executeJavaScript(source + '\nRadiusHostLifecycleTest.run()')
     if (!result?.passed) throw new Error('Lifecycle transport fixture did not pass')
     result.versions = process.versions
-    result.scope = 'Real sandboxed contextBridge with production Radius adapters and a controlled native protocol endpoint. Not whole-product quiescence, native retirement or memory qualification.'
+    result.scope = 'Real native lifecycle registration and sandboxed contextBridge with production Radius adapters; operation invocations are controlled. Not whole-product quiescence, native retirement or memory qualification.'
     writeFileSync(join(process.env.PERF_OUTPUT, 'host-product-lifecycle-consumer.json'), JSON.stringify(result, null, 2))
     console.log('HOST_PRODUCT_LIFECYCLE passed', JSON.stringify(result))
   } finally { window.destroy() }
