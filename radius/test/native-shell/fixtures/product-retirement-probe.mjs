@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { log } from 'node:console';
+
+/** Passive product state only. Do not clear pending submissions to qualify a host.
+ * This function is also serialized into the isolated packaged renderer. */
+export function exercisePassiveRetirementDraft(store, { profileId, tabId, initialize = false }) {
+  if (typeof profileId !== 'string' || !profileId.trim() || !Number.isSafeInteger(tabId) || tabId <= 0)
+    throw new Error('An authorized profile and native tab ID are required');
+  const scopeId = `no-project:${profileId.trim()}:${tabId}`;
+  const conversationId = 'chat:passive-retirement-fixture';
+  const fields = ['pendingSeedByBrowserTabId', 'pendingSeedHtmlContentByBrowserTabId',
+    'pendingSeedMentionContextsByBrowserTabId', 'pendingSeedImageAttachmentsByBrowserTabId'];
+  const pendingCount = state => fields.reduce((count, key) => count +
+    Object.values(state[key]).filter(value => Array.isArray(value) ? value.length > 0 : Boolean(value)).length, 0);
+  const find = state => [state.conversationsByScopeId, state.conversationHistoryByScopeId]
+    .flatMap(buckets => Object.values(buckets).flat()).filter(conversation => conversation.id === conversationId);
+  if (initialize) {
+    store.setState(previous => {
+      if (pendingCount(previous)) throw new Error('Pending submission protects the host; fixture cannot consume it');
+      if (find(previous).length || Object.hasOwn(previous.unavailableConversationsById ?? {}, conversationId))
+        throw new Error('Retirement fixture must not overwrite an existing conversation');
+      const conversation = { id: conversationId, label: 'Passive retirement fixture', createdAt: 1, lastUsedAt: 2,
+        inputState: { inputValue: 'passive host draft 🌍', inputHtmlValue: '<b>passive host draft 🌍</b>' } };
+      return { ...previous, conversationsByScopeId: { ...previous.conversationsByScopeId,
+        [scopeId]: [...(previous.conversationsByScopeId[scopeId] ?? []), conversation] } };
+    });
+  }
+  const state = store.getSnapshot(), matches = find(state);
+  if (matches.length !== 1 || !state.conversationsByScopeId[scopeId]?.includes(matches[0]))
+    throw new Error('Passive retirement fixture is missing, duplicated or in a different scope');
+  return { scopeId, conversationId, inputState: matches[0].inputState, pendingCommandCount: pendingCount(state) };
+}
+
+/** Build exactly the expression used before and after the native cold lifetime. */
+export function buildRetirementDraftExpression({ asset, exportName, tabId }, initialize) {
+  if (!/^renderer-chat-host-store-[A-Za-z0-9_-]+\.js$/.test(asset)
+    || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(exportName) || !Number.isSafeInteger(tabId) || tabId <= 0)
+    throw new Error('Invalid packaged owner identity');
+  return `(async()=>{
+    const scope=(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope;
+    if(!scope)throw Error('Product checkpoint scope is not authorized');
+    const module=await import(new URL(${JSON.stringify('./assets/' + asset)},location.href).href);
+    const draft=(${exercisePassiveRetirementDraft.toString()})(module[${JSON.stringify(exportName)}],
+      {profileId:scope.profileId,tabId:${tabId},initialize:${Boolean(initialize)}});
+    return {origin:performance.timeOrigin,draft,scope,recovery:window.browserShell.hostProductLifecycle.isRecovery,
+      mounted:Boolean(document.querySelector("[data-native-browser-content-host]"))};
+  })()`;
+}
+
+
+/** Diagnostic of real packaged Radius callbacks. Only disposable fixture hosts
+ * are registered. The native test request uses ordinary eligibility/protection
+ * checks and visibility grace; no clock, discard reason or permission override.
+ * This is not automatic-budget, physical-input or memory-saving acceptance. */
+export async function exerciseProductRetirement({ evaluate, until, pause, url, report, save }) {
+  const result = report.productRetirement = { passed: false, observations: [],
+    scope: 'Actual packaged product lifecycle with a passive host draft and retained native guest. Normal native protections; test-requested admission, not automatic pressure qualification.' };
+  save();
+  assert.equal(await evaluate('typeof globalThis.__commandObserver?.command'), 'function', 'Fixture must install its non-owning command observer');
+  await evaluate(`(()=>{
+    const {e}=globalThis.__memoryFixture,p=e.BrowserWindow.prototype,original=p.prepareBrowserWindowPresentation;
+    globalThis.__productPreparations=[];
+    const describe=w=>({id:w.id,url:w.webContents.getURL(),loading:w.webContents.isLoading(),
+      bounds:w.getMainWebContentsViewBounds(),presentation:w.getBrowserViewportPresentation()});
+    p.prepareBrowserWindowPresentation=function(target){
+      const record={host:describe(this),source:describe(target),at:Date.now()};
+      globalThis.__productPreparations.push(record);
+      return original.call(this,target).then(value=>{record.value=value;record.after=describe(target);return value});
+    };
+  })()`);
+  // This scenario qualifies retirement of an initialized product, not commands
+  // issued while the first host is still importing/authenticating. Preserve the
+  // separately recorded early-switch cancellation; do not retry that operation.
+  result.initialReady = await until('initial product services and authorized scope', () => evaluate(`(async()=>{
+    const {w}=globalThis.__memoryFixture;
+    if(w.webContents.isLoading())return false;
+    return await w.webContents.executeJavaScript('(async()=>Boolean(document.querySelector("[data-native-browser-content-host]")&&(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope))()');
+  })()`));
+  save();
+  const createSpace = async name => evaluate(`(async()=>{
+    const {e,w}=globalThis.__memoryFixture;
+    const event={sender:w.webContents,senderFrame:w.webContents.mainFrame};
+    const created=await e.ipcMain._invokeHandlers.get('browser-shell:spaces:create')(event,
+      {profileId:'default',name:${JSON.stringify(name)},color:'blue'},${JSON.stringify('retirement-' + name)});
+    const presentation=w.getBrowserViewportPresentation();
+    const source=e.BrowserWindow.fromId(presentation.activeSourceWindowId);
+    if(!source||source===w)throw Error('New Space did not select a distinct native source');
+    globalThis.__memoryFixture.w=source;
+    return {spaceId:created.id,windowId:source.id,presentation};
+  })()`);
+  result.source = await createSpace('checkpoint-source');
+  await until('source product services mounted', () => evaluate(`(async()=>{
+    const {w}=globalThis.__memoryFixture;
+    return !w.webContents.isLoading() && await w.webContents.executeJavaScript(
+      'Boolean(document.querySelector("[data-native-browser-content-host]"))');
+  })()`));
+  await until('source native session subscription', () => evaluate('Boolean(globalThis.__commandObserver.token(globalThis.__memoryFixture.w))'));
+  result.fixture = await evaluate(`(async()=>{
+    const {e,w}=globalThis.__memoryFixture;
+    const created=await globalThis.__commandObserver.command(w,{type:'capability',capability:'tab-creation',command:'open',
+      argument:{url:${JSON.stringify(url + '?retirement-guest')},active:true,focus:'page'}});
+    const fs=process.mainModule.require('node:fs'),path=process.mainModule.require('node:path');
+    const assets=path.join(e.app.getAppPath(),'out/renderer/assets');
+    const files=fs.readdirSync(assets).filter(name=>/^renderer-chat-host-store-.*\\.js$/.test(name));
+    if(files.length!==1)throw Error('Cannot identify exact packaged chat owner');
+    const source=fs.readFileSync(path.join(assets,files[0]),'utf8');
+    const match=source.match(/rendererChatHostStore as ([A-Za-z_$][A-Za-z0-9_$]*)/);
+    if(!match)throw Error('Cannot identify packaged owner export');
+    globalThis.__productRetirement={window:w,tabId:created.tabId,asset:files[0],exportName:match[1]};
+    return {windowId:w.id,tabId:created.tabId,asset:files[0],exportName:match[1]};
+  })()`);
+  await until('guest document ready', () => evaluate(`(async()=>{
+    const {window:w,tabId}=globalThis.__productRetirement;
+    const guest=w.getBrowserTab(tabId)?.webContents;
+    if(!guest||guest.isLoading())return false;
+    return guest.executeJavaScript('Boolean(document.querySelector("#draft"))');
+  })()`));
+  result.before = await evaluate(`(async()=>{
+    const f=globalThis.__productRetirement,w=f.window;
+    const guest=w.getBrowserTab(f.tabId).webContents;
+    const draft=await guest.executeJavaScript('(()=>{const input=document.querySelector("#draft");input.value="retained guest draft";input.dispatchEvent(new Event("input",{bubbles:true}));return {draft:input.value,origin:performance.timeOrigin};})()');
+    const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, true))});
+    return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id)};
+  })()`);
+  assert.equal(result.before.host.scope.spaceId, result.source.spaceId);
+  assert.equal(result.before.host.draft.pendingCommandCount, 0);
+  assert.equal(result.before.host.draft.inputState.inputValue, 'passive host draft 🌍');
+  result.destination = await createSpace('checkpoint-destination');
+  await until('destination mounted', () => evaluate(`(async()=>{
+    const {w}=globalThis.__memoryFixture;
+    return !w.webContents.isLoading() && await w.webContents.executeJavaScript(
+      'Boolean(document.querySelector("[data-native-browser-content-host]"))');
+  })()`));
+  result.registration = await evaluate(`(()=>{
+    const w=globalThis.__productRetirement.window;
+    return {registered:w.webContents.registerRestorableHost(4*1024*1024),state:w.webContents.getRestorableHostState(),resource:w.webContents.getBrowserResourceState()};
+  })()`);
+  assert.equal(result.registration.registered, true, 'Actual Radius source must satisfy native registration ownership');
+  save();
+  const read = () => evaluate(`(()=>{
+    const c=globalThis.__productRetirement.window.webContents;
+    return {state:c.getRestorableHostState(),resource:c.getBrowserResourceState()};
+  })()`);
+  const settled = await until('native source preparation activity settles', async () => {
+    const value = await read();
+    if(value.resource.hasPendingHostActivity)return false;
+    return value;
+  }, 45000);
+  result.observations.push({ at: new Date().toISOString(), ...settled }); save();
+  assert.equal(settled.state.retirementBlocker, 'discard-policy', 'Unexpected native retirement prerequisite; do not bypass it');
+  assert.deepEqual(settled.state.cannotDiscardReasons, ['Tab is recently visible'], 'A permission/media/other protection cannot be treated as just a clock');
+  const deadline = Date.now() + 710000;
+  let lastObservation = 0;
+  while (true) {
+    const value = await read();
+    if (value.state.phase === 'checkpointed') { result.checkpoint = value; save(); break; }
+    if (value.state.phase === 'ready') {
+      await evaluate('globalThis.__productRetirement.window.webContents._requestRestorableHostRetirementForTesting()');
+    }
+    if (Date.now() - lastObservation >= 60000) {
+      result.observations.push({ at: new Date().toISOString(), ...value });
+      save(); lastObservation = Date.now();
+      log(JSON.stringify({ retirement: value.state, at: new Date().toISOString() }));
+    }
+    if (Date.now() > deadline) throw Error('Actual product host never checkpointed: ' + JSON.stringify(value));
+    await pause(1000);
+  }
+  assert(result.checkpoint.state.checkpointBytes > 0);
+  result.checkpointGuest = await evaluate(`(async()=>{
+    const f=globalThis.__productRetirement,t=f.window.getBrowserTab(f.tabId),guest=t.webContents;
+    return {guestId:guest.id,tabIds:f.window.getBrowserTabs().map(tab=>tab.id),
+      draft:await guest.executeJavaScript('({draft:document.querySelector("#draft").value,origin:performance.timeOrigin})')};
+  })()`);
+  assert.equal(result.checkpointGuest.guestId, result.before.guestId);
+  assert.deepEqual(result.checkpointGuest.draft, result.before.draft);
+  assert.deepEqual(result.checkpointGuest.tabIds, result.before.tabIds);
+  await evaluate(`(()=>{const f=globalThis.__productRetirement;f.wake={settled:false};
+    f.window.webContents.wakeRestorableHost().then(()=>{f.wake={settled:true,success:true}},error=>{f.wake={settled:true,success:false,error:String(error)}});})()`);
+  result.wake = await until('actual product restoration acknowledgement', () => evaluate('globalThis.__productRetirement.wake.settled?globalThis.__productRetirement.wake:false'), 90000);
+  save(); assert.equal(result.wake.success, true, result.wake.error);
+  result.after = await evaluate(`(async()=>{
+    const f=globalThis.__productRetirement,w=f.window,guest=w.getBrowserTab(f.tabId).webContents;
+    const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, false))});
+    return {host,state:w.webContents.getRestorableHostState(),guestId:guest.id,tabIds:w.getBrowserTabs().map(tab=>tab.id),
+      draft:await guest.executeJavaScript('({draft:document.querySelector("#draft").value,origin:performance.timeOrigin})')};
+  })()`);
+  assert.notEqual(result.after.host.origin, result.before.host.origin);
+  assert.equal(result.after.host.recovery, true); assert.equal(result.after.host.mounted, true);
+  for (const key of ['draft', 'scope']) assert.deepEqual(result.after.host[key], result.before.host[key], key);
+  for (const key of ['guestId', 'draft', 'tabIds']) assert.deepEqual(result.after[key], result.before[key], key);
+  assert.equal(result.after.state.phase, 'ready'); assert.equal(result.after.state.checkpointBytes, 0);
+  result.passed = true; save();
+}
