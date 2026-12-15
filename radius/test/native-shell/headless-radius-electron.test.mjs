@@ -21,6 +21,7 @@ import { exerciseHeadlessComposerSpace } from './fixtures/headless-composer-spac
 import { exerciseTerminalShortcut } from './fixtures/headless-terminal-shortcut.mjs'
 import { exerciseChatHandoff } from './fixtures/headless-chat-handoff.mjs'
 import { observeHeadlessQuit, settleHeadlessQuit } from './fixtures/headless-quit-trace.mjs'
+import { exerciseCheckpointMetadataTransport } from '../chat/fixtures/checkpoint-metadata-transport.mjs'
 
 class Inspector {
   constructor(url) {
@@ -2231,6 +2232,7 @@ target = "new-tab"
         if(!rejected)throw Error('Worker accepted a visualization owned by no conversation');
         return {saved:true,loaded:true,profileIsolation:true,visualizationOwnership:true};
       })()\`);
+      globalThis.__headlessStorage.metadataSnapshot = await w.webContents.executeJavaScript(${JSON.stringify(`(${exerciseCheckpointMetadataTransport.toString()})(window.browserShell, 'default')`)});
       await wait(()=>{
         const labels=menu=>menu.items.flatMap(item=>[item.label,...(item.submenu?labels(item.submenu):[])]);
         return labels(e.Menu.getApplicationMenu()).includes('Headless worker history');
@@ -2984,6 +2986,8 @@ target = "new-tab"
     report.agentRuntime.loadedAfterDemand = await loadedAgentSDKs()
     assert.equal(report.agentRuntime.loadedAfterDemand.claude, true, 'A Claude command must reach the demand-loaded SDK implementation')
     report.chatStorage = await inspector.evaluate('globalThis.__headlessStorage')
+    assert.equal(report.chatStorage.metadataSnapshot.passed, true)
+    assert.equal(report.chatStorage.metadataSnapshot.count, 500)
     await inspector.evaluate("setImmediate(() => process.mainModule.require('electron').app.quit()); true")
     inspector.close(); inspector = null
     assert.deepEqual(await Promise.race([exited, pause(15000, undefined, { ref: false }).then(() => { throw Error('Second graceful quit timed out') })]), {code:0,signal:null})
