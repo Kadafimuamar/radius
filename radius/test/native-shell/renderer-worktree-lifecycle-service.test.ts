@@ -13,6 +13,7 @@ function fixture() {
   extras.updateExtras(9, { workspaceId: 'unrelated' })
   let commit!: (value: unknown) => void
   let rejectCommit!: (error: unknown) => void
+  let nextTransaction: (() => void) | undefined
   const transactions: unknown[] = []
   const publications: unknown[] = []
   const group = { id: 'group', name: 'Old', tabIds: [7, 8, 9], kind: 'project-chat',
@@ -21,7 +22,11 @@ function fixture() {
     getWebContentsById: (id: number) => group.tabIds.includes(id) ? { id } : null,
     commitNativeWorktreeRename: (input: unknown) => {
       transactions.push(input)
-      return new Promise((resolve, reject) => { commit = resolve; rejectCommit = reject })
+      const pending = new Promise((resolve, reject) => { commit = resolve; rejectCommit = reject })
+      const notify = nextTransaction
+      nextTransaction = undefined
+      notify?.()
+      return pending
     },
   } as unknown as RendererProjectCommandContext
   const workspace: BrowserShellWorkspaceRecord = { id: 'new', kind: 'worktree', rootPath: '/new', label: 'New',
@@ -31,20 +36,21 @@ function fixture() {
     rename: (ids, record) => { publications.push({ ids, record }) },
   })
   return { service, workspace, transactions, publications, group, context,
+    nextAttempt: () => new Promise<void>(resolve => { nextTransaction = resolve }),
     commit: (value: unknown) => commit(value), reject: (error: unknown) => rejectCommit(error) }
 }
 
 const revisionConflict = () => Object.assign(new Error('Tab strip transaction expected revision is stale'), { code: 'REVISION_CONFLICT' })
-const nextAttempt = () => new Promise(resolve => setTimeout(resolve, 5))
 
-test('lifecycle revision conflicts rebuild from current metadata without replacing the operation identity', async () => {
+test('lifecycle revision conflicts rebuild from current metadata without replacing the operation identity', { timeout: 5000 }, async () => {
   const f = fixture()
   const pending = f.service.publish({ tabId: 7, groupId: 'group' }, f.workspace, 'ready')
   const first = f.transactions[0] as { operationId: string }
   f.context.tabs[0].metadata = { external: 'preserved' }
   extras.updateExtras(7, { profileId: 'latest-profile' })
+  const retried = f.nextAttempt()
   f.reject(revisionConflict())
-  await nextAttempt()
+  await retried
   assert.equal(f.transactions.length, 2)
   const retry = f.transactions[1] as { operationId: string; tabMetadata: Array<{ metadata: { external: string; radius: { tabExtras: { profileId: string } } } }> }
   assert.equal(retry.operationId, first.operationId)
@@ -68,14 +74,15 @@ test('lifecycle conflict retries stop when the tab leaves its original workspace
   }
 })
 
-test('lifecycle retries are bounded and do not publish after repeated conflicts', async () => {
+test('lifecycle retries are bounded and do not publish after repeated conflicts', { timeout: 5000 }, async () => {
   const f = fixture()
   const pending = f.service.publish({ tabId: 7, groupId: 'group' }, f.workspace, 'ready')
   const rejected = assert.rejects(pending, /expected revision is stale/)
   for (let attempt = 0; attempt < 4; attempt += 1) {
     assert.equal(f.transactions.length, attempt + 1)
+    const next = attempt < 3 ? f.nextAttempt() : rejected
     f.reject(revisionConflict())
-    await nextAttempt()
+    await next
   }
   await rejected
   assert.equal(extras.getExtras(7)?.worktreeStatus, 'failed')

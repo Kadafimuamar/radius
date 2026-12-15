@@ -88,10 +88,16 @@ function parkAntigravitySession(
     permission(params: RequestPermissionRequest): Promise<RequestPermissionResponse>
   }
   let starting: Promise<BackgroundTurn | undefined> | undefined
-  function wake(): Promise<BackgroundTurn | undefined> {
-    return starting ??= start().catch(() => undefined)
+  function wake(initialUpdate?: SessionNotification): Promise<BackgroundTurn | undefined> {
+    if (!starting) {
+      // Install the latch before start can enter product callbacks.
+      let resolve!: (turn: BackgroundTurn | undefined) => void
+      starting = new Promise<BackgroundTurn | undefined>(done => { resolve = done })
+      void start(initialUpdate).then(resolve, () => resolve(undefined))
+    }
+    return starting
   }
-  async function start(): Promise<BackgroundTurn | undefined> {
+  async function start(initialUpdate?: SessionNotification): Promise<BackgroundTurn | undefined> {
     const service = startAgentTurn ? undefined : (await import('@main/lib/chat/chat-turn-service.ts')).chatTurnService
     if (sessions.get(key) !== peer || checkedOutSessions.has(key) || peer.sessionUpdate !== receive) return undefined
     const args: Parameters<StartAgentTurn>[0] = {
@@ -179,8 +185,22 @@ function parkAntigravitySession(
         }
       },
     })
-    if (peer.supportsSteering) handle.sink.readyForSteer?.()
+    // ACP does not await notification handlers. Apply the message that woke
+    // this turn before another packet can use the installed usage handler to
+    // finish it; awaiting wake() in receive used to lose that first message.
+    if (initialUpdate) updateSession(initialUpdate)
+    if (peer.supportsSteering && !ended) handle.sink.readyForSteer?.()
     return { update: updateSession, permission }
+  }
+  async function deliverPending(turn: BackgroundTurn | undefined, notification: SessionNotification) {
+    if (!turn || sessions.get(key) !== peer) return
+    if (peer.sessionUpdate === turn.update) turn.update(notification)
+    else if (peer.sessionUpdate && peer.sessionUpdate !== receive) {
+      // Several packets may arrive while the dynamic service import is held.
+      // If a usage packet has already ended that turn, retain wire order by
+      // handing subsequent packets to the newly parked/current session owner.
+      await peer.sessionUpdate(notification)
+    }
   }
   async function receive(notification: SessionNotification) {
     if (notification.sessionId !== sessionId) return
@@ -189,13 +209,12 @@ function parkAntigravitySession(
       case 'agent_thought_chunk':
       case 'tool_call':
       case 'tool_call_update': {
-        const turn = await wake()
-        turn?.update(notification)
+        if (!starting) await wake(notification)
+        else await deliverPending(await starting, notification)
         break
       }
       case 'usage_update': {
-        const turn = await starting
-        turn?.update(notification)
+        await deliverPending(await starting, notification)
         break
       }
     }

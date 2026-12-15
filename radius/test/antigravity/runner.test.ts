@@ -118,6 +118,7 @@ test('Antigravity reuses ACP for the next turn, then loads a saved session after
   })
 
   let spawns = 0
+  const backgroundOutcomes: unknown[] = []
   const { promise: backgroundEnded, resolve: finishBackground } = Promise.withResolvers<boolean>()
   async function send(requestId: string, sessionMethod: 'session/new' | 'session/load' | null, model = 'antigravity-default') {
     const events: RuntimeAgentCanonicalEventInput[] = []
@@ -170,16 +171,21 @@ test('Antigravity reuses ACP for the next turn, then loads a saved session after
         assert.equal(conversationId, 'antigravity')
         assert.equal(reason, 'task-notification')
         let received = false
+        const updates: RuntimeAgentCanonicalEventInput[] = []
         return {
           requestId: 'background', runId: 'run-background', turnId: 'turn-background',
           controlLease: { requestId: 'background', turnId: 'turn-background', token: 'browser-lease' },
           sink: {
             emitEvent() {}, authFallback() {},
             emitCanonicalEvents(events) {
+              updates.push(...events)
               received ||= events.some(event => event.kind === 'message.completed'
                 && event.payload?.text === 'Antigravity follow-up')
             },
-            end(result) { finishBackground(result.ok && received) },
+            end(result) {
+              backgroundOutcomes.push({ originatingRequest: requestId, result, updates })
+              finishBackground(result.ok && received)
+            },
           },
         }
       },
@@ -300,7 +306,7 @@ test('Antigravity reuses ACP for the next turn, then loads a saved session after
   await closeAllAntigravitySessions()
   await send('cold', 'session/load')
   assert.equal(spawns, 2)
-  assert.equal(await backgroundEnded, true)
+  assert.equal(await backgroundEnded, true, JSON.stringify(backgroundOutcomes))
 })
 
 
