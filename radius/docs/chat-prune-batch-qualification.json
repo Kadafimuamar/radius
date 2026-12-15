@@ -134,9 +134,245 @@
     "note": "All-orphan fixtures serialize the final empty extras object as 2 bytes. The mixed 500-entry behavioral fixture separately verifies one write retaining 250 live entries. These are work counts, not measured user latency; prune-plan diagnostic sorting is unchanged."
   },
   "limits": [
-    "No new packaged/Tart runtime qualification for this patch yet. Last qualified package is d0a2435c with native2a5103c3, which does not include this patch.",
     "Whole product/catalog recovery, memory-pressure bounds and calibrated physical-input/visible-frame gates remain open.",
     "Production host retirement remains unregistered and notification protection unchanged.",
-    "Ordinary per-tab extras APIs remain available for real individual mutations; only startup orphan reconciliation is batched."
-  ]
+    "Ordinary per-tab extras APIs remain available for real individual mutations; only startup orphan reconciliation is batched.",
+    "The storage comparison observes host-document reload, not full-app restart or native cold-host retirement. Document-start instrumentation counts writes; no latency claim is derived from it.",
+    "The saved-session command runs use lazy background fixture tabs, not 500 loaded websites. The app is an unsigned local package of an exact Preview, not a production release."
+  ],
+  "packagedComparison": {
+    "passed": true,
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "before": {
+      "source": "d0a2435c652255f75a1a826a4ca8da180a020669",
+      "asarSha256": "4f8dba162c90c87e163d3eb01c0b9fce878270d8db8ad8c7cbdf38b081a530a6",
+      "run": "packaged-space-vm-d57DgC",
+      "resultSha256": "2f344f6223a44c4238431e70f69109f4736ff8745e09ec908b8464db54de7ed1",
+      "probeSha256": "38dea68cedd894d46b6c1f0844f059aa3a445195ec453c99bb5c5e1f851cd0f3",
+      "guestSha256": "8b387a4e6deb2feb1eed39e576112341779296f32177d02b55a80addef5a4e1c",
+      "finishedAt": "2026-12-15T09:02:19.633Z",
+      "cleanupVerifiedAt": "2026-12-15T09:02:20.751Z",
+      "rows": [
+        {
+          "staleEntries": 1,
+          "extrasWrites": 1,
+          "pruneWrites": 1,
+          "hostWrites": 3,
+          "serializedExtrasBytes": 38,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 30,
+          "extrasWrites": 30,
+          "pruneWrites": 30,
+          "hostWrites": 32,
+          "serializedExtrasBytes": 17235,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 70,
+          "extrasWrites": 70,
+          "pruneWrites": 70,
+          "hostWrites": 72,
+          "serializedExtrasBytes": 92015,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 500,
+          "extrasWrites": 500,
+          "pruneWrites": 500,
+          "hostWrites": 502,
+          "serializedExtrasBytes": 4634750,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        }
+      ]
+    },
+    "after": {
+      "source": "daadc36148853ccd26ccc4f41d7201443de913b3",
+      "asarSha256": "ffbb0435f85a4c2e62f4b646ac3940d0b211be59099e1d42596b5e36714aa04f",
+      "run": "packaged-space-vm-VDezQl",
+      "resultSha256": "4ebdb6d1951abaffbfe143bae472736bd46c1e6366010cd2d6d90321276a0f48",
+      "probeSha256": "38dea68cedd894d46b6c1f0844f059aa3a445195ec453c99bb5c5e1f851cd0f3",
+      "guestSha256": "8b387a4e6deb2feb1eed39e576112341779296f32177d02b55a80addef5a4e1c",
+      "finishedAt": "2026-12-15T09:03:47.293Z",
+      "cleanupVerifiedAt": "2026-12-15T09:03:48.370Z",
+      "rows": [
+        {
+          "staleEntries": 1,
+          "extrasWrites": 1,
+          "pruneWrites": 1,
+          "hostWrites": 2,
+          "serializedExtrasBytes": 38,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 30,
+          "extrasWrites": 1,
+          "pruneWrites": 1,
+          "hostWrites": 2,
+          "serializedExtrasBytes": 38,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 70,
+          "extrasWrites": 1,
+          "pruneWrites": 1,
+          "hostWrites": 2,
+          "serializedExtrasBytes": 38,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        },
+        {
+          "staleEntries": 500,
+          "extrasWrites": 1,
+          "pruneWrites": 1,
+          "hostWrites": 2,
+          "serializedExtrasBytes": 38,
+          "nativeTabCount": 1,
+          "liveProductStateRetained": true
+        }
+      ]
+    },
+    "scope": "Packaged host-document reload and real storage writes, seeded disposable stale IDs; same diagnostic scripts and native fork. Not physical-frame, input-latency, full-app restart or cold-retirement qualification."
+  },
+  "runtimeQualification": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "daadc36148853ccd26ccc4f41d7201443de913b3",
+    "nativeSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "asarSha256": "ffbb0435f85a4c2e62f4b646ac3940d0b211be59099e1d42596b5e36714aa04f",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-mZ7xts",
+      "resultSha256": "2953776c095487ea232507e29369e63d3c733063e65663877ed2400fe2997a63",
+      "finishedAt": "2026-12-15T09:05:26.294Z",
+      "cleanupVerifiedAt": "2026-12-15T09:05:28.097Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-CKef5x",
+        "resultSha256": "ea2959083e264c90defabb9cefdc43186e0021c720c078de339db1aa8ffb1819",
+        "finishedAt": "2026-12-15T09:07:45.692Z",
+        "cleanupVerifiedAt": "2026-12-15T09:07:47.292Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-e8tfQy",
+        "resultSha256": "c7ebf73425d5498dd22f4c9aad77259eeb410a0c7e39dc78ff2511adbea6291e",
+        "finishedAt": "2026-12-15T09:09:02.222Z",
+        "cleanupVerifiedAt": "2026-12-15T09:09:22.782Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-jeNORg",
+        "resultSha256": "f316354d80e02994a8df6202cd9a2388d93000b3d4b2f441971de24329eeb226",
+        "finishedAt": "2026-12-15T09:11:06.249Z",
+        "cleanupVerifiedAt": "2026-12-15T09:11:07.662Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-NqRusR",
+        "resultSha256": "3b894ffb5601ce4d5e3c791f38c3af80cd67d9d7c217d016dc299a9e0d13a257",
+        "finishedAt": "2026-12-15T09:12:12.955Z",
+        "cleanupVerifiedAt": "2026-12-15T09:12:14.823Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-Oo8lyI",
+      "resultSha256": "156aff9d611743740d88489c6c976d61e49a8656a6d81571e7b983f7745ec8b9",
+      "finishedAt": "2026-12-15T09:06:33.602Z",
+      "cleanupVerifiedAt": "2026-12-15T09:06:35.144Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim."
+  },
+  "packageQualification": {
+    "sourceCommit": "daadc36148853ccd26ccc4f41d7201443de913b3",
+    "nativeSourceCommit": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "artifactIdentity": {
+      "asarSha256": "ffbb0435f85a4c2e62f4b646ac3940d0b211be59099e1d42596b5e36714aa04f",
+      "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+      "mainSha256": "7176f3578d1ca77dbbf14d33fa189b71180b32025197c014a01d562b71fc8690",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "2f0f4637331aa30658b2fe187fd8c4984bc5270ebfd4ebcb94cc0968dbfed7ca"
+    },
+    "fullCanonicalBuild": true,
+    "completePackageVerifier": "passed",
+    "productionSigning": false,
+    "published": false
+  },
+  "ci": {
+    "sourceCommit": "daadc36148853ccd26ccc4f41d7201443de913b3",
+    "run": 49502377383,
+    "allSevenJobs": "passed"
+  },
+  "runtimeFixture": {
+    "path": "radius/test/native-shell/fixtures/packaged-orphan-prune-probe.mjs",
+    "sha256": "38dea68cedd894d46b6c1f0844f059aa3a445195ec453c99bb5c5e1f851cd0f3",
+    "note": "Exported diagnostic uses the packaged main-process inspector evaluator and a disposable BrowserWindow in globalThis.__memoryFixture. It seeds only fixture localStorage at document start, forwards storage writes unchanged, and verifies product cleanup plus unchanged native membership/selection."
+  },
+  "infrastructure": {
+    "preflightRefusal": {
+      "scenario": "saved-session-40",
+      "freeBytes": 6863192064,
+      "requiredBytes": 8589934592,
+      "beforeVmBoot": true,
+      "log": "tmp/orphan-prune-batch-restored-40-preflight-reserve.log",
+      "resolution": "Both VMs confirmed stopped; free space recovered to about 10GiB. Retried only remaining 40/70 runs with unchanged reserve; both passed."
+    },
+    "allGuestCleanupVerified": true,
+    "bothVmsStopped": true
+  }
 }
