@@ -51,6 +51,8 @@ export interface RendererChatBrowserStateHost {
  * selection, or split state; every refresh re-reads the authoritative source.
  */
 export class RendererChatBrowserStateService {
+  private generation = 0
+  private refreshRevision = 0
   private owner: object | null = null
   private source: ChatBrowserStateSource | null = null
   private unsubscribeSource: (() => void) | null = null
@@ -71,17 +73,39 @@ export class RendererChatBrowserStateService {
         if (typeof document !== 'undefined') document.title = title
       },
     },
+    private readonly subscribeFavicons: typeof subscribeFaviconCache = subscribeFaviconCache,
   ) {}
 
   bind(owner: object, source: ChatBrowserStateSource): void {
-    if (this.owner !== owner || this.source !== source) this.stop()
+    if (this.owner === owner && this.source === source) {
+      this.refresh(this.generation)
+      return
+    }
+    const generation = this.generation + 1
+    this.stop()
+    // Cleanup may synchronously install a newer binding.
+    if (this.generation !== generation) return
     this.owner = owner
     this.source = source
-    if (!this.unsubscribeSource) this.unsubscribeSource = source.subscribe(this.refresh)
-    if (!this.unsubscribeProfiles) this.unsubscribeProfiles = this.profiles.subscribe(this.refresh)
-    // Restored tabs carry only a raw favicon URL; re-sync once it resolves.
-    if (!this.unsubscribeFavicons) this.unsubscribeFavicons = subscribeFaviconCache(this.refresh)
-    this.refresh()
+    const refresh = () => this.refresh(generation)
+    try {
+      const unsubscribeSource = source.subscribe(refresh)
+      if (!this.isCurrent(generation)) { unsubscribeSource(); return }
+      this.unsubscribeSource = unsubscribeSource
+      const unsubscribeProfiles = this.profiles.subscribe(refresh)
+      if (!this.isCurrent(generation)) { unsubscribeProfiles(); return }
+      this.unsubscribeProfiles = unsubscribeProfiles
+      // Restored tabs carry only a raw favicon URL; re-sync once it resolves.
+      const unsubscribeFavicons = this.subscribeFavicons(refresh)
+      if (!this.isCurrent(generation)) { unsubscribeFavicons(); return }
+      this.unsubscribeFavicons = unsubscribeFavicons
+      refresh()
+    } catch (error) {
+      if (this.isCurrent(generation)) {
+        try { this.stop() } catch { /* Preserve the original startup failure. */ }
+      }
+      throw error
+    }
   }
 
   release(owner: object): boolean {
@@ -90,9 +114,16 @@ export class RendererChatBrowserStateService {
     return true
   }
 
-  private readonly refresh = (): void => {
+  private isCurrent(generation: number): boolean {
+    return this.generation === generation && this.source !== null
+  }
+
+  private refresh(generation: number): void {
+    if (!this.isCurrent(generation)) return
+    const revision = ++this.refreshRevision
+    const current = () => this.isCurrent(generation) && this.refreshRevision === revision
     const snapshot = this.source?.getSnapshot()
-    if (!snapshot) return
+    if (!snapshot || !current()) return
     const activeTab = snapshot.activeTabId === null
       ? snapshot.tabs.find((tab) => tab.active) ?? null
       : snapshot.tabs.find((tab) => tab.tabId === snapshot.activeTabId) ?? null
@@ -103,27 +134,35 @@ export class RendererChatBrowserStateService {
       snapshot.splitLayout.focusedCellId,
     )
 
-    this.warmFavicons(snapshot.tabs)
+    this.warmFavicons(snapshot.tabs, current)
+    if (!current()) return
     this.conversations.syncBrowserTabs(snapshot.tabs.map(browserHostTabFromBrowserTab))
+    if (!current()) return
     for (const tab of snapshot.tabs) {
+      // Destruction belongs to the native tab, not this projection lifetime.
       this.host.registerTabDestroyedCleanup(
         tab.tabId,
         'chat-host:remove-browser-tab',
         () => this.conversations.removeBrowserTab(tab.tabId),
       )
+      if (!current()) return
     }
     this.host.setWindowTitle(getBrowserShellWindowTitle(activeTab))
+    if (!current()) return
     this.conversations.setActiveBrowserViewContext(browserViewContext)
-    if (activeTabId === null) return
+    if (!current() || activeTabId === null) return
+    const profileId = this.profiles.getSnapshot().currentProfile?.id ?? null
+    if (!current()) return
     this.conversations.setActiveBrowserTabContext({
       browserTabId: activeTabId,
-      profileId: this.profiles.getSnapshot().currentProfile?.id ?? null,
+      profileId,
       label: getBrowserTabChromeTitle(activeTab, DEFAULT_CHAT_CHROME_TITLE),
     })
   }
 
-  private warmFavicons(tabs: readonly BrowserTab[]): void {
+  private warmFavicons(tabs: readonly BrowserTab[], current: () => boolean): void {
     for (const tab of tabs) {
+      if (!current()) return
       const rawFavicon = tab.favicons?.[0]
       if (!rawFavicon || this.warmedFavicons.has(rawFavicon) || getCachedFaviconDataUri(rawFavicon)) continue
       this.warmedFavicons.add(rawFavicon)
@@ -132,15 +171,24 @@ export class RendererChatBrowserStateService {
   }
 
   private stop(): void {
-    this.unsubscribeSource?.()
-    this.unsubscribeProfiles?.()
-    this.unsubscribeFavicons?.()
+    // Invalidate and detach before foreign cleanup can publish or rebind.
+    this.generation++
+    this.refreshRevision++
+    const cleanups = [this.unsubscribeSource, this.unsubscribeProfiles, this.unsubscribeFavicons]
     this.unsubscribeSource = null
     this.unsubscribeProfiles = null
     this.unsubscribeFavicons = null
     this.warmedFavicons.clear()
     this.owner = null
     this.source = null
+    let failed = false
+    let firstError: unknown
+    for (const cleanup of cleanups) {
+      try { cleanup?.() } catch (error) {
+        if (!failed) { failed = true; firstError = error }
+      }
+    }
+    if (failed) throw firstError
   }
 }
 

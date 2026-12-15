@@ -1,0 +1,49 @@
+{
+  "scope": "Renderer chat browser-context projection lifetime; not native tab ownership",
+  "baseline": "b35c68f495186ea003010aa249c215c4e21bb4d8",
+  "implementation": [
+    "Generation-bound source, profile and favicon-cache callbacks reject retired bindings before reading state",
+    "Refresh revisions prevent older synchronous publications from overwriting newer context",
+    "Release detaches ownership before foreign cleanup, attempts every unsubscribe, then propagates the first failure",
+    "Late subscription handles are released after reentrant release or replacement",
+    "Startup cleanup preserves the initiating failure",
+    "Actual native tab-destruction callbacks retain tab lifetime rather than projection lifetime"
+  ],
+  "before": {
+    "tests": 19,
+    "passed": 5,
+    "failed": 14,
+    "instrumentation": "Only a favicon subscription dependency-injection seam was added; default subscription behavior was unchanged",
+    "logSha256": "a82135827dd1cefabc94446a7c2e030cafa3ee6c2d3f6fc1cd0e9d97a6de9560"
+  },
+  "after": {
+    "nativeShellPassed": 1981,
+    "nativeShellSkipped": 1,
+    "nativeShellFailed": 0,
+    "nativeShellLogSha256": "abefe376afa6540d57db644d14eb614998e9fd5da08c6f8c17b29fe90e9a4c48",
+    "focusedPassed": 29,
+    "focusedLogSha256": "ac9bf85324e6d7d4672dd1d4f59f353a3ad4bcf3dcdb5caf130ffeea187c7e5f",
+    "retiredCallbackGroups": 1000,
+    "callbacksPerGroup": 3,
+    "retiredCallbackReadsAndWrites": 0,
+    "surfaceHelperTestsPassed": 72,
+    "matchedSurfaceContractTestsPassed": 1,
+    "focusedEslint": "passed",
+    "typeComparison": {
+      "compiler": "6.0.3",
+      "nodeBaselineAndCandidateDiagnostics": [137, 137],
+      "rendererBaselineAndCandidateDiagnostics": [98, 98],
+      "introducedDiagnostics": 0,
+      "cleanTypecheck": false,
+      "reportSha256": "45d7840d3551224f387f32c61aa867ee55636da38030f334b71eece4bb72f173"
+    }
+  },
+  "limits": [
+    "Behavioral tests execute the real service with controlled source, profile, cache-subscription and conversation dependencies",
+    "No new package, Tart, physical-input, visible-frame, latency or memory-pressure qualification is claimed for this patch",
+    "The prior b3f1f240 package qualification does not include this patch",
+    "Production host retirement remains unregistered; notification protection is unchanged",
+    "Full producer/catalog recovery and cross-cutting performance acceptance gates remain open",
+    "No Electron API, native tab model, application permission or animation timing changed"
+  ]
+}
