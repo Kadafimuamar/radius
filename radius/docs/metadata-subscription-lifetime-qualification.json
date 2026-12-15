@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "status": "source-qualified-packaged-runtime-pending",
+  "implementationCommit": "ccc3be1dacbf97997dcbc5bedca4027f5ad3f677",
+  "baselineCommit": "6d916d7e6d6eff7f88ec7e39d5a5e3b5aceeb021",
+  "responsibility": "Radius retires its product metadata subscriptions; native tab metadata, identity, selection and lifecycle remain fork-owned.",
+  "reproducedBefore": {
+    "existingPassed": 15,
+    "newFailed": 4,
+    "failures": [
+      "One cleanup exception skipped the remaining subscription and retained write authority.",
+      "Reentrant binding during cleanup released the old handle twice and erased the replacement.",
+      "Synchronous release during subscription leaked the late-returning handle and installed another subscription.",
+      "A retired observer performed replacement work when the stable owner object was reused."
+    ]
+  },
+  "implementation": [
+    "Revoke lifetime and detach state before calling external cleanup; drain all captured handles while preserving the first failure.",
+    "Reserve subscription lifetimes, release late handles, and leave reentrant replacement bindings intact.",
+    "Discard old observer deliveries without reading the replacement projection.",
+    "Recheck lifetime after metadata callbacks before issuing a native write; preserve one reconciliation stack across release/rebind.",
+    "Delete old timer ownership before clearing a timer so reentry cannot delete a newer timer."
+  ],
+  "verification": {
+    "focused": { "passed": 23, "failed": 0, "skipped": 0 },
+    "additionalCases": ["superseded outer bind", "failed subscription and throwing cleanup", "release during extras subscription", "release during chat metadata resolution"],
+    "nativeShell": { "passed": 1900, "failed": 0, "skipped": 1 },
+    "targetedEslint": "passed",
+    "fullEslint": "passed",
+    "types": {
+      "compiler": "6.0.3",
+      "nodeBaseline": 137,
+      "nodeCandidate": 137,
+      "rendererBaseline": 98,
+      "rendererCandidate": 98,
+      "introduced": 0,
+      "method": "Equivalent compiler, dependencies and configurations; diagnostic multiset comparison, not a clean typecheck."
+    }
+  },
+  "remaining": [
+    "Build and qualify this exact Radius source with the pending-navigation fork correction.",
+    "Full product cold recovery, producer/catalog reconciliation, memory-pressure protection and calibrated input/frame/visual acceptance remain open.",
+    "This prevents redundant and stale work but is not a measured latency or memory-saving result; native host retirement remains unregistered."
+  ]
+}
