@@ -111,14 +111,16 @@ for (const automaticBudgetMB of [undefined, 32]) test(`packaged fixture stops at
   const protectedState = { state: { phase: 'ready', retirementBlocker: 'discard-policy',
     cannotDiscardReasons: ['Tab is recently visible', 'fixture additional protection'] }, resource: { hasPendingHostActivity: false } }
   const replies: unknown[] = ['function', undefined, true, { spaceId: 'source', windowId: 2 }, true, true,
-    { windowId: 2, tabId: 7, asset: 'renderer-chat-host-store-fixture.js', exportName: 's' }, true, before,
+    { windowId: 2, tabId: 7, asset: 'renderer-chat-host-store-fixture.js', exportName: 's' }, true, undefined, true, before,
     { spaceId: 'destination', windowId: 3 }, true, { registered: true }, protectedState]
-  let calls = 0, requests = 0
+  let calls = 0, requests = 0, nativeInput = 0
   const report: { productRetirement?: { passed: boolean; observations: unknown[] } } = {}
   await assert.rejects(() => exerciseProductRetirement({
     evaluate: async (expression: string) => {
       assert.doesNotThrow(() => new Script(expression), 'Every generated main-process expression must parse')
       if (expression.includes('_requestRestorableHostRetirementForTesting')) requests++
+      if (expression.includes('sendInputEvent')) nativeInput++
+      assert(!expression.includes('input.value='), 'Guest drafts must come from native input, not script-assigned values')
       assert(calls < replies.length, 'Protected hosts must not reach the cooldown loop')
       return replies[calls++]
     },
@@ -128,6 +130,7 @@ for (const automaticBudgetMB of [undefined, 32]) test(`packaged fixture stops at
   }), /permission\/media\/other protection/)
   assert.equal(calls, replies.length)
   assert.equal(requests, 0)
+  assert.equal(nativeInput, 1)
   assert.equal(report.productRetirement?.passed, false)
   assert.equal(report.productRetirement?.observations.length, 1)
 })

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "implementation-tested-startup-order-fix-requires-new-package",
+  "status": "implementation-tested-retirement-qualification-failed-investigation-continues",
   "releaseReady": false,
   "authorization": "User approved proceeding after the UX tradeoff discussion. Internal service-host Web Notification denial is approved; website permissions and native app notifications remain unchanged.",
   "implementation": {
@@ -36,7 +36,7 @@
   "runtime": {
     "environment": "Dedicated Tart VM, 2 CPUs / 4 GiB RAM, disposable identity and local content; normal native grace and protection rules.",
     "testRequestedRetirement": { "run": "packaged-space-vm-twe6Vj", "status": "failed", "finishedAt": "2026-12-15T17:22:04.570Z", "cleanupVerifiedAt": "2026-12-15T17:22:06.476Z", "cause": "Normal native visibility protection expired, but the product never checkpointed. App logs expose startup failure: Browser window session is new, from mountProduct waiting for application services on the lazy projection before React starts it. Registration and narrow notification policy passed; restoration did not." },
-    "automaticBudgetRetirement": { "status": "pending", "scope": "Explicit test-only 32 MiB soft budget, real native memory samples; no test retirement request. Not a default-budget RSS or OS-pressure benchmark." }
+    "automaticBudgetRetirement": { "run": "packaged-space-vm-v8iTth", "status": "failed", "cleanupVerifiedAt": "2026-12-15T17:38:35.087Z", "scope": "Explicit test-only 32 MiB soft budget, real native memory samples; no test retirement request. Not a default-budget RSS or OS-pressure benchmark.", "observation": "All three hosts completed startup without the previous bootstrap error. Budget observed 20 samples / 19 evaluations / 18 reclamation attempts and one ordinary discard pass. Target host remained ready with zero checkpoint bytes after normal grace expired. Its script-seeded guest was also discarded: programmatic input is not genuine native user-edit protection. No cold recovery, unsaved-edit protection or automatic host-retirement acceptance is claimed. A one-off read-only owner diagnostic near timeout observed its chat store running with no pending reconciliation." }
   },
   "startupFollowup": {
     "change": "Start the lazy renderer native projection at product attachment, after UI imports and before recovery reads or mounted-service waits. Native main observation remains independent of UI startup.",
@@ -45,7 +45,15 @@
     "broad": { "passed": 2237, "failed": 0, "skipped": 1, "log": "radius/tmp/host-policy-startup-order-broad.log" },
     "lint": "pass",
     "reactDoctor": "Four existing test-only warnings; no new production finding.",
-    "newPackage": "pending"
+    "rendererTypeComparison": { "before": 99, "after": 99, "added": 0, "cleanTypecheck": false },
+    "ci": { "run": 49601940716, "status": "success", "passedJobs": 7, "codeQL": 49601940844, "codeQLStatus": "success" },
+    "newPackage": {
+      "radius": "ad510ad89d5bb5011cd47cb49229b4b4a1497275",
+      "electron": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+      "canonicalBuildAndVerifier": "pass",
+      "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb",
+      "receipt": "tmp/performance-package-host-projection-startup-receipt.json"
+    }
   },
   "remaining": [
     "Default-budget and long visited-Space memory bounds, real calls/recording/playback protection scenarios.",

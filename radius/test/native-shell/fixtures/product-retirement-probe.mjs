@@ -121,10 +121,23 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     if(!guest||guest.isLoading())return false;
     return guest.executeJavaScript('Boolean(document.querySelector("#draft"))');
   })()`));
+  // Script-assigned input values are not Chromium user edits. Use native input
+  // before hiding the Space so ordinary automatic tab reclamation must respect
+  // the same form protection as a real unsent user draft.
+  await evaluate(`(async()=>{
+    const f=globalThis.__productRetirement,guest=f.window.getBrowserTab(f.tabId).webContents;
+    await guest.executeJavaScript('document.querySelector("#draft").focus()');
+    guest.focus();
+    for(const keyCode of 'retained guest draft')guest.sendInputEvent({type:'char',keyCode});
+  })()`);
+  await until('native input establishes the guest draft', () => evaluate(`(async()=>{
+    const f=globalThis.__productRetirement,guest=f.window.getBrowserTab(f.tabId).webContents;
+    return await guest.executeJavaScript('document.querySelector("#draft").value')==='retained guest draft';
+  })()`));
   result.before = await evaluate(`(async()=>{
     const f=globalThis.__productRetirement,w=f.window;
     const guest=w.getBrowserTab(f.tabId).webContents;
-    const draft=await guest.executeJavaScript('(()=>{const input=document.querySelector("#draft");input.value="retained guest draft";input.dispatchEvent(new Event("input",{bubbles:true}));return {draft:input.value,origin:performance.timeOrigin};})()');
+    const draft=await guest.executeJavaScript('({draft:document.querySelector("#draft").value,origin:performance.timeOrigin})');
     const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, true))});
     return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id),
       notifications:{separateSessions:w.webContents.session!==guest.session,
@@ -153,7 +166,10 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   save();
   const read = () => evaluate(`(()=>{
     const c=globalThis.__productRetirement.window.webContents;
-    return {state:c.getRestorableHostState(),resource:c.getBrowserResourceState(),budget:globalThis.__memoryFixture.e.app.getBrowserResourceBudget()};
+    const e=globalThis.__memoryFixture.e;
+    return {state:c.getRestorableHostState(),resource:c.getBrowserResourceState(),budget:e.app.getBrowserResourceBudget(),
+      hosts:e.BrowserWindow.getAllWindows().map(w=>({windowId:w.id,state:w.webContents.getRestorableHostState(),
+        resource:w.webContents.getBrowserResourceState()})).filter(w=>w.state.registered)};
   })()`);
   const settled = await until('native source preparation activity settles', async () => {
     const value = await read();

@@ -3,7 +3,7 @@
   "auditedOn": "2026-12-15",
   "status": "implementation-and-scoped-runtime-verified-full-acceptance-open",
   "releaseReady": false,
-  "radiusImplementation": "4e85f744dcb6b51af42abc269c6152d4a62a22fe",
+  "radiusImplementation": "ad510ad89d5bb5011cd47cb49229b4b4a1497275",
   "electronImplementation": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
   "electronReviewHead": "3aac6313955c79ae0a859463e8f25c1b140031f2",
   "latestPackageQualification": "internal-host-policy-qualification.json",
