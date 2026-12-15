@@ -321,9 +321,12 @@ test('cancellation during the lazy naming import never starts model work', async
   try {
     request({ requestId: 'cancelled-before-import', tabs: [] })
     cancel('cancelled-before-import')
-    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(provider.tryPauseForCheckpoint(), false, 'Cancellation is not import settlement')
+    // Dynamic import may take more than one event-loop turn on a busy runner.
+    // Wait for the actual owner to become idle using this suite's existing
+    // bounded wait; never release the producer merely because it was cancelled.
+    await wait(() => provider.tryPauseForCheckpoint())
     assert.equal(availabilityCalls, 0)
-    assert.equal(provider.tryPauseForCheckpoint(), true)
     assert.deepEqual(responses, [])
   } finally { provider(); globals.LanguageModel = previous }
 })
