@@ -73,6 +73,26 @@
     "guestAbsenceAndSyncVerified": true,
     "scope": "Actual product capability dispatch with lazy background tabs. Correctness/work counts, not physical-input/frame latency or memory-bound qualification."
   },
+  "restoredCommandRuntime": {
+    "passed": true,
+    "restoredTabCounts": [1, 30, 40, 70],
+    "createCloseCases": 24,
+    "activeCommands": 120,
+    "fullModelReads": 0,
+    "matrixReport": "tmp/window-bootstrap-cleanup-restored-matrix.json",
+    "matrixSha256": "3c9dd82b426a26f92eea2786baf259cb3c16cd9f445bbe17d3717b246d3d1b87",
+    "runs": [
+      { "count": 1, "run": "packaged-space-vm-eeNZmB", "resultSha256": "98e3528a4f96171de44998cab7eceda1a183db404243950d86c9b24a637a07f6" },
+      { "count": 30, "run": "packaged-space-vm-WGsWtT", "resultSha256": "36a246acb03281e5fadf4a0275f337052c54a8261b005ea88eade4725aaab8f2" },
+      { "count": 40, "run": "packaged-space-vm-7We7Be", "resultSha256": "e02d6f10751c9ac4e7bddab708e03afdce856d513fe464157deffd86f233ba09" },
+      { "count": 70, "run": "packaged-space-vm-2iaRmh", "resultSha256": "ccb4fac82b282bd2d48793e8cd36ad00d409a7b09cc8289af62e1a0745202dc9" }
+    ],
+    "finishedAt": "2026-12-15T06:06:42.530Z",
+    "finalCleanupCompletedAt": "2026-12-15T06:06:44.155Z",
+    "eachGuestAbsenceAndSyncVerified": true,
+    "vmStoppedVerifiedBetweenScenariosAndAfterFinal": true,
+    "scope": "Saved-session startup and command correctness/work counts with lazy background tabs; not physical-frame latency or host checkpoint retirement"
+  },
   "limitations": [
     "Controlled cleanup regression tests are not application latency or complete product-pause evidence",
     "No Radius host-retirement admission enabled",
