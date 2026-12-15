@@ -66,6 +66,7 @@ export function startRadiusWindowBootstrap(
       // Keep the provider's handlers installed so cancellation/abort can resume
       // the same owner; an in-flight inference must settle before admission.
       if (disposed || checkpointPaused || !configuration.mainOwned || !contextReady || !browserContext
+        || rendererNativeBrowserShellModeStore.getSnapshot().mode !== 'native'
         || !disposeGroupTitles?.tryPauseForCheckpoint()) return false
       if (disposed) return false
       checkpointPaused = true

@@ -76,7 +76,7 @@ import type {
   TabWorkspaceModel,
   WorkspaceContainers,
 } from '../workspace/tab-workspace-model'
-import { isNewtabUrl, NEWTAB_URL } from '@shared/internal-pages/urls'
+import { FOCUSED_NEWTAB_URL, isNewtabUrl } from '@shared/internal-pages/urls'
 import {
   rendererContentViewRegistryService,
   type RendererContentViewRegistryService,
@@ -744,14 +744,10 @@ export class RendererTabContentRuntimeService {
       return
     }
 
-    this.navigateFromOmnibox(tabId, NEWTAB_URL)
-    globalThis.setTimeout(() => {
-      if (this.owner !== owner) return
-      const current = this.targetWebContents(owner, tabId) as
-        | OmniboxFocusCapableWebContents
-        | null
-      current?.internalPages?.send?.('newtab:focus-input')
-    }, 120)
+    // The destination boot surface consumes this once when it actually owns
+    // focus. A host timer is neither document readiness nor a valid focus lease
+    // after navigation, selection, or a product pause/remount.
+    this.navigateFromOmnibox(tabId, FOCUSED_NEWTAB_URL)
   }
 
   readonly adoptStartupTabSession = (

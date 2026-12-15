@@ -112,6 +112,18 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
 }
 const settled = () => new Promise<void>(resolve => setImmediate(resolve))
 
+test('compatibility fallback cannot checkpoint a visible application as a service-only host', async () => {
+  const f = fixture({ mainOwned: true })
+  f.context({ mode: 'browser' }); await settled()
+  f.setMode('compatibility')
+  assert.equal(f.dispose.tryPauseForCheckpoint(), false)
+  assert.equal(f.events.includes('provider-pause'), false, 'refuse before stopping any product owner')
+  f.setMode('native')
+  assert.equal(f.dispose.tryPauseForCheckpoint(), true)
+  assert.equal(f.dispose.resumeFromCheckpoint(), true)
+  f.dispose()
+})
+
 test('main-owned bootstrap installs no adapter listeners but retains product initialization and naming', async () => {
   const f = fixture({ mainOwned: true })
   assert.deepEqual(f.subscriptions, [0, 0, 0, 0, 0])
