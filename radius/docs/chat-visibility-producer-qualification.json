@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "status": "linear-visibility-and-producer-fences-qualified-full-goal-open",
+  "releaseReady": false,
+  "baseline": "d5f22467c2105d2f90d71c03fead93a2974dca89",
+  "cancellationCommit": "c1f560eaf1b9afc73cbb7d0d19af5a7b90c6a471",
+  "visibilityCommit": "b3f1f240607fda3bd54a027d4fe0292ac86ac83f",
+  "electronSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+  "ownership": {
+    "fork": "Native membership, selection, visibility and lifecycle admission/cancellation remain authoritative. No native API, permission or retirement policy was changed.",
+    "radius": "Radius chat visibility message projection and product producer pause/resume honor their document lifetime. No selection/order simulation or optimistic browser mutation is introduced."
+  },
+  "cancellation": {
+    "reproducedFailures": 10,
+    "changes": [
+      "Recheck the owning AbortSignal after every external pause/resume callback and after asynchronous mounting, before touching the next producer.",
+      "Record completed bootstrap progress before checking cancellation so a live partial pause remains resumable.",
+      "Do not retain checkpoint state returned after cancellation or acknowledge a cancelled mount as ready."
+    ],
+    "composedTransport": "Actual preload lifecycle port and product startup adapter, with the production Radius checkpoint owner and controlled service boundaries. Disposal during chat resume does not start runtime or mount; native cancellation of a partial pause resumes the still-live owner once without encoding.",
+    "notProven": "Actual native retirement/recovery of a complete Radius product host remains unqualified and disabled."
+  },
+  "visibility": {
+    "initialRegressionSuite": { "passedBefore": 4, "failedBefore": 13, "passedAfter": 17 },
+    "finalVisibilitySuite": { "passed": 19, "failed": 0 },
+    "changes": [
+      "Reuse the current refresh snapshot and each already-resolved WebContents; derive split membership in one Set pass rather than searching tabs and slots per chat.",
+      "Bind callbacks, readiness promises and retries to one lifetime; a newer synchronous refresh supersedes the remainder of an older projection.",
+      "Detach ownership before invoking cleanup, release all subscriptions/timers despite exceptions, and retire cleanup handles returned after release.",
+      "Preserve immediate visibility messages, native payload semantics and the existing 50ms readiness retry; no animation timing or debounce changes.",
+      "Remove failed-send cache entries so delivery remains retryable."
+    ],
+    "workCountMethod": "Execute actual before/after production service code with the same shared delivery helper and controlled tab source/handles. Compare exact message payloads at 1/30/70/500 tabs through initial, unchanged and activation refreshes. These snapshot reads are local renderer source reads, not native IPC counts.",
+    "loadedChatTabs500": {
+      "beforePerRefresh": { "snapshotReads": 501, "handleReads": 1000, "tabSearchVisits": 125250, "splitSlotVisits": 249501 },
+      "afterPerRefresh": { "snapshotReads": 1, "handleReads": 500, "tabSearchVisits": 0, "splitSlotVisits": 500 },
+      "messageParity": true,
+      "unchangedMessages": 0,
+      "activationMessages": 2
+    },
+    "retiredCallbacks1000": { "beforeSnapshotReads": 502000, "afterSnapshotReads": 0, "afterHandleReads": 0, "afterMessages": 0, "afterTimers": 0 },
+    "workCountReportSha256": "970b5b29ad5a3321fbd95d8d24534398116c974e733b387ef477f70184735c52"
+  },
+  "sourceVerification": {
+    "combinedFocused": { "passed": 61, "failed": 0 },
+    "nativeShell": { "passed": 1955, "failed": 0, "skipped": 1 },
+    "eslint": "Configured lint:eslint passed",
+    "types": {
+      "compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137,
+      "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0,
+      "method": "Equivalent compiler/configuration/dependency baseline overlays and diagnostic multiset comparison, not a clean whole-app typecheck."
+    },
+    "broadTestReportSha256": "bd9b5f249b4d9a797d6cd63db8461191cfdc33bd0605398b7a0d7da76b9d5279",
+    "focusedTestReportSha256": "c4adc711a1efc80db97dfdf9d01d7d3eeb40b53bb9168bf2d9c94c128d59f36a",
+    "typeReportSha256": "83d3c350507a0139742b071b935152650c6cd32f8986c4e83bbfe31245b3131e"
+  },
+  "package": {
+    "source": "b3f1f240607fda3bd54a027d4fe0292ac86ac83f",
+    "path": "tmp/performance-packaged-producer-lifetime/mac-arm64/Radius.app",
+    "fullCanonicalBuildApp": true,
+    "completePackageVerifier": "passed, including executed native runtime/CLI/Sharp checks",
+    "finishedAt": "2026-12-15T08:15:57.535Z",
+    "asarSha256": "26e87eb5a41c4b1239c664f207a68dfc304b324d8d15b069f062fc3794f2ba0e",
+    "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+    "productionSigning": false,
+    "publication": false
+  },
+  "runtime": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "b3f1f240607fda3bd54a027d4fe0292ac86ac83f",
+    "nativeSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "asarSha256": "26e87eb5a41c4b1239c664f207a68dfc304b324d8d15b069f062fc3794f2ba0e",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-RKQD03",
+      "resultSha256": "2f106686b75ccef8d72d7e9e3a5b14426b703251cbd13136cc0b22e91a3cf624",
+      "finishedAt": "2026-12-15T08:17:41.866Z",
+      "cleanupVerifiedAt": "2026-12-15T08:17:43.615Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-5NvL3A",
+        "resultSha256": "c7439d4ce881cbb426cf5b37f340163d9e562598a90eca4c1b407d6ce7540a86",
+        "finishedAt": "2026-12-15T08:21:26.648Z",
+        "cleanupVerifiedAt": "2026-12-15T08:21:28.337Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-NEb8OW",
+        "resultSha256": "5bfe8e514064c4cfe40b59807e0b58c77ab75ac7890d2762718f994c81f43f53",
+        "finishedAt": "2026-12-15T08:22:39.457Z",
+        "cleanupVerifiedAt": "2026-12-15T08:22:40.532Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-zMJkXr",
+        "resultSha256": "41d8e1be4b9f4ea5f506781b54d966d97e88ce7183ff66f318cd35cb7b2fe817",
+        "finishedAt": "2026-12-15T08:23:49.095Z",
+        "cleanupVerifiedAt": "2026-12-15T08:23:50.547Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-8mSAWf",
+        "resultSha256": "d2d1123f95d510af3903fa85d370f61bf0c7982101e38df02beac52e0bfdb851",
+        "finishedAt": "2026-12-15T08:25:00.216Z",
+        "cleanupVerifiedAt": "2026-12-15T08:25:01.488Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-sSn9JU",
+      "resultSha256": "4398a4c7af196b8d5e6db529f38c4a21e3f285fcb72e2c31f6118b219a353132",
+      "finishedAt": "2026-12-15T08:19:30.136Z",
+      "cleanupVerifiedAt": "2026-12-15T08:19:31.574Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim.",
+    "guestCleanupAndSyncVerified": true,
+    "vmStopped": true
+  },
+  "remoteCI": { "source": "b3f1f240607fda3bd54a027d4fe0292ac86ac83f", "run": 49495444777, "allSevenJobs": "passed" },
+  "remaining": [
+    "The later qualification-document commit has its own CI rerun; do not attribute source CI results to a different head.",
+    "Remaining producer audit: RendererChatBrowserStateService has three separately reproduced, unfixed failures. 1,000 retired callbacks perform 1,000 replacement-source reads/syncs and 2,000 cleanup registrations; release during sync still publishes later context; a throwing source cleanup strands profile subscription cleanup. No fix for that service is included in these commits.",
+    "Visibility refresh now has linear rather than quadratic work, but remains a whole cached-source walk. The source adapter exposes void snapshot notifications, including command-only and handle-only changes; a fully incremental consumer must preserve both distinctions rather than infer unchanged native state from identity/revision alone.",
+    "Explicit internal-host notification policy, complete catalog/relocation reconciliation and actual product cold recovery before retirement registration.",
+    "Memory-pressure bounds and calibrated physical-input/frame/typing/visual acceptance. Source work-count reductions are not a measured end-user speedup or complete performance matrix."
+  ]
+}
