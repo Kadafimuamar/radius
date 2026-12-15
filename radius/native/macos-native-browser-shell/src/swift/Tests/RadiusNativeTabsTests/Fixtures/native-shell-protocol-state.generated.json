@@ -5,6 +5,7 @@
   "nativeLayoutRevision": 5,
   "shellId": "shell-contract-fixture",
   "profileName": "Contract Profile",
+  "sidebarOnRight": true,
   "stackSplitTabFavicons": true,
   "spaces": [
     {

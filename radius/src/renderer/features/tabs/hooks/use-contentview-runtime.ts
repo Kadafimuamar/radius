@@ -6496,9 +6496,6 @@ export function useContentViewRuntime(options: {
         recordTabGroup: (request) => window.browserShell.recordRecentlyClosedTabGroup(request),
         removeEntry: (request) => window.browserShell.removeRecentlyClosedEntry(request),
         restoreWindow: (request) => window.browserShell.restoreRecentlyClosedWindow(request),
-        subscribeRestoreRequested: (listener) => (
-          window.browserShell.onRestoreRecentlyClosedEntry(listener)
-        ),
         tabManager: manager,
       },
       savedProjectGroups: {

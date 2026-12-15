@@ -1,23 +1,7 @@
-export type SplitAxis = 'horizontal' | 'vertical'
+import { findLeafByTabId, type SplitAxis, type TabSlotLeaf, type TabSlotNode, type TabSlotSplit } from '@shared/tabs/split-pane-layout'
+export { findLeafByTabId, type SplitAxis, type TabSlotLeaf, type TabSlotNode, type TabSlotSplit } from '@shared/tabs/split-pane-layout'
+
 export type SplitDirection = 'left' | 'right' | 'up' | 'down'
-
-export interface TabSlotLeaf {
-  readonly kind: 'leaf'
-  readonly id: string
-  readonly tabId: number
-  readonly metadata?: unknown
-}
-
-export interface TabSlotSplit {
-  readonly kind: 'split'
-  readonly id: string
-  readonly axis: SplitAxis
-  readonly children: readonly TabSlotNode[]
-  readonly sizes?: readonly number[]
-  readonly metadata?: unknown
-}
-
-export type TabSlotNode = TabSlotLeaf | TabSlotSplit
 
 export interface TabSlot {
   readonly id: string
@@ -195,15 +179,6 @@ export function findLeaf(node: TabSlotNode, cellId: string | null): TabSlotLeaf 
   if (node.kind === 'leaf') return node.id === cellId ? node : null
   for (const child of node.children) {
     const found = findLeaf(child, cellId)
-    if (found) return found
-  }
-  return null
-}
-
-export function findLeafByTabId(node: TabSlotNode, tabId: number): TabSlotLeaf | null {
-  if (node.kind === 'leaf') return node.tabId === tabId ? node : null
-  for (const child of node.children) {
-    const found = findLeafByTabId(child, tabId)
     if (found) return found
   }
   return null

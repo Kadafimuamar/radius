@@ -374,10 +374,10 @@ final class RadiusNativeSidebarBrowserTests: XCTestCase {
     for width in [CGFloat(180), 220, 290, 360] {
       let address = RadiusNativeSidebarBrowserGeometry.address(sidebarWidth: width)
       let navigation = RadiusNativeSidebarBrowserGeometry.navigation(sidebarWidth: width)
-      XCTAssertEqual(navigation.minX, 82)
+      XCTAssertEqual(navigation.minX, address.minX)
       XCTAssertEqual(navigation.maxX, address.maxX)
-      XCTAssertEqual(navigation.minY, 12)
-      XCTAssertEqual(navigation.height, 28)
+      XCTAssertEqual(navigation.midY, 24)
+      XCTAssertEqual(navigation.height, 32)
       XCTAssertEqual(address.minY - navigation.maxY, 6)
       let chrome = RadiusNativeSidebarBrowserGeometry.toolbar(sidebarWidth: width)
       let metrics = RadiusNativeTabMetrics.radiusDefaults
@@ -392,7 +392,7 @@ final class RadiusNativeSidebarBrowserTests: XCTestCase {
     }
   }
 
-  func testTopControlsMoveDownTogetherWithoutMovingAddressOrChangingHitTargets() throws {
+  func testTopControlsOwnTheirFullSidebarTargets() throws {
     for dark in [false, true] {
       try withController(dark: dark) { controller, canvas, window, _ in
         let root = try XCTUnwrap(descendants(canvas).first {
@@ -403,10 +403,15 @@ final class RadiusNativeSidebarBrowserTests: XCTestCase {
             $0.accessibilityIdentifier() == "radius.toolbar.\(id)"
           } as? NSButton)
           let frame = button.convert(button.bounds, to: canvas)
-          XCTAssertEqual(frame.minY, 12, id)
-          XCTAssertEqual(frame.height, 28, id)
+          XCTAssertEqual(frame.minY, 8, id)
+          XCTAssertEqual(frame.height, 32, id)
           XCTAssertEqual(frame.width, 28, id)
-          XCTAssertTrue(root.hitTest(CGPoint(x: frame.midX, y: frame.midY)) === button, id)
+          XCTAssertEqual((button as? RadiusNativeNavigationButton)?.visualFrame.size, CGSize(width: 28, height: 28))
+          for x in [frame.minX + 1, frame.midX, frame.maxX - 1] {
+            for y in [frame.minY + 1, frame.midY, frame.maxY - 1] {
+              XCTAssertTrue(root.hitTest(CGPoint(x: x, y: y)) === button, id)
+            }
+          }
           let hover = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered,
             location: button.convert(CGPoint(x: 14, y: 14), to: nil), modifierFlags: [],
             timestamp: 1, windowNumber: window.windowNumber, context: nil,

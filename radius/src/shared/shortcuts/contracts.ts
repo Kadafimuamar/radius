@@ -118,6 +118,8 @@ export type BrowserShortcutId =
   | 'tabs.split-down'
   | 'tabs.focus-previous-pane'
   | 'tabs.focus-next-pane'
+  | 'tabs.focus-pane-above'
+  | 'tabs.focus-pane-below'
   | 'tabs.search'
   // Worktrees
   | 'worktrees.new'
@@ -461,6 +463,28 @@ export const BROWSER_SHORTCUTS: readonly BrowserShortcutDefinition[] = [
     category: 'tabs',
     target: 'renderer',
     menu: { menuId: 'view', order: 34 },
+  },
+  {
+    id: 'tabs.focus-pane-above',
+    scope: 'split-pane',
+    accelerator: null,
+    defaultAccelerators: { darwin: 'Command+Alt+Up' },
+    label: 'Focus Split Pane Above',
+    description: 'Focus the pane directly above the active pane.',
+    category: 'tabs',
+    target: 'renderer',
+    menu: { menuId: 'view', order: 34.1 },
+  },
+  {
+    id: 'tabs.focus-pane-below',
+    scope: 'split-pane',
+    accelerator: null,
+    defaultAccelerators: { darwin: 'Command+Alt+Down' },
+    label: 'Focus Split Pane Below',
+    description: 'Focus the pane directly below the active pane.',
+    category: 'tabs',
+    target: 'renderer',
+    menu: { menuId: 'view', order: 34.2 },
   },
   {
     id: 'tabs.search',

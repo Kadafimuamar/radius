@@ -93,7 +93,7 @@ export class WindowGroupCreationService {
       if (prepared.transferUrl) {
         if (!current()) throw Error('The grouped tab was created but transfer authorization expired')
         const { tabId } = receipt
-        const tab = this.port.window.getBrowserTabModelSnapshot().states.find(tab => tab.id === tabId)
+        const tab = this.port.window.getBrowserTab(tabId)
         if (!tab || tab.url && tab.url !== 'about:blank') throw Error('The terminal destination changed before attachment')
         await driver.execute({ type: 'navigate', tabId, url: prepared.transferUrl(tabId) })
       }

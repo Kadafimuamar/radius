@@ -937,6 +937,7 @@ function sanitizeShellState(value: unknown, rows?: WeakMap<object, ShellTab>): N
     shellId,
     profileName: String(input.profileName ?? 'Profile').slice(0, 160),
     spaceSwipeHaptics: input.spaceSwipeHaptics !== false,
+    sidebarOnRight: input.sidebarOnRight === true,
     stackSplitTabFavicons: input.stackSplitTabFavicons === true,
     spaceCreation: {
       profileId: typeof input.spaceCreation?.profileId === 'string' ? input.spaceCreation.profileId.slice(0, 256) : '',

@@ -2,6 +2,7 @@ import { childFileChanges } from '../chat/subagent-file-changes.ts'
 import type { AgentRunEntry, CodexSubagentDetail } from '@inspector/chat-core'
 import * as chatCoreModule from '@inspector/chat-core'
 import * as canonicalEventsModule from '@inspector/chat-core/agent/canonical-radius-events'
+import { unwrapModuleNamespace } from '../module-interop.ts'
 import type { CodexAppServerClient, CodexJsonRpcMessage } from './app-server-client.ts'
 import { CodexCanonicalEventNormalizer } from './codex-canonical-events.ts'
 import { CodexSubagentStore } from './subagent-store.ts'
@@ -13,10 +14,6 @@ const record = (value: unknown): Record<string, unknown> => value && typeof valu
 const text = (value: unknown) => typeof value === 'string' ? value : undefined
 
 // Match the journal's CJS interop under node:test/tsx and the bundled worker.
-function unwrapModuleNamespace<T extends object>(module: T): T {
-  const defaultExport = Reflect.get(module, 'default')
-  return defaultExport && typeof defaultExport === 'object' ? defaultExport as T : module
-}
 const { RadiusAgentEventReducer, subagentDisplayName } = unwrapModuleNamespace(chatCoreModule)
 const { createCanonicalRadiusAgentEvent } = unwrapModuleNamespace(canonicalEventsModule)
 

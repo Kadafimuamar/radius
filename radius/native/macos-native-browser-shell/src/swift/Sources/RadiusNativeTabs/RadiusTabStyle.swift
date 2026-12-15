@@ -282,11 +282,11 @@ public struct RadiusNativeTabMetrics: Equatable, Sendable {
   public let pinnedSectionTopInset: Double
   public let listTopInset: Double
   public let listBottomInset: Double
-  public let normalLeftInset: Double
-  public let normalRightInset: Double
-  public let groupedLeftInset: Double
-  public let groupedRightInset: Double
-  public let groupHeaderRightInset: Double
+  public var normalLeftInset: Double
+  public var normalRightInset: Double
+  public var groupedLeftInset: Double
+  public var groupedRightInset: Double
+  public var groupHeaderRightInset: Double
   public let rowHeight: Double
   public let rowSpacing: Double
   public let rowCornerRadius: Double
@@ -490,12 +490,18 @@ public struct RadiusNativeTabStyle: Equatable, Sendable {
     return .init(metrics: metrics, motion: .radiusDefaults, appearance: .radiusDefaults)
   }()
 
-  public func metrics(sidebarWidth: Double) -> RadiusNativeTabMetrics {
+  public func metrics(sidebarWidth: Double, sidebarOnRight: Bool = false, floating _: Bool = false) -> RadiusNativeTabMetrics {
     var resolved = metrics
     resolved.sidebarWidth = min(
       metrics.sidebarMaximumWidth,
       max(metrics.sidebarMinimumWidth, sidebarWidth)
     )
+    if sidebarOnRight {
+      // The drawer frame includes the page gutter. Keep a single content
+      // coordinate system while its material changes between peek and docked.
+      resolved.normalLeftInset = Double(RadiusNativeBrowserGeometryEngine.outerInset)
+      resolved.groupedLeftInset += resolved.normalLeftInset - metrics.normalLeftInset
+    }
     return resolved
   }
 

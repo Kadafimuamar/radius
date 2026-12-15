@@ -111,7 +111,10 @@ test('terminal transfer is inert until its native id exists and late authorizati
     const window = { isDestroyed: () => false, getBrowserTabObservationToken: () => null, getBrowserTabModelSnapshot: () => native,
       createBrowserTabStore: createNativeSnapshotStore,
       applyBrowserTabModelTransaction() { throw Error('No repair') }, requestCloseBrowserTab() { throw Error('No fallback') },
-      getBrowserTab: (id: number) => native.states.some(tab => tab.id === id) ? { id, webContentsHandleId: id, focused: true } : null,
+      getBrowserTab: (id: number) => {
+        const tab = native.states.find(tab => tab.id === id)
+        return tab ? { ...tab, webContentsHandleId: id, focused: true } : null
+      },
       createPlacedBrowserTab(options: Record<string, unknown>) {
         calls.push(['create', options.url])
         native.states.push({ id: 2, url: change === 'navigated' ? 'https://elsewhere.test/' : 'about:blank' })

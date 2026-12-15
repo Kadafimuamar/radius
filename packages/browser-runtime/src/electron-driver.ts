@@ -16,10 +16,13 @@ export interface NativeSessionWindow {
   getBrowserTabModelSnapshot(): BrowserWindowModel
   getActiveBrowserTabId(): number | null
   createBrowserTabStore(options?: { onError?: (error: Error) => void }): BrowserTabStore
+  getBrowserTabIds(): number[]
+  hasBrowserTab(tabId: number): boolean
+  getBrowserTabObservationToken(): string | null
   getBrowserTabClosePlan?(tabId: number, mode: 'other' | 'right'): { tabIds: number[]; expectedModelRevision: string } | null
   getBrowserTabGroupClosePlan?(groupId: number, mode: 'other' | 'right' | 'members'): NativeClosePlan | null
   getBrowserTabCellClosePlan?(tabId: number, cellId: string): NativeClosePlan | null
-  getBrowserTab(tabId: number): { id: number; webContentsHandleId: number; focused?: boolean; loading?: boolean } | null
+  getBrowserTab(tabId: number): { id: number; webContentsHandleId: number; focused?: boolean; loading?: boolean; url?: string } | null
   getBrowserTabGroups(): BrowserGroupObservation[]
   updateBrowserTabGroup(groupId: number, options: { collapsed?: boolean; title?: string; metadata?: unknown }): BrowserGroupObservation | null
   deleteBrowserTabGroup?(groupId: number): boolean

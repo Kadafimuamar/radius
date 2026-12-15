@@ -191,12 +191,15 @@ function setup(showSucceeds = true, spacesForSender?: () => contracts.NativeBrow
     setTimeout: (callback: () => void) => { timers.add(callback); return callback },
     clearTimeout: (callback: () => void) => { timers.delete(callback) },
   })
-  const refreshSpaces = exports.registerNativeBrowserShellHandlers({ spacesForSender, spaceSwipeHaptics, updates: withUpdates ? {
+  let sidebarOnRight = false
+  const refreshSpaces = exports.registerNativeBrowserShellHandlers({ spacesForSender, spaceSwipeHaptics,
+    sidebarOnRight: () => sidebarOnRight, updates: withUpdates ? {
     getState: () => updateState,
     subscribe: listener => { updateListener = listener; return () => { updateListener = undefined } },
     run: async action => { updateActions.push(action); return { ok: true, state: updateState } },
   } : undefined })
   return {
+    setSidebarOnRight: (value: boolean) => { sidebarOnRight = value; refreshSpaces() },
     holdDocument: (pending: Promise<void>) => { pendingDocument = pending },
     resumeCount: () => resumeCount,
     presentSpace: (accepted: boolean) => {
@@ -550,6 +553,19 @@ test('failed native shell presentation cleans up the owner and destroyed listene
   assertReleased(runtime)
   runtime.destroy()
   assert.deepEqual(runtime.hidden, [], 'do not hide a shell that was never shown')
+})
+
+test('sidebar side changes apply to the open window and survive renderer updates', () => {
+  const runtime = setup(true, () => [])
+  runtime.show()
+  assert.equal(runtime.published.at(-1)?.sidebarOnRight, false)
+  runtime.setSidebarOnRight(true)
+  assert.equal(runtime.published.at(-1)?.sidebarOnRight, true)
+  runtime.update([])
+  assert.equal(runtime.published.at(-1)?.sidebarOnRight, true)
+  runtime.setSidebarOnRight(false)
+  assert.equal(runtime.published.at(-1)?.sidebarOnRight, false)
+  runtime.destroy()
 })
 
 test('space swipe haptics refresh retained shells and override stale renderer preferences', () => {

@@ -58,8 +58,19 @@
   },
   "fullNativeRun": {
     "run": "candidate-tart-EVcJCj",
-    "statusAtRecording": "running, with normal 600-second recent-visibility grace",
-    "scope": "Includes corrected navigation error fixture and full cold/sandbox recovery; not yet a pass."
+    "statusAtRecording": "passed, with normal 600-second recent-visibility grace",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "selectedPassed": 123,
+    "selectedFailed": 0,
+    "suites": { "restorableHost": 41, "messagePort": 55, "heapSnapshot": 3, "resourcePageState": 12, "activeFocus": 5, "windowSurfaces": 7 },
+    "resultSha256": "7c6d2919065ab42cb8c96584f3fcd13ccb10346ef13ab20f1228d40e09e6b2ed",
+    "finishedAt": "2026-12-15T07:31:18.790Z",
+    "cleanupVerifiedAt": "2026-12-15T07:31:23.340Z",
+    "guestAbsenceAndSyncVerified": true,
+    "vmStopped": true,
+    "scope": "All ten pending-navigation regressions, full cold/sandbox recovery, native guest preservation, cancellation/retry and mailbox bounds pass. Thumbnail, observation journal, real sandboxed lifecycle adapter, Space preparation and AppKit consumers pass against Radius source 1d75dc27. This is not qualification of the later main integration, whole-product retirement, memory savings or physical input/frame latency.",
+    "warning": "Optional native system-dialog cleanup addon is absent; selected cases do not open system dialogs."
   },
   "remaining": [
     "Explicit product permission decision for internal service hosts; registration must not silently revoke notification permissions.",

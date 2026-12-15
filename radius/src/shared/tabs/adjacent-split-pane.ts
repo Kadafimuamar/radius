@@ -1,8 +1,9 @@
-import type { BrowserTabLayoutNode, BrowserWindowLayout } from '@inspector/browser-runtime'
+import type { TabSlotNode } from './split-pane-layout'
+import type { BrowserWindowLayout } from '@inspector/browser-runtime'
 
 type Pane = { id: string; tabId: number }
 
-function leaves(node: BrowserTabLayoutNode): Pane[] {
+export function leaves(node: TabSlotNode): Pane[] {
   return node.kind === 'leaf' ? [node] : node.children.flatMap(leaves)
 }
 

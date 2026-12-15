@@ -265,7 +265,6 @@ function recentlyClosed(
     recordTabGroup: async () => {},
     removeEntry: async () => {},
     restoreWindow: async () => ({ restored: false }),
-    subscribeRestoreRequested: () => null,
     ...overrides,
   }
 }

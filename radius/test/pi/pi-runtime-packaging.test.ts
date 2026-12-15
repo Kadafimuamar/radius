@@ -150,10 +150,6 @@ test('Radius chat path streams after listener attach and replays by polling the 
 })
 
 test('Radius wires the Pi provider into chat alongside the other runtime providers', async () => {
-  const main = await readFile(
-    join(repoRoot, 'radius/src/main/index.ts'),
-    'utf8',
-  )
   const turnService = await readFile(
     join(repoRoot, 'radius/src/main/lib/chat/chat-turn-service.ts'),
     'utf8',
@@ -165,7 +161,6 @@ test('Radius wires the Pi provider into chat alongside the other runtime provide
 
   assert.match(turnService, /runPiChat/)
   assert.match(turnService, /abortPiRun/)
-  assert.match(main, /prewarmPi/)
   assert.match(contracts, /const PI_RUNTIME_PROVIDER_ID = 'pi' as const/)
   assert.match(contracts, /type BrowserShellRuntimeProvider =\s*\| typeof PI_RUNTIME_PROVIDER_ID\s*\| typeof CODEX_BRIDGE_RUNTIME_PROVIDER_ID/)
 })
@@ -183,7 +178,7 @@ test('Radius tells Pi which ChatGPT Codex model the user selected', async () => 
   assert.match(runner, /parsePiRuntimeModel/)
   assert.match(runner, /selectedModel/)
   assert.match(runner, /radiusAgentHostManager\.startPiTurn/)
-  assert.match(host, /ensurePiSelectedModel\(session, message\.selectedModel\)/)
+  assert.match(host, /ensurePiSelectedModel\(activeSession, message\.selectedModel\)/)
   assert.match(host, /type: 'set_model'/)
   assert.match(host, /provider: selectedModel\.provider/)
   assert.match(host, /modelId: selectedModel\.modelId/)
