@@ -1,0 +1,56 @@
+{
+  "status": "implemented-regressions-and-broader-tests-pass-latest-package-vm-running",
+  "releaseReady": false,
+  "sourceCommit": "ee360e7f69a77c5d54fa472c794cd85349bb477e",
+  "baselineCommit": "d473a80d",
+  "reproducedFailures": [
+    "A throwing unsubscribe strands later subscriptions and the native adapter",
+    "A throwing native detach prevents subscription cleanup during handoff",
+    "A throwing product-provider cleanup leaves the unload listener installed",
+    "Partial startup failure retains already installed subscriptions",
+    "Unload during provider installation leaves its late cleanup handle active and continues startup",
+    "Reentrant presentation-loss cleanup disposes the same adapter twice"
+  ],
+  "implementation": "Reserve unload ownership before product initialization. Detach owned resources before invoking cleanup, attempt every cleanup and preserve the first failure. Clean partially installed startup resources while preserving the original startup exception. Retire late provider handles after unload, stop further startup after disposal, clear unavailable adapter ownership before reentrant cleanup, and do not flush a superseded adapter.",
+  "ownership": "This is Radius product-bootstrap cleanup, not another generic Electron lifecycle state machine. Shared auth/appearance owners are not stopped by disposing this adapter; complete product quiescence is still required before host retirement.",
+  "tests": {
+    "baselinePassed": 6,
+    "baselineFailed": 6,
+    "focusedPassed": 12,
+    "broaderPassed": 1855,
+    "broaderFailed": 0,
+    "broaderSkipped": 1,
+    "beforeLog": "radius/tmp/window-bootstrap-cleanup-before.log",
+    "focusedLog": "radius/tmp/window-bootstrap-cleanup-focused.log",
+    "broaderLog": "radius/tmp/window-bootstrap-cleanup-broad.log"
+  },
+  "checks": {
+    "productionBuild": "passed main/preload/renderer",
+    "changedEslint": "passed",
+    "whitespace": "passed",
+    "typescriptCompiler": "6.0.3",
+    "nodeBaseline": 137,
+    "nodeCurrent": 137,
+    "rendererBaseline": 98,
+    "rendererCurrent": 98,
+    "introduced": 0,
+    "removed": 0,
+    "typescriptScope": "Equivalent compiler/config/dependency comparison; not a clean whole-project typecheck"
+  },
+  "package": {
+    "sourceCommit": "ee360e7f69a77c5d54fa472c794cd85349bb477e",
+    "electronSourceCommit": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+    "completeVerifier": "passed including CLI and Sharp execution",
+    "finishedAt": "2026-12-15T05:50:41.460Z",
+    "asarSha256": "a8b54bb38a208ad4025da57a6b5d0da55c4cb385d102d9cfb30c31456dea52e5",
+    "frameworkSha256": "ba49cf47ae221e47a4078c0260ec541e79b24e0262824cbf9d2fc3af4453eef4",
+    "receipt": "tmp/performance-package-window-bootstrap-cleanup-receipt.json",
+    "applicationVm": "metadata scenario running; command scenario pending",
+    "published": false
+  },
+  "limitations": [
+    "Controlled cleanup regression tests are not application latency or complete product-pause evidence",
+    "No Radius host-retirement admission enabled",
+    "Full product restoration, memory pressure and physical-frame/input gates remain open"
+  ]
+}
