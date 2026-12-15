@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "status": "unit-and-hidden-warm-consumer-qualified-cold-and-product-restoration-incomplete",
   "releaseReady": false,
+  "latestPairedNativeQualification": {
+    "electronSource": "175aed266321b9107e91fe7a06aa368b230f509b",
+    "radiusSource": "6c6dc12d1852e111902bdd7620eae3982b1f85bd",
+    "run": "candidate-tart-ih11rC",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "selectedNativeCases": "97passed/0failed, including actual whole-window cold restore after unchanged ten-minute protection",
+    "radiusConsumer": "36warm switches/3retained documents and drafts, chrome-refusal rollback, active-member unload veto and replacement passed using production controller/presentation classes and test chrome/focus callbacks",
+    "resultSha256": "882bef97215634f29bdae91cdcb6202c461d2976ed8398d59579310d9f48dc41",
+    "finishedAt": "2026-12-15T00:01:51.316Z",
+    "guestCleanup": {"verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-15T00:01:55.216Z"},
+    "limits": "Native cold fixture is not Radius product checkpoint integration. Hidden warm consumer is not full-AppKit, typing or physical-frame evidence. Never-painted initial sources remain separate qualification work."
+  },
   "requiredElectronImplementation": "25a5760b9b8632ea0d01198f731665095b39d0a8",
   "ownership": {
     "fork": ["restoration and bounded wake mailbox", "one native preparation per physical host", "document, geometry and frame validation", "temporary rendering and activity protection", "native cancellation and destruction cleanup"],
