@@ -142,6 +142,14 @@ export function setRadiusCoreSurfaceChatConversationScope(
   })
 }
 
+function getChatConversationScope(wc: RadiusCoreSurfaceHostApiWebContents): string | null {
+  const override = surfaceScopeOverrides.get(wc)
+  // An explicit host revocation must beat the stale chat id still in the URL.
+  // Positive overrides keep the existing URL-first rule across navigation.
+  if (override?.chatConversationId === null) return null
+  return parseChatPageUrl(wc.url) ?? override?.chatConversationId ?? null
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -346,7 +354,7 @@ function getRadiusCoreSurfaceScope(
     }
   }
   return {
-    chatConversationId: parseChatPageUrl(wc.url) ?? surfaceScopeOverrides.get(wc)?.chatConversationId ?? null,
+    chatConversationId: getChatConversationScope(wc),
     surfaceId: typeof wc.id === 'number' && wc.id > 0 ? `radius-core:${wc.id}` : null,
     surfaceName: resolvedSurfaceName,
     webContentsId: typeof wc.id === 'number' && wc.id > 0 ? wc.id : undefined,
@@ -381,7 +389,7 @@ function getPlatformApiScope(
   surfaceName: RadiusCoreSurfaceName | null,
 ): Pick<ElectronContentViewPlatformApiContext, 'chatConversationId' | 'surfaceId' | 'surfaceName' | 'href'> {
   return {
-    chatConversationId: parseChatPageUrl(wc.url) ?? surfaceScopeOverrides.get(wc)?.chatConversationId ?? null,
+    chatConversationId: getChatConversationScope(wc),
     surfaceId: typeof wc.id === 'number' && wc.id > 0 ? `radius-core:${wc.id}` : null,
     surfaceName,
     href: wc.url ?? null,

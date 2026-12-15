@@ -41,6 +41,8 @@ function fixture() {
   const session = { isStreaming: false, messages, error: null, lifecycle: { phase: 'submitted', activeTurnIndex: 0 } }
   const favicon: Record<string, string | null> = {}
   const snapshots: ChatPageSnapshot[] = []
+  const scopes: unknown[] = [], projectBindings: unknown[] = []
+  let sessionReads = 0
   const noop = () => {}
   let branch = 0
   const sandbox = {
@@ -51,11 +53,13 @@ function fixture() {
     getDeps: () => ({ conversationFaviconStatusById: favicon, getBrowserTabExtras: () => ({ projectPath: '/test/worktree' }),
       setConversationHoverPreviewText: noop, setConversationFaviconStatus: (id: string, status: string | null) => { favicon[id] = status } }),
     getTab: () => ({ tabId: 1 }),
-    BrowserShellStreamingSessionService: { getSession: () => ({ state: session }), isStreaming: () => session.isStreaming },
+    BrowserShellStreamingSessionService: { getSession: () => { sessionReads++; return { state: session } }, isStreaming: () => session.isStreaming },
     browserShellRadiusTurnStore: { getSnapshot: () => turn },
     pendingHistoryLoads: new Set(), initializingHistorySessions: new Set(), sessionKeyForContext: () => 'worktree:chat',
     lastFaviconStatusByConversationId: new Map(),
-    buildProjectSnapshot: () => ({ projectPath: '/test/worktree' }), bindProjectGitLiveStatus: noop,
+    buildProjectSnapshot: (value: typeof context | undefined, extras: { projectPath?: string } | undefined) =>
+      ({ projectPath: value?.identity.projectPath ?? extras?.projectPath ?? null }),
+    bindProjectGitLiveStatus: (path: unknown) => projectBindings.push(path),
     buildGitSnapshot: () => ({ currentBranch: `branch-${branch}`, status: 'ready' }),
     debugProjectGitBranchSync: noop, resolvePendingReplacementIndex: () => 0, getSurfaceBinding: () => null,
     toConversationSnapshot: (value: unknown) => value,
@@ -63,7 +67,7 @@ function fixture() {
     rendererChatRuntimeService: { getDraftSeededRuntimeForTab: noop },
     browserShellQueuedMessagesStore: { getQueue: () => [] },
     computeChatSnapshotSignature, sameChatSnapshot, deliveredSnapshot: {},
-    logChatSendDebug: noop, setRadiusCoreSurfaceChatConversationScope: noop,
+    logChatSendDebug: noop, setRadiusCoreSurfaceChatConversationScope: (_wc: unknown, id: unknown) => scopes.push(id),
     wc: { id: 1, internalPages: { postMessage: (_channel: string, payload: (typeof snapshots)[number]) => snapshots.push(structuredClone(payload)) } },
     sendSnapshot: undefined as unknown as (...args: unknown[]) => void,
   }
@@ -75,8 +79,31 @@ function fixture() {
     return snapshots.at(-1)!.session!
   }
   const refresh = () => sandbox.sendSnapshot('chat', true, 'Test', selected, context, undefined, session)
-  return { session, messages, snapshots, context, turn, favicon, push, refresh, ready: sandbox.ready }
+  return { session, messages, snapshots, context, turn, favicon, push, refresh, ready: sandbox.ready, scopes, projectBindings,
+    get sessionReads() { return sessionReads },
+    missing() { sandbox.sendSnapshot('chat', false, 'Stale label', selected, context, { prompt: 'must not run' }, session) },
+  }
 }
+
+test('an unavailable chat snapshot revokes its scope and cannot replay a transcript, seed or workspace producer', () => {
+  const f = fixture()
+  f.session.isStreaming = true
+  f.push(f.session)
+  const reads = f.sessionReads
+  f.missing()
+  const missing = f.snapshots.at(-1)!
+  assert.equal(missing.route.exists, false)
+  assert.equal(missing.route.chatId, 'chat', 'Keep the page route and its local draft identity')
+  assert.equal(missing.route.label, undefined)
+  assert.equal(missing.conversation, undefined)
+  assert.equal(missing.context, undefined)
+  assert.equal(missing.composer, undefined)
+  assert.deepEqual(missing.session?.messages, [])
+  assert.equal(missing.session?.isStreaming, false)
+  assert.equal(f.sessionReads, reads)
+  assert.equal(f.scopes.at(-1), null)
+  assert.equal(f.projectBindings.at(-1), null)
+})
 
 for (const ending of ['completed', 'cancelled', 'failed'] as const) {
   test(`worktree refresh preserves submitted and agent turns, then settles after ${ending}`, () => {

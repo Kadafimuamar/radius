@@ -531,9 +531,12 @@ export function installChatCommandBridge(
     seed?: ChatPageSeedSnapshot,
     sessionState?: Pick<StreamingSessionState<ChatMessage>, 'messages' | 'messageChange' | 'isStreaming' | 'error' | 'lifecycle'>,
   ) => {
+    // An unavailable route must not retain a former transcript capability,
+    // trigger a queued seed, or keep its workspace/session producers alive.
+    if (!exists) { label = undefined; selected = undefined; context = undefined; seed = undefined; sessionState = undefined }
     const { conversationFaviconStatusById, getBrowserTabExtras, setConversationHoverPreviewText } = getDeps()
     const activeTab = getTab()
-    const storedFaviconStatus = chatId ? conversationFaviconStatusById[chatId] ?? null : null
+    const storedFaviconStatus = exists && chatId ? conversationFaviconStatusById[chatId] ?? null : null
     const state = sessionState ?? (context
       ? BrowserShellStreamingSessionService.getSession(context.identity.scopeId, context.identity.sessionId)?.state
       : undefined)
@@ -554,12 +557,12 @@ export function installChatCommandBridge(
       : false)
     const isStreaming = sessionIsStreaming || radiusTurnSnapshot?.isStreaming === true
       || (!context && storedFaviconStatus === 'streaming')
-    const faviconStatus = syncConversationFaviconStatus(chatId, isStreaming, storedFaviconStatus)
+    const faviconStatus = exists ? syncConversationFaviconStatus(chatId, isStreaming, storedFaviconStatus) : null
     const endMessage =
       radiusTurnSnapshot?.end && !radiusTurnSnapshot.end.ok
         ? radiusTurnSnapshot.end.message ?? null
         : null
-    const extras = getBrowserTabExtras(selected?.browserTabId ?? activeTab?.tabId ?? -1)
+    const extras = exists ? getBrowserTabExtras(selected?.browserTabId ?? activeTab?.tabId ?? -1) : undefined
     const project = buildProjectSnapshot(context, extras)
     bindProjectGitLiveStatus(project.projectPath)
     const git = buildGitSnapshot(project.projectPath)
@@ -570,7 +573,7 @@ export function installChatCommandBridge(
       currentBranch: git.currentBranch,
       gitStatus: git.status,
     })
-    if (chatId) {
+    if (exists && chatId) {
       // Chat tab detail cards show stable workspace context. Tool activity is
       // already visible in the conversation, while the checked-out branch is
       // the useful at-a-glance identity when sweeping across chat tabs.
@@ -706,7 +709,7 @@ export function installChatCommandBridge(
       runtimeRevision: context?.runtime.revision ?? null,
       runtimeChatMode: context?.runtime.chatMode ?? 'agent',
     })
-    setRadiusCoreSurfaceChatConversationScope(wc, chatId)
+    setRadiusCoreSurfaceChatConversationScope(wc, exists ? chatId : null)
     wc.internalPages?.postMessage?.('chat:snapshot', basePayload)
     deliveredSnapshot.messageRevision = baseSession.messageRevision
     deliveredSnapshot.signature = chatId ? snapshotSignature : undefined

@@ -1172,15 +1172,21 @@ export function subscribeRadiusCoreBrowserShellPath(
     return window.browserShell.recentWorkspaces.onChanged((payload) => emit(payload))
   }
   if (agentSubscriptionPaths.has(path) || chatSubscriptionPaths.has(path)) {
+    // These producers capture a conversation at subscription time. A later
+    // host revocation/rebind must not deliver that old conversation's events.
+    // Preview/VM streams below deliberately resolve their scope per event.
+    const emitBound = (payload: unknown) => {
+      if (!currentScope || currentScope()?.chatConversationId === scope?.chatConversationId) emit(payload)
+    }
     if (path === 'agent.inspectorOpen') {
       const conversationId = requireChatConversationId(path, scope)
-      return subscribeChatInspectorOpen(conversationId, (target) => emit({ conversationId, target }))
+      return subscribeChatInspectorOpen(conversationId, (target) => emitBound({ conversationId, target }))
     }
     if (path === 'agent.onChanged') return () => {}
     if (path === 'agent.backgroundTasksChanged') {
       const conversationId = requireChatConversationId(path, scope)
       return window.browserShell.onChatBackgroundTasksChanged((payload) => {
-        if (payload.conversationId === conversationId) emit(payload)
+        if (payload.conversationId === conversationId) emitBound(payload)
       })
     }
     if (path === 'agent.browserPreview') {
@@ -1222,16 +1228,16 @@ export function subscribeRadiusCoreBrowserShellPath(
     // renderer didn't request, e.g. a background-task follow-up.
     if (path === 'agent.turnStarted' || path === 'chat.turnStarted') {
       const conversationId = requireChatConversationId(path, scope)
-      return window.browserShell.onChatConversationTurnStarted(conversationId, (payload) => emit(payload))
+      return window.browserShell.onChatConversationTurnStarted(conversationId, emitBound)
     }
     const turnId = toStringValue(args[0])
     if (!turnId) throw new Error(`${path} requires a turn id`)
     const conversationId = requireChatConversationId(path, scope)
     if (path === 'agent.turnEvents' || path === 'chat.turnEvents') {
-      return subscribeChatTurnStream('events', turnId, conversationId, emit, scope?.surfaceId)
+      return subscribeChatTurnStream('events', turnId, conversationId, emitBound, scope?.surfaceId)
     }
     if (path === 'agent.turnEnd' || path === 'chat.turnEnd') {
-      return subscribeChatTurnStream('end', turnId, conversationId, emit, scope?.surfaceId)
+      return subscribeChatTurnStream('end', turnId, conversationId, emitBound, scope?.surfaceId)
     }
   }
   if (projectGitSubscriptionPaths.has(path)) {

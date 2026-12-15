@@ -255,12 +255,12 @@ for (const field of ['conversationId', 'scopeId'] as const) {
   })
 }
 
-for (const change of ['deleted', 'foreign', 'foreign-scope', 'unexpected', 'rebound-during-lookup', 'removed-during-lookup', 'closed-during-lookup', 'unrepresentable-root', 'cancelled'] as const) {
+for (const change of ['unauthorized', 'foreign', 'foreign-scope', 'unexpected', 'rebound-during-lookup', 'removed-during-lookup', 'closed-during-lookup', 'unrepresentable-root', 'cancelled'] as const) {
   test(`new cold binding ${change} cannot publish a partial catalog or restart writers`, async () => {
     const f = fixture({}), entry = addedConversation(0), controller = new AbortController()
     f.replaceNative(newNativeTabs([entry]))
     f.setLookup(async () => {
-      if (change === 'deleted') return []
+      if (change === 'unauthorized') return null
       if (change === 'foreign') return [{ ...entry, profileId: 'foreign' }]
       if (change === 'foreign-scope') return [{ ...entry, scopeId: 'no-project:foreign:new' }]
       if (change === 'unexpected') return [addedConversation(1)]
@@ -291,6 +291,88 @@ test('unchanged native conversation ownership preserves surface bindings while r
     assert.equal(f.host.getSnapshot().activeConversationIdByBrowserTabId[51], 'chat:bound')
     assert.deepEqual(f.host.getSnapshot().pendingSeedByBrowserTabId, f.original.pendingSeedByBrowserTabId)
     assert.equal(f.starts, 0)
+  } finally { f.dispose() }
+})
+
+for (const unavailable of ['deleted', 'transferred-away'] as const) {
+  test(`one ${unavailable} durable conversation cannot block a whole host or be resurrected by resumed writers`, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'radius-unavailable-conversation-'))
+    const f = fixture({ radius: { tabExtras: { profileId: 'work' }, chat: { conversationId: 'chat:bound',
+      profileId: 'work', scopeId: 'no-project:work:source' } } }, original => {
+      bindConversation(original)
+      original.conversationsByScopeId['no-project:work:source'][0].inputState = { inputValue: 'local unsent draft', inputHtmlValue: '<b>local unsent draft</b>' }
+      original.conversationsByScopeId['no-project:work:source'].push({ id: 'chat:healthy', label: 'Healthy', createdAt: 3, lastUsedAt: 4 })
+    })
+    try {
+      const db = openAgentChatDatabase({ dbPath: join(directory, 'chat.sqlite') })
+      const index = new SqliteChatConversationIndexStore(db)
+      const entries = buildChatConversationIndexEntries(f.original, f.original.tabExtrasById).map(entry => ({ ...entry, profileId: 'work' }))
+      index.upsertMany({ conversations: entries })
+      if (unavailable === 'deleted') db.prepare('DELETE FROM chat_conversations WHERE conversation_id = ?').run('chat:bound')
+      else index.upsertMany({ conversations: [{ ...entries.find(entry => entry.conversationId === 'chat:bound')!, profileId: 'foreign', label: 'Foreign owner' }] })
+      let reads = 0
+      f.setLookup(async request => { reads++; return index.getByConversationIds(request) })
+      const published: string[] = []
+      f.setPublicationSink(async (conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId) => {
+        published.push(...conversations.map(entry => entry.conversationId))
+        index.upsertMany({ conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId })
+      })
+      await f.owner.restore(f.bytes, new AbortController().signal)
+      assert.equal(reads, 1)
+      const restored = f.host.getSnapshot()
+      assert.deepEqual(restored.conversationsByScopeId['no-project:work:source'].map(chat => chat.id), ['chat:healthy'])
+      assert.deepEqual(restored.unavailableConversationsById?.['chat:bound'][0], {
+        scopeId: 'no-project:work:source', location: 'open', conversation: f.original.conversationsByScopeId['no-project:work:source'][0],
+      })
+      assert.deepEqual(extras.getExtras(81), f.original.tabExtrasById[81])
+      assert.equal(restored.activeConversationIdByBrowserTabId[51], 'chat:bound', 'Mirror the native route without inventing an authorized transcript')
+      const bytes = checkpoint.encodeChatHostCheckpoint(scope, restored, extras.getSnapshot(), 1024 * 1024)!
+      assert(bytes)
+      assert.deepEqual(checkpoint.decodeChatHostCheckpoint(bytes, scope, state(), 1024 * 1024).unavailableConversationsById,
+        restored.unavailableConversationsById, 'Local recovery data survives another cold lifetime')
+      f.host.start()
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert(published.includes('chat:healthy'))
+      assert(!published.includes('chat:bound'), 'Unavailable local recovery data has no index-write authority')
+      assert.equal(index.getByConversationId('chat:bound')?.profileId, unavailable === 'deleted' ? undefined : 'foreign')
+      assert.equal(index.getByConversationId('chat:bound')?.label, unavailable === 'deleted' ? undefined : 'Foreign owner')
+    } finally { f.dispose(); await rm(directory, { recursive: true, force: true }) }
+  })
+}
+
+test('an unavailable native binding with no previous local record is represented without inventing a conversation', async () => {
+  const f = fixture({})
+  f.replaceNative(newNativeTabs([addedConversation(0)]))
+  f.setLookup(async () => [])
+  try {
+    await f.owner.restore(f.bytes, new AbortController().signal)
+    assert.deepEqual(f.host.getSnapshot().unavailableConversationsById, { 'chat:new-0': [] })
+    assert.deepEqual(buildChatConversationIndexEntries(f.host.getSnapshot(), extras.getSnapshot()), [])
+    assert.equal(extras.getExtras(100)?.activeConversationId, 'chat:new-0')
+  } finally { f.dispose() }
+})
+
+test('a later authorized cold lookup restores the retained draft in the current durable scope', async () => {
+  const metadata = { radius: { tabExtras: { profileId: 'work' }, chat: { conversationId: 'chat:bound',
+    profileId: 'work', scopeId: 'no-project:work:source' } } }
+  const f = fixture(metadata, original => {
+    bindConversation(original)
+    original.conversationsByScopeId['no-project:work:source'][0].inputState = { inputValue: 'preserved draft' }
+  })
+  const entry = buildChatConversationIndexEntries(f.original, f.original.tabExtrasById)[0]
+  f.setLookup(async () => [])
+  try {
+    await f.owner.restore(f.bytes, new AbortController().signal)
+    const first = f.host.getSnapshot()
+    const bytes = checkpoint.encodeChatHostCheckpoint(scope, first, extras.getSnapshot(), 1024 * 1024)!
+    assert(bytes)
+    f.setLookup(async request => { assert.deepEqual(request.conversationIds, ['chat:bound']); return [{ ...entry, label: 'Available again' }] })
+    await f.owner.restore(bytes, new AbortController().signal)
+    const restored = f.host.getSnapshot()
+    assert.deepEqual(restored.unavailableConversationsById, {})
+    assert.equal(restored.conversationsByScopeId[entry.scopeId][0].label, 'Available again')
+    assert.equal(restored.conversationsByScopeId[entry.scopeId][0].inputState?.inputValue, 'preserved draft')
+    assert.equal(first.unavailableConversationsById?.['chat:bound'][0].conversation.inputState?.inputValue, 'preserved draft')
   } finally { f.dispose() }
 })
 

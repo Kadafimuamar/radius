@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openAgentChatDatabase } from '../../src/main/lib/chat/chat-sqlite'
 import { SqliteChatConversationIndexStore } from '../../src/main/lib/chat/chat-conversation-index'
-import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
+import { createEmptyChatConversationsState, loadInitialChatConversationsState, persistChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
 import { conversationRuntimePersistence, type BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
 import { encodeChatHostCheckpoint, decodeChatHostCheckpoint, prepareChatHostCheckpointRestore, type ChatHostCheckpointScope } from '../../src/renderer/features/chat/host/renderer-chat-host-checkpoint'
 import { buildChatConversationIndexEntries } from '../../src/renderer/features/chat/host/chat-conversation-index-sync'
@@ -102,6 +102,49 @@ function restoreFixture(count = 1) {
   assert(bytes)
   return { original, entries, bytes }
 }
+
+test('local persistence retains unavailable drafts without indexing them or restoring tab ownership', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  let saved = ''
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+    localStorage: { setItem: (_key: string, value: string) => { saved = value }, getItem: () => saved },
+  } })
+  try {
+    const original = state()
+    original.unavailableConversationsById = { 'chat:unavailable': [{ scopeId: 'no-project:profile-a:source',
+      location: 'open', conversation: { id: 'chat:unavailable', label: 'Old label', createdAt: 1, lastUsedAt: 2,
+        inputState: { inputValue: 'local draft', inputHtmlValue: '<b>local draft</b>' } } }] }
+    original.activeConversationIdByBrowserTabId[51] = 'chat:unavailable'
+    assert.equal(persistChatConversationsState(original), true)
+    const restored = loadInitialChatConversationsState()
+    assert.deepEqual(restored.unavailableConversationsById, original.unavailableConversationsById)
+    assert.deepEqual(restored.activeConversationIdByBrowserTabId, {})
+    assert.deepEqual(buildChatConversationIndexEntries({ ...state(), ...restored }, restored.tabExtrasById), [])
+    const stored = JSON.parse(saved)
+    stored.unavailableConversationsById.bad = [{ scopeId: 'bad', location: 'open', conversation: { id: 'wrong' } }]
+    saved = JSON.stringify(stored)
+    assert.deepEqual(loadInitialChatConversationsState().unavailableConversationsById, original.unavailableConversationsById)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('500 mixed available and missing records recover in one lookup and repeated recovery does not duplicate drafts', async () => {
+  const f = restoreFixture(500)
+  let reads = 0
+  const lookup = async () => { reads++; return f.entries.filter((_entry, index) => index % 2 === 0) }
+  const first = await prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, new AbortController().signal, lookup)
+  assert.equal(reads, 1)
+  assert.equal(Object.values(first.conversationsByScopeId).flat().length, 250)
+  assert.equal(Object.keys(first.unavailableConversationsById ?? {}).length, 250)
+  const bytes = encodeChatHostCheckpoint(scope, first, first.tabExtrasById, limit)
+  assert(bytes)
+  const second = await prepareChatHostCheckpointRestore(bytes, scope, state(), limit, new AbortController().signal, lookup)
+  assert.equal(reads, 2)
+  assert.deepEqual(second.unavailableConversationsById, first.unavailableConversationsById)
+  assert.deepEqual(second.conversationsByScopeId, first.conversationsByScopeId)
+})
 
 test('restore preparation refreshes 500 durable labels and choices in one lookup without touching drafts or native state', async () => {
   const f = restoreFixture(500), current = state()
@@ -211,9 +254,9 @@ test('restored metadata signatures remain bounded when conversations leave the h
   } finally { store.dispose() }
 })
 
-test('restore preparation refuses absent, foreign, duplicate and relocated durable identities', async () => {
+test('restore preparation refuses unauthorized, foreign, duplicate and unrepresentable durable identities', async () => {
   const f = restoreFixture()
-  for (const entries of [null, [], [f.entries[0], f.entries[0]],
+  for (const entries of [null, [f.entries[0], f.entries[0]],
     [{ ...f.entries[0], profileId: 'foreign' }], [{ ...f.entries[0], scopeId: 'new-scope' }],
     [{ ...f.entries[0], persistenceRootPath: '/other' }], [{ ...f.entries[0], conversationId: 'other' }]]) {
     await assert.rejects(prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, new AbortController().signal, async () => entries), /metadata|ownership/)
@@ -250,7 +293,10 @@ test('unsupported versions, missing fields, native authority and malformed colle
   const current = state(), bytes = encodeChatHostCheckpoint(scope, current, {}, limit)
   assert(bytes)
   for (const edit of [
-    value => { value.version = 2 },
+    value => { value.version = 3 },
+    value => { delete value.state.unavailableConversationsById },
+    value => { value.state.unavailableConversationsById['chat-a'] = {} },
+    value => { value.state.unavailableConversationsById['chat-a'] = [{ scopeId: 'scope', location: 'open', conversation: { id: 'other' } }] },
     value => { delete value.state.pendingSeedImageAttachmentsByBrowserTabId },
     value => { Object.assign(value.state, { activeBrowserTabId: 777 }) },
     value => { value.state.conversationsByScopeId.bad = {} },
@@ -260,6 +306,15 @@ test('unsupported versions, missing fields, native authority and malformed colle
     assert.throws(() => decodeChatHostCheckpoint(mutate(bytes, edit), scope, current, limit))
   }
   assert.equal(current.activeBrowserTabId, 51)
+})
+
+test('v1 checkpoints migrate to an empty unavailable cache without accepting a mixed v1/v2 schema', () => {
+  const original = state(), bytes = encodeChatHostCheckpoint(scope, original, {}, limit)!
+  const legacy = mutate(bytes, value => { value.version = 1; delete value.state.unavailableConversationsById })
+  const restored = decodeChatHostCheckpoint(legacy, scope, original, limit)
+  assert.deepEqual(restored.unavailableConversationsById, {})
+  assert.deepEqual(restored.pendingSeedByBrowserTabId, original.pendingSeedByBrowserTabId)
+  assert.throws(() => decodeChatHostCheckpoint(mutate(bytes, value => { value.version = 1 }), scope, original, limit), /version/)
 })
 
 test('oversized payloads are declined without trimming attachments, including UTF-8 and escaping expansion', () => {

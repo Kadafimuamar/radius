@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "implementationParent": "79fa144e5b6682a096db2d897aa24570032feaf8",
+  "scope": "Application-specific recovery data and surface authorization; native budget/admission/lifecycle ownership remains in the fork.",
+  "changes": [
+    "A profile-authorized partial lookup isolates deleted or transferred-away conversations in local unavailableConversationsById recovery records. Healthy conversations restore; null authorization still rejects the whole restore.",
+    "Unavailable records preserve passive draft text/HTML and original open/history placement outside active catalog/index writes. Version 2 checkpoints accept a strict version 1 migration; persistence and repeated mixed 500-record recovery are covered.",
+    "A later authorized cold or live read can recover the draft using current durable metadata, without overwriting a rename made after lookup. A stale URL alone cannot recreate a missing conversation.",
+    "Missing-page snapshots clear stale transcript/composer seed/workspace producers, preserve route identity for surface-local drafts, and explicitly revoke chat scope. Both raw and platform bridges honor revocation over old URL IDs; captured-conversation subscription delivery checks current scope. Dynamic preview/VM streams retain their existing per-event semantics."
+  ],
+  "tests": {
+    "baseline": {
+      "passed": 0,
+      "failed": 8,
+      "method": "Replaced only checkpoint codec, host API bridge and dispatch with exact parent source for the eight new regressions, then restored candidate files before validation. Failures were missing-record rejection and stale URL/subscription access, not invalid URL fixtures."
+    },
+    "focused": {
+      "passed": 165,
+      "failed": 0
+    },
+    "broadNativeShell": {
+      "passed": 2051,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4
+    },
+    "draftsAndAttachments": {
+      "passed": 72,
+      "failed": 0
+    },
+    "realSQLite": "Deleted/transferred rows are not resurrected or overwritten by actual resumed store writers; live authorized recovery preserves a later durable rename.",
+    "scale": "500 mixed available/unavailable rows use one lookup per recovery; a second recovery does not duplicate retained drafts. Not a latency benchmark."
+  },
+  "checks": {
+    "eslint": "passed for all modified TypeScript source and tests",
+    "diffWhitespace": "passed",
+    "productionBuild": "electron-vite main/preload/renderer passed; not a new packaged application",
+    "typeComparison": {
+      "compiler": "6.0.3",
+      "node": [
+        137,
+        137
+      ],
+      "renderer": [
+        98,
+        98
+      ],
+      "introduced": 0,
+      "removed": 0,
+      "scope": "Equivalent baseline, not a clean typecheck."
+    },
+    "reactDoctor": {
+      "score": 78,
+      "warnings": 4,
+      "assessment": "All four are unchanged test-only JSON serialization comparisons in native-browser-shell-model-owner, native-shell-state-update, space-creation-flow and initial-tab-session-preload. Inspected against parent; no new production warning or suppression."
+    },
+    "parentCI": "All seven primary jobs and CodeQL analyses passed for 79fa144e; no result for the new source is implied."
+  },
+  "sourceSha256": {
+    "radius/src/renderer/features/chat/context/chat-conversations-state.ts": "c356d83c70c2601ba3a520421cfa91abee968e3db10dc62b12a602620c57c790",
+    "radius/src/renderer/features/chat/host/chat-conversation-index-sync.ts": "15d38ce0a2d0600a4ad73d6286949b1c556abbf62c6bb3bc90fda3a679204916",
+    "radius/src/renderer/features/chat/host/renderer-chat-conversation-service.ts": "053466f4ae14747f98559fd999846e62bb4d525199813638d00d166926a019b4",
+    "radius/src/renderer/features/chat/host/renderer-chat-host-checkpoint.ts": "3df3f20ff011269a2f91ef23b34c938118828864066fc5523c1860a7b9d871c1",
+    "radius/src/renderer/features/chat/host/renderer-chat-host-store.ts": "f6d1910f26ec8209bb5a209e1669fad939cb6b4f1c9a7df567193039aa92dd68",
+    "radius/src/renderer/features/radius-core-surfaces/host-api-bridge.ts": "371e9e52cfc9f03c31f77951d49e2339b94cc1247a9c18198de349e554e3d959",
+    "radius/src/renderer/features/radius-core-surfaces/host-api-dispatch.ts": "4cc575576122e6b3ea7a305929ec1c955b5ac197daccb9915228c7fafa9b6a79",
+    "radius/src/renderer/features/tabs/hooks/chat-command-bridge.ts": "2c9828b6f9601431fcfff874ada53e1c8980801f227b95460563dfab8336881f",
+    "radius/src/renderer/internal-pages/chat/use-chat-history.ts": "cb25a3f12fb4b851e95dec65e91d163dfb96af07c919d81b0a8ae88c3163d6fb",
+    "radius/test/chat-conversations/chat-command-bridge-streaming.test.ts": "d2b11c9886e0b5cde9faf5aacdd304727a505a108f20341a464d498c4f2f0485",
+    "radius/test/extensions/radius-core-extension-contract.test.ts": "05e057923bda6f1e77c6c64424bdfa2bc4d3e178201e7cf5fdd0994dd4300405",
+    "radius/test/native-shell/chat-checkpoint-native-metadata.test.ts": "8c666be0e7553eed4eb04ed75237531d007978236bbab477060b2cf7795c53cf",
+    "radius/test/native-shell/renderer-chat-conversation-service.test.ts": "1f1b81eebd22a63c5e26c0c2f942afe8ed593fc5f268f073765c6cdc74a68fc9",
+    "radius/test/native-shell/renderer-chat-host-checkpoint.test.ts": "eb133f309c29d099cef92417fd8da29990bce1b463c8ae61ee7206da94466ecd"
+  },
+  "logSha256": {
+    "chat-checkpoint-unavailable-before.log": "1551036d50701a74dd2abb62312cc27a341e847b0a8ccdded451ef94de9474f7",
+    "chat-checkpoint-unavailable-focused-all.log": "059c2c6ace7c1ae0b842dd997c49535b9a0340ddb6eb664bd9703fb727fa98ed",
+    "chat-checkpoint-unavailable-broad.log": "035b4db570edf652fa67ee15adcb70983f62a39c2e7d242792f8e6f2784560d1",
+    "chat-checkpoint-unavailable-drafts.log": "2e2ea732a4c799915854c60216bacb58c3398c1fb874ee1e7152171da640f599",
+    "chat-checkpoint-unavailable-build.log": "cad79afef5b1fa8a36a31071bd3eb1837a956b3a583ab2c900e56b346c563ae1",
+    "chat-checkpoint-unavailable-types.json": "3bdf7d9de53cbc762aad21fb7a1362d7a6dc5fe7e2cd71420456673e17297c91",
+    "chat-checkpoint-unavailable-react-doctor.log": "9986cff36ae94814e27dc727678d525827e288054fd7ec93c7c954a408090535"
+  },
+  "limits": [
+    "Production host retirement remains unregistered. Notification policy is unchanged; no protection was bypassed.",
+    "No new VM/display/package/release or dependency promotion. The latest previously qualified package is Radius e59f9ce35574d4b05020f95ef8ff45469107e86c with native source 20efb6142e36073b7fcf281a71271fbe4d515cb1, not this implementation.",
+    "Complete product cold-lifecycle runtime, calibrated physical input/first-correct-frame p95/p99, typing, memory pressure and before/after visual gates remain open.",
+    "The retained cache is lossless, not an eviction policy. Existing maximum checkpoint byte limits can decline retirement rather than discard drafts. No measured memory or user-perceived speedup is claimed for this follow-up.",
+    "Scope revocation tests cover new transcript requests and bound subscription events; they do not establish a general security audit or cancellation of every already in-flight request."
+  ]
+}

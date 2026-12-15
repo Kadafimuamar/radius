@@ -483,7 +483,12 @@ export class RendererChatHostStore {
 
   private adoptRestoredMetadata(state: BrowserShellChatHostState): void {
     const restored = restoredChatMetadata.get(state)
-    if (restored) this.cachedMetadata = { profileId: restored.profileId, signatures: new Map(restored.signatures) }
+    if (restored) {
+      const signatures = restored.merge && this.cachedMetadata?.profileId === restored.profileId
+        ? new Map(this.cachedMetadata.signatures) : new Map<string, string>()
+      for (const [id, signature] of restored.signatures) signatures.set(id, signature)
+      this.cachedMetadata = { profileId: restored.profileId, signatures }
+    }
   }
 }
 

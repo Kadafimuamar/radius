@@ -16,6 +16,7 @@ const checkpointFields = {
   projectsById: true,
   conversationsByScopeId: true,
   conversationHistoryByScopeId: true,
+  unavailableConversationsById: true,
   activeConversationIdByBrowserTabId: true,
   tabExtrasById: true,
   runtimeByConversationId: true,
@@ -40,7 +41,7 @@ const productKeys = (Object.keys(checkpointFields) as Array<keyof typeof checkpo
 type ProductState = Pick<BrowserShellChatHostState, ProductKey>
 type RuntimeOrigin = 'cached' | 'saved'
 interface Checkpoint {
-  version: 1
+  version: 2
   scope: ChatHostCheckpointScope
   state: ProductState
   runtimeOrigins: Record<string, RuntimeOrigin>
@@ -61,6 +62,11 @@ function validProductState(value: Record<string, unknown>): value is Record<Prod
   const state = value as Record<ProductKey, Record<string, unknown>>
   for (const key of ['conversationsByScopeId', 'conversationHistoryByScopeId', 'pendingSeedMentionContextsByBrowserTabId', 'pendingSeedImageAttachmentsByBrowserTabId'] as const) {
     if (Object.values(state[key]).some(entry => !Array.isArray(entry))) return false
+  }
+  for (const [id, records] of Object.entries(state.unavailableConversationsById)) {
+    if (!Array.isArray(records) || records.some(record => !isRecord(record) || typeof record.scopeId !== 'string'
+      || (record.location !== 'open' && record.location !== 'history') || !isRecord(record.conversation)
+      || record.conversation.id !== id)) return false
   }
   return Object.values(state.pendingSeedByBrowserTabId).every(entry => entry === null || typeof entry === 'string')
     && Object.values(state.pendingSeedHtmlContentByBrowserTabId).every(entry => entry === undefined || typeof entry === 'string')
@@ -115,13 +121,14 @@ export function encodeChatHostCheckpoint(scope: ChatHostCheckpointScope, state: 
   try {
     const product = Object.fromEntries(productKeys.map(key => {
       const descriptor = Object.getOwnPropertyDescriptor(state, key)
+      if (key === 'unavailableConversationsById' && !descriptor) return [key, {}]
       if (!descriptor || !('value' in descriptor)) throw new Error('Unsupported host state')
       return [key, key === 'tabExtrasById' ? tabExtrasById : descriptor.value]
     })) as ProductState
     if (!canEncode(product, maximumBytes) || !validProductState(product)) return null
     const runtimeOrigins = Object.fromEntries(Object.entries(product.runtimeByConversationId).map(([id, runtime]) =>
       [id, conversationRuntimePersistence.get(runtime) === 'cached' ? 'cached' : 'saved'])) as Record<string, RuntimeOrigin>
-    const checkpoint: Checkpoint = { version: 1, scope, state: product, runtimeOrigins }
+    const checkpoint: Checkpoint = { version: 2, scope, state: product, runtimeOrigins }
     if (!canEncode(checkpoint, maximumBytes)) return null
     const bytes = new TextEncoder().encode(JSON.stringify(checkpoint))
     return bytes.byteLength <= maximumBytes ? bytes : null
@@ -133,11 +140,15 @@ export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheck
   current: BrowserShellChatHostState, maximumBytes: number): BrowserShellChatHostState {
   if (!validLimit(maximumBytes) || !validScope(scope) || bytes.byteLength > maximumBytes) throw new Error('Invalid chat host checkpoint size or scope.')
   const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  if (!isRecord(parsed) || Object.keys(parsed).length !== 4 || parsed.version !== 1 || !isRecord(parsed.scope) || !isRecord(parsed.state)
+  if (!isRecord(parsed) || Object.keys(parsed).length !== 4 || (parsed.version !== 1 && parsed.version !== 2) || !isRecord(parsed.scope) || !isRecord(parsed.state)
     || !isRecord(parsed.runtimeOrigins) || !canEncode(parsed, maximumBytes)) {
     throw new Error('Invalid or foreign chat host checkpoint.')
   }
-  const encodedScope = parsed.scope, encodedState = parsed.state
+  const encodedScope = parsed.scope
+  // Version 1 predates the local unavailable-record cache. Do not accept a
+  // mixed schema or silently fill a missing required field in version 2.
+  if (parsed.version === 1 && Object.hasOwn(parsed.state, 'unavailableConversationsById')) throw new Error('Invalid chat checkpoint version.')
+  const encodedState = parsed.version === 1 ? { ...parsed.state, unavailableConversationsById: {} } : parsed.state
   if (Object.keys(encodedScope).length !== 5 || Object.entries(scope).some(([key, value]) => encodedScope[key] !== value)
     || !validProductState(encodedState)) {
     throw new Error('Invalid or foreign chat host checkpoint.')
@@ -205,10 +216,11 @@ export function reconcileChatHostCheckpointNativeMetadata(
     const bound = prepared.activeConversationIdByBrowserTabId[id] ?? previous?.activeConversationId
     if (bound || chat) {
       const entry = bound ? indexed.get(bound) : undefined
-      if (!bound || !entry || chat?.conversationId !== bound
-        || chat.scopeId && chat.scopeId !== entry.scopeId
-        || chat.persistenceRootPath && chat.persistenceRootPath !== entry.persistenceRootPath
-        || chat.projectPath && chat.projectPath !== entry.projectPath
+      const unavailable = bound && Object.hasOwn(prepared.unavailableConversationsById ?? {}, bound)
+      if (!bound || (!entry && !unavailable) || chat?.conversationId !== bound
+        || entry && chat.scopeId && chat.scopeId !== entry.scopeId
+        || entry && chat.persistenceRootPath && chat.persistenceRootPath !== entry.persistenceRootPath
+        || entry && chat.projectPath && chat.projectPath !== entry.projectPath
         || prepared.activeConversationIdByBrowserTabId[id] && previous?.activeConversationId
           && prepared.activeConversationIdByBrowserTabId[id] !== previous.activeConversationId) {
         throw new Error('Chat checkpoint native conversation ownership changed.')
@@ -285,7 +297,11 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     }
   }
   const request = parseChatConversationsLookupRequest({ profileId: scope.profileId,
-    conversationIds: [...indexed.map(entry => entry.conversationId), ...bindings.flatMap(entry => entry.conversationId ? [entry.conversationId] : [])] })
+    conversationIds: [...indexed.map(entry => entry.conversationId), ...Object.keys(restored.unavailableConversationsById ?? {}),
+      ...bindings.flatMap(entry => entry.conversationId ? [entry.conversationId] : [])] })
+  if (request.conversationIds.some(id => id === '__proto__' || id === 'constructor' || id === 'prototype')) {
+    throw new Error('Chat checkpoint has invalid conversation ownership keys.')
+  }
   if (!request.conversationIds.length) {
     markRestoredChatMetadata(restored, scope.profileId, true)
     return restored
@@ -294,8 +310,10 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
   signal.throwIfAborted()
   if (!entries) throw new Error('Chat host checkpoint metadata ownership changed.')
   const fresh = new Map(entries.map(entry => [entry.conversationId, entry]))
-  if (fresh.size !== entries.length || fresh.size !== request.conversationIds.length
-    || request.conversationIds.some(id => !fresh.has(id))) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+  const requested = new Set(request.conversationIds)
+  if (fresh.size !== entries.length || entries.some(entry => !requested.has(entry.conversationId))) {
+    throw new Error('Invalid chat host checkpoint metadata snapshot.')
+  }
   for (const entry of entries) {
     const belongs = entry.profileId ? entry.profileId === scope.profileId : entry.scopeId.startsWith(`no-project:${scope.profileId}:`)
     if (!belongs || entry.sessionId !== entry.conversationId
@@ -305,6 +323,9 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     }
   }
   const originalIndex = new Map(indexed.map(entry => [entry.conversationId, entry]))
+  const unavailableConversationsById = Object.fromEntries(Object.entries(restored.unavailableConversationsById ?? {})
+    .map(([id, records]) => [id, [...records]]))
+  for (const id of requested) if (!fresh.has(id)) unavailableConversationsById[id] ??= []
   const projectsById = { ...restored.projectsById }
   const sameIdentity = (left: BrowserShellChatConversationIndexEntry | undefined, right: BrowserShellChatConversationIndexEntry) =>
     left && left.scopeId === right.scopeId && left.sessionId === right.sessionId
@@ -323,13 +344,16 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     return project ? withProjectWorkspace(portable, project)
       : entry.workspaceKind === 'scratch' ? withScratchWorkspace(portable, { persistenceRootPath: entry.persistenceRootPath }) : portable
   }
-  const refreshBuckets = (buckets: BrowserShellChatHostState['conversationsByScopeId']) => {
+  const refreshBuckets = (buckets: BrowserShellChatHostState['conversationsByScopeId'], location: 'open' | 'history') => {
     const refreshed: BrowserShellChatHostState['conversationsByScopeId'] = {}
     for (const [scopeId, conversations] of Object.entries(buckets)) {
       if (!conversations.length) refreshed[scopeId] ??= []
       for (const conversation of conversations) {
         const entry = fresh.get(conversation.id)
-        if (!entry) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+        if (!entry) {
+          unavailableConversationsById[conversation.id].push({ scopeId, location, conversation })
+          continue
+        }
         const bucket = refreshed[entry.scopeId] ??= []
         bucket.push(materialize(entry, conversation))
       }
@@ -349,13 +373,28 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     runtimeByConversationId[entry.conversationId] = selection
     runtimeStatusByConversationId[entry.conversationId] = runtime.status
   }
-  const prepared: BrowserShellChatHostState = { ...restored, conversationsByScopeId: refreshBuckets(restored.conversationsByScopeId),
-    conversationHistoryByScopeId: refreshBuckets(restored.conversationHistoryByScopeId),
-    projectsById, runtimeByConversationId, runtimeStatusByConversationId }
+  const prepared: BrowserShellChatHostState = { ...restored, conversationsByScopeId: refreshBuckets(restored.conversationsByScopeId, 'open'),
+    conversationHistoryByScopeId: refreshBuckets(restored.conversationHistoryByScopeId, 'history'),
+    unavailableConversationsById, projectsById, runtimeByConversationId, runtimeStatusByConversationId }
+  // Revalidate cached unavailable records on every cold restore. If the row is
+  // authorized again, restore its passive draft in the current durable scope.
+  // A currently active copy wins; older recovery copies remain local rather
+  // than overwriting a newer draft or being silently discarded.
+  for (const [id, records] of Object.entries(unavailableConversationsById)) {
+    const entry = fresh.get(id)
+    if (!entry || originalIndex.has(id)) continue
+    for (const record of records) {
+      const buckets = record.location === 'open' ? prepared.conversationsByScopeId : prepared.conversationHistoryByScopeId
+      const bucket = buckets[entry.scopeId] ??= []
+      bucket.push(materialize(entry, record.conversation))
+    }
+    delete unavailableConversationsById[id]
+  }
   if (bindings.length) {
     prepared.tabExtrasById = { ...prepared.tabExtrasById }
     prepared.activeConversationIdByBrowserTabId = { ...prepared.activeConversationIdByBrowserTabId }
-    const known = new Set(indexed.map(entry => entry.conversationId))
+    const known = new Set([...indexed.map(entry => entry.conversationId),
+      ...Object.entries(restored.unavailableConversationsById ?? {}).filter(([id, records]) => fresh.has(id) && records.length > 0).map(([id]) => id)])
     for (const binding of bindings) {
       prepared.tabExtrasById[binding.id] = binding.extras
       if (!binding.conversationId) {
@@ -363,11 +402,12 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
         continue
       }
       const entry = fresh.get(binding.conversationId)
+      prepared.activeConversationIdByBrowserTabId[binding.id] = binding.conversationId
+      if (!entry && Object.hasOwn(unavailableConversationsById, binding.conversationId)) continue
       if (!entry || binding.extras.projectPath && binding.extras.projectPath !== entry.projectPath
         || binding.extras.persistenceRootPath && binding.extras.persistenceRootPath !== entry.persistenceRootPath) {
         throw new Error('Chat checkpoint native workspace ownership changed.')
       }
-      prepared.activeConversationIdByBrowserTabId[binding.id] = entry.conversationId
       if (known.has(entry.conversationId)) continue
       known.add(entry.conversationId)
       // Buckets above are already newly allocated, including empty buckets.
@@ -377,8 +417,8 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     preparedNativeBindings.set(prepared, new Map(bindings.map(entry => [entry.id, entry.conversationId])))
   }
   // Verify every imported identity in one projection, not just new bindings.
-  // Missing rows still cannot be treated as permission to delete local drafts,
-  // and an unrepresentable identity must never be acknowledged or written back.
+  // Missing rows are held locally, never indexed as current conversations.
+  // An unrepresentable authorized identity still must not be acknowledged.
   const projected = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
   for (const entry of entries) {
     if (!sameIdentity(projected.get(entry.conversationId), entry)) {

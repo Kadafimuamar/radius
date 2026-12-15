@@ -73,7 +73,7 @@ export function useChatHistory({ bridge, composerState }: {
   // advertise that capability in every ready command, so the host never sends
   // the deprecated agentRuns fallback to this bundle.
   const surfaceTurns = useSurfaceChatTurns(
-    resolvedChatId,
+    state?.exists === false ? null : resolvedChatId,
     snapshot?.session?.activeTurnId ?? null,
     snapshot?.context?.identity.sessionId ?? null,
     snapshot?.session?.activeTurnIndex ?? null,
@@ -294,7 +294,7 @@ export function useChatHistory({ bridge, composerState }: {
       ? { onVisibleTurnIndexesChange: handleVirtualizedTurnIndexesChange }
       : {}),
   }), [handleVirtualizedTurnIndexesChange, isInternalChatPageVisible])
-  const citationSources = useConversationSources(snapshot?.conversation?.id ?? resolvedChatId)
+  const citationSources = useConversationSources(state?.exists === false ? null : snapshot?.conversation?.id ?? resolvedChatId)
   const messageAttachmentPreviewUrls = useBrowserShellMessageAttachmentPreviews(confirmedMessages)
 
   React.useEffect(() => {

@@ -25,6 +25,8 @@ export const restoredChatMetadata = new WeakMap<BrowserShellChatHostState, {
   signatures: ReadonlyMap<string, string>
   /** Decoding alone does not establish that durable metadata was refreshed. */
   prepared: boolean
+  /** A live read imports only these IDs, not unrelated local edits. */
+  merge?: boolean
 }>()
 
 export function chatMetadataSignature(entry: BrowserShellChatConversationIndexEntry, profileId: string): string {
@@ -35,6 +37,12 @@ export function chatMetadataSignature(entry: BrowserShellChatConversationIndexEn
 export function markRestoredChatMetadata(state: BrowserShellChatHostState, profileId: string, prepared = false): void {
   restoredChatMetadata.set(state, { profileId, prepared, signatures: new Map(buildChatConversationIndexEntries(state, state.tabExtrasById)
     .map(entry => [entry.conversationId, chatMetadataSignature(entry, profileId)])) })
+}
+
+export function markImportedChatMetadata(state: BrowserShellChatHostState, profileId: string,
+  entries: readonly BrowserShellChatConversationIndexEntry[]): void {
+  restoredChatMetadata.set(state, { profileId, prepared: false, merge: true,
+    signatures: new Map(entries.map(entry => [entry.conversationId, chatMetadataSignature(entry, profileId)])) })
 }
 
 function nonEmptyString(value: string | null | undefined): string | undefined {
