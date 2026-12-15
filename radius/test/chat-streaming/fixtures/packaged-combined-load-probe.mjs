@@ -138,9 +138,8 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         const id = await main(`return e.BrowserWindow.fromId(${space.windowId}).getBrowserTab(${browser.id}).webContents.id;`)
         await until('document loaded', () => page(id, 'Boolean(document.querySelector("#document"))'))
         await page(id, 'document.querySelector("#document").focus()')
-        await main(`e.webContents.fromId(${id}).sendInputEvent({type:'char',keyCode:'x'});return true;`)
-        const draft = await page(id, 'document.querySelector("#document").value')
-        assert(draft.includes('x'), 'Native document edit must be acknowledged')
+        await main(`const c=e.webContents.fromId(${id});c.sendInputEvent({type:'keyDown',keyCode:'X'});c.sendInputEvent({type:'char',keyCode:'x'});c.sendInputEvent({type:'keyUp',keyCode:'X'});return true;`)
+        const draft = await until('native document edit acknowledged', () => page(id, '(()=>{const value=document.querySelector("#document").value;return value.includes("x")&&value})()'), 10000)
         result.documents.push({ pageId: id, tabId: browser.id, windowId: space.windowId, draft })
         log('combined: materialized Space', spaceIndex, 'tabs', tabs.length); save()
       }
