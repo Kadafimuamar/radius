@@ -1,5 +1,5 @@
 {
-  "status": "implemented-regressions-and-broader-tests-pass-latest-package-vm-running",
+  "status": "implemented-local-and-packaged-metadata-command-checks-pass",
   "releaseReady": false,
   "sourceCommit": "ee360e7f69a77c5d54fa472c794cd85349bb477e",
   "baselineCommit": "d473a80d",
@@ -45,8 +45,33 @@
     "asarSha256": "a8b54bb38a208ad4025da57a6b5d0da55c4cb385d102d9cfb30c31456dea52e5",
     "frameworkSha256": "ba49cf47ae221e47a4078c0260ec541e79b24e0262824cbf9d2fc3af4453eef4",
     "receipt": "tmp/performance-package-window-bootstrap-cleanup-receipt.json",
-    "applicationVm": "metadata scenario running; command scenario pending",
+    "applicationVm": "metadata and command scenarios passed on 2 CPU / 4 GiB Tart",
     "published": false
+  },
+  "metadataRuntime": {
+    "run": "packaged-space-vm-GXeniy",
+    "passed": true,
+    "count": 500,
+    "transport": "Actual packaged renderer/preload/main/storage-worker",
+    "coverage": "Profile bounds, ordered complete snapshot, newer metadata preserved, explicit runtime/rename, deleted row not resurrected, batch rollback",
+    "resultSha256": "a00f1da2b220f044a9f8fd852d6bfc6acb4111b59d17e0534744620aeee4299b",
+    "finishedAt": "2026-12-15T05:52:16.633Z",
+    "cleanupCompletedAt": "2026-12-15T05:52:17.732Z",
+    "guestAbsenceAndSyncVerified": true
+  },
+  "commandRuntime": {
+    "run": "packaged-space-vm-Y471Eb",
+    "passed": true,
+    "tabCounts": [1, 30, 40, 70, 200, 500],
+    "createCloseCases": 36,
+    "activeCommands": 180,
+    "allTargetsClosed": true,
+    "fullModelReads": 0,
+    "resultSha256": "ed418494a043f16235cae719ce10622d633d33380995674767b74958c844b16b",
+    "finishedAt": "2026-12-15T05:54:31.692Z",
+    "cleanupCompletedAt": "2026-12-15T05:54:33.343Z",
+    "guestAbsenceAndSyncVerified": true,
+    "scope": "Actual product capability dispatch with lazy background tabs. Correctness/work counts, not physical-input/frame latency or memory-bound qualification."
   },
   "limitations": [
     "Controlled cleanup regression tests are not application latency or complete product-pause evidence",
