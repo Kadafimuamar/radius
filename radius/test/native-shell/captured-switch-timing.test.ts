@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 
-const { auditCapturedClock, summarizeCapturedSwitches } = createRequire(import.meta.url)('../../scripts/lib/captured-switch-timing.cjs')
+const { auditCapturedClock, auditHostClockSamples, summarizeCapturedSwitches } = createRequire(import.meta.url)('../../scripts/lib/captured-switch-timing.cjs')
 const frame = (at: string, color: number) => ({ displayMachTicks: at, callbackMachTicks: String(BigInt(at) + 1n),
   presentationTimeValue: at, presentationTimeScale: 1000, presentationTimeValid: true,
   fixtureColorCounts: color === 0 ? [6000, 0] : [0, 6000] })
@@ -105,4 +105,94 @@ test('invalid and mismatching video timestamps are reported without inventing a 
   assert.equal(report.presentationComparison.mismatchingSamples, 1)
   assert.equal(report.presentationComparison.invalidSamples, 3)
   assert.equal(report.presentationComparison.allRecordedValuesMatch, false)
+})
+
+test('known presentation flags and epochs cannot masquerade as matching numeric timestamps', () => {
+  for (const flags of [0, 5, 9, 17, 33, -1, 2 ** 32]) {
+    const report = auditCapturedClock(timing([{ ...frame('10', 0), presentationTimeFlags: flags, presentationTimeEpoch: '0' }]))
+    assert.equal(report.presentationComparison.invalidSamples, 1)
+    assert.equal(report.presentationComparison.allRecordedValuesMatch, false)
+  }
+  for (const epoch of ['1', '-1', '00', null, 0]) {
+    const report = auditCapturedClock(timing([{ ...frame('10', 0), presentationTimeFlags: 1, presentationTimeEpoch: epoch }]))
+    assert.equal(report.presentationComparison.invalidSamples, 1)
+  }
+  const legacy = auditCapturedClock(timing())
+  assert.equal(legacy.presentationComparison.missingMetadataSamples, 4)
+  assert.equal(legacy.presentationComparison.fullMetadataKnown, false)
+  const partial = auditCapturedClock(timing([{ ...frame('10', 0), presentationTimeFlags: 1 }]))
+  assert.equal(partial.presentationComparison.invalidSamples, 1)
+  assert.equal(partial.presentationComparison.fullMetadataKnown, false)
+  const rounded = auditCapturedClock(timing([{ ...frame('10', 0), presentationTimeFlags: 3, presentationTimeEpoch: '0' }]))
+  assert.equal(rounded.presentationComparison.roundedSamples, 1)
+  assert.equal(rounded.presentationComparison.allRecordedValuesMatch, true)
+})
+
+const hostSample = (before = 10n, offset = 1000n) => ({
+  absoluteBeforeMachTicks: String(before), absoluteAfterMachTicks: String(before + 2n),
+  continuousMachTicks: String(before + 1n + offset),
+  hostTime: { value: String(before + 1n), timescale: 1000, flags: 1, epoch: '0' },
+})
+const hostAudit = (samples = [hostSample(), hostSample(20n)]) => auditHostClockSamples(samples, 1_000_000, 1)
+
+test('host clock brackets use exact arithmetic and expose a bounded continuous-clock mapping, not an offset correction', () => {
+  const report = hostAudit([hostSample(2n ** 60n), hostSample(2n ** 60n + 10n)])
+  assert.equal(report.passed, true)
+  assert.equal(report.sampleCount, 2)
+  assert.deepEqual(report.continuousMinusAbsoluteMachTicks, { lower: '999', upper: '1001' })
+  assert.equal(report.maximumBracketWidthMachTicks, '2')
+  assert.equal(report.presentationCalibration, false)
+})
+
+test('host clock audit fails closed on malformed, reordered, unbracketed or offset-discontinuous samples', () => {
+  for (const sample of [
+    { ...hostSample(), absoluteBeforeMachTicks: '0' },
+    { ...hostSample(), absoluteAfterMachTicks: '9' },
+    { ...hostSample(), continuousMachTicks: '9' },
+    { ...hostSample(), hostTime: { ...hostSample().hostTime, value: '13' } },
+    { ...hostSample(), hostTime: { ...hostSample().hostTime, flags: 5 } },
+    { ...hostSample(), hostTime: { ...hostSample().hostTime, epoch: '1' } },
+    { ...hostSample(), hostTime: { ...hostSample().hostTime, timescale: 0 } },
+  ]) assert.equal(hostAudit([sample]).passed, false)
+  assert.equal(hostAudit([]).passed, false)
+  assert.equal(hostAudit([hostSample(20n), hostSample(10n)]).passed, false)
+  const discontinuity = hostAudit([hostSample(), hostSample(20n, 2000n)])
+  assert.equal(discontinuity.passed, false)
+  assert.match(discontinuity.issues.at(-1).reason, /offset/)
+  assert.throws(() => auditHostClockSamples([hostSample()], 0, 1), /timebase/)
+})
+
+test('new recorder metadata requires consistent callback and host clocks while retaining the future-display gate', () => {
+  const captured = { ...timing(), schemaVersion: 2, frames: [
+    { ...frame('10', 0), callbackMachTicks: '10', presentationTimeFlags: 1, presentationTimeEpoch: '0', callbackClock: hostSample() },
+  ] }
+  assert.equal(auditCapturedClock(captured).clockQualified, true)
+  assert.equal(auditCapturedClock({ ...captured, frames: [{ ...captured.frames[0], callbackClock: undefined }] }).clockQualified, false)
+  assert.equal(auditCapturedClock({ ...captured, frames: [{ ...captured.frames[0], callbackMachTicks: '11' }] }).clockQualified, false)
+  assert.equal(auditCapturedClock({ ...captured, frames: [{ ...captured.frames[0], presentationTimeFlags: 5 }] }).clockQualified, false)
+  const future = auditCapturedClock({ ...captured, frames: [{ ...captured.frames[0], displayMachTicks: '11' }] })
+  assert.equal(future.futureDisplaySamples, 1)
+  assert.equal(future.clockQualified, false)
+})
+
+test('native fractional ticks retain sub-nanosecond representation uncertainty without weakening the integer display gate', () => {
+  const callbackClock = { absoluteBeforeMachTicks: '10', absoluteAfterMachTicks: '12', continuousMachTicks: '10',
+    hostTime: { value: '416', timescale: 1_000_000_000, flags: 1, epoch: '0' } }
+  const control = auditHostClockSamples([callbackClock], 125, 3)
+  assert.equal(control.passed, true)
+  assert.equal(control.quantizationLimitedSamples, 1)
+  assert.deepEqual(control.maximumHostTimeQuantumNs, { numerator: '1000000000', denominator: 1_000_000_000 })
+  // One whole unit or more is not an allowed representational loss.
+  assert.equal(auditHostClockSamples([{ ...callbackClock,
+    hostTime: { ...callbackClock.hostTime, value: '415' } }], 125, 3).passed, false)
+  const captured = { ...timing(), schemaVersion: 2, timebaseNumer: 125, timebaseDenom: 3,
+    frames: [{ ...frame('10', 0), callbackMachTicks: '10', presentationTimeValue: '416',
+      presentationTimeScale: 1_000_000_000, presentationTimeFlags: 1, presentationTimeEpoch: '0', callbackClock }] }
+  const report = auditCapturedClock(captured)
+  assert.equal(report.clockQualified, true)
+  assert.equal(report.presentationComparison.allRecordedValuesMatch, false, 'Do not call a quantized match exact')
+  assert.equal(report.presentationComparison.subquantumDifferenceSamples, 1)
+  const future = auditCapturedClock({ ...captured, frames: [{ ...captured.frames[0], displayMachTicks: '11', presentationTimeValue: '458' }] })
+  assert.equal(future.futureDisplaySamples, 1)
+  assert.equal(future.clockQualified, false, 'The original integer callback-future gate has no tolerance')
 })

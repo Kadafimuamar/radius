@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "d561af7858121b5fcbfe2d193c74f41a3e0cabdc",
+  "scope": "Test-only capture metadata and offline diagnostics. Production Radius and Electron source, package, resource policy and notification permissions are unchanged.",
+  "change": [
+    "Frame timing schema2 records full CMTime flags/epoch and an exact callback-entry absolute/continuous/CoreMedia clock bracket.",
+    "Callback entry is sampled before new diagnostic work, so diagnostic overhead cannot conceal callback-future display timestamps.",
+    "Offline audit rejects invalid/nonnumeric/unknown timestamp flags, foreign epochs, malformed/reordered/discontinuous host clock brackets, and metadata missing from schema2.",
+    "Legacy metadata is reported as unknown, never fabricated. Exact scalar matches remain distinct from representation-limited matches.",
+    "All comparisons use bounded integer strings and rational BigInt arithmetic; no display offset is corrected and the original integer callback-future gate has zero tolerance."
+  ],
+  "sdkEvidence": [
+    {
+      "header": "ScreenCaptureKit/SCStream.h",
+      "lines": "398–401",
+      "fact": "Display time uses Mach absolute ticks and identifies when the WindowServer frame event occurred."
+    },
+    {
+      "header": "CoreMedia/CMSync.h",
+      "lines": "124–151",
+      "fact": "Host clock uses Mach absolute time but returns an integer CMTime timescale; conversion to/from native system units is scale conversion."
+    },
+    {
+      "header": "CoreMedia/CMTime.h",
+      "lines": "18–24, 63–99",
+      "fact": "Value, timescale, flags and epoch define the timestamp; valid is not equivalent to numeric."
+    },
+    {
+      "header": "mach/mach_time.h",
+      "lines": "53–68",
+      "fact": "Continuous time advances during sleep, unlike absolute time."
+    }
+  ],
+  "representationFinding": {
+    "observedBurstSamples": 4096,
+    "exactBracketMisses": 351,
+    "missesInThirdNanoseconds": [
+      "-1",
+      "-2"
+    ],
+    "declaredCoreMediaTimescale": 1000000000,
+    "flags": 1,
+    "interpretation": "Observed fractional-native-tick conversion is represented at integer-nanosecond precision without HasBeenRounded. The audit separately counts sub-unit discrepancies and rejects a discrepancy of one whole represented time unit or more. This does not change the integer display/callback ordering test.",
+    "notAnExplanationFor": "The historical 4.731333ms future display lead."
+  },
+  "controls": {
+    "binarySha256": "7b66ad5d1f16f06b5981aef34c85a7fdc5d9422a58ff46f5f5ea182095b966af",
+    "sourceSha256": "1914c5e605226205b34d46935aad8b67c0f3ec452c1d992fe05e9c92550ee90c",
+    "auditorSha256": "020394a7929ffc4720ddf235b857ee08e72d06a61729aad821bf2239adc46542",
+    "startedAt": "2026-12-15T12:31:02.924Z",
+    "scenarios": [
+      {
+        "environment": "host",
+        "pids": [
+          54280,
+          54281
+        ],
+        "timebaseNumer": 125,
+        "timebaseDenom": 3,
+        "audit": {
+          "passed": true,
+          "sampleCount": 4352,
+          "issues": [],
+          "quantizationLimitedSamples": 1578,
+          "maximumHostTimeQuantumNs": {
+            "numerator": "1000000000",
+            "denominator": 1000000000
+          },
+          "continuousMinusAbsoluteMachTicks": {
+            "lower": "0",
+            "upper": "0"
+          },
+          "maximumBracketWidthMachTicks": "484",
+          "presentationCalibration": false,
+          "scope": "Bracket consistency at the recorded CoreMedia resolution; quantization-limited matches are not exact matches. Not WindowServer/display calibration. Never subtract this interval from a failed display sample."
+        }
+      },
+      {
+        "environment": "guest",
+        "pids": [
+          638,
+          650
+        ],
+        "timebaseNumer": 125,
+        "timebaseDenom": 3,
+        "audit": {
+          "passed": true,
+          "sampleCount": 4352,
+          "issues": [],
+          "quantizationLimitedSamples": 506,
+          "maximumHostTimeQuantumNs": {
+            "numerator": "1000000000",
+            "denominator": 1000000000
+          },
+          "continuousMinusAbsoluteMachTicks": {
+            "lower": "0",
+            "upper": "0"
+          },
+          "maximumBracketWidthMachTicks": "7518",
+          "presentationCalibration": false,
+          "scope": "Bracket consistency at the recorded CoreMedia resolution; quantization-limited matches are not exact matches. Not WindowServer/display calibration. Never subtract this interval from a failed display sample."
+        }
+      }
+    ],
+    "passed": true,
+    "vmStopped": true,
+    "finishedAt": "2026-12-15T12:31:39.634Z",
+    "scope": "Two no-GUI processes per environment, 4352 local clock samples each (256 paced + 4096 burst). No display creation, ScreenCaptureKit stream, app profile, notification override or persistent guest fixture. Does not calibrate WindowServer timestamps or qualify app latency."
+  },
+  "historicalCaptures": [
+    {
+      "run": "p0lug3",
+      "manifestSha256": "1c787df87f1a89f9eb849a3cf55030d484ed3b09c0d147c60115dea02c225689",
+      "samples": 344,
+      "futureDisplaySamples": 84,
+      "strictClockQualified": false,
+      "missingMetadataSamples": 344,
+      "hostClockAudit": null
+    },
+    {
+      "run": "xqQWJA",
+      "manifestSha256": "40eb9762ff55e4b20208c04008a3b20cde57da04e1bb9423f668fa2fd5eca194",
+      "samples": 134,
+      "futureDisplaySamples": 0,
+      "strictClockQualified": true,
+      "missingMetadataSamples": 134,
+      "hostClockAudit": null
+    }
+  ],
+  "checks": {
+    "exactParentSelectedRegressions": {
+      "passed": 0,
+      "failed": 4
+    },
+    "focusedIncludingNativeCompilationAndSerialization": {
+      "passed": 16,
+      "failed": 0
+    },
+    "broad": {
+      "passed": 2082,
+      "failed": 0,
+      "skipped": 1
+    },
+    "eslint": "passed",
+    "initialBroad": {
+      "passed": 2080,
+      "failed": 1,
+      "skipped": 1,
+      "reason": "New point-exact host clock assumption failed before integer-representation precision was investigated; failure log retained."
+    },
+    "parentCI": {
+      "primaryRun": 49538618986,
+      "conclusion": "success",
+      "codeQLRun": 49538619423,
+      "codeQL": "success"
+    }
+  },
+  "limitations": [
+    "This diagnoses clock representation, not the WindowServer future-display cause. Sampled process clocks were consistent at recorded precision; that does not prove they are always consistent or establish display calibration.",
+    "No new ScreenCaptureKit stream, display creation or video. Failed historical capture stays failed. No relaxed native protection or notification override.",
+    "Clock-read brackets cover only these diagnostic reads, not complete recording overhead, physical input latency or frame cadence.",
+    "Source compilation, synthetic native-to-JavaScript serialization and no-GUI controls are verified; an actual new capture with schema2 still requires the display-cleanup prerequisite.",
+    "Full five-workstream acceptance, product cold retirement, memory pressure, physical input/correct-frame p95/p99, typing and paired latest-source visual evidence remain open."
+  ],
+  "sha256": {
+    "radius/scripts/lib/captured-switch-timing.cjs": "020394a7929ffc4720ddf235b857ee08e72d06a61729aad821bf2239adc46542",
+    "radius/test/native-shell/fixtures/pane-handoff-capture.swift": "1914c5e605226205b34d46935aad8b67c0f3ec452c1d992fe05e9c92550ee90c",
+    "radius/test/native-shell/capture-frame-timing.test.ts": "1c5d5e811bda7daec13401289a40c2931f6a842d4582944195783f373289010c",
+    "radius/test/native-shell/captured-switch-timing.test.ts": "4b74e5881850278b66cadecd7d64aa433e2677ef11a52e816f0d374d38f74f28",
+    "tmp/capture-host-clock-control-final/host-0.json": "5c903430ca42562f96c2486b742a3ec61c29eec74be24e994fc3f501c661f3d1",
+    "tmp/capture-host-clock-control-final/host-1.json": "b26d41b62ef4ee030a99fc5bc8f8a729ffff5a49c84c8e5ea5aea6e5f038e970",
+    "tmp/capture-host-clock-control-final/guest-0.json": "55b75474313b833ca0f34e91f7463eb1bb8d9ab6acf247189cc9c784867c617e",
+    "tmp/capture-host-clock-control-final/guest-1.json": "3b5578a9c193e8149b2f2c5341b40e008c061e23a891a8c89c1ce18c62e889c0",
+    "tmp/capture-host-clock-burst-raw.json": "a52fe5c3fc0c6b3f44a3d1ed94680327c585019c2b7d626bcb324f212a27f3c5",
+    "tmp/capture-frame-serialization-raw.json": "72ab07e728d1951c614842ac501750cd98fefd76b9753160fd63a10c43896ba9",
+    "radius/tmp/capture-clock-brackets-before.log": "311290f7433084ff6ca295f909069d47a44b84b9cf37a4f82701d619ca7d3f44",
+    "radius/tmp/capture-clock-brackets-broad.log": "d360abef9ec246692bd082922d00658e7a284a208d08b4b5e027d888da2c1110",
+    "radius/tmp/capture-clock-brackets-final-focused-2.log": "753ae1d5b4d90dcd24c4b729290aa88b37fd8659daf27099b6eab9a985447a2e",
+    "radius/tmp/capture-clock-brackets-final-broad.log": "deac2abfc18fc52d14efb7e1ab56a81a26cc34e364436084fb2f57407173b1fd"
+  }
+}

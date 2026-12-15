@@ -4,10 +4,37 @@ import CoreMedia
 import CoreVideo
 import Darwin
 
+func timeFields(_ time: CMTime) -> [String: Any] {
+  ["value": String(time.value), "timescale": time.timescale,
+   "flags": time.flags.rawValue, "epoch": String(time.epoch)]
+}
+
+// Bracket the independent reads rather than inventing an exact continuous/
+// absolute offset. A sleep or clock discontinuity must stay visible in raw data.
+struct HostClockSample {
+  let before: UInt64
+  let continuous: UInt64
+  let hostTime: CMTime
+  let after: UInt64
+
+  static func now() -> HostClockSample {
+    let before = mach_absolute_time()
+    let continuous = mach_continuous_time()
+    let hostTime = CMClockGetTime(CMClockGetHostTimeClock())
+    return HostClockSample(before: before, continuous: continuous, hostTime: hostTime, after: mach_absolute_time())
+  }
+
+  var fields: [String: Any] {
+    ["absoluteBeforeMachTicks": String(before), "absoluteAfterMachTicks": String(after),
+     "continuousMachTicks": String(continuous), "hostTime": timeFields(hostTime)]
+  }
+}
+
 struct FrameTiming {
   let displayTicks: UInt64?
   let callbackTicks: UInt64
   let presentationTime: CMTime
+  var callbackClock: HostClockSample? = nil
   var fixtureColorCounts: [Int] = [0, 0]
 
   static func fixtureColor(blue: UInt8, green: UInt8, red: UInt8) -> Int? {
@@ -40,13 +67,17 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
   func recordingOutputDidFinishRecording(_ output: SCRecordingOutput) { lock.lock(); finished = true; lock.unlock() }
   func recordingOutput(_ output: SCRecordingOutput, didFailWithError error: Error) { lock.lock(); self.error = error; finished = true; lock.unlock() }
   func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
+    // Keep callback entry before the extra diagnostic reads. Moving it later
+    // could hide a callback-future display timestamp behind recorder overhead.
+    let callbackClock = HostClockSample.now()
     guard type == .screen, buffer.isValid, let pixels = buffer.imageBuffer else { return }
     guard let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
           let rawStatus = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: rawStatus) == .complete else { return }
     // Apple's SCStream.h defines displayTime as WindowServer display time in
     // mach_absolute_time ticks. Never use callback arrival as presentation time.
     var timing = FrameTiming(displayTicks: attachments.first?[.displayTime] as? UInt64,
-      callbackTicks: mach_absolute_time(), presentationTime: CMSampleBufferGetPresentationTimeStamp(buffer))
+      callbackTicks: callbackClock.before, presentationTime: CMSampleBufferGetPresentationTimeStamp(buffer),
+      callbackClock: callbackClock)
     CVPixelBufferLockBaseAddress(pixels, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
     guard let address = CVPixelBufferGetBaseAddress(pixels) else { return }
@@ -73,7 +104,7 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
     lock.lock(); let frames = frameTimings; lock.unlock()
     var timebase = mach_timebase_info_data_t()
     let status = mach_timebase_info(&timebase)
-    return ["clock": "mach_absolute_time", "source": "SCStreamFrameInfo.displayTime",
+    return ["schemaVersion": 2, "clock": "mach_absolute_time", "source": "SCStreamFrameInfo.displayTime",
       "qualified": status == KERN_SUCCESS && timebase.denom > 0 && FrameTiming.qualifies(frames),
       "timebaseNumer": timebase.numer, "timebaseDenom": timebase.denom,
       "frames": frames.enumerated().map { index, frame -> [String: Any] in
@@ -81,9 +112,12 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
           "callbackMachTicks": String(frame.callbackTicks),
           "presentationTimeValue": String(frame.presentationTime.value),
           "presentationTimeScale": frame.presentationTime.timescale,
+          "presentationTimeFlags": frame.presentationTime.flags.rawValue,
+          "presentationTimeEpoch": String(frame.presentationTime.epoch),
           "presentationTimeValid": frame.presentationTime.isValid,
           "fixtureColorCounts": frame.fixtureColorCounts]
         result["displayMachTicks"] = frame.displayTicks.map { String($0) } ?? NSNull() as Any
+        result["callbackClock"] = frame.callbackClock?.fields ?? NSNull() as Any
         return result
       },
       "scope": "Display-clock correlation only. A semantic target-frame match is still required; sparse deliveries are not frame cadence."]
@@ -95,6 +129,41 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamOutput, @unc
     stopObserved ? nil : "Capture timed out without a stop marker"
   }
   static func main() async throws {
+    if CommandLine.arguments == [CommandLine.arguments[0], "--self-test-frame-serialization"] {
+      guard #available(macOS 15.0, *) else { throw NSError(domain: "macOS 15 required", code: 9) }
+      let recorder = Recording(), clock = HostClockSample.now()
+      recorder.frameTimings = [FrameTiming(displayTicks: clock.before, callbackTicks: clock.before,
+        presentationTime: CMClockMakeHostTimeFromSystemUnits(clock.before), callbackClock: clock)]
+      let data = try JSONSerialization.data(withJSONObject: recorder.timingReport(), options: [.sortedKeys])
+      FileHandle.standardOutput.write(data)
+      FileHandle.standardOutput.write(Data("\n".utf8))
+      return
+    }
+    let burstClockProbe = CommandLine.arguments == [CommandLine.arguments[0], "--probe-host-clocks", "burst"]
+    if CommandLine.arguments == [CommandLine.arguments[0], "--probe-host-clocks"] || burstClockProbe {
+      // No NSApplication, ScreenCaptureKit stream, display, permission prompt,
+      // network or disk writes. This control cannot qualify WindowServer timing.
+      var timebase = mach_timebase_info_data_t()
+      guard mach_timebase_info(&timebase) == KERN_SUCCESS, timebase.numer > 0, timebase.denom > 0 else {
+        throw NSError(domain: "Missing native timebase", code: 8)
+      }
+      var samples: [HostClockSample] = []
+      let count = burstClockProbe ? 4096 : 256
+      samples.reserveCapacity(count)
+      for _ in 0..<count {
+        samples.append(HostClockSample.now())
+        if !burstClockProbe { usleep(1000) }
+      }
+      let report: [String: Any] = ["schemaVersion": 1, "clockDomain": "current-process/current-machine-boot",
+        "processIdentifier": ProcessInfo.processInfo.processIdentifier,
+        "timebaseNumer": timebase.numer, "timebaseDenom": timebase.denom,
+        "samples": samples.map { $0.fields }, "presentationCalibration": false,
+        "scope": "No-GUI local clock consistency control. Bracket widths measure these clock reads only, not full recorder overhead or input-to-frame latency."]
+      let data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
+      FileHandle.standardOutput.write(data)
+      FileHandle.standardOutput.write(Data("\n".utf8))
+      return
+    }
     if CommandLine.arguments == [CommandLine.arguments[0], "--self-test-frame-timing"] {
       precondition(FrameTiming.fixtureColor(blue: 30, green: 30, red: 230) == 0)
       precondition(FrameTiming.fixtureColor(blue: 230, green: 30, red: 30) == 1)
