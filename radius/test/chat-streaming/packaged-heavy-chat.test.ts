@@ -9,7 +9,36 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('serialized wheel diagnostics identify nested scrolling without moving the transcript', () => {
+  const handlers = new Map<string, (event: unknown) => void>()
+  const rect = { x: 0, y: 0, top: 0, bottom: 600, width: 800, height: 600 }
+  const anchor = { getBoundingClientRect: () => ({ top: -20, bottom: 400 }), getAttribute: () => 'user-fixture' }
+  const scroller = { scrollTop: 900, scrollHeight: 2000, clientHeight: 600,
+    getBoundingClientRect: () => rect, querySelectorAll: () => [anchor],
+    addEventListener: (name: string, listener: (event: unknown) => void) => handlers.set(name, listener),
+    removeEventListener: (name: string) => handlers.delete(name) }
+  const nested = { tagName: 'PRE', scrollTop: 25, scrollHeight: 500, clientHeight: 200,
+    parentElement: scroller, closest: () => null }
+  const window = {} as {
+    __heavyWheel: { chain: Array<{ top: number }>; anchor: { key: string } }
+    __heavyScrollEvents: Array<{ top: number }>
+    __heavyStopScrollProbe(): void
+  }
+  const snapshot = runInNewContext(`(${installTranscriptWheelProbe.toString()})()`, { window,
+    document: { querySelector: () => scroller, elementFromPoint: () => nested },
+    getComputedStyle: () => ({ overflowY: 'auto' }) })
+  assert.equal(snapshot.x, 400); assert.equal(snapshot.y, 300)
+  handlers.get('wheel')!({ target: nested, isTrusted: true, deltaY: -600, timeStamp: 70 })
+  assert.equal(window.__heavyWheel.chain[0].top, 25)
+  assert.equal(window.__heavyWheel.anchor.key, 'user-fixture')
+  assert.equal(scroller.scrollTop, 900)
+  scroller.scrollTop = 850; handlers.get('scroll')!({ timeStamp: 80 })
+  assert.equal(window.__heavyScrollEvents[0].top, 850)
+  window.__heavyStopScrollProbe()
+  assert.equal(handlers.size, 0)
+})
 
 test('packaged heavy chat resolves verified named exports without guessing minified aliases', () => {
   assert.equal(packagedExport('const x=1;export { Service as B, other as c };', 'Service'), 'B')

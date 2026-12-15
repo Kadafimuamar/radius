@@ -3,6 +3,41 @@ import { log } from 'node:console'
 import process from 'node:process'
 import { performance } from 'node:perf_hooks'
 import { clearTimeout, setImmediate, setTimeout } from 'node:timers'
+/* global window, document, getComputedStyle */
+
+/** Observe the real event target and virtualized layout; never change scroll. */
+export function installTranscriptWheelProbe() {
+  window.__heavyStopScrollProbe?.()
+  const s = document.querySelector('[data-streaming-style-part="chat-scroll-container"]')
+  if (!s) throw Error('Missing transcript scroller')
+  const r = s.getBoundingClientRect(), x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2)
+  const anchor = () => {
+    for (const node of s.querySelectorAll('[data-message-key]')) {
+      const rect = node.getBoundingClientRect()
+      if (rect.bottom > r.top && rect.top < r.bottom) return { key: node.getAttribute('data-message-key'), top: rect.top, bottom: rect.bottom }
+    }
+    return null
+  }
+  window.__heavyWheel = null; window.__heavyScrollEvents = []
+  const observe = event => {
+    if (window.__heavyScrollEvents.length < 64) window.__heavyScrollEvents.push({
+      time: event.timeStamp, top: s.scrollTop, height: s.scrollHeight, anchor: anchor(),
+    })
+  }
+  const wheel = event => {
+    const chain = []
+    for (let node = event.target; node && node !== s && chain.length < 8; node = node.parentElement)
+      chain.push({ tag: node.tagName, top: node.scrollTop, height: node.scrollHeight, client: node.clientHeight, overflowY: getComputedStyle(node).overflowY })
+    window.__heavyWheel = { trusted: event.isTrusted, deltaY: event.deltaY, time: event.timeStamp,
+      top: s.scrollTop, height: s.scrollHeight, anchor: anchor(), chain }
+  }
+  s.addEventListener('wheel', wheel, { once: true, passive: true })
+  s.addEventListener('scroll', observe, { passive: true })
+  window.__heavyStopScrollProbe = () => { s.removeEventListener('wheel', wheel); s.removeEventListener('scroll', observe) }
+  const target = document.elementFromPoint(x, y)
+  return { top: s.scrollTop, height: s.scrollHeight, client: s.clientHeight, x, y, anchor: anchor(),
+    target: { tag: target?.tagName, editable: Boolean(target?.closest('[contenteditable="true"],textarea,input')) } }
+}
 
 export function packagedExport(source, name) {
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) throw Error('Invalid export name')
@@ -245,7 +280,8 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       tab.draft += 'x'
       await until('typed text acknowledgment', async () => await page(tab.pageId, `document.querySelector('[contenteditable="true"]')?.textContent`) === tab.draft)
       result.typing.push({ iteration, tick: activity.tick, automationRoundTripToDomAckMs: performance.now() - typingStart })
-      const scroll = await page(tab.pageId, `(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');if(!s)throw Error('Missing transcript scroller');window.__heavyWheel=null;s.addEventListener('wheel',event=>{window.__heavyWheel={trusted:event.isTrusted,deltaY:event.deltaY}},{once:true,passive:true});const r=s.getBoundingClientRect();return {top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
+      const scroll = await page(tab.pageId, `(${installTranscriptWheelProbe.toString()})()`)
+      result.pendingScroll = { iteration, ...scroll }; save()
       assert(scroll.height > scroll.client, 'Historical transcript must really be scrollable')
       assert(scroll.top > 50, 'Need room to scroll upward before the wheel check')
       await main(`const d=e.webContents.fromId(${tab.pageId}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
@@ -255,7 +291,9 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
         `(()=>{const top=document.querySelector('[data-streaming-style-part="chat-scroll-container"]').scrollTop;return window.__heavyWheel?.trusted&&top<${scroll.top}-20&&{top,wheel:window.__heavyWheel}})()`))
       await main(`e.webContents.fromId(${tab.pageId}).debugger.detach();return true;`)
       attachedDebuggers.delete(tab.pageId)
-      result.scrolling.push({ iteration, before: scroll.top, after: scrolled.top, wheel: scrolled.wheel })
+      const scrollEvents = await page(tab.pageId, 'window.__heavyStopScrollProbe();window.__heavyScrollEvents')
+      result.scrolling.push({ iteration, before: scroll.top, after: scrolled.top, wheel: scrolled.wheel, scrollEvents })
+      delete result.pendingScroll
       await pause(150)
       if (iteration === 7) await sample('heavy-chat-streaming')
       save()
@@ -288,8 +326,9 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
   } catch (error) {
+    await browserLoad?.diagnose()
     result.failureDiagnostic = await main(`const c=e.webContents.fromId(${selectedTab?.pageId ?? 0});return {runtime:globalThis.__heavyRuntime?.state?.(),
-      page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)
+      page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scrollEvents:window.__heavyScrollEvents,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)
       .catch(failure => ({ error: String(failure) }))
     throw error
   } finally {

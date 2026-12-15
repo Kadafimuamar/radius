@@ -134,6 +134,7 @@ export function combinedPageHtml() {
 export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
+    stun: stun.state,
     scope: 'Short combined functional load. Real Spaces, materialized native tabs, unsaved edits, native download and synthetic localhost WebRTC audio/video/PiP alongside chat replay. Not microphone/camera quality, physical pressure, retirement, frame-latency or full combined acceptance.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
@@ -285,6 +286,10 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       assert(result.stun.requests > 0); assert.equal(result.stun.sendErrors, 0)
       assert.equal(await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`), result.mediaPrivacyPolicy)
       result.passed = true; save(); log('combined: media, download, documents and switching verified')
+    },
+    async diagnose() {
+      result.download = await main(`const d=globalThis.__combinedDownload;return d?{done:d.done,status:d.status,error:d.error,bytes:d.bytes,sha256:d.sha256}:null;`).catch(error => ({ error: String(error) }))
+      save()
     },
     async cleanup() {
       if (mediaPage) await page(mediaPage, `(${stopLoopbackMedia.toString()})()`).catch(error => { result.cleanupError = String(error) })
