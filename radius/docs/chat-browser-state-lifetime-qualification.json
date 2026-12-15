@@ -31,8 +31,14 @@
     "focusedEslint": "passed",
     "typeComparison": {
       "compiler": "6.0.3",
-      "nodeBaselineAndCandidateDiagnostics": [137, 137],
-      "rendererBaselineAndCandidateDiagnostics": [98, 98],
+      "nodeBaselineAndCandidateDiagnostics": [
+        137,
+        137
+      ],
+      "rendererBaselineAndCandidateDiagnostics": [
+        98,
+        98
+      ],
       "introducedDiagnostics": 0,
       "cleanTypecheck": false,
       "reportSha256": "45d7840d3551224f387f32c61aa867ee55636da38030f334b71eece4bb72f173"
@@ -40,10 +46,143 @@
   },
   "limits": [
     "Behavioral tests execute the real service with controlled source, profile, cache-subscription and conversation dependencies",
-    "No new package, Tart, physical-input, visible-frame, latency or memory-pressure qualification is claimed for this patch",
-    "The prior b3f1f240 package qualification does not include this patch",
     "Production host retirement remains unregistered; notification protection is unchanged",
     "Full producer/catalog recovery and cross-cutting performance acceptance gates remain open",
-    "No Electron API, native tab model, application permission or animation timing changed"
-  ]
+    "No Electron API, native tab model, application permission or animation timing changed",
+    "Packaged runs validate startup/metadata and capability commands, not controlled reentrant callback interleavings; those are covered by the focused source tests.",
+    "No physical-input/visible-frame latency, memory-pressure bound or full product cold-recovery claim."
+  ],
+  "packageQualification": {
+    "sourceCommit": "d0a2435c652255f75a1a826a4ca8da180a020669",
+    "nativeSourceCommit": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "fullCanonicalBuild": true,
+    "completePackageVerifier": "passed",
+    "artifactIdentity": {
+      "asarSha256": "4f8dba162c90c87e163d3eb01c0b9fce878270d8db8ad8c7cbdf38b081a530a6",
+      "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+      "mainSha256": "7176f3578d1ca77dbbf14d33fa189b71180b32025197c014a01d562b71fc8690",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "2f0f4637331aa30658b2fe187fd8c4984bc5270ebfd4ebcb94cc0968dbfed7ca"
+    },
+    "productionSigned": false,
+    "published": false
+  },
+  "runtimeQualification": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "d0a2435c652255f75a1a826a4ca8da180a020669",
+    "nativeSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "asarSha256": "4f8dba162c90c87e163d3eb01c0b9fce878270d8db8ad8c7cbdf38b081a530a6",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-xiGPsF",
+      "resultSha256": "ed794ac42452f2e0ddc772790586a598c9e55bb5d3a83c720e73e8567bb0742c",
+      "finishedAt": "2026-12-15T08:41:37.374Z",
+      "cleanupVerifiedAt": "2026-12-15T08:41:39.106Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-eQ0u1d",
+        "resultSha256": "cb0fdca2fc4bcc6ade74b2a22a8263d5ff6a5261fbec09ddfd6eaf7be6036008",
+        "finishedAt": "2026-12-15T08:44:05.118Z",
+        "cleanupVerifiedAt": "2026-12-15T08:44:07.012Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-wzk6lG",
+        "resultSha256": "a108bb6197f5cc42d14565cb840220ab62707af74191c5ff6dfc58632542b5ee",
+        "finishedAt": "2026-12-15T08:45:16.963Z",
+        "cleanupVerifiedAt": "2026-12-15T08:45:18.369Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-R74LQQ",
+        "resultSha256": "1bc45d6cb222dcd82ab4a16433353e5e660ac74627ddb5b2a0883b505fd82570",
+        "finishedAt": "2026-12-15T08:46:31.739Z",
+        "cleanupVerifiedAt": "2026-12-15T08:46:33.349Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-M2gi3Z",
+        "resultSha256": "f8ba6de046c1ae28d3d50e371390f10db47f4772b9d35763556223ed92dd6c87",
+        "finishedAt": "2026-12-15T08:47:48.886Z",
+        "cleanupVerifiedAt": "2026-12-15T08:47:50.071Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-W3Gdip",
+      "resultSha256": "e5d2d355489b9d79390c6b1adf589e6901868a02b38103e6c5a86bb6705ec7cf",
+      "finishedAt": "2026-12-15T08:42:57.940Z",
+      "cleanupVerifiedAt": "2026-12-15T08:42:59.062Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim."
+  },
+  "ci": {
+    "sourceCommit": "d0a2435c652255f75a1a826a4ca8da180a020669",
+    "runId": 49499266172,
+    "allSevenJobs": "passed"
+  },
+  "nextReproducedWork": {
+    "service": "RendererChatHostStore.reconcilePersistedTabState",
+    "status": "unfixed",
+    "reentrantDisposal": "Second extras removal and one host publication occur after disposal in the first removal callback",
+    "replacementBinding": "New extras and active-conversation binding for the second tab are erased by the older prune pass",
+    "workCounts500": {
+      "extrasWrites": 500,
+      "extrasNotifications": 500,
+      "hostWritesIncludingStartup": 502,
+      "cumulativeSerializedExtrasBytes": 3738114
+    },
+    "auditHashes": {
+      "reentry": "e7ddd1a66c0632c2c5ef16594ed0669cc3fe8a5c825633cfc2826266dea215e4",
+      "workCounts": "3d9ade0742001dc4aa3cb2b3a56660837f6fd9ef3582231e06229aeacbec5f89"
+    },
+    "scope": "Actual production classes with controlled native reply/storage sink. Work counts, not measured runtime latency."
+  }
 }
