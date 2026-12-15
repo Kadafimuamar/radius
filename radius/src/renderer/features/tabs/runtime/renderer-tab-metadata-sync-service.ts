@@ -87,6 +87,7 @@ function metadataSignature(metadata: unknown, managed: boolean): string {
  * subsequent edits are coalesced from the latest extras after it completes.
  */
 export class RendererTabMetadataSyncService {
+  private lifetime = 0
   private owner: object | null = null
   private source: TabMetadataSyncSource | null = null
   private manager: TabMetadataSyncManager | null = null
@@ -116,12 +117,32 @@ export class RendererTabMetadataSyncService {
   bind(owner: object, source: TabMetadataSyncSource, manager: TabMetadataSyncManager,
     binding: RendererTabMetadataSyncBinding = {}): void {
     if (this.owner !== owner || this.source !== source || this.manager !== manager) {
+      const lifetime = this.lifetime + 1
       this.stop()
+      // Cleanup may synchronously bind a replacement. The outer bind no longer
+      // owns this service and must not overwrite the newer subscriptions.
+      if (this.lifetime !== lifetime) return
       this.owner = owner
       this.source = source
       this.manager = manager
-      this.unsubscribeSource = source.subscribe(this.reconcile)
-      this.unsubscribeExtras = this.dependencies.extras.subscribe(this.reconcile)
+      this.binding = binding
+      const current = () => this.lifetime === lifetime && this.owner === owner
+      const notify = () => { if (current()) this.reconcile() }
+      try {
+        const sourceRelease = source.subscribe(notify)
+        if (!current()) { sourceRelease(); return }
+        this.unsubscribeSource = sourceRelease
+        const extrasRelease = this.dependencies.extras.subscribe(notify)
+        if (!current()) { extrasRelease(); return }
+        this.unsubscribeExtras = extrasRelease
+        this.reconcile()
+      } catch (error) {
+        if (current()) {
+          try { this.stop() } catch { /* Preserve the startup failure after draining handles. */ }
+        }
+        throw error
+      }
+      return
     }
     this.binding = binding
     this.reconcile()
@@ -153,9 +174,13 @@ export class RendererTabMetadataSyncService {
     const owner = this.owner
     const source = this.source
     const manager = this.manager
+    const lifetime = this.lifetime
+    const current = () => this.lifetime === lifetime
     if (!owner || !source || !manager) return
     const sourceSnapshot = source.getSnapshot()
+    if (!current()) return
     const extrasById = this.dependencies.extras.getSnapshot()
+    if (!current()) return
     const liveTabIds = new Set<number>()
     const persistentGroupIdByTabId = new Map<number, string>()
     for (const group of sourceSnapshot.tabGroups) {
@@ -164,6 +189,7 @@ export class RendererTabMetadataSyncService {
     }
 
     for (const tab of sourceSnapshot.tabs) {
+      if (!current()) return
       if (this.dependencies.isClosing(tab.tabId)) continue
       liveTabIds.add(tab.tabId)
       const managed = this.dependencies.mainOwned()
@@ -180,6 +206,7 @@ export class RendererTabMetadataSyncService {
           // Preserve the accepted renderer projection if the holder races close.
         }
       }
+      if (!current()) return
       const currentSnapshot = {
         metadataExtras: browserShellTabExtrasFromMetadata(currentMetadata),
         storedExtras: extrasById[tab.tabId],
@@ -189,6 +216,7 @@ export class RendererTabMetadataSyncService {
       if (pendingCommit && pendingCommit.handle !== handle) {
         this.commits.delete(tab.tabId)
         this.cancelResync(tab.tabId)
+        if (!current()) return
       }
       const isWriteEcho = pendingCommit?.handle === handle
         && pendingCommit.acceptingEchoes
@@ -208,6 +236,7 @@ export class RendererTabMetadataSyncService {
           workspaceKind: currentSnapshot.metadataExtras.workspaceKind ?? 'project',
           reason: 'initial-workspace-seed', metadataMatches,
         })
+        if (!current()) return
       }
       // Importing a native change also advances the stored side of the cursor.
       // Otherwise its synchronous notification looks like a new local edit.
@@ -222,6 +251,7 @@ export class RendererTabMetadataSyncService {
           tab.tabId,
           currentSnapshot.metadataExtras ?? {},
         )
+        if (!current()) return
       }
 
       const extrasMetadata = browserShellMetadataWithTabExtras(
@@ -241,6 +271,7 @@ export class RendererTabMetadataSyncService {
         // accepted binding or prevent unrelated native extras reconciliation.
         this.dependencies.warn('[browser-shell] failed to resolve chat restore metadata', error)
       }
+      if (!current()) return
       const nextMetadata = chat === undefined ? extrasMetadata : tabMetadataWithChatRestore(extrasMetadata, chat) ?? {}
       const nextSerialized = metadataSignature(nextMetadata, managed)
       if (nextSerialized !== currentSerialized) {
@@ -254,11 +285,13 @@ export class RendererTabMetadataSyncService {
           nextMetadata,
           nextSerialized,
         )
+        if (!current()) return
       }
       if (handle && currentSerialized !== jsonValueSignature(tab.metadata ?? {})) {
         // Project only observed native state. Desired metadata is not a native
         // snapshot and must not compete with the lifecycle transaction.
         manager.updateObservedState(handle, { metadata: currentMetadata })
+        if (!current()) return
       }
     }
 
@@ -266,6 +299,7 @@ export class RendererTabMetadataSyncService {
       if (liveTabIds.has(tabId)) continue
       this.snapshots.delete(tabId)
       this.cancelResync(tabId)
+      if (!current()) return
       this.commits.delete(tabId)
     }
   }
@@ -355,23 +389,34 @@ export class RendererTabMetadataSyncService {
 
   private cancelResync(tabId: number): void {
     const timer = this.resyncTimers.get(tabId)
-    if (timer !== undefined) this.dependencies.timers.clearTimeout(timer)
     this.resyncTimers.delete(tabId)
+    if (timer !== undefined) this.dependencies.timers.clearTimeout(timer)
   }
 
   private stop(): void {
-    this.unsubscribeSource?.()
-    this.unsubscribeExtras?.()
+    this.lifetime++
+    const subscriptions = [this.unsubscribeSource, this.unsubscribeExtras]
+    const timers = [...this.resyncTimers.values()]
     this.unsubscribeSource = null
     this.unsubscribeExtras = null
-    for (const tabId of this.resyncTimers.keys()) this.cancelResync(tabId)
+    this.resyncTimers.clear()
     this.snapshots.clear()
     this.commits.clear()
     this.owner = null
     this.source = null
     this.manager = null
     this.binding = {}
-    this.reconciling = false
+    // An executing reconciliation owns its stack guard. A replacement queues
+    // one pass behind it; cleanup must not allow two passes to run concurrently.
     this.reconcilePending = false
+    let failed = false, failure: unknown
+    const release = (callback: () => void) => {
+      try { callback() } catch (error) {
+        if (!failed) { failed = true; failure = error }
+      }
+    }
+    for (const unsubscribe of subscriptions) if (unsubscribe) release(unsubscribe)
+    for (const timer of timers) release(() => this.dependencies.timers.clearTimeout(timer))
+    if (failed) throw failure
   }
 }

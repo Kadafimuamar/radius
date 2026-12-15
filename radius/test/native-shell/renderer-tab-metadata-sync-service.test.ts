@@ -498,3 +498,129 @@ test('an unavailable chat context cannot erase accepted native annotations', () 
   assert.deepEqual(f.handle.metadata, f.original)
   f.service.release(f.owner)
 })
+
+function metadataLifetimeFixture() {
+  const extras = extrasSource({}), owner = {}, manager = { updateObservedState() {} }
+  let reads = 0
+  const snapshot = () => {
+    reads++
+    return { tabs: [], tabGroups: [], getWebContentsById: () => null } as unknown as NativeBrowserShellTabsSourceSnapshot
+  }
+  const service = new RendererTabMetadataSyncService({ extras, mainOwned: () => true })
+  return { extras, owner, manager, service, snapshot, reads: () => reads }
+}
+
+test('metadata cleanup revokes ownership and drains both subscriptions even when one release throws', () => {
+  const f = metadataLifetimeFixture(), failure = Error('source cleanup failed')
+  let notify = () => {}, releases = 0
+  const source = { getSnapshot: f.snapshot, subscribe(listener: () => void) {
+    notify = listener
+    return () => { releases++; throw failure }
+  } }
+  f.service.bind(f.owner, source, f.manager)
+  const reads = f.reads()
+  assert.throws(() => f.service.release(f.owner), error => error === failure)
+  assert.equal(f.extras.listenerCount(), 0, 'the second cleanup cannot be skipped')
+  assert.equal(f.service.release(f.owner), false, 'a failed cleanup cannot retain write authority')
+  notify()
+  assert.equal(f.reads(), reads)
+  assert.equal(releases, 1)
+})
+
+test('metadata cleanup cannot erase a replacement installed by a release callback', () => {
+  const f = metadataLifetimeFixture(), replacement = {}, cleanups: string[] = []
+  const nextSource = { getSnapshot: f.snapshot, subscribe: () => () => { cleanups.push('new') } }
+  let entered = false
+  const source = { getSnapshot: f.snapshot, subscribe: () => () => {
+    cleanups.push('old')
+    if (entered) return
+    entered = true
+    f.service.bind(replacement, nextSource, f.manager)
+  } }
+  f.service.bind(f.owner, source, f.manager)
+  assert.equal(f.service.release(f.owner), true)
+  assert.deepEqual(cleanups, ['old'])
+  assert.equal(f.extras.listenerCount(), 1)
+  assert.equal(f.service.release(replacement), true)
+  assert.deepEqual(cleanups, ['old', 'new'])
+  assert.equal(f.extras.listenerCount(), 0)
+})
+
+test('synchronous release during metadata subscription retires its late handle without attaching another', () => {
+  const f = metadataLifetimeFixture()
+  let releases = 0
+  const source = { getSnapshot: f.snapshot, subscribe: () => {
+    assert.equal(f.service.release(f.owner), true)
+    return () => { releases++ }
+  } }
+  f.service.bind(f.owner, source, f.manager)
+  assert.equal(releases, 1)
+  assert.equal(f.extras.listenerCount(), 0)
+  assert.equal(f.reads(), 0)
+})
+
+test('a retired metadata observer cannot reconcile a later lifetime using the same owner', () => {
+  const f = metadataLifetimeFixture(), observers: Array<() => void> = []
+  const source = { getSnapshot: f.snapshot, subscribe: (listener: () => void) => { observers.push(listener); return () => {} } }
+  f.service.bind(f.owner, source, f.manager)
+  f.service.release(f.owner)
+  f.service.bind(f.owner, source, f.manager)
+  const reads = f.reads()
+  observers[0]()
+  assert.equal(f.reads(), reads, 'old deliveries must not do replacement work')
+  observers[1]()
+  assert.equal(f.reads(), reads + 1)
+  f.service.release(f.owner)
+})
+
+test('an outer metadata bind cannot overwrite a newer bind installed during old cleanup', () => {
+  const f = metadataLifetimeFixture(), newer = {}, outer = {}
+  const newerSource = { getSnapshot: f.snapshot, subscribe: () => () => {} }
+  const source = { getSnapshot: f.snapshot, subscribe: () => () => f.service.bind(newer, newerSource, f.manager) }
+  f.service.bind(f.owner, source, f.manager)
+  f.service.bind(outer, { getSnapshot: f.snapshot, subscribe: () => assert.fail('Superseded bind must not subscribe') }, f.manager)
+  assert.equal(f.extras.listenerCount(), 1)
+  assert.equal(f.service.release(outer), false)
+  assert.equal(f.service.release(newer), true)
+  assert.equal(f.extras.listenerCount(), 0)
+})
+
+test('metadata subscription failure drains already-acquired handles and preserves its error', () => {
+  const f = metadataLifetimeFixture(), failure = Error('extras subscribe failed')
+  let releases = 0, notify = () => {}
+  const source = { getSnapshot: f.snapshot, subscribe: (listener: () => void) => {
+    notify = listener
+    return () => { releases++; throw Error('cleanup failed too') }
+  } }
+  f.extras.subscribe = () => { throw failure }
+  assert.throws(() => f.service.bind(f.owner, source, f.manager), error => error === failure)
+  assert.equal(releases, 1)
+  assert.equal(f.service.release(f.owner), false)
+  notify()
+  assert.equal(f.reads(), 0)
+})
+
+test('release during extras subscription drains both old handles exactly once', () => {
+  const f = metadataLifetimeFixture(), subscribe = f.extras.subscribe
+  let sourceReleases = 0, extrasReleases = 0
+  f.extras.subscribe = listener => {
+    const release = subscribe(listener)
+    f.service.release(f.owner)
+    return () => { extrasReleases++; return release() }
+  }
+  f.service.bind(f.owner, { getSnapshot: f.snapshot, subscribe: () => () => { sourceReleases++ } }, f.manager)
+  assert.equal(sourceReleases, 1)
+  assert.equal(extrasReleases, 1)
+  assert.equal(f.extras.listenerCount(), 0)
+  assert.equal(f.reads(), 0)
+})
+
+test('release during chat metadata resolution cannot dispatch a stale native write', () => {
+  const f = chatMetadataFixture()
+  f.bind(() => {
+    f.service.release(f.owner)
+    return { conversationId: 'obsolete' }
+  })
+  assert.equal(f.pending.length, 0)
+  assert.equal(f.extras.listenerCount(), 0)
+})
