@@ -1,0 +1,43 @@
+{
+  "status": "diagnostic-boundaries-measured-not-physical-frame-acceptance",
+  "releaseReady": false,
+  "radiusSource": "ee360e7f69a77c5d54fa472c794cd85349bb477e",
+  "electronSource": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+  "packageReceipt": "tmp/performance-package-window-bootstrap-cleanup-receipt.json",
+  "cpus": 2,
+  "memoryMiB": 4096,
+  "method": "Inspector-only wrapping of the actual requestCloseBrowserTabSession method during product capability dispatch. Return the original promise unchanged, time synchronous return and promise settlement, and check native target absence immediately after the synchronous call. No production instrumentation, display creation or app policy change.",
+  "firstRun": {
+    "run": "packaged-space-vm-R0FBpo",
+    "resultSha256": "e3c19d6956189ff4891a1aa3bdefbd0c52733a68814f1720e01bca90fbd04d2c",
+    "finishedAt": "2026-12-15T05:58:33.498Z",
+    "cleanupCompletedAt": "2026-12-15T05:58:34.955Z",
+    "scope": "Time native synchronous call and completion; no immediate-removal assertion in this run"
+  },
+  "nativeRemovalRun": {
+    "run": "packaged-space-vm-rVBNPT",
+    "passed": true,
+    "resultSha256": "e07cab206fc52adcdf5c9b09931cb0a2d3fb101d102f3d54c20ce7b22ef9c8c8",
+    "finishedAt": "2026-12-15T06:00:34.664Z",
+    "cleanupCompletedAt": "2026-12-15T06:00:36.244Z",
+    "guestAbsenceAndSyncVerified": true,
+    "vmStoppedVerified": true,
+    "samples": [
+      { "tabCount": 1, "cases": 6, "removedBeforeNativeCallReturned": 6, "nativeSynchronousMedianMs": 0.6887500000002547, "nativeReceiptMedianMs": 61.07362499999999, "productCompletionMedianMs": 85.69870899999933 },
+      { "tabCount": 70, "cases": 6, "removedBeforeNativeCallReturned": 6, "nativeSynchronousMedianMs": 2.2164999999995416, "nativeReceiptMedianMs": 125.77687499999956, "productCompletionMedianMs": 164.1438330000001 },
+      { "tabCount": 500, "cases": 6, "removedBeforeNativeCallReturned": 6, "nativeSynchronousMedianMs": 8.477249999999913, "nativeReceiptMedianMs": 128.81216700000004, "productCompletionMedianMs": 204.5721250000006 }
+    ]
+  },
+  "sourceAttribution": {
+    "native": "CloseNativeTabSession in electron_api_browser_window.cc captures accepted-close state, commits through CloseForNativeClient, then posts session encoding to ThreadPool before resolving the receipt",
+    "product": "NativeRecentlyClosedService.close awaits recordClose after the native receipt to preserve undo-ledger ordering and durability",
+    "conclusion": "The long receipt duration is not the native removal duration. Preserve durability semantics; investigate first-correct-frame latency independently."
+  },
+  "limitations": [
+    "Six controlled cases per count, not a p95/p99 distribution",
+    "Native target absence proves model removal, not compositor presentation or focus",
+    "Lazy background pages and synthetic content; no blocked-beforeunload or real-web timing claim",
+    "Instrumentation perturbs scheduling; do not compare absolute values to uninstrumented acceptance budgets",
+    "Complete product lifecycle, memory pressure and physical-frame/input gates remain open"
+  ]
+}
