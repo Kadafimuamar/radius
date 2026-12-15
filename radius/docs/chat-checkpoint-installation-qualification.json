@@ -1,0 +1,54 @@
+{
+  "status": "atomic-installation-implemented-scoped-tests-pass-product-retirement-disabled",
+  "releaseReady": false,
+  "sourceCommit": "6f8b3d066feec06533aa076e30e977c85d808a4c",
+  "implementation": "Prepare fresh profile-scoped metadata before restoring, then compare-and-swap the exact host and tab-extras owners. Install both state snapshots before persistence or observer publication. Preserve current native tab/view projection and browser-derived caches. Fence reentrant writers, start/resume, disposal and concurrent metadata changes. Notify remaining host observers after observer failure, preserve the first error, and never acknowledge a partially failed restore. Decoded but unprepared state is not eligible for installation.",
+  "tests": {
+    "focusedPassed": 66,
+    "broaderPassed": 1839,
+    "failed": 0,
+    "skipped": 1,
+    "newInstallationCases": 14,
+    "scale": "500 restored bindings publish once per state owner",
+    "focusedLog": "radius/tmp/checkpoint-install-focused-final.log",
+    "broaderLog": "radius/tmp/checkpoint-install-broad-committed.log"
+  },
+  "checks": {
+    "productionBuild": "passed",
+    "changedEslint": "passed",
+    "whitespace": "passed",
+    "typescript": {
+      "compilerVersion": "6.0.3",
+      "baselineCommit": "3068579afaff67a63255671eb92b2520a5f27a2d",
+      "nodeBaseline": 137,
+      "nodeCurrent": 137,
+      "rendererBaseline": 98,
+      "rendererCurrent": 98,
+      "introduced": 0,
+      "removed": 0,
+      "scope": "Equivalent diagnostic comparison, not a clean repository typecheck"
+    }
+  },
+  "package": {
+    "completeVerifier": "passed including executed CLI and Sharp",
+    "electronSourceCommit": "967edb4f67e5ae48f06bfcf646d9f94f523d6716",
+    "asarSha256": "3d5edba822670d0cc72836ae0677e94016dd78e2f99161e2f545c410bb200386",
+    "frameworkSha256": "66c5b0b744337ba690522d352b7978cbc3f746fcefa4bdbff1f8d131b4c31129",
+    "metadataRun": "tmp/packaged-space-vm-UVh3C4",
+    "resultSha256": "8c1bd3dee35a5b2eb294f85411b0d474f371f585a78e001ff2ecdc75bd9d4f69",
+    "finishedAt": "2026-12-15T05:06:58.919Z",
+    "cleanupCompletedAt": "2026-12-15T05:07:00.333Z",
+    "guestRemovedVerifiedAndSynchronized": true,
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "metadataRows": 500,
+    "scope": "Actual packaged renderer/preload/main/storage-worker metadata transport and ordinary startup only; does not invoke checkpoint installation or retirement"
+  },
+  "remaining": [
+    "Complete product service pause/drain and pending-intent accounting",
+    "Wire atomic installation into cold bootstrap only after all old writers are stopped",
+    "Project/catalog/relocation reconciliation and private-profile exclusions",
+    "Native sandbox lifecycle registration regression is reproduced on native967; replacement build required",
+    "Actual packaged retirement, memory-pressure and calibrated physical-input/frame acceptance"
+  ]
+}
