@@ -154,6 +154,10 @@ test('shell and standalone chat surfaces provide live tab favicon candidates', (
     join(repoRoot, 'radius/src/renderer/features/tabs/runtime/renderer-chat-browser-state-service.ts'),
     'utf8',
   )
+  const browserProjection = readFileSync(
+    join(repoRoot, 'radius/src/renderer/features/tabs/runtime/renderer-chat-browser-projection.ts'),
+    'utf8',
+  )
   const chatHost = readFileSync(
     join(repoRoot, 'radius/src/renderer/features/chat/host/browser-shell-chat-host.tsx'),
     'utf8',
@@ -190,8 +194,12 @@ test('shell and standalone chat surfaces provide live tab favicon candidates', (
 
   assert.match(shellSurface, /browserTabs=\{controller\.toolHost\.browserTabs\}/)
   assert.match(standaloneSurface, /browserTabs: context\?\.openBrowserTabs/)
-  assert.match(hostSync, /favicon: rawFavicon \? getCachedFaviconDataUri\(rawFavicon\) : undefined/)
-  assert.doesNotMatch(hostSync, /getCachedFaviconDataUri\(rawFavicon\) \?\? rawFavicon/)
+  // Mounted synchronization and cold restoration share the pure projection.
+  // Cache warming still belongs to the mounted service, never cold restore.
+  assert.match(hostSync, /import \{[\s\S]*?browserHostTabFromBrowserTab[\s\S]*?from '\.\/renderer-chat-browser-projection'/)
+  assert.match(browserProjection, /favicon: rawFavicon \? getCachedFaviconDataUri\(rawFavicon\) : undefined/)
+  assert.doesNotMatch(browserProjection, /getCachedFaviconDataUri\(rawFavicon\) \?\? rawFavicon/)
+  assert.doesNotMatch(browserProjection, /ensureFaviconDataUri\(|subscribeFaviconCache/)
   // Restored tabs only have a raw favicon URL; chat host sync must warm the
   // data-URI cache and re-sync when it resolves (22bc26521c / #727).
   assert.match(hostSync, /ensureFaviconDataUri\(/)
