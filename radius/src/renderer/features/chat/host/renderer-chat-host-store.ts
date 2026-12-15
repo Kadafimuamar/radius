@@ -65,8 +65,7 @@ export class RendererChatHostStore {
   private checkpointPaused = false
   private pendingReconciliations = 0
   private lifecycle = 0
-  private unsubscribeProjectBindings: (() => void) | null = null
-  private unsubscribeTabExtras: (() => void) | null = null
+  private subscriptions: Array<() => void> = []
   private publishedConversationIndexSignature = ''
   private readonly publishedRuntimeSignatures = new Map<string, string>()
   private publishingIndex = false
@@ -118,16 +117,34 @@ export class RendererChatHostStore {
     const lifecycle = ++this.lifecycle
     this.persistedInputs = null
     this.indexedInputs = null
-    this.unsubscribeProjectBindings = this.projectBindings.subscribe((event) => {
-      this.setState((previous) => applyProjectTabBindingEventToChatHostState(
-        previous,
-        event,
-        this.reducerDeps,
-      ))
-    })
-    this.unsubscribeTabExtras = this.tabExtras.subscribe(this.publishSideEffects)
-    this.publishSideEffects()
-    void this.reconcilePersistedTabState(lifecycle)
+    const current = () => this.started && this.lifecycle === lifecycle
+    // Subscribing can synchronously invoke consumers, stop this lifetime, or
+    // start a replacement. Never assign a late handle to the replacement owner.
+    const retain = (unsubscribe: () => void) => {
+      if (current()) this.subscriptions.push(unsubscribe)
+      else unsubscribe()
+    }
+    try {
+      retain(this.projectBindings.subscribe((event) => {
+        if (!current()) return
+        this.setState((previous) => applyProjectTabBindingEventToChatHostState(
+          previous,
+          event,
+          this.reducerDeps,
+        ))
+      }))
+      if (!current()) return true
+      retain(this.tabExtras.subscribe(() => {
+        if (current()) this.publishSideEffects()
+      }))
+      if (!current()) return true
+      this.publishSideEffects()
+      if (current()) void this.reconcilePersistedTabState(lifecycle)
+    } catch (error) {
+      // Preserve the startup failure and leave any replacement lifetime alone.
+      if (current()) { try { this.stop() } catch { /* Release every handle below. */ } }
+      throw error
+    }
     return true
   }
 
@@ -154,7 +171,7 @@ export class RendererChatHostStore {
       || !sameInputs(this.indexedInputs, this.indexInputs(this.snapshot, extras))) return null
     this.checkpointPaused = true
     this.stop()
-    return this.snapshot
+    return this.checkpointPaused && !this.started ? this.snapshot : null
   }
 
   resumeFromCheckpoint(): boolean {
@@ -169,10 +186,15 @@ export class RendererChatHostStore {
     this.persistedInputs = null
     this.indexedInputs = null
     this.lifecycle += 1
-    this.unsubscribeProjectBindings?.()
-    this.unsubscribeProjectBindings = null
-    this.unsubscribeTabExtras?.()
-    this.unsubscribeTabExtras = null
+    const subscriptions = this.subscriptions
+    this.subscriptions = []
+    let failed = false, failure: unknown
+    for (const unsubscribe of subscriptions) {
+      try { unsubscribe() } catch (error) {
+        if (!failed) { failed = true; failure = error }
+      }
+    }
+    if (failed) throw failure
     return true
   }
 
@@ -232,13 +254,20 @@ export class RendererChatHostStore {
 
   private readonly publishSideEffects = (): void => {
     if (!this.started) return
+    const lifecycle = this.lifecycle
+    const current = () => this.started && this.lifecycle === lifecycle
     const tabExtrasById = this.tabExtras.getSnapshot()
+    if (!current()) return
     // Reducers/extras replace changed containers. Window selection, favicon
     // and pending-seed updates do not invalidate the durable chat schema.
     const persisted = chatConversationsPersistenceState(this.snapshot)
     persisted.tabExtrasById = tabExtrasById
     const inputs = Object.values(persisted)
-    if (!sameInputs(this.persistedInputs, inputs) && this.persistence.persist(persisted)) this.persistedInputs = inputs
+    if (!sameInputs(this.persistedInputs, inputs)) {
+      const saved = this.persistence.persist(persisted)
+      if (!current()) return
+      if (saved) this.persistedInputs = inputs
+    }
     if (this.publishingIndex) {
       this.indexPublishQueued = true
       return

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "single-product-owner-qualified-not-whole-host-retirement",
+  "releaseReady": false,
+  "baseline": "55069c0c9726d2422809595138ea862c2cbda58b",
+  "change": [
+    "Fence project and tab-extras observer callbacks by their owning start generation, including after checkpoint pause and replacement start.",
+    "Acquire cleanup handles incrementally; release a late-returned handle immediately when its lifetime has ended. Stop startup before acquiring further producers or issuing native queries.",
+    "Unwind failed startup without replacing the original error. Detach cleanup ownership before callbacks, release every handle despite an error, and never clean up a reentrantly started replacement lifetime.",
+    "Do not acknowledge persistence or start later work after synchronous persistence retires the owner. Do not acknowledge a checkpoint pause revoked during cleanup."
+  ],
+  "checks": {
+    "before": "Four initial observer/startup/cleanup regressions fail on the baseline. A separate checkpoint revocation regression fails before the final guard.",
+    "focused": { "pass": 32, "fail": 0, "skip": 0 },
+    "broaderNativeShell": { "pass": 1781, "fail": 0, "skip": 1 },
+    "workCount": "1000 obsolete extras callbacks perform zero snapshot reads after restart; the current callback still reads and publishes normally.",
+    "cleanup": "Late acquisition, failed startup/retry, throwing cleanup, replacement startup during cleanup, persistence retirement and checkpoint revocation all execute the production store.",
+    "build": "Production main/preload/renderer electron-vite build passes, including final checkpoint-revocation guard.",
+    "lint": "Changed production/test ESLint with zero warnings and git diff --check pass.",
+    "types": "Equivalent TypeScript6.0.3 comparison with identical dependencies/configuration: Node137 baseline/137 current and renderer98/98, zero introduced or removed diagnostics. This is not a clean project typecheck."
+  },
+  "limits": [
+    "Controlled owner tests, not real packaged whole-host retirement or memory/latency evidence.",
+    "An already issued persistence write still must settle; no cancellation fiction or automatic retry was introduced.",
+    "Complete product pause/restore and newer durable metadata reconciliation remain open. No Radius native retirement registration is enabled."
+  ]
+}

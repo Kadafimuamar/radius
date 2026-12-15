@@ -15,6 +15,134 @@ import { conversationRuntimePersistence } from '../../src/renderer/features/chat
 
 const emptyTabIds = async () => ({ ids: [], persistedIds: [], windowCount: 0 })
 
+test('checkpoint pause and restart ignore project callbacks from a previous lifetime', async () => {
+  const f = checkpointFixture()
+  try {
+    f.store.start()
+    const stale = [...f.subscriptions][0] as (event: ProjectTabBindingEvent) => void
+    f.queries[0].resolve(liveCheckpointTabs); f.writes[0].complete.resolve()
+    await settleProductWork()
+    assert.ok(f.store.tryPauseForCheckpoint())
+    const event: ProjectTabBindingEvent = {
+      kind: 'attached', previousExtrasByTabId: {}, tabIds: [7],
+      workspace: { id: 'old', kind: 'worktree', label: 'Old', rootPath: '/old', sourceProjectPath: '/source' },
+    }
+    assert.doesNotThrow(() => stale(event), 'Unsubscribing cannot retract an already captured callback')
+    f.store.resumeFromCheckpoint()
+    const before = f.store.getSnapshot()
+    stale(event)
+    assert.equal(f.store.getSnapshot(), before, 'An old callback cannot mutate a restarted owner')
+  } finally { await f.cleanup() }
+})
+
+test('disposal during subscription releases the late handle and does not start the next producer', () => {
+  let cleaned = 0, extrasSubscriptions = 0, queries = 0, writes = 0
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => { store.dispose(); return () => { cleaned++ } } },
+    { getSnapshot: () => ({}), subscribe: () => { extrasSubscriptions++; return () => {} }, removeExtras: () => {} },
+    { persist: () => { writes++; return true }, publishConversationIndex: async () => {} },
+    async () => { queries++; return emptyTabIds() })
+  store.start()
+  assert.equal(cleaned, 1)
+  assert.equal(extrasSubscriptions, 0)
+  assert.equal(writes, 0)
+  assert.equal(queries, 0)
+})
+
+test('failed startup releases acquired subscriptions and allows a clean retry', () => {
+  let failed = true, subscriptions = 0
+  const failure = new Error('subscription failed')
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => { subscriptions++; return () => { subscriptions-- } } },
+    { getSnapshot: () => ({}), subscribe: () => { if (failed) throw failure; return () => {} }, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
+  assert.throws(() => store.start(), error => error === failure)
+  assert.equal(subscriptions, 0)
+  failed = false
+  assert.equal(store.start(), true)
+  assert.equal(subscriptions, 1)
+  store.dispose()
+  assert.equal(subscriptions, 0)
+})
+
+test('one failing unsubscribe does not leak the other owner or repeat cleanup', () => {
+  const cleaned: string[] = []
+  const failure = new Error('cleanup failed')
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => () => { cleaned.push('project'); throw failure } },
+    { getSnapshot: () => ({}), subscribe: () => () => { cleaned.push('extras') }, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
+  store.start()
+  assert.throws(() => store.dispose(), error => error === failure)
+  assert.deepEqual(cleaned, ['project', 'extras'])
+  assert.equal(store.dispose(), false)
+  assert.equal(cleaned.length, 2)
+})
+
+test('obsolete extras observers do not read or serialize state in a replacement lifetime', () => {
+  const callbacks: Array<() => void> = []
+  let reads = 0
+  const extras = {}
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => () => {} },
+    { getSnapshot: () => { reads++; return extras }, subscribe: listener => { callbacks.push(listener); return () => {} }, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
+  store.start(); store.dispose(); store.start()
+  const before = reads
+  for (let i = 0; i < 1000; i++) callbacks[0]()
+  assert.equal(reads, before)
+  callbacks[1]()
+  assert.ok(reads > before)
+  store.dispose()
+})
+
+test('cleanup reentry retains the replacement subscriptions until their own disposal', () => {
+  let generation = 0
+  const cleaned: string[] = []
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => {
+      const id = ++generation
+      return () => { cleaned.push(`project-${id}`); if (id === 1) store.start() }
+    } },
+    { getSnapshot: () => ({}), subscribe: () => {
+      const id = generation
+      return () => { cleaned.push(`extras-${id}`) }
+    }, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
+  store.start(); store.dispose()
+  assert.deepEqual(cleaned, ['project-1', 'extras-1'])
+  assert.equal(store.start(), false, 'Replacement already owns the subscriptions')
+  store.dispose()
+  assert.deepEqual(cleaned, ['project-1', 'extras-1', 'project-2', 'extras-2'])
+})
+
+test('retirement during synchronous persistence prevents follow-up index and native query work', () => {
+  let queries = 0, indexed = 0
+  const state = initialState()
+  state.conversationsByScopeId.scope = [{ id: 'chat', label: 'Chat', createdAt: 1, lastUsedAt: 1 }]
+  const store = new RendererChatHostStore(state, undefined,
+    { subscribe: () => () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => { store.dispose(); return true }, publishConversationIndex: async () => { indexed++ } },
+    async () => { queries++; return emptyTabIds() })
+  store.start()
+  assert.equal(indexed, 0)
+  assert.equal(queries, 0)
+  assert.equal(store.dispose(), false)
+})
+
+test('checkpoint preparation cannot acknowledge a pause revoked during subscription cleanup', async () => {
+  const extras = {}
+  const store = new RendererChatHostStore(initialState(), undefined,
+    { subscribe: () => () => { store.dispose() } },
+    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
+  store.start()
+  await settleProductWork()
+  assert.equal(store.tryPauseForCheckpoint(), null)
+  assert.equal(store.resumeFromCheckpoint(), false)
+})
+
 function initialState() {
   return {
     ...createEmptyChatConversationsState(),
