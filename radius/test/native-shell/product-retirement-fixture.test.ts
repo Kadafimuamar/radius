@@ -59,6 +59,57 @@ test('automatic qualification stays bounded even if native guards never clear', 
   assert.equal(observe(missing, 100 + 23 * 60000).complete, false)
 })
 
+for (const first of [1, 2]) test(`automatic packaged flow waits for both cold hosts, first victim ${first}`, async () => {
+  const draft = { pendingCommandCount: 0, inputState: { inputValue: 'passive host draft 🌍' } }
+  const guest = { guestId: 77, tabIds: [7], draft: { draft: 'retained guest draft', origin: 3 } }
+  const before = { ...guest,
+    host: { scope: { spaceId: 'source' }, draft, origin: 5 },
+    guestResource: { cannotDiscardReasons: ["The user has edited the tab's content"] },
+    notifications: { separateSessions: true, hostPermission: 'denied', hostDefaults: { notifications: 'block' }, websitePrefs: {} },
+  }
+  const previousBudget = { automatic: true, memoryLimitMB: 1024, reclaimAttempts: 0 }
+  const snapshot = (cold: number[], recent = false) => {
+    const hosts = [1, 2, 3].map(windowId => ({ windowId, state: {
+      registered: true, phase: cold.includes(windowId) ? 'checkpointed' : 'ready',
+      checkpointBytes: cold.includes(windowId) ? 1045 : 0,
+      retirementBlocker: windowId === 3 ? 'active-presentation' : recent ? 'discard-policy' : '',
+      cannotDiscardReasons: recent ? ['Tab is recently visible'] : [],
+    } }))
+    return { hosts, state: hosts[1].state, resource: { hasPendingHostActivity: false },
+      budget: { samples: 15, evaluations: 14, reclaimAttempts: 2 } }
+  }
+  const replies: unknown[] = ['function', undefined, true, { spaceId: 'source', windowId: 2 }, true, true,
+    { windowId: 2, tabId: 7, asset: 'renderer-chat-host-store-fixture.js', exportName: 's' }, undefined, true, undefined, true, before,
+    { spaceId: 'destination', windowId: 3 }, true, { registered: true }, snapshot([], true),
+    { previous: previousBudget, current: { enabled: true, memoryLimitMB: 32 } },
+    snapshot([first]), snapshot([1, 2]), snapshot([1, 2]), guest, undefined,
+    { settled: true, success: true },
+    { ...guest, host: { ...before.host, origin: 9, recovery: true, mounted: true },
+      state: { phase: 'ready', checkpointBytes: 0 }, notifications: { hostPermission: 'denied', websitePrefs: {} } },
+    previousBudget]
+  let calls = 0, requests = 0, wakes = 0
+  const pauses: number[] = []
+  const report: { productRetirement?: { passed: boolean; automaticWindowIds: number[] } } = {}
+  await exerciseProductRetirement({
+    evaluate: async (expression: string) => {
+      assert.doesNotThrow(() => new Script(expression))
+      if (expression.includes('_requestRestorableHostRetirementForTesting')) requests++
+      if (expression.includes('wakeRestorableHost')) wakes++
+      assert(calls < replies.length)
+      return replies[calls++]
+    },
+    until: async (_label: string, probe: () => Promise<unknown>) => probe(),
+    pause: async (ms: number) => { pauses.push(ms) },
+    url: 'http://fixture.test/', report, save: () => {}, automaticBudgetMB: 32,
+  })
+  assert.equal(calls, replies.length)
+  assert.equal(report.productRetirement?.passed, true)
+  assert.deepEqual(report.productRetirement?.automaticWindowIds, [1, 2])
+  assert.equal(requests, 0, 'Automatic qualification cannot issue test retirement requests')
+  assert.equal(wakes, 1)
+  assert.deepEqual(pauses, [1000, 1000], 'Wait through the first victim and require a stable simultaneous cold observation')
+})
+
 test('packaged retirement fixture seeds a passive draft that the actual product owner can checkpoint', async () => {
   const { store, extras } = owner()
   try {
