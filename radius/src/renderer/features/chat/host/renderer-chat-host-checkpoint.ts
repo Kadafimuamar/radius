@@ -179,7 +179,10 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
   if (scope.private) throw new Error('Private chat host checkpoint restoration requires an isolated metadata owner.')
   const indexed = buildChatConversationIndexEntries(restored, restored.tabExtrasById)
   const request = parseChatConversationsLookupRequest({ profileId: scope.profileId, conversationIds: indexed.map(entry => entry.conversationId) })
-  if (!request.conversationIds.length) return restored
+  if (!request.conversationIds.length) {
+    markRestoredChatMetadata(restored, scope.profileId, true)
+    return restored
+  }
   const entries = await lookup(request)
   signal.throwIfAborted()
   if (!entries) throw new Error('Chat host checkpoint metadata ownership changed.')
@@ -222,6 +225,32 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
   const prepared = { ...restored, conversationsByScopeId: refreshBucket(restored.conversationsByScopeId),
     conversationHistoryByScopeId: refreshBucket(restored.conversationHistoryByScopeId),
     runtimeByConversationId, runtimeStatusByConversationId }
-  markRestoredChatMetadata(prepared, scope.profileId)
+  markRestoredChatMetadata(prepared, scope.profileId, true)
   return prepared
+}
+
+/** Product restore boundary. The enclosing lifecycle must have stopped every
+ * writer first. Prepare off to the side, then compare-and-swap the exact two
+ * owners that were read. Cancellation, metadata failure or a concurrent change
+ * leaves the native checkpoint unacknowledged for an explicit retry. */
+export async function restoreChatHostCheckpoint(
+  bytes: Uint8Array,
+  scope: ChatHostCheckpointScope,
+  maximumBytes: number,
+  signal: AbortSignal,
+  target: {
+    getSnapshot(): BrowserShellChatHostState
+    installPreparedCheckpoint(prepared: BrowserShellChatHostState, expected: BrowserShellChatHostState,
+      expectedExtras: BrowserShellChatHostState['tabExtrasById']): boolean
+  },
+  extras: { getSnapshot(): BrowserShellChatHostState['tabExtrasById'] },
+  lookup?: (request: ChatConversationsLookupRequest) => Promise<BrowserShellChatConversationIndexEntry[] | null>,
+): Promise<void> {
+  signal.throwIfAborted()
+  const expected = target.getSnapshot(), expectedExtras = extras.getSnapshot()
+  const prepared = await prepareChatHostCheckpointRestore(bytes, scope, expected, maximumBytes, signal, lookup)
+  signal.throwIfAborted()
+  if (!target.installPreparedCheckpoint(prepared, expected, expectedExtras)) {
+    throw new Error('Chat checkpoint owners changed or are not quiescent.')
+  }
 }

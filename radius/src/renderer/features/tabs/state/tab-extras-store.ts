@@ -45,6 +45,14 @@ const base = createExternalStore<BrowserShellTabExtrasState>({
   persist: persistState,
 })
 
+let installingCheckpoint = false
+let updatingState = 0
+function setState(update: Parameters<typeof base.setState>[0]): void {
+  if (installingCheckpoint) throw new Error('Tab extras are installing a checkpoint.')
+  updatingState++
+  try { base.setState(update) } finally { updatingState-- }
+}
+
 function shallowExtrasEqual(
   left: BrowserShellTabExtras | undefined,
   right: BrowserShellTabExtras | undefined,
@@ -63,13 +71,39 @@ export const browserShellTabExtrasStore = {
   getSnapshot: base.getSnapshot,
   subscribe: base.subscribe,
 
+  /** The related host snapshot must already be installed, without notification.
+   * Compare-and-swap before any persistence or observation. Keep normal writers
+   * fenced through both owners' notifications; an exception is NOT a successful
+   * restore acknowledgement, even when the snapshots have already committed. */
+  installCheckpoint(
+    expected: BrowserShellTabExtrasState,
+    next: BrowserShellTabExtrasState,
+    publishHost: () => void,
+  ): boolean {
+    if (installingCheckpoint || updatingState || base.getSnapshot() !== expected) return false
+    installingCheckpoint = true
+    let failed = false, failure: unknown
+    try {
+      try { base.setState(next) } catch (error) { failed = true; failure = error }
+      // setState installs before persistence/listeners. A failed observer must
+      // not prevent the other owner from observing the same committed pair.
+      if (base.getSnapshot() === next) {
+        try { publishHost() } catch (error) {
+          if (!failed) { failed = true; failure = error }
+        }
+      }
+      if (failed) throw failure
+      return true
+    } finally { installingCheckpoint = false }
+  },
+
   getExtras(tabId: number): BrowserShellTabExtras | undefined {
     return base.getSnapshot()[tabId]
   },
 
   updateExtras(tabId: number, patch: Partial<BrowserShellTabExtras>): BrowserShellTabExtras {
     let next: BrowserShellTabExtras = {}
-    base.setState((prev) => {
+    setState((prev) => {
       next = { ...prev[tabId], ...patch }
       if (shallowExtrasEqual(prev[tabId], next)) return prev
       return { ...prev, [tabId]: next }
@@ -81,7 +115,7 @@ export const browserShellTabExtrasStore = {
     updates: readonly { tabId: number; patch: Partial<BrowserShellTabExtras> }[],
   ): BrowserShellTabExtrasState {
     let committed = base.getSnapshot()
-    base.setState((prev) => {
+    setState((prev) => {
       let next = prev
       for (const update of updates) {
         const extras = { ...next[update.tabId], ...update.patch }
@@ -97,7 +131,7 @@ export const browserShellTabExtrasStore = {
 
   replacePersistedExtras(tabId: number, extras: BrowserShellTabExtras): BrowserShellTabExtras {
     let next: BrowserShellTabExtras = {}
-    base.setState((prev) => {
+    setState((prev) => {
       const activeConversationId = prev[tabId]?.activeConversationId
       const worktreeRetrying = prev[tabId]?.workspaceId === extras.workspaceId && prev[tabId]?.worktreeRetrying
       next = {
@@ -112,7 +146,7 @@ export const browserShellTabExtrasStore = {
   },
 
   removeExtras(tabId: number): void {
-    base.setState((prev) => {
+    setState((prev) => {
       if (!(tabId in prev)) return prev
       const { [tabId]: _removed, ...rest } = prev
       return rest
@@ -125,7 +159,7 @@ export const browserShellTabExtrasStore = {
     patch: Partial<BrowserShellTabExtras> = {},
   ): BrowserShellTabExtras {
     let next: BrowserShellTabExtras = {}
-    base.setState((prev) => {
+    setState((prev) => {
       const { [sourceTabId]: sourceExtras, ...rest } = prev
       next = { ...sourceExtras, ...patch }
       return { ...rest, [targetTabId]: next }
@@ -134,6 +168,6 @@ export const browserShellTabExtrasStore = {
   },
 
   clear(): void {
-    base.setState((prev) => (Object.keys(prev).length === 0 ? prev : {}))
+    setState((prev) => (Object.keys(prev).length === 0 ? prev : {}))
   },
 }

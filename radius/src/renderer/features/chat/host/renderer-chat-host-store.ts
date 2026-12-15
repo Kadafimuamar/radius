@@ -46,6 +46,7 @@ interface RendererChatHostTabExtrasSource {
   getSnapshot: typeof browserShellTabExtrasStore.getSnapshot
   subscribe: typeof browserShellTabExtrasStore.subscribe
   removeExtras: typeof browserShellTabExtrasStore.removeExtras
+  installCheckpoint?: typeof browserShellTabExtrasStore.installCheckpoint
 }
 
 function createWindowRendererChatHostPersistenceHost(): RendererChatHostPersistenceHost {
@@ -67,6 +68,9 @@ export class RendererChatHostStore {
   private snapshot: BrowserShellChatHostState
   private started = false
   private checkpointPaused = false
+  private installingCheckpoint = false
+  private checkpointGeneration = 0
+  private updatingState = 0
   private pendingReconciliations = 0
   private lifecycle = 0
   private subscriptions: Array<() => void> = []
@@ -104,14 +108,17 @@ export class RendererChatHostStore {
   }
 
   readonly setState = (update: RendererChatHostStateUpdate): boolean => {
-    if (this.checkpointPaused) throw new Error('Chat host state is paused for checkpointing.')
-    const next = typeof update === 'function' ? update(this.snapshot) : update
-    if (next === this.snapshot) return false
-    this.snapshot = next
-    this.adoptRestoredMetadata(next)
-    for (const listener of this.listeners) listener()
-    if (this.started) this.publishSideEffects()
-    return true
+    if (this.checkpointPaused || this.installingCheckpoint) throw new Error('Chat host state is paused for checkpointing.')
+    this.updatingState++
+    try {
+      const next = typeof update === 'function' ? update(this.snapshot) : update
+      if (next === this.snapshot) return false
+      this.snapshot = next
+      this.adoptRestoredMetadata(next)
+      for (const listener of this.listeners) listener()
+      if (this.started) this.publishSideEffects()
+      return true
+    } finally { this.updatingState-- }
   }
 
   readonly dispatch = (action: ChatHostAction): boolean => (
@@ -119,7 +126,7 @@ export class RendererChatHostStore {
   )
 
   start(): boolean {
-    if (this.started || this.checkpointPaused) return false
+    if (this.started || this.checkpointPaused || this.installingCheckpoint) return false
     this.started = true
     const lifecycle = ++this.lifecycle
     this.persistedInputs = null
@@ -156,6 +163,7 @@ export class RendererChatHostStore {
   }
 
   dispose(): boolean {
+    this.checkpointGeneration++
     const paused = this.checkpointPaused
     this.checkpointPaused = false
     return this.stop() || paused
@@ -167,7 +175,7 @@ export class RendererChatHostStore {
    * A failed/declined native retirement calls resumeFromCheckpoint; explicit
    * disposal revokes that resumption so it cannot resurrect a retired owner. */
   tryPauseForCheckpoint(): BrowserShellChatHostState | null {
-    if (!this.started || this.checkpointPaused || this.pendingReconciliations
+    if (!this.started || this.checkpointPaused || this.updatingState || this.pendingReconciliations
       || this.publishingIndex || this.indexPublishQueued) return null
     const extras = this.tabExtras.getSnapshot()
     const persisted = chatConversationsPersistenceState(this.snapshot)
@@ -182,9 +190,57 @@ export class RendererChatHostStore {
   }
 
   resumeFromCheckpoint(): boolean {
-    if (!this.checkpointPaused) return false
+    if (!this.checkpointPaused || this.installingCheckpoint) return false
     this.checkpointPaused = false
     return this.start()
+  }
+
+  /** Install a prepared product snapshot in an inactive owner. Native state is
+   * taken from the CURRENT projection, never from the earlier metadata read.
+   * Writers remain stopped; the outer lifecycle owns readiness and resumption.
+   * A compare-and-swap conflict means prepare again, not overwrite newer state. */
+  installPreparedCheckpoint(
+    prepared: BrowserShellChatHostState,
+    expected: BrowserShellChatHostState,
+    expectedExtras: BrowserShellChatHostState['tabExtrasById'],
+  ): boolean {
+    if (this.started || this.installingCheckpoint || this.updatingState || (this.checkpointGeneration > 0 && !this.checkpointPaused) || this.pendingReconciliations
+      || this.publishingIndex || this.indexPublishQueued || this.snapshot !== expected) return false
+    const installExtras = this.tabExtras.installCheckpoint
+    if (!installExtras) throw new Error('Tab extras checkpoint installation is unavailable.')
+    const metadata = restoredChatMetadata.get(prepared)
+    if (!metadata?.prepared) throw new Error('Chat checkpoint metadata must be prepared before installation.')
+    const next = { ...prepared, activeBrowserTabId: expected.activeBrowserTabId,
+      activeBrowserViewContext: expected.activeBrowserViewContext, browserTabs: expected.browserTabs,
+      runtimeSelectionRevision: expected.runtimeSelectionRevision + 1,
+      conversationFaviconStatusById: expected.conversationFaviconStatusById,
+      conversationHoverPreviewTextById: expected.conversationHoverPreviewTextById }
+    restoredChatMetadata.set(next, metadata)
+    const previousMetadata = this.cachedMetadata
+    const generation = this.checkpointGeneration
+    let committed = false
+    this.installingCheckpoint = true
+    try {
+      this.snapshot = next
+      this.adoptRestoredMetadata(next)
+      const accepted = installExtras.call(this.tabExtras, expectedExtras, next.tabExtrasById, () => {
+        committed = true
+        let failed = false, failure: unknown
+        for (const listener of this.listeners) {
+          try { listener() } catch (error) {
+            if (!failed) { failed = true; failure = error }
+          }
+        }
+        if (failed) throw failure
+      })
+      if (!accepted) return false
+      if (!committed) throw new Error('Tab extras checkpoint installation did not publish the host.')
+      if (generation !== this.checkpointGeneration) throw new Error('Chat checkpoint installation was revoked.')
+      return true
+    } finally {
+      if (!committed) { this.snapshot = expected; this.cachedMetadata = previousMetadata }
+      this.installingCheckpoint = false
+    }
   }
 
   private stop(): boolean {
