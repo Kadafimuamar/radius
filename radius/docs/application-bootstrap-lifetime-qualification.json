@@ -1,0 +1,13 @@
+{
+  "status": "controlled-behavior-build-types-pass",
+  "releaseReady": false,
+  "baseline": "5f94caa1b960f590600f7e4cb9477e24e4d22f33",
+  "before": "Four behavioral regressions fail:1000late callbacks restart disposed services; disposal during application update still starts shortcuts; reentrant native-policy failure is followed by stale shortcut updates; failed constructor initialization leaks both subscriptions.",
+  "implementation": "Idempotent disposal fences late callbacks and releases every subscription/controller even if cleanup throws. Startup failure preserves its original error after cleanup. Reconciliation reserves its effective source/split-control binding before callbacks, skips unchanged bindings, and checks ownership after every controller call so newer source/policy state wins. Failed updates are not cached as successful. No native tab authority, timing, privacy or draft binding changes.",
+  "focused": {"passed":21,"failed":0,"skipped":0,"newCases":9,"coverage":"Application bootstrap plus renderer bootstrap; includes source replacement during update/stop, throwing cleanup, failed-update retry, and1000unchanged effective bindings with no controller updates."},
+  "broader": {"passed":1772,"failed":0,"skipped":1,"scope":"Native-shell suite, concurrency4; controlled application behavior, not native C++ or physical-frame evidence."},
+  "build": "Production main/preload/renderer electron-vite build passes.",
+  "types": {"compiler":"6.0.3","nodeBaseline":137,"nodeCandidate":137,"rendererBaseline":98,"rendererCandidate":98,"introduced":0,"removed":0,"method":"Equivalent installed compiler, dependencies, configuration and declarations against baseline source; existing diagnostics remain, not a clean typecheck."},
+  "lint": "Changed production/test ESLint zero warnings and whitespace check pass.",
+  "remaining": "This disposes one product-service coordinator, not every service it references and not the entire renderer. Complete checkpoint/quiescence/restore and newer durable metadata reconciliation are still required before host retirement. Final memory, physical-frame/input and full product performance acceptance remain open."
+}

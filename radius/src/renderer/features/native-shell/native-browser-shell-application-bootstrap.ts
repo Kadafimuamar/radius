@@ -26,6 +26,7 @@ import {
   rendererNativeProductShortcutService,
   type RendererNativeProductShortcutService,
 } from '@renderer/lib/shortcuts/renderer-native-product-shortcut-service'
+import type { NativeBrowserShellTabsSource } from './native-browser-shell-tabs-source'
 
 /**
  * Renderer-window lifecycle coordinator for native-shell source availability.
@@ -35,8 +36,9 @@ import {
  * subscribes to source identity or owns controller start/stop transitions.
  */
 export class NativeBrowserShellApplicationBootstrap {
-  private readonly unsubscribeBridge: () => void
-  private readonly unsubscribeMode: () => void
+  private readonly unsubscribers: Array<() => void> = []
+  private disposed = false
+  private reconciliation: { source: NativeBrowserShellTabsSource | null; splitControls: boolean } | null = null
 
   constructor(
     private readonly bridge: NativeBrowserShellTabsBridgeStore,
@@ -62,41 +64,71 @@ export class NativeBrowserShellApplicationBootstrap {
       'stop' | 'update'
     >,
   ) {
-    this.unsubscribeBridge = bridge.subscribe(this.reconcile)
-    this.unsubscribeMode = mode.subscribe(this.reconcile)
-    this.reconcile()
+    try {
+      for (const store of [bridge, mode]) {
+        if (this.disposed) break
+        const unsubscribe = store.subscribe(this.reconcile)
+        if (this.disposed) unsubscribe()
+        else this.unsubscribers.push(unsubscribe)
+      }
+      this.reconcile()
+    } catch (error) {
+      try { this.dispose() } catch { /* Preserve the original startup error. */ }
+      throw error
+    }
   }
 
   dispose(): void {
-    this.unsubscribeBridge()
-    this.unsubscribeMode()
-    this.browserShortcuts.stop()
-    this.tabShortcuts.stop()
-    this.productShortcuts.stop()
-    this.pageZoomShortcuts.stop()
-    this.application.stop()
+    if (this.disposed) return
+    this.disposed = true
+    this.reconciliation = null
+    this.runCallbacks([...this.unsubscribers.splice(0), ...this.stopCallbacks()])
   }
 
   private readonly reconcile = (): void => {
+    if (this.disposed) return
     const source = this.bridge.getSnapshot()?.source
     const mode = this.mode.getSnapshot()
-    if (!source || mode.mode !== 'native') {
-      this.browserShortcuts.stop()
-      this.tabShortcuts.stop()
-      this.productShortcuts.stop()
-      this.pageZoomShortcuts.stop()
-      this.application.stop()
-      return
+    if (this.disposed) return
+    const target = {
+      source: source && mode.mode === 'native' ? source : null,
+      splitControls: Boolean(source && mode.mode === 'native' && mode.nativeSplitControlEnabled),
     }
-    this.application.update({
-      nativeSplitControlEnabled: mode.nativeSplitControlEnabled,
-      onUnavailable: this.mode.reportUnavailable,
-      tabsSource: source,
-    })
-    this.browserShortcuts.update(source)
-    this.tabShortcuts.update(source)
-    this.productShortcuts.update(source)
-    this.pageZoomShortcuts.update(source)
+    if (this.reconciliation?.source === target.source
+      && this.reconciliation.splitControls === target.splitControls) return
+    // Reserve before any controller can synchronously publish another source
+    // or policy. The newest desired binding owns the remainder of the work.
+    this.reconciliation = target
+    const current = () => !this.disposed && this.reconciliation === target
+    try {
+      if (!target.source) { this.runCallbacks(this.stopCallbacks(), current); return }
+      this.application.update({
+        nativeSplitControlEnabled: target.splitControls,
+        onUnavailable: this.mode.reportUnavailable,
+        tabsSource: target.source,
+      })
+      for (const service of [this.browserShortcuts, this.tabShortcuts, this.productShortcuts, this.pageZoomShortcuts]) {
+        if (!current()) return
+        service.update(target.source)
+      }
+    } catch (error) {
+      if (current()) this.reconciliation = null
+      throw error
+    }
+  }
+
+  private stopCallbacks(): Array<() => void> {
+    return [() => this.browserShortcuts.stop(), () => this.tabShortcuts.stop(),
+      () => this.productShortcuts.stop(), () => this.pageZoomShortcuts.stop(), () => this.application.stop()]
+  }
+
+  private runCallbacks(callbacks: Array<() => void>, current: () => boolean = () => true): void {
+    let failure: { error: unknown } | undefined
+    for (const callback of callbacks) {
+      if (!current()) break
+      try { callback() } catch (error) { failure ??= { error } }
+    }
+    if (failure) throw failure.error
   }
 }
 
