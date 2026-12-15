@@ -17,6 +17,7 @@ public enum RadiusNativeShellProtocol {
       "profileName",
       "spaces",
       "spaceSwipeHaptics",
+      "sidebarOnRight",
       "stackSplitTabFavicons",
       "spaceCreation",
       "spaceLook",

@@ -589,6 +589,7 @@ export function isProjectGitDiffPageUrl(rawUrl: string | undefined | null): bool
 
 export function parseProjectGitDiffPageUrl(
   rawUrl: string | undefined | null,
+  { includeTurnFiles = true }: { includeTurnFiles?: boolean } = {},
 ): ProjectGitDiffPageUrlPayload | null {
   if (!rawUrl) return null
   const url = parseUrlWithScheme(rawUrl, RADIUS_PAGE_SCHEMES)
@@ -596,7 +597,7 @@ export function parseProjectGitDiffPageUrl(
   try {
     const projectPath = url.searchParams.get('projectPath')?.trim()
     if (!projectPath) return null
-    const turnFiles = parseProjectGitDiffTurnFilesFromUrl(url.searchParams.get('turnFiles'))
+    const turnFiles = includeTurnFiles ? parseProjectGitDiffTurnFilesFromUrl(url.searchParams.get('turnFiles')) : undefined
     const conversationId = url.searchParams.get('conversationId')?.trim() || null
     const rawTurnIndex = url.searchParams.get('turnIndex')
     const parsedTurnIndex = rawTurnIndex === null ? null : Number(rawTurnIndex)

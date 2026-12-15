@@ -225,7 +225,7 @@ export class RendererTabDisplayMetadataService {
         ) ??
         deriveProjectGitDiffTabDisplayMetadata(tab.url, tab.tabId, {
           diffStatsByTabId,
-        }) ??
+        }, tab.title) ??
         deriveFileViewerTabDisplayMetadata(tab.url, { faviconTheme: effectiveTheme })
       const inspector = chatId ? this.inspectorSubscriptions.get(chatId)?.client.getSnapshot() : undefined
       const indicators = inspector?.snapshot ? chatTabIndicators(inspector.snapshot) : null

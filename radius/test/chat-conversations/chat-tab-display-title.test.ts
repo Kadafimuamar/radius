@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { formatProjectGitDiffTitle } from '../../src/shared/internal-pages/project-git-diff-title.ts'
 import { buildCodexSubagentPageUrl } from '../../src/shared/chat/chat-url.ts'
 
 import {
@@ -48,7 +49,7 @@ test('non-chat tabs do not receive chat display metadata', () => {
   )
 })
 
-test('diff tabs use the plus-minus indicator instead of the page title', () => {
+test('diff tabs use the active comparison title and fall back to turn totals before loading', () => {
   const diffUrl = buildRadiusCoreProjectGitDiffPageUrl({
     projectPath: '/Users/dev/work/radius',
     projectLabel: 'inspector',
@@ -61,6 +62,14 @@ test('diff tabs use the plus-minus indicator instead of the page title', () => {
       { path: 'src/b.ts', additions: 5, deletions: 1 },
     ],
   })
+
+  const counts = { additions: 795, deletions: 33 }
+  const title = formatProjectGitDiffTitle('branch', { current: 'feat/site-search', base: 'main' }, counts)
+  assert.equal(title, 'feat/site-search → main +795 -33')
+  assert.equal(deriveProjectGitDiffTabDisplayMetadata(diffUrl, 7, {}, title)?.displayTitle, title)
+  assert.equal(formatProjectGitDiffTitle('branch', { current: null, base: null }), 'Detached HEAD → HEAD')
+  assert.equal(formatProjectGitDiffTitle('unstaged', null, counts, true), 'Unstaged +795 -33 …')
+  assert.equal(formatProjectGitDiffTitle('staged', null, { additions: 0, deletions: 0 }), 'Staged +0 -0')
 
   assert.deepEqual(
     deriveProjectGitDiffTabDisplayMetadata('https://example.com', 7, {
@@ -94,7 +103,7 @@ test('diff tabs use the plus-minus indicator instead of the page title', () => {
       diffStatsByTabId: {},
     }),
     {
-      displayTitle: '+17 -3',
+      displayTitle: 'Last turn +17 -3',
       displayTitleSource: 'diff',
       diffStats: { additions: 17, deletions: 3 },
     },
@@ -107,7 +116,7 @@ test('diff tabs use the plus-minus indicator instead of the page title', () => {
       },
     }),
     {
-      displayTitle: '+42 -9',
+      displayTitle: 'Last turn +42 -9',
       displayTitleSource: 'diff',
       diffStats: { additions: 42, deletions: 9 },
     },

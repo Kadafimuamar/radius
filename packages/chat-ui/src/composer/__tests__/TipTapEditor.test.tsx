@@ -131,6 +131,36 @@ describe('TipTapEditor', () => {
     ])
   })
 
+  it('drops a trailing backtick, bracket or brace that wraps a pasted raw URL', () => {
+    expect(parsePastedLinkContent('Check `https://radius.dev/docs` for the steps').ranges).toEqual([
+      { from: 7, to: 30, href: 'https://radius.dev/docs' },
+    ])
+    expect(parsePastedLinkContent('[https://radius.dev/docs]').ranges).toEqual([
+      { from: 1, to: 24, href: 'https://radius.dev/docs' },
+    ])
+    expect(parsePastedLinkContent('{https://radius.dev/docs}').ranges).toEqual([
+      { from: 1, to: 24, href: 'https://radius.dev/docs' },
+    ])
+  })
+
+  it('keeps balanced closing brackets and braces in pasted raw URLs', () => {
+    for (const url of ['https://radius.dev/docs?ids[]=1', 'https://radius.dev/docs?q={id}']) {
+      expect(parsePastedLinkContent(url).ranges).toEqual([
+        { from: 0, to: url.length, href: new URL(url).href },
+      ])
+    }
+  })
+
+  it('keeps a URL\'s own final closing bracket and drops only the wrapping brackets', () => {
+    const url = 'https://radius.dev/docs?ids[]'
+    expect(parsePastedLinkContent(url).ranges).toEqual([
+      { from: 0, to: url.length, href: new URL(url).href },
+    ])
+    expect(parsePastedLinkContent(`[${url}]`).ranges).toEqual([
+      { from: 1, to: 1 + url.length, href: new URL(url).href },
+    ])
+  })
+
   it('trims a long run of trailing parens from a pasted URL in linear time', () => {
     const url = 'https://radius.dev/docs'
     const content = parsePastedLinkContent(`${url}${')'.repeat(100_000)}`)

@@ -1,4 +1,5 @@
 import type { BrandIconName } from '@inspector/brand-icons/glyphs'
+import { formatProjectGitDiffTitle } from '../../../../shared/internal-pages/project-git-diff-title.ts'
 import { getChatAppFavicon } from '../../../../shared/tabs/chat-app-favicon.ts'
 import { isChatPageUrl, parseChatPageUrl, parseSubagentPageUrl } from '../../../../shared/chat/chat-url.ts'
 import {
@@ -63,17 +64,6 @@ type ProjectGitDiffTabStats = {
   deletions: number
 }
 
-type ProjectGitDiffTabDisplayUrl = {
-  turnFiles?: readonly ProjectGitDiffTabStats[] | null
-}
-
-function parseProjectGitDiffTabDisplayUrl(rawUrl: string | undefined | null): ProjectGitDiffTabDisplayUrl | null {
-  const diffPage = parseProjectGitDiffPageUrl(rawUrl)
-  if (diffPage) return { turnFiles: diffPage.turnFiles ?? null }
-  // A diffs page without a projectPath still gets the diffs title.
-  return isProjectGitDiffPageUrl(rawUrl) ? {} : null
-}
-
 function normalizeProjectGitDiffTabStats(
   diffStats: ProjectGitDiffTabStats | null | undefined,
 ): ProjectGitDiffTabStats | null {
@@ -92,16 +82,6 @@ function sumProjectGitDiffTurnFileStats(
     additions: totals.additions + Math.max(0, Number(file.additions) || 0),
     deletions: totals.deletions + Math.max(0, Number(file.deletions) || 0),
   }), { additions: 0, deletions: 0 }))
-}
-
-export function formatProjectGitDiffTabDisplayTitle(
-  diffStats: ProjectGitDiffTabStats | null | undefined,
-): string {
-  const { additions, deletions } = normalizeProjectGitDiffTabStats(diffStats) ?? {
-    additions: 0,
-    deletions: 0,
-  }
-  return `+${additions} -${deletions}`
 }
 
 function getFolderName(path: string | null | undefined): string | null {
@@ -262,15 +242,21 @@ export function deriveProjectGitDiffTabDisplayMetadata(
   rawUrl: string | undefined | null,
   tabId: number,
   state: Pick<ChatTabDisplayState, 'diffStatsByTabId'>,
+  pageTitle?: string | null,
 ): BrowserTabDisplayMetadata | null {
-  const diffUrl = parseProjectGitDiffTabDisplayUrl(rawUrl)
-  if (!diffUrl) return null
-  const diffStats = normalizeProjectGitDiffTabStats(state.diffStatsByTabId?.[tabId]) ??
-    sumProjectGitDiffTurnFileStats(diffUrl.turnFiles)
+  if (!isProjectGitDiffPageUrl(rawUrl)) return null
+  const loadedTitle = pageTitle?.trim()
+  const usePageTitle = loadedTitle && loadedTitle !== DEFAULT_PROJECT_GIT_DIFF_CHROME_TITLE && !isProjectGitDiffPageUrl(loadedTitle)
+  let displayTitle = usePageTitle ? loadedTitle : null
+  let diffStats = normalizeProjectGitDiffTabStats(state.diffStatsByTabId?.[tabId])
+  if (!displayTitle || !diffStats) {
+    const diffUrl = parseProjectGitDiffPageUrl(rawUrl)
+    diffStats ??= sumProjectGitDiffTurnFileStats(diffUrl?.mode ? null : diffUrl?.turnFiles)
+    const fallbackMode = diffUrl?.mode ?? (diffUrl?.turnId || diffUrl?.turnFiles?.length ? 'last-turn' : null)
+    displayTitle ??= formatProjectGitDiffTitle(fallbackMode, null, diffStats)
+  }
   return {
-    displayTitle: diffStats
-      ? formatProjectGitDiffTabDisplayTitle(diffStats)
-      : DEFAULT_PROJECT_GIT_DIFF_CHROME_TITLE,
+    displayTitle,
     displayTitleSource: 'diff',
     ...(diffStats ? { diffStats } : {}),
   }

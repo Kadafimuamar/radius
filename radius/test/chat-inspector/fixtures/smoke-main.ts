@@ -29,7 +29,7 @@ store.add('inspector-smoke', { kind: 'link', key: 'https://example.com/notes', t
 const service = new ChatInspectorService({ store, revealFolder: async folder => { actions.push({ folder }) }, threadId: () => null, projectPath: () => '/fixture/worktree',
   readWorkspace: async () => ({ path: '/fixture/worktree', branch: 'codex/chat-inspector', repository: 'github.com/example/project', isWorktree: true, headSha: 'head', changedFiles: 8, additions: 214, deletions: 37 }),
   readChanges: async () => { actions.push('requested changed files'); return { changedFolders: [] } },
-  readReviewStats: async (_path, _chat, review) => review.mode === 'staged' ? { changedFiles: 2, additions: 214, deletions: 37 } : null,
+  readReviewStats: async (_path, _chat, review) => review.mode === 'branch' ? { changedFiles: 2, additions: 214, deletions: 37 } : null,
   discover: async () => [identity], readPullRequest: async pr => normalizeGitHubPullRequest(pr, {
     title: 'Add chat inspector and tab status', state: 'OPEN', isDraft: false, headRefName: 'codex/chat-inspector', baseRefName: 'nightly', headRefOid: 'head', baseRefOid: 'base',
     headRepository: { nameWithOwner: 'example/project' }, mergeable: 'MERGEABLE', mergeStateStatus: failing ? 'BLOCKED' : 'CLEAN', reviewDecision: 'APPROVED', additions: 214, deletions: 37, changedFiles: 8,
@@ -159,9 +159,11 @@ try {
   await waitFor('document.body.innerText.includes("Checks failed")')
   assert.equal(await win.webContents.executeJavaScript(`(() => {
     const branch = document.querySelector('button.chat-inspector-heading');
-    return branch.title === '/fixture/worktree' && !branch.querySelector('[data-diff]')
+    return branch.querySelector(':scope > span').textContent === 'codex/chat-inspector' && branch.title === '/fixture/worktree'
+      && branch.querySelector('[data-diff=addition]')?.textContent === '+214'
+      && branch.querySelector('[data-diff=deletion]')?.textContent === '−37'
       && !document.querySelector('.chat-inspector').innerText.includes('logo.svg');
-  })()`), true, 'The branch action stands alone without changed files or line counts')
+  })()`), true, 'The branch action shows branch review line counts beside its name')
   const secondPullRequest = 'https://github.com/example/project/pull/43'
   await service.request({ action: 'attach', conversationId: 'inspector-smoke', kind: 'pull_request', target: secondPullRequest })
   await win.webContents.executeJavaScript('window.dispatchEvent(new Event("fixture-refresh-inspector"))')

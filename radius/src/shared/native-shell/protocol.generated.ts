@@ -129,6 +129,7 @@ export const NATIVE_BROWSER_SHELL_MODEL_FIELDS = {
     'profileName',
     'spaces',
     'spaceSwipeHaptics',
+    'sidebarOnRight',
     'stackSplitTabFavicons',
     'spaceCreation',
     'spaceLook',

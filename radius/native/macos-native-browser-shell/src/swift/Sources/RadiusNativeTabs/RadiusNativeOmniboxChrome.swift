@@ -65,6 +65,7 @@ enum RadiusNativeOmniboxChromeGeometry {
   ) -> RadiusNativeOmniboxShowRequest {
     RadiusNativeOmniboxShowRequest(
       promptId: request.promptId,
+      siteSearch: request.siteSearch,
       targetTabId: request.targetTabId,
       targetCellId: request.targetCellId,
       sourceNativeLayoutRevision: request.sourceNativeLayoutRevision,

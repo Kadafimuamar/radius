@@ -1,3 +1,4 @@
+import { activeSlotPanes } from '@shared/tabs/adjacent-split-pane'
 import type { BrowserWindowCommand, BrowserWindowModel } from '@inspector/browser-runtime'
 import { buildActionCatalog } from '@shared/actions/catalog'
 import { TAB_SEARCH_SUBACTION, type ActionsConfiguration } from '@shared/actions/contracts'
@@ -117,6 +118,7 @@ export function createWindowActions(promptId: string, environment: WindowActions
         hasTab: Boolean(tab), hasGroup: Boolean(group), hasProject: group?.kind === 'project-chat' && Boolean(group.projectId),
         isChat: isChatComposerSurfaceUrl(tab?.url ?? ''), isNewChat: isNewtabUrl(tab?.url ?? ''),
         profileCount: environment.profileCount(), spaceCount: environment.spaceCount(),
+        splitNavigation: { panes: activeSlotPanes(model.layout), activeTabId: model.activeTabId },
         tabCount: model.ids.length, tabSlotCount: model.layout.slots.length, activeTabIndex: model.ids.indexOf(tabId ?? -1),
         canGoBack: tab?.canGoBack === true, canGoForward: tab?.canGoForward === true, isLoading: tab?.loading === true,
         canBookmark: false, canOpenHistory: !profile.offTheRecord && profile.allowChromeHistory !== false,

@@ -14,7 +14,7 @@ const root = document.createElement('div')
 root.className = 'codex-subagent-parent'; root.dataset.customSummary = 'true'
 document.body.append(root)
 window.addEventListener('fixture-native-inspector-toggle', () => requestChatInspectorOpen('inspector-smoke', 'toggle'))
-window.addEventListener('fixture-refresh-inspector', () => void inspectorClient(api, 'inspector-smoke', '/fixture/worktree').refresh(true))
+window.addEventListener('fixture-refresh-inspector', () => void inspectorClient(api, 'inspector-smoke', '/fixture/worktree', { mode: 'branch' }).refresh(true))
 const theme = document.createElement('style')
 theme.textContent = `*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f7;color:#292823;--theme-fg-primary:#292823;--theme-fg-secondary:#69675f;--theme-fg-muted:#8e8b84;--theme-border-default:#e8e6e1;--chat-surface-elevated:#fff;--theme-surface-hover:#f3f2ef;--interaction-duration:80ms}button,input,select{font:inherit;color:inherit}button{border:0;background:none} .codex-subagent-parent{position:relative;height:100vh}.codex-subagent-parent-content{position:relative;height:100%;min-width:0}.transcript-scroll{height:100%;overflow:auto;padding-inline:16px;scrollbar-gutter:stable}.transcript{max-width:768px;margin:auto;line-height:1.7}.transcript h1{font-size:20px}.composer-frame{position:absolute;bottom:28px;inset-inline:0;padding-inline:16px}.composer{max-width:752px;margin-inline:auto;border:1px solid #ddd;border-radius:16px;padding:20px;background:#fff}.reply{border-radius:14px;background:#f0eeea;padding:16px;margin:24px 0}`
 document.head.append(theme)

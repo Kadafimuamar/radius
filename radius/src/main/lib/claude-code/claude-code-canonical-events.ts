@@ -4,6 +4,7 @@ import {
   type ToolKind,
   type ToolMetadata,
 } from '@inspector/chat-core'
+import { unwrapModuleNamespace } from '../module-interop.ts'
 // Namespace import + unwrap (mirrors pi-event-normalizer): chat-core value
 // imports only link reliably via subpath + CJS default-interop unwrapping
 // under the node:test tsx loader.
@@ -21,11 +22,6 @@ import { CLAUDE_CODE_SWITCH_WORKSPACE_TOOL, CLAUDE_CODE_WORKSPACE_MCP_SERVER } f
 
 type CanonicalRadiusEventsModule = typeof import('@inspector/chat-core/agent/canonical-radius-events')
 type BrowserHarnessModule = typeof import('@inspector/chat-core/agent/browser-harness')
-
-function unwrapModuleNamespace<T extends object>(module: T): T {
-  const defaultExport = Reflect.get(module, 'default')
-  return defaultExport && typeof defaultExport === 'object' ? defaultExport as T : module
-}
 
 const { filePatchesFromToolCompletion } =
   unwrapModuleNamespace(canonicalRadiusEventsModule) as CanonicalRadiusEventsModule

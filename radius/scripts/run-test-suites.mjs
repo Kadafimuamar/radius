@@ -26,7 +26,7 @@ export const SUITES = [
   'file-viewer', 'worktrees', 'browser-harness', 'automation', 'browser-surfaces', 'native-shell',
   'tab-layout', 'chat-streaming', 'chat-pages', 'chat-delivery', 'chat-blobs', 'chat-inspector', 'last-turn-diffs',
   'windows', 'terminal-lifecycle', 'extensions', 'antigravity', 'amika', 'release-packaging',
-  'terminal-engine', 'spaces', 'application-icons', 'import-fixtures',
+  'terminal-engine', 'spaces', 'application-icons', 'import-fixtures', 'claude-code-bridge', 'semantics-parity',
 ]
 
 /** The suites shard `index/count` runs, balanced by the scope's recorded CI seconds. */

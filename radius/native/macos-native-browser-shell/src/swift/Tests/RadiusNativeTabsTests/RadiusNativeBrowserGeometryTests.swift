@@ -175,7 +175,7 @@ final class RadiusNativeBrowserGeometryTests: XCTestCase {
             XCTAssertEqual(perimeter.minX - (geometry.sidebarFrame?.maxX ?? 0), 6)
             XCTAssertEqual(perimeter.minX, card.minX)
             XCTAssertEqual(perimeter.minY, card.minY)
-            XCTAssertEqual(bounds.maxX - perimeter.maxX, 9)
+            XCTAssertEqual(perimeter.maxX, card.maxX)
             XCTAssertEqual(perimeter.maxY, card.maxY)
             XCTAssertEqual(split.panes.map(\.focused), [false, true])
             let divider = try XCTUnwrap(split.dividers.first)
@@ -226,7 +226,7 @@ final class RadiusNativeBrowserGeometryTests: XCTestCase {
       RadiusNativeSplitPaneGeometry(
         cellId: "cell-2",
         tabId: 12,
-        frame: CGRect(x: 734, y: 6, width: 463, height: 788),
+        frame: CGRect(x: 734, y: 6, width: 466, height: 788),
         focused: true
       ),
     ])
@@ -265,8 +265,8 @@ final class RadiusNativeBrowserGeometryTests: XCTestCase {
     )
 
     XCTAssertEqual(panes[0].frame, CGRect(x: 0, y: 0, width: 303, height: 420))
-    XCTAssertEqual(panes[1].frame, CGRect(x: 317, y: 0, width: 300, height: 100))
-    XCTAssertEqual(panes[2].frame, CGRect(x: 317, y: 114, width: 300, height: 306))
+    XCTAssertEqual(panes[1].frame, CGRect(x: 317, y: 0, width: 303, height: 100))
+    XCTAssertEqual(panes[2].frame, CGRect(x: 317, y: 114, width: 303, height: 306))
     XCTAssertEqual(panes.map(\.focused), [false, false, true])
   }
 

@@ -851,17 +851,17 @@ test('branch pickers cap and reveal long branch names with matching tooltips', a
   )
   assert.match(
     chatPageSource,
-    /<Tooltip[\s\S]*?title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
+    /<Tooltip\s+fullWidth\s+title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
     'the internal start-chat branch trigger should reveal its full label above the control',
   )
   assert.match(
     newtabSource,
-    /<Tooltip[\s\S]*?title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
+    /<Tooltip\s+fullWidth\s+title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
     'the newtab branch trigger should reveal its full label above the control',
   )
   assert.match(
     branchDropdownSource,
-    /const branchTriggerRef = React\.useRef<HTMLButtonElement \| null>\(null\)[\s\S]*?<Tooltip[\s\S]*?title=\{triggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="browser-shell-chat-branch-trigger"/,
+    /const branchTriggerRef = React\.useRef<HTMLButtonElement \| null>\(null\)[\s\S]*?<Tooltip\s+fullWidth\s+title=\{triggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="browser-shell-chat-branch-trigger"/,
     'the shared chat branch trigger should use the same full-name tooltip',
   )
   assert.match(

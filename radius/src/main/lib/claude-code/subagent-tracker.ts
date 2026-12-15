@@ -5,16 +5,13 @@ import type { AgentRunEntry, SubagentDetail, SubagentStatus } from '@inspector/c
 import * as chatCoreModule from '@inspector/chat-core'
 import * as canonicalEventsModule from '@inspector/chat-core/agent/canonical-radius-events'
 import type { RuntimeAgentCanonicalEventInput } from '../agent-runtime/extensions/types.ts'
+import { unwrapModuleNamespace } from '../module-interop.ts'
 import { SubagentStore } from '../chat/subagent-store.ts'
 import { ClaudeCodeCanonicalEventNormalizer } from './claude-code-canonical-events.ts'
 import { ClaudeTaskRuns } from './task-runs.ts'
 
-function unwrap<T extends object>(module: T): T {
-  const value = Reflect.get(module, 'default')
-  return value && typeof value === 'object' ? value as T : module
-}
-const { RadiusAgentEventReducer } = unwrap(chatCoreModule)
-const { createCanonicalRadiusAgentEvent } = unwrap(canonicalEventsModule)
+const { RadiusAgentEventReducer } = unwrapModuleNamespace(chatCoreModule)
+const { createCanonicalRadiusAgentEvent } = unwrapModuleNamespace(canonicalEventsModule)
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
 const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value : undefined
 

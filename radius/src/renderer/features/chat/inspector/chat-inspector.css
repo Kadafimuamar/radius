@@ -56,7 +56,8 @@
   justify-content: space-between;
   gap: 12px;
   height: var(--chat-inspector-header-height);
-  padding-inline: 16px;
+  /* Match the details button's outer inset to its clearance above. */
+  padding-inline: 8px 3px;
   pointer-events: none;
   color: var(--theme-fg-primary);
 }
@@ -375,6 +376,13 @@
 .chat-inspector-pr-icon[data-status=unknown]{opacity:.55}
 .chat-inspector-agent-favicon{flex:none}
 .chat-inspector-attachment-link{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover: hover) {
+  .chat-inspector-row:not(:hover) > .chat-inspector-detach:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 .chat-inspector-pr-suggestion > .chat-inspector-attach-pr {
   flex: none;
   padding: 4px 8px;

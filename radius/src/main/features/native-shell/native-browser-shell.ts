@@ -680,6 +680,7 @@ export function registerNativeBrowserShellHandlers(options: {
   windowAdapterForSender?: (sender: WebContents) => MainNativeShellAdapter | null
   spacesForSender?: (sender: WebContents) => NativeBrowserShellState['spaces']
   spaceSwipeHaptics?: () => boolean
+  sidebarOnRight?: () => boolean
   stackSplitTabFavicons?: () => boolean
   pageReadinessChanged?: (window: BrowserWindow, ready: boolean) => void
   spaceCreationForSender?: (sender: WebContents) => NativeBrowserShellState['spaceCreation']
@@ -743,6 +744,7 @@ export function registerNativeBrowserShellHandlers(options: {
   }
   const projectSpaces = (state: NativeBrowserShellState, sender: WebContents) => {
     state.spaceSwipeHaptics = options.spaceSwipeHaptics?.() ?? true
+    state.sidebarOnRight = options.sidebarOnRight?.() ?? false
     state.stackSplitTabFavicons = options.stackSplitTabFavicons?.() ?? false
     if (options.spacesForSender) state.spaces = options.spacesForSender(sender)
     if (options.spaceCreationForSender) state.spaceCreation = options.spaceCreationForSender(sender)
@@ -1110,6 +1112,7 @@ export function registerNativeBrowserShellHandlers(options: {
       const next = projectSpaces({ ...owner.state }, owner.sender)
       if (JSON.stringify(next.spaces) === JSON.stringify(owner.state.spaces)
         && next.spaceSwipeHaptics === owner.state.spaceSwipeHaptics
+        && next.sidebarOnRight === owner.state.sidebarOnRight
         && next.stackSplitTabFavicons === owner.state.stackSplitTabFavicons
         && JSON.stringify(next.spaceCreation) === JSON.stringify(owner.state.spaceCreation)
         && next.accentColor === owner.state.accentColor && next.dark === owner.state.dark

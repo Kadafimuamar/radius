@@ -494,7 +494,6 @@ import type {
 import type { BrowserShellTabSessionSnapshot } from '@shared/tabs/tab-session'
 import type {
   BrowserShellRecentlyClosedEntryRemoveRequest,
-  BrowserShellRecentlyClosedEntryRestoreEvent,
   BrowserShellRecentlyClosedTabEntry,
   BrowserShellRecentlyClosedTabGroupEntry,
   BrowserShellRecentlyClosedTabGroupRecordRequest,
@@ -1189,6 +1188,7 @@ declare global {
   }
 
   interface ElectronWebContents extends EventTarget {
+    capturePage(rect?: { x: number; y: number; width: number; height: number }, options?: { thumbnailSize?: { width: number; height: number } }): Promise<Uint8Array | null>
     readonly id: number
     readonly browserTabId?: number
     readonly browserWindowId?: number
@@ -2251,9 +2251,6 @@ declare global {
       ) => () => void
       onNewTabAddressBarFocusRequested?: (
         callback: (payload: import('@shared/tabs/new-tab-focus').NewTabAddressBarFocusRequest) => void,
-      ) => () => void
-      onRestoreRecentlyClosedEntry: (
-        callback: (event: BrowserShellRecentlyClosedEntryRestoreEvent) => void,
       ) => () => void
       getKeybindingsSnapshot: () => Promise<BrowserKeybindingsSnapshot>
       setKeybinding: (commandId: BrowserShortcutId, accelerator: string | null) => Promise<BrowserKeybindingsSnapshot>

@@ -106,12 +106,13 @@ function sameViewport(left: NativeBrowserShellBrowserTabViewport,
 
 function normalizedRendererBounds(
   bounds: NativeBrowserShellRect,
-  leadingInset: number,
+  sidebarWidth: number,
+  sidebarOnRight: boolean,
 ): NativeBrowserShellRect {
   const width = Math.max(0, Math.round(bounds.width))
   const height = Math.max(0, Math.round(bounds.height))
-  const x = Math.min(width, Math.max(0, Math.round(leadingInset)))
-  return { x, y: 0, width: Math.max(0, width - x), height }
+  const inset = Math.min(width, Math.max(0, Math.round(sidebarWidth)))
+  return { x: sidebarOnRight ? 0 : inset, y: 0, width: width - inset, height }
 }
 
 
@@ -119,10 +120,10 @@ export function nativeBrowserShellMainRendererBoundsForState(
   state: NativeBrowserShellState,
   windowContentBounds: NativeBrowserShellRect,
 ): NativeBrowserShellRect {
-  const leadingInset = state.contentFullscreen || state.sidebarCollapsed || state.pagePopup
+  const sidebarWidth = state.contentFullscreen || state.contentFullscreenWebContentsId != null || state.sidebarCollapsed || state.pagePopup
     ? 0
     : Math.max(state.sidebarMinimumWidth, state.sidebarWidth)
-  return normalizedRendererBounds(windowContentBounds, leadingInset)
+  return normalizedRendererBounds(windowContentBounds, sidebarWidth, state.sidebarOnRight === true)
 
 }
 
@@ -450,6 +451,12 @@ export class NativeBrowserShellViewportGeometryController {
         this.onViewportPresented?.(geometry.sequence, viewport.webContentsHandleId)
       }).catch(() => {
         // Closing a window or losing its compositor cannot expose pending panes.
+        // A transient native failure is not a presentation receipt. Permit the
+        // next reconciliation to wait again even if the pane geometry did not
+        // change. Never let an obsolete rejection invalidate a newer request.
+        if (generation === this.presentationGeneration && geometry.sequence === this.latestGeometry?.sequence) {
+          this.presentationIdentity = null
+        }
       })
     }
   }

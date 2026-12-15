@@ -14,11 +14,13 @@ export interface NativeSessionWindow {
   on(event: string, listener: (...args: unknown[]) => void): unknown
   removeListener(event: string, listener: (...args: unknown[]) => void): unknown
   getBrowserTabModelSnapshot(): BrowserWindowModel
+  getBrowserTabIds(): number[]
+  hasBrowserTab(tabId: number): boolean
   getBrowserTabObservationToken(): string | null
   getBrowserTabClosePlan?(tabId: number, mode: 'other' | 'right'): { tabIds: number[]; expectedModelRevision: string } | null
   getBrowserTabGroupClosePlan?(groupId: number, mode: 'other' | 'right' | 'members'): NativeClosePlan | null
   getBrowserTabCellClosePlan?(tabId: number, cellId: string): NativeClosePlan | null
-  getBrowserTab(tabId: number): { id: number; webContentsHandleId: number; focused?: boolean; loading?: boolean } | null
+  getBrowserTab(tabId: number): { id: number; webContentsHandleId: number; focused?: boolean; loading?: boolean; url?: string } | null
   getBrowserTabGroups(): BrowserGroupObservation[]
   updateBrowserTabGroup(groupId: number, options: { collapsed?: boolean; title?: string; metadata?: unknown }): BrowserGroupObservation | null
   deleteBrowserTabGroup?(groupId: number): boolean
