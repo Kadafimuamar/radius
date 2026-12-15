@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "status": "component-harness-added-product-acceptance-open",
+  "status": "component-and-packaged-chat-functional-subset-passed-full-product-acceptance-open",
   "releaseReady": false,
-  "latestComponentQualification": "heavy-chat-journal-qualification.json",
+  "latestComponentQualification": "heavy-chat-journal-v2-qualification.json",
+  "latestPackagedChatSubsetQualification": "packaged-heavy-chat-qualification.json",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,
   "measurementLayers": {
     "component": "Deterministic synthetic canonical events through real journal batching, SQLite persistence, bounded replay and viewport hydration. This does not run a provider, UI, browser or OS pressure workload.",
-    "packagedReplay": "Still required: substitute only the agent-output boundary, exercise production routing, journal, subscriptions, reducers, actual composers/transcripts, tab/Space operations and lifecycle. Use no real credentials or model calls for this layer.",
+    "packagedReplay": "A 2-CPU/4-GiB Electron 45 packaged chat-only functional subset passes: eight 60-Hz synthetic streams, 5,000 history turns, native switching, typing acknowledgments, trusted upward scrolling, exact drafts and final output. Full lifecycle, surface-state, physical-frame and combined profiles are still required. Substitute only the agent-output boundary; use no real credentials or model calls for this layer.",
     "liveAgent": "Still required: a small separately reported real-agent run, explicitly bounded in duration and spend. Replay coverage cannot establish live harness continuity."
   },
   "independentAxes": {

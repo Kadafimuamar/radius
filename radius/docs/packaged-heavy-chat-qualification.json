@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-heavy-chat-functional-subset-passed",
+  "releaseReady": false,
+  "observedElectronVersion": "45.7.0-sandbox.2.0.62",
+  "sourceChecks": {
+    "focusedTestsPassed": 150,
+    "focusedTestsFailed": 0,
+    "focusedLint": "passed",
+    "repositoryTypecheck": "Existing full test typecheck remains red with 1,446 diagnostics, none in the changed fixture/benchmark files. Not a clean repository typecheck."
+  },
+  "sourceCommit": "003dea1af6f3acfb9c659727a96a4bd5be478fa1",
+  "startedAt": "2026-12-15T23:07:18.262Z",
+  "finishedAt": "2026-12-15T23:08:53.946Z",
+  "command": "RADIUS_PACKAGE_HEAVY_CHAT_PROBE=1 node tmp/packaged-space-vm.mjs tmp/performance-package-checkpoint-grants-receipt.json",
+  "result": {
+    "path": "tmp/packaged-space-vm-o45W9D/evidence/result.json",
+    "sha256": "dd17b67daa737f950fd9b5a5549f74e103e4af1d9be6f91a5d8c5bf2ec621133"
+  },
+  "cleanup": {
+    "removed": "/Users/admin/radius-package-test-IIP0DQ",
+    "verifiedAbsent": true,
+    "synchronized": true,
+    "completedAt": "2026-12-15T23:08:56.174Z",
+    "sha256": "5e3d39a6439622b94b0161908732461dd0d9c3504839c0930abb5c46069dd2e0",
+    "vmStopped": true,
+    "hostSnapshotAndTransportRemoved": true
+  },
+  "machine": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "vm": "radius-bugbash-pr173-268-20261213"
+  },
+  "package": {
+    "schemaVersion": 1,
+    "status": "checkpoint-grant-fix-built-runtime-pending",
+    "checkoutCommit": "98adc2cff49e6d32efbcda624382635832d86449",
+    "productionImplementationCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "electronSourceCommit": "c14514cb81a19b4c9563272875ce8541d5b34e3c",
+    "electronCandidateId": "candidate_Iwlbo_S0PJh2xlz6-q-LmIqh",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-checkpoint-grants/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb",
+      "frameworkSha256": "107892fbad7a0cacaf3f6486559e50f17bdf72434073f9d8ac1b2853300df277",
+      "mainSha256": "87e2bf08c429e87fb3704ca23955a4611c49dea52ba80a7ef58c97c6f0dc966b",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "1e1b62936567c53f5107b4f5b0c7a0c19e9f8b87bb5c02aaac8ccf09d95da2e0"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "expectHostRetirementRegistration": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "fullCanonicalAppBuild": false,
+    "reusedByteIdenticalRadiusBundle": true,
+    "completePackageVerifier": "passed",
+    "createdAt": "2026-12-15T22:03:05.685Z"
+  },
+  "fixture": {
+    "path": "radius/test/chat-streaming/fixtures/packaged-heavy-chat-probe.mjs",
+    "sha256": "b8afacaf09c5411c55c02056905f7cc819ac12e07241dfaabb181bd7f0b6b49e",
+    "guestSha256": "26012e421b9dd5c0132bccdb4f73dd7aedeb6f0f1523f393b72a5b68b7922cb6"
+  },
+  "workload": {
+    "conversations": 8,
+    "historyTurns": 5000,
+    "concurrentStreams": 8,
+    "updatesPerSecondPerStream": 60,
+    "durationSeconds": 30,
+    "streamedEventsVerified": 14664,
+    "typingChecks": 16,
+    "tabSwitchChecks": 16,
+    "trustedUpwardScrollChecks": 16,
+    "draftsVerified": 8,
+    "finalDraftCharsEach": 33018,
+    "finalResponseDomChecks": 8
+  },
+  "measurements": {
+    "typingAutomationRoundTripToDomAckMs": {
+      "samples": 16,
+      "median": 26.518416999999317,
+      "p95": 113.30087500000081,
+      "max": 113.30087500000081
+    },
+    "switchingAutomationRoundTripMs": {
+      "samples": 16,
+      "median": 91.82729099999415,
+      "p95": 162.79812500000116,
+      "max": 162.79812500000116
+    },
+    "producerScheduleLatenessMs": {
+      "samples": 1800,
+      "median": 1.7430423333316867,
+      "p95": 33.78483333332906,
+      "max": 144.3002090000009
+    },
+    "memoryCheckpoints": [
+      {
+        "label": "initial",
+        "workingSetKiB": 586224,
+        "resourceBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 1,
+          "lastReclaimTargetMB": 0,
+          "measuredRendererMemoryMB": 0,
+          "memoryLimitMB": 1024,
+          "reclaimAttempts": 0,
+          "samples": 2,
+          "status": "under-budget",
+          "successfulPasses": 0
+        }
+      },
+      {
+        "label": "heavy-chat-seeded",
+        "workingSetKiB": 1741680,
+        "resourceBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 1,
+          "lastReclaimTargetMB": 0,
+          "measuredRendererMemoryMB": 0,
+          "memoryLimitMB": 1024,
+          "reclaimAttempts": 0,
+          "samples": 2,
+          "status": "under-budget",
+          "successfulPasses": 0
+        }
+      },
+      {
+        "label": "heavy-chat-streaming",
+        "workingSetKiB": 1898336,
+        "resourceBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 1,
+          "lastReclaimTargetMB": 0,
+          "measuredRendererMemoryMB": 0,
+          "memoryLimitMB": 1024,
+          "reclaimAttempts": 0,
+          "samples": 2,
+          "status": "under-budget",
+          "successfulPasses": 0
+        }
+      },
+      {
+        "label": "heavy-chat-streams-finished",
+        "workingSetKiB": 1633568,
+        "resourceBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 2,
+          "lastReclaimTargetMB": 256,
+          "measuredRendererMemoryMB": 1861.9150390625,
+          "memoryLimitMB": 1024,
+          "reclaimAttempts": 1,
+          "samples": 3,
+          "status": "protected-or-unavailable",
+          "successfulPasses": 0
+        }
+      },
+      {
+        "label": "idle-15s",
+        "workingSetKiB": 1260192,
+        "resourceBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 2,
+          "lastReclaimTargetMB": 256,
+          "measuredRendererMemoryMB": 1861.9150390625,
+          "memoryLimitMB": 1024,
+          "reclaimAttempts": 1,
+          "samples": 3,
+          "status": "protected-or-unavailable",
+          "successfulPasses": 0
+        }
+      }
+    ]
+  },
+  "memoryInterpretation": "App-reported process working-set sums at five checkpoints, not continuous peaks, unique physical memory, or post-close settlement. Chats remain open during 15-second idle. Automatic budget reported protected-or-unavailable and zero successful reclamations. This short run cannot qualify retirement or memory bounds.",
+  "scope": "Synthetic runtime lifecycle IPC with real packaged journal, resume/hydration, streaming service, chat DOM and native tab activation. No real provider or model calls. History is seeded with the production setMessages service API, not loaded through startup persistence. Typing uses webContents.sendInputEvent; scrolling uses trusted CDP wheel input with a verified upward offset and detaches the debugger after each check. Automation timings include transport/polling and are not calibrated physical-input/presented-frame latency. Functional pass has no performance threshold.",
+  "harnessCorrections": [
+    {
+      "run": "packaged-space-vm-McTr2i",
+      "reason": "Inspector dynamic import unavailable; use app module loader."
+    },
+    {
+      "run": "packaged-space-vm-JVk7IJ",
+      "reason": "One-way IPC was incorrectly treated as invoke; preserve both production channel shapes."
+    },
+    {
+      "run": "packaged-space-vm-2zB3xo",
+      "reason": "Synthetic request IDs collided globally; qualify with conversation-prefixed IDs."
+    },
+    {
+      "run": "packaged-space-vm-Cb27XV",
+      "reason": "Synthetic completion omitted authoritative full text, erasing projected text. Correct full completion payloads and supersede v1 component projection timings."
+    },
+    {
+      "run": "packaged-space-vm-9wbidV",
+      "reason": "Native wheel injection was not confirmed; use trusted CDP wheel plus explicit upward movement, not auto-follow."
+    }
+  ],
+  "remaining": [
+    "Full primary combined-stress and heavy-multitasker profiles",
+    "Calibrated typing/scroll/switch presented-frame latency and repeated before/after runs",
+    "Attachments, selection, scroll-anchor and same-conversation multiple-surface restoration",
+    "Real UI retirement beyond normal 600-second grace with independent agent continuity and output verification",
+    "Protected calls/PiP/documents/downloads and bounded physical pressure",
+    "Whole-process memory after closing surfaces across at least three lifecycle cycles",
+    "Separately bounded live-agent validation"
+  ],
+  "nextAcceptance": "heavy-chat-performance-acceptance.json"
+}

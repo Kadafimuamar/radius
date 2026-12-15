@@ -1,0 +1,911 @@
+{
+  "schemaVersion": 1,
+  "status": "component-v2-full-completion-passed",
+  "releaseReady": false,
+  "createdAt": "2026-12-15T23:12:13.365Z",
+  "sourceCommit": "003dea1af6f3acfb9c659727a96a4bd5be478fa1",
+  "traceVersion": "synthetic-message-and-tool-v2-full-completion",
+  "result": {
+    "path": "radius/tmp/chat-journal-matrix-v2-20261215.json",
+    "sha256": "94caeb27ddd5413f336c488ee799ee70496d656840da5ee460c51881a80bb7d9"
+  },
+  "command": "cd radius && pnpm benchmark:chat-journal --output tmp/chat-journal-matrix-v2-20261215.json",
+  "supersedes": "heavy-chat-journal-qualification.json: v1 empty-completion viewport timings are withdrawn, not a valid performance baseline.",
+  "scope": "node-journal-and-viewport-component",
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v25.6.0",
+    "cpu": "Apple M3 Ultra",
+    "cpuCount": 28,
+    "totalMemoryBytes": 103079215104,
+    "freeMemoryBytes": 10766745600
+  },
+  "sourceFiles": {
+    "test/chat-streaming/performance/workloads.ts": "e0e38fa8c09cd5bc3feb2a26ae0cf98d8ed81cff31878ccee1a144e17cce29f0",
+    "test/chat-streaming/performance/canonical-replay.ts": "6aa645716c382812b190e13228167f787a7abfdb6c24f1b66b239dbc5a6e9cef",
+    "test/chat-streaming/performance/journal-benchmark.ts": "b41ec94ce040a4c459a7a6d56d622f5ac36f0bf70d4a74c709601c15280b2a54",
+    "src/main/lib/chat/chat-turn-journal.ts": "5732e312a5f7d3b2662cdb98e67af5aff7c350e50a717e57cc0e29eee225c6d4",
+    "src/main/lib/chat/chat-turn-hydration.ts": "c61d712215753a8c2d822a3187c0a2e8d48c8db6b33297ece1fd99ebf8c438ed",
+    "src/main/lib/chat/chat-turn-viewport-projection.ts": "cf2560699b9da7ab1524619123b40e45859b8957cbed3a20924e9bd9b8713bde",
+    "../packages/chat-core/src/agent/radius-event-reducer.ts": "dd440712c373b44088e32591f528f287c744bd6c5de3e1ae0b6275db2fda5073",
+    "../pnpm-lock.yaml": "60c2aa7cf5dd135595798a03e0d2d4a45a1318e12a3085d502f50880939cd5d5"
+  },
+  "streamedEventsVerified": 11785,
+  "caseResults": [
+    {
+      "id": "baseline",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 395.191125,
+        "streamingMs": 10003.595708,
+        "finalFlushMs": 5.133334000000104,
+        "persistedReplayMs": 8.48358399999961,
+        "inputBytes": 571244,
+        "persistedEvents": 820,
+        "appendCallMs": {
+          "samples": 202,
+          "median": 0.016666999999870313,
+          "p95": 0.026749999999992724,
+          "p99": 0.04416600000001836,
+          "max": 0.08666699999957928
+        },
+        "scheduleLatenessMs": {
+          "samples": 202,
+          "median": 0.016583000000082393,
+          "p95": 1.096625000000131,
+          "p99": 1.544332999999824,
+          "max": 1.90770799999882
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.8089589999999589,
+          "p95": 1.6070420000000922,
+          "p99": 3.6407090000000153,
+          "max": 3.6407090000000153
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.3006249999998545,
+          "p95": 1.155917000000045,
+          "p99": 1.625583000000006,
+          "max": 1.625583000000006
+        },
+        "eventLoopDelayMs": {
+          "p95": 11.321343,
+          "p99": 11.640831,
+          "max": 13.705215
+        },
+        "memory": {
+          "before": {
+            "rss": 128417792,
+            "heapTotal": 19808256,
+            "heapUsed": 11196152,
+            "external": 2877385,
+            "arrayBuffers": 375625
+          },
+          "afterSeed": {
+            "rss": 144654336,
+            "heapTotal": 30556160,
+            "heapUsed": 15322216,
+            "external": 2889931,
+            "arrayBuffers": 277493
+          },
+          "peakRssDuringStream": 146620416,
+          "afterReplay": {
+            "rss": 148062208,
+            "heapTotal": 31080448,
+            "heapUsed": 16725104,
+            "external": 2889931,
+            "arrayBuffers": 277493
+          },
+          "idleWithJournalOpen": {
+            "rss": 148062208,
+            "heapTotal": 31080448,
+            "heapUsed": 16727016,
+            "external": 2889931,
+            "arrayBuffers": 277493
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 14258176
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4185952
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "d5f83d63c3c89e80f4a17cc235d2ed402f6475b80ee5ed64e2b8c42ea87751e9",
+          "66912b73f32e966e916bc5f741e0b3c4435d38b2d8e469d95b968f572558b74d",
+          "a7fbb83c689b257320938759c1db73cd596606550a85720f031b17e39f84f1b8",
+          "40d4c15419ec4a020fc85589b2ac465f93cf12e5b9374c8f8dc654d8e942935f"
+        ]
+      }
+    },
+    {
+      "id": "history-100",
+      "load": {
+        "historyTurnsTotal": 100,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 42.401375,
+        "streamingMs": 10001.486959,
+        "finalFlushMs": 4.392125000000306,
+        "persistedReplayMs": 10.762749999999869,
+        "inputBytes": 571244,
+        "persistedEvents": 820,
+        "appendCallMs": {
+          "samples": 202,
+          "median": 0.019958000000315224,
+          "p95": 0.05712499999981446,
+          "p99": 0.09600000000000364,
+          "max": 0.13095799999973678
+        },
+        "scheduleLatenessMs": {
+          "samples": 202,
+          "median": 0,
+          "p95": 1.265292000000045,
+          "p99": 1.6164169999997284,
+          "max": 1.8045840000004318
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.8039159999998446,
+          "p95": 1.4715410000007978,
+          "p99": 3.626249999999999,
+          "max": 3.626249999999999
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.5751249999998436,
+          "p95": 1.4874170000002778,
+          "p99": 1.9153750000004948,
+          "max": 1.9153750000004948
+        },
+        "eventLoopDelayMs": {
+          "p95": 11.321343,
+          "p99": 11.608063,
+          "max": 14.565375
+        },
+        "memory": {
+          "before": {
+            "rss": 104071168,
+            "heapTotal": 17186816,
+            "heapUsed": 11566680,
+            "external": 2682857,
+            "arrayBuffers": 180993
+          },
+          "afterSeed": {
+            "rss": 110641152,
+            "heapTotal": 20070400,
+            "heapUsed": 13630032,
+            "external": 2658628,
+            "arrayBuffers": 25495
+          },
+          "peakRssDuringStream": 119259136,
+          "afterReplay": {
+            "rss": 122585088,
+            "heapTotal": 28196864,
+            "heapUsed": 12259728,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 122601472,
+            "heapTotal": 28196864,
+            "heapUsed": 12261640,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 2633728
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4148872
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "d5f83d63c3c89e80f4a17cc235d2ed402f6475b80ee5ed64e2b8c42ea87751e9",
+          "66912b73f32e966e916bc5f741e0b3c4435d38b2d8e469d95b968f572558b74d",
+          "a7fbb83c689b257320938759c1db73cd596606550a85720f031b17e39f84f1b8",
+          "40d4c15419ec4a020fc85589b2ac465f93cf12e5b9374c8f8dc654d8e942935f"
+        ]
+      }
+    },
+    {
+      "id": "history-5000",
+      "load": {
+        "historyTurnsTotal": 5000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 2153.6400409999997,
+        "streamingMs": 10001.295125,
+        "finalFlushMs": 2.7312909999982367,
+        "persistedReplayMs": 5.126334000000497,
+        "inputBytes": 571244,
+        "persistedEvents": 820,
+        "appendCallMs": {
+          "samples": 202,
+          "median": 0.01820899999984249,
+          "p95": 0.031208000000333413,
+          "p99": 0.0625,
+          "max": 0.06895900000017718
+        },
+        "scheduleLatenessMs": {
+          "samples": 202,
+          "median": 0.43312499999956344,
+          "p95": 1.894124999998894,
+          "p99": 1.989542000000256,
+          "max": 2.4758750000000873
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.943542000000889,
+          "p95": 1.4009169999999358,
+          "p99": 3.592834000000039,
+          "max": 3.592834000000039
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.5642499999999018,
+          "p95": 1.850083999999697,
+          "p99": 2.0990419999998267,
+          "max": 2.0990419999998267
+        },
+        "eventLoopDelayMs": {
+          "p95": 12.181503,
+          "p99": 12.853247,
+          "max": 14.106623
+        },
+        "memory": {
+          "before": {
+            "rss": 104595456,
+            "heapTotal": 15876096,
+            "heapUsed": 10513088,
+            "external": 2573739,
+            "arrayBuffers": 71875
+          },
+          "afterSeed": {
+            "rss": 119914496,
+            "heapTotal": 26624000,
+            "heapUsed": 9769096,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 121192448,
+          "afterReplay": {
+            "rss": 123256832,
+            "heapTotal": 27934720,
+            "heapUsed": 18782032,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 123355136,
+            "heapTotal": 27934720,
+            "heapUsed": 11034552,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 67145728
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4190072
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "d5f83d63c3c89e80f4a17cc235d2ed402f6475b80ee5ed64e2b8c42ea87751e9",
+          "66912b73f32e966e916bc5f741e0b3c4435d38b2d8e469d95b968f572558b74d",
+          "a7fbb83c689b257320938759c1db73cd596606550a85720f031b17e39f84f1b8",
+          "40d4c15419ec4a020fc85589b2ac465f93cf12e5b9374c8f8dc654d8e942935f"
+        ]
+      }
+    },
+    {
+      "id": "streams-1",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 1,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 389.526542,
+        "streamingMs": 10001.287,
+        "finalFlushMs": 0.5845829999998386,
+        "persistedReplayMs": 1.7166249999991123,
+        "inputBytes": 142811,
+        "persistedEvents": 205,
+        "appendCallMs": {
+          "samples": 202,
+          "median": 0.016999999999825377,
+          "p95": 0.023000000000138243,
+          "p99": 0.049624999999650754,
+          "max": 0.06508300000041345
+        },
+        "scheduleLatenessMs": {
+          "samples": 202,
+          "median": 0.5316659999998592,
+          "p95": 1.8554999999996653,
+          "p99": 2.2897909999992407,
+          "max": 2.827749999999469
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.7127499999987776,
+          "p95": 1.3612499999999272,
+          "p99": 3.6849999999999454,
+          "max": 3.6849999999999454
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.846332999999504,
+          "p95": 1.8564159999987169,
+          "p99": 2.7803329999997004,
+          "max": 2.7803329999997004
+        },
+        "eventLoopDelayMs": {
+          "p95": 12.132351,
+          "p99": 12.681215,
+          "max": 14.434303
+        },
+        "memory": {
+          "before": {
+            "rss": 104939520,
+            "heapTotal": 16924672,
+            "heapUsed": 11566960,
+            "external": 2703804,
+            "arrayBuffers": 201940
+          },
+          "afterSeed": {
+            "rss": 123289600,
+            "heapTotal": 29507584,
+            "heapUsed": 18909008,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 125075456,
+          "afterReplay": {
+            "rss": 125747200,
+            "heapTotal": 30556160,
+            "heapUsed": 13051608,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 125747200,
+            "heapTotal": 30556160,
+            "heapUsed": 13053576,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 13783040
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4185952
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "d5f83d63c3c89e80f4a17cc235d2ed402f6475b80ee5ed64e2b8c42ea87751e9"
+        ]
+      }
+    },
+    {
+      "id": "streams-8",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 8,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 402.209667,
+        "streamingMs": 10002.509958999999,
+        "finalFlushMs": 7.8301250000004075,
+        "persistedReplayMs": 10.271208000000115,
+        "inputBytes": 1142488,
+        "persistedEvents": 1640,
+        "appendCallMs": {
+          "samples": 202,
+          "median": 0.0185830000000351,
+          "p95": 0.03625000000010914,
+          "p99": 0.07258300000012241,
+          "max": 0.14054200000100536
+        },
+        "scheduleLatenessMs": {
+          "samples": 202,
+          "median": 0.24641699999938282,
+          "p95": 1.8025419999994483,
+          "p99": 2.7114590000001044,
+          "max": 2.8664590000003045
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.7091660000000957,
+          "p95": 1.268000000000029,
+          "p99": 3.469624999999951,
+          "max": 3.469624999999951
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.6325839999999516,
+          "p95": 1.666124999999738,
+          "p99": 2.518000000000029,
+          "max": 2.518000000000029
+        },
+        "eventLoopDelayMs": {
+          "p95": 12.107775,
+          "p99": 12.443647,
+          "max": 16.465919
+        },
+        "memory": {
+          "before": {
+            "rss": 103579648,
+            "heapTotal": 17186816,
+            "heapUsed": 11690720,
+            "external": 2703804,
+            "arrayBuffers": 201940
+          },
+          "afterSeed": {
+            "rss": 121733120,
+            "heapTotal": 30294016,
+            "heapUsed": 18743728,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 123174912,
+          "afterReplay": {
+            "rss": 126091264,
+            "heapTotal": 31866880,
+            "heapUsed": 15314208,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 126091264,
+            "heapTotal": 31866880,
+            "heapUsed": 15316176,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 14946304
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4185952
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "d5f83d63c3c89e80f4a17cc235d2ed402f6475b80ee5ed64e2b8c42ea87751e9",
+          "66912b73f32e966e916bc5f741e0b3c4435d38b2d8e469d95b968f572558b74d",
+          "a7fbb83c689b257320938759c1db73cd596606550a85720f031b17e39f84f1b8",
+          "40d4c15419ec4a020fc85589b2ac465f93cf12e5b9374c8f8dc654d8e942935f",
+          "99be87a7e4145cc39acbceef7ca79600ef72ec534baf99328e691cc9b8e17cff",
+          "cc4bbe43e8d053a3567309ce3c6bcedde60f5497621c8eee9e941d4b57bc1b54",
+          "7a105f33bbafc940025177c6699dfe84655e9de187d7110299c8543e50814188",
+          "2410101367b9a0dcd451879faee9fe1b577deef9f7d1a89f08850ea85ea4d70b"
+        ]
+      }
+    },
+    {
+      "id": "rate-5",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 5,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 424.942959,
+        "streamingMs": 10001.768917,
+        "finalFlushMs": 1.94183300000077,
+        "persistedReplayMs": 1.524083000000246,
+        "inputBytes": 146460,
+        "persistedEvents": 220,
+        "appendCallMs": {
+          "samples": 52,
+          "median": 0.019249999999829015,
+          "p95": 0.03908400000000256,
+          "p99": 0.07929199999944103,
+          "max": 0.07929199999944103
+        },
+        "scheduleLatenessMs": {
+          "samples": 52,
+          "median": 0.22029199999997218,
+          "p95": 2.1446249999999054,
+          "p99": 2.6504170000000613,
+          "max": 2.6504170000000613
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.7959160000000338,
+          "p95": 1.3862910000002557,
+          "p99": 3.5735420000000886,
+          "max": 3.5735420000000886
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.6131670000004306,
+          "p95": 2.025749999999789,
+          "p99": 2.5256250000002183,
+          "max": 2.5256250000002183
+        },
+        "eventLoopDelayMs": {
+          "p95": 12.107775,
+          "p99": 12.468223,
+          "max": 13.475839
+        },
+        "memory": {
+          "before": {
+            "rss": 101384192,
+            "heapTotal": 16138240,
+            "heapUsed": 10583912,
+            "external": 2594987,
+            "arrayBuffers": 93123
+          },
+          "afterSeed": {
+            "rss": 120635392,
+            "heapTotal": 30294016,
+            "heapUsed": 18719512,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 122044416,
+          "afterReplay": {
+            "rss": 122683392,
+            "heapTotal": 30818304,
+            "heapUsed": 20665152,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 122699776,
+            "heapTotal": 30818304,
+            "heapUsed": 12647192,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 14069760
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4185952
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "063f0056d59ac19ddd86e198163fb010bcf71707da3becd7f68f106627637cbf",
+          "db77108dc0a18dfd76df343999a48e741e5b1ec173ae9bbf424301fcbfb4dd35",
+          "1b49749c6d605e77f4e675630bc7507540d2c05062d76108564d227283d0223f",
+          "aedc278d96c3e3882a03ceb0c06771734a14f696b951b0cc0946cee02f5d4fab"
+        ]
+      }
+    },
+    {
+      "id": "rate-60",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 60,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 381.564042,
+        "streamingMs": 10004.396709,
+        "finalFlushMs": 8.19800000000032,
+        "persistedReplayMs": 14.149666999999681,
+        "inputBytes": 1707244,
+        "persistedEvents": 2420,
+        "appendCallMs": {
+          "samples": 602,
+          "median": 0.01483399999960966,
+          "p95": 0.02283400000032998,
+          "p99": 0.05204200000025594,
+          "max": 0.06995800000004238
+        },
+        "scheduleLatenessMs": {
+          "samples": 602,
+          "median": 0.37866733333316915,
+          "p95": 1.9073753333336754,
+          "p99": 2.341374999999971,
+          "max": 2.7913750000002437
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.7261249999992287,
+          "p95": 1.6009589999994205,
+          "p99": 3.546833000000106,
+          "max": 3.546833000000106
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.7536669999999503,
+          "p95": 2.008458999999675,
+          "p99": 2.980583999999908,
+          "max": 2.980583999999908
+        },
+        "eventLoopDelayMs": {
+          "p95": 11.837439,
+          "p99": 12.820479,
+          "max": 16.605183
+        },
+        "memory": {
+          "before": {
+            "rss": 103137280,
+            "heapTotal": 17186816,
+            "heapUsed": 11684976,
+            "external": 2703804,
+            "arrayBuffers": 201940
+          },
+          "afterSeed": {
+            "rss": 121143296,
+            "heapTotal": 30031872,
+            "heapUsed": 18802216,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 122748928,
+          "afterReplay": {
+            "rss": 126910464,
+            "heapTotal": 31604736,
+            "heapUsed": 18495672,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 126910464,
+            "heapTotal": 31604736,
+            "heapUsed": 18497664,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 15540224
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4202432
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "2e2447b97ec8eaf4473214d55004d392a8d750c3db9a58b4cb196fdf7b733715",
+          "9803e817e6c9c10086d9bd047ca4def7c731f984ae25088ee97f404016955515",
+          "d84759bebd9cde754384567f06df33bdea2e1cf47d92031a9bcf8d6653eebbc6",
+          "0924b8637111f45d6c2dc611740f2531acb266324bb41839fcdc50517ae6839e"
+        ]
+      }
+    },
+    {
+      "id": "heavy-chat-component",
+      "load": {
+        "historyTurnsTotal": 5000,
+        "conversations": 8,
+        "concurrentStreams": 8,
+        "updatesPerSecondPerStream": 60,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "measurements": {
+        "seedMs": 2666.623792,
+        "streamingMs": 10004.534334,
+        "finalFlushMs": 10.830041000001074,
+        "persistedReplayMs": 28.03149999999914,
+        "inputBytes": 3414488,
+        "persistedEvents": 4840,
+        "appendCallMs": {
+          "samples": 602,
+          "median": 0.013292000001456472,
+          "p95": 0.024957999999969616,
+          "p99": 0.06354100000135077,
+          "max": 0.17208299999947485
+        },
+        "scheduleLatenessMs": {
+          "samples": 602,
+          "median": 0.3361669999994774,
+          "p95": 1.7666250000002037,
+          "p99": 2.214250000000902,
+          "max": 4.592292333333717
+        },
+        "viewportHydrationMs": {
+          "samples": 80,
+          "median": 0.8661670000001322,
+          "p95": 1.7542499999999563,
+          "p99": 3.483208999999988,
+          "max": 3.483208999999988
+        },
+        "viewportScheduleLatenessMs": {
+          "samples": 80,
+          "median": 0.7166250000000218,
+          "p95": 1.9130839999997988,
+          "p99": 5.3616669999992155,
+          "max": 5.3616669999992155
+        },
+        "eventLoopDelayMs": {
+          "p95": 12.034047,
+          "p99": 12.967935,
+          "max": 19.709951
+        },
+        "memory": {
+          "before": {
+            "rss": 101285888,
+            "heapTotal": 17186816,
+            "heapUsed": 11826192,
+            "external": 2703804,
+            "arrayBuffers": 201940
+          },
+          "afterSeed": {
+            "rss": 119439360,
+            "heapTotal": 30031872,
+            "heapUsed": 12005728,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "peakRssDuringStream": 121602048,
+          "afterReplay": {
+            "rss": 126533632,
+            "heapTotal": 33177600,
+            "heapUsed": 17404112,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          },
+          "idleWithJournalOpen": {
+            "rss": 126533632,
+            "heapTotal": 33177600,
+            "heapUsed": 17406272,
+            "external": 2637637,
+            "arrayBuffers": 25095
+          }
+        },
+        "databaseBytes": [
+          {
+            "name": "chat.sqlite",
+            "bytes": 70574080
+          },
+          {
+            "name": "chat.sqlite-wal",
+            "bytes": 4255992
+          },
+          {
+            "name": "chat.sqlite-shm",
+            "bytes": 32768
+          }
+        ]
+      },
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "2e2447b97ec8eaf4473214d55004d392a8d750c3db9a58b4cb196fdf7b733715",
+          "9803e817e6c9c10086d9bd047ca4def7c731f984ae25088ee97f404016955515",
+          "d84759bebd9cde754384567f06df33bdea2e1cf47d92031a9bcf8d6653eebbc6",
+          "0924b8637111f45d6c2dc611740f2531acb266324bb41839fcdc50517ae6839e",
+          "fef96626652e01bf6fcc6878d311246e480babe466428d6df27641dbd454fea5",
+          "5e6005e3a751ddd0cf60403ac8d5756f31c8b5badd6a2f0bb5710425cc733b8d",
+          "13331422faf005bf5b887d3ffd305f481c060a96b253ade37cd730452e79af6d",
+          "a333f4698f474a8a9e574489c3469de9dc66704fece45c6e921f8d88a52ae471"
+        ]
+      }
+    }
+  ],
+  "interpretation": "One run per independent case on the host, fresh Node/SQLite process per case, fixed independent 8-Hz viewport clock, 20-ms RSS sampling. The v2 completion payload contains authoritative full text; actual reducer assistant text is asserted. Not before/after evidence, renderer latency, VM speed, whole-app memory, UI retirement, live-agent, or combined-profile acceptance. Append-call timing excludes deferred SQLite writes. No production implementation changed in this follow-up.",
+  "excluded": [
+    "Electron and renderer latency",
+    "provider normalization and live agents",
+    "IPC/event fan-out",
+    "tabs/Spaces/media/calls/downloads",
+    "surface drafts/attachments/selection/scroll",
+    "UI retirement",
+    "OS memory pressure",
+    "memory settlement after conversation close"
+  ],
+  "productAcceptance": "not-tested",
+  "nextAcceptance": "heavy-chat-performance-acceptance.json"
+}
