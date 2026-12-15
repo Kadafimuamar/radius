@@ -5,6 +5,8 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import type { createRadiusProductCheckpointOwner } from '../../src/renderer/browser-runtime/radius-product-checkpoint-owner'
 import type { HostCheckpointScope } from '../../src/shared/browser-runtime/host-product-lifecycle'
+import { chatBrowserProjectionFromNativeSnapshot } from '../../src/renderer/features/tabs/runtime/renderer-chat-browser-projection'
+import { observedTabState } from './fixtures/observed-tab-state'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/browser-runtime/radius-product-checkpoint-owner.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -17,12 +19,25 @@ function fixture() {
   const controls = { bootstrapBusy: false, resumeAllowed: true, chatBusy: false,
     unmountFails: false, releaseFails: false, mountFails: false, restoreFails: false }
   let readScope = async () => scope
+  let duringMetadata: (() => void) | undefined
+  let native: BrowserShellElectronWebContentsCurrentWindowSnapshot = {
+    revision: 1, layoutRevision: 1, ids: [1], activeTabId: 1,
+    membershipComplete: true, handles: [], groups: [], states: [observedTabState({ id: 1 })],
+    validation: { valid: true, issues: [] }, layout: { slots: [], activeSlotId: null, focusedCellId: null },
+  }
+  const projections: unknown[] = []
   const chatHost = {
+    getSnapshot: () => state,
+    installPreparedCheckpoint(_prepared: unknown, expected: unknown, expectedExtras: unknown, projection: unknown) {
+      events.push('install'); assert.equal(expected, state); assert.equal(expectedExtras, extras)
+      projections.push(projection); return true
+    },
     tryPauseForCheckpoint() { events.push('chat-pause'); return controls.chatBusy ? null : state },
     resumeFromCheckpoint() { events.push('chat-resume') },
   }
   const tabExtras = { getSnapshot() { events.push('extras-read'); return extras } }
   const modules: Record<string, unknown> = {
+    '@renderer/features/tabs/runtime/renderer-chat-browser-projection': { chatBrowserProjectionFromNativeSnapshot },
     '@renderer/features/chat/host/renderer-chat-host-store': { rendererChatHostStore: chatHost },
     '@renderer/features/chat/host/renderer-chat-runtime-service': { rendererChatRuntimeService: {
       dispose() { events.push('runtime-stop') }, start() { events.push('runtime-start') },
@@ -38,12 +53,17 @@ function fixture() {
         assert.equal(limit, 256)
         return bytes
       },
-      async restoreChatHostCheckpoint(value: unknown, receivedScope: unknown, limit: number, signal: AbortSignal, host: unknown, store: unknown) {
+      async restoreChatHostCheckpoint(value: unknown, receivedScope: unknown, limit: number, signal: AbortSignal,
+        host: { getSnapshot(): unknown; installPreparedCheckpoint(prepared: unknown, expected: unknown, extras: unknown): boolean }, store: unknown) {
         events.push('restore')
         assert.equal(value, bytes); assert.equal(receivedScope, scope); assert.equal(limit, 4 * 1024 * 1024)
-        assert.equal(host, chatHost); assert.equal(store, tabExtras)
+        assert.equal(host.getSnapshot(), state); assert.equal(store, tabExtras)
         signal.throwIfAborted()
         if (controls.restoreFails) throw new Error('fresh metadata unavailable')
+        await Promise.resolve()
+        duringMetadata?.()
+        signal.throwIfAborted()
+        assert.equal(host.installPreparedCheckpoint({}, state, extras), true)
       },
     },
   }
@@ -53,9 +73,10 @@ function fixture() {
     tryPauseForCheckpoint() { events.push('bootstrap-pause'); return !controls.bootstrapBusy },
     resumeFromCheckpoint() { events.push('bootstrap-resume'); return controls.resumeAllowed },
   })
-  // Deliberately expose only product service methods: this composition cannot
-  // read a full tab snapshot, mutate native tabs, or invent native lifecycle.
+  // Only the already-cached native payload and product service methods exist:
+  // no native query, tab mutation or lifecycle policy can be invented here.
   const session = {
+    getNativeSnapshot() { events.push('native-read'); return native },
     pauseApplicationServices() { events.push('services-pause'); if (controls.releaseFails) throw new Error('release failed'); return true },
     resumeApplicationServices() { events.push('services-resume'); return true },
   } as Parameters<typeof createRadiusProductCheckpointOwner>[0]['session']
@@ -65,7 +86,9 @@ function fixture() {
     unmount() { events.push('unmount'); if (controls.unmountFails) throw new Error('unmount failed') },
     async mount(signal) { signal.throwIfAborted(); events.push('mount'); if (controls.mountFails) throw new Error('mount failed') },
   })
-  return { owner, events, bytes, controls, activity,
+  return { owner, events, bytes, controls, activity, projections,
+    duringMetadata(callback: () => void) { duringMetadata = callback },
+    replaceNative(patch: Partial<typeof native>) { native = { ...native, ...patch } },
     setScope(value: HostCheckpointScope | null) { scope = value },
     delayScope() { let resolve!: (value: HostCheckpointScope | null) => void
       readScope = () => new Promise(value => { resolve = value })
@@ -157,11 +180,33 @@ for (const operation of ['pause', 'restore'] as const) {
 test('recovery uses fresh authorized scope and atomic restore without starting product writers', async () => {
   const f = fixture()
   await f.owner.restore(f.bytes, signal())
-  assert.deepEqual(f.events, ['scope', 'restore'])
+  assert.deepEqual(f.events, ['scope', 'restore', 'native-read', 'install'])
   f.controls.restoreFails = true
   await assert.rejects(async () => f.owner.restore(f.bytes, signal()), /fresh metadata/)
   assert.equal(f.events.includes('start'), false)
   f.setScope(null)
   await assert.rejects(async () => f.owner.restore(f.bytes, signal()), /authorized/)
   assert.equal(f.events.filter(event => event === 'restore').length, 2)
+})
+
+test('cold recovery reads the native cache after awaited metadata, not the empty host or earlier native state', async () => {
+  const f = fixture()
+  f.duringMetadata(() => {
+    assert.equal(f.events.includes('native-read'), false)
+    f.replaceNative({ revision: 2, ids: [9], activeTabId: 9,
+      states: [observedTabState({ id: 9, title: 'Current', url: 'https://example.test/current' })] })
+  })
+  await f.owner.restore(f.bytes, signal())
+  assert.deepEqual(f.projections, [{ activeBrowserTabId: 9, activeBrowserViewContext: null,
+    browserTabs: [{ tabId: 9, title: 'Current', url: 'https://example.test/current', active: true, favicon: undefined }] }])
+  assert.equal(f.events.includes('start'), false)
+  assert.equal(f.events.filter(event => event === 'native-read').length, 1)
+})
+
+test('incomplete recovery membership never installs a checkpoint or starts product services', async () => {
+  const f = fixture()
+  f.replaceNative({ membershipComplete: false })
+  await assert.rejects(async () => f.owner.restore(f.bytes, signal()), /complete native membership/)
+  assert.equal(f.events.includes('install'), false)
+  assert.equal(f.events.includes('start'), false)
 })

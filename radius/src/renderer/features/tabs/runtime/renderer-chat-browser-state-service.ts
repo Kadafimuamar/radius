@@ -1,5 +1,3 @@
-import type { BrowserShellBrowserViewContext } from '@shared/chat/contracts'
-import type { BrowserShellHostBrowserTab } from '@renderer/features/chat/host/browser-shell-chat-host-state'
 import {
   rendererChatConversationService,
   type RendererChatConversationService,
@@ -14,7 +12,6 @@ import {
   getBrowserShellWindowTitle,
   getBrowserTabChromeTitle,
 } from '@renderer/features/tabs/lib/browser-tab-title'
-import type { TabSlotView } from '@renderer/features/tabs/lib/tab-slots'
 import {
   registerTabDestroyedCleanup,
 } from '@renderer/features/tabs/state/tab-destroyed-cleanup'
@@ -24,6 +21,8 @@ import {
   subscribeFaviconCache,
 } from '@renderer/shared/lib/favicon-cache'
 import type { BrowserTab } from './browser-tab-model'
+import { browserHostTabFromBrowserTab, browserViewContextFromTabSlots } from './renderer-chat-browser-projection'
+export { browserHostTabFromBrowserTab, browserViewContextFromTabSlots } from './renderer-chat-browser-projection'
 
 type ChatBrowserStateSource = Pick<NativeBrowserShellTabsSource, 'getSnapshot' | 'subscribe'>
 
@@ -44,52 +43,6 @@ export interface RendererChatBrowserStateHost {
   setWindowTitle: (title: string) => void
 }
 
-export function browserHostTabFromBrowserTab(tab: BrowserTab): BrowserShellHostBrowserTab {
-  const rawFavicon = tab.favicons?.[0]
-  return {
-    tabId: tab.tabId,
-    title: getBrowserTabChromeTitle(tab),
-    url: tab.url,
-    favicon: rawFavicon ? getCachedFaviconDataUri(rawFavicon) : undefined,
-    active: tab.active,
-  }
-}
-
-export function browserViewContextFromTabSlots(
-  tabSlots: readonly TabSlotView[],
-  activeTabId: number | null,
-  focusedCellId: string | null,
-): BrowserShellBrowserViewContext | null {
-  const focusedSlot = focusedCellId
-    ? tabSlots.find((slot) => slot.leaves.some((leaf) => leaf.id === focusedCellId))
-    : null
-  const activeSlot = focusedSlot
-    ?? tabSlots.find((slot) => slot.active)
-    ?? (activeTabId === null
-      ? null
-      : tabSlots.find((slot) => slot.leaves.some((leaf) => leaf.tabId === activeTabId)))
-    ?? null
-  if (!activeSlot) return null
-
-  const visibleBrowserTabIds: number[] = []
-  for (const leaf of activeSlot.leaves) {
-    if (!visibleBrowserTabIds.includes(leaf.tabId)) visibleBrowserTabIds.push(leaf.tabId)
-  }
-  if (visibleBrowserTabIds.length === 0) return null
-
-  const activeTabIsVisible = activeTabId !== null && visibleBrowserTabIds.includes(activeTabId)
-  const focusedLeaf = focusedCellId
-    ? activeSlot.leaves.find((leaf) => leaf.id === focusedCellId)
-    : undefined
-  return {
-    id: `tab-slot:${activeSlot.slotId}`,
-    slotId: activeSlot.slotId,
-    focusedBrowserTabId: focusedLeaf?.tabId ?? (
-      activeTabIsVisible ? activeTabId : visibleBrowserTabIds[0] ?? null
-    ),
-    visibleBrowserTabIds,
-  }
-}
 
 /**
  * Projects Electron-owned tab and split state into the renderer chat model.

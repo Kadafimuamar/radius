@@ -5,6 +5,7 @@ import {
 } from '../context/chat-conversations-state'
 import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-extras-store'
 import type { LiveBrowserTabIdsResponse } from '@shared/tabs/live-browser-tab-ids'
+import type { ChatHostBrowserProjection } from '@renderer/features/tabs/runtime/renderer-chat-browser-projection'
 import { planPersistedTabStatePrune, recordPersistedTabStatePrune } from './persisted-tab-state-prune'
 import {
   rendererProjectTabBindingService,
@@ -197,12 +198,15 @@ export class RendererChatHostStore {
 
   /** Install a prepared product snapshot in an inactive owner. Native state is
    * taken from the CURRENT projection, never from the earlier metadata read.
+   * Cold owners supply the native session's cached projection explicitly since
+   * their mounted UI projection has not been initialized yet.
    * Writers remain stopped; the outer lifecycle owns readiness and resumption.
    * A compare-and-swap conflict means prepare again, not overwrite newer state. */
   installPreparedCheckpoint(
     prepared: BrowserShellChatHostState,
     expected: BrowserShellChatHostState,
     expectedExtras: BrowserShellChatHostState['tabExtrasById'],
+    browserProjection: ChatHostBrowserProjection = expected,
   ): boolean {
     if (this.started || this.installingCheckpoint || this.updatingState || (this.checkpointGeneration > 0 && !this.checkpointPaused) || this.pendingReconciliations
       || this.publishingIndex || this.indexPublishQueued || this.snapshot !== expected) return false
@@ -210,8 +214,8 @@ export class RendererChatHostStore {
     if (!installExtras) throw new Error('Tab extras checkpoint installation is unavailable.')
     const metadata = restoredChatMetadata.get(prepared)
     if (!metadata?.prepared) throw new Error('Chat checkpoint metadata must be prepared before installation.')
-    const next = { ...prepared, activeBrowserTabId: expected.activeBrowserTabId,
-      activeBrowserViewContext: expected.activeBrowserViewContext, browserTabs: expected.browserTabs,
+    const next = { ...prepared, activeBrowserTabId: browserProjection.activeBrowserTabId,
+      activeBrowserViewContext: browserProjection.activeBrowserViewContext, browserTabs: browserProjection.browserTabs,
       runtimeSelectionRevision: expected.runtimeSelectionRevision + 1,
       conversationFaviconStatusById: expected.conversationFaviconStatusById,
       conversationHoverPreviewTextById: expected.conversationHoverPreviewTextById }

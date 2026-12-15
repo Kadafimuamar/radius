@@ -7,6 +7,7 @@ import { rendererChatRuntimeService } from '@renderer/features/chat/host/rendere
 import { encodeChatHostCheckpoint, restoreChatHostCheckpoint } from '@renderer/features/chat/host/renderer-chat-host-checkpoint'
 import { browserShellTabExtrasStore } from '@renderer/features/tabs/state/tab-extras-store'
 import { rendererPendingOpenUrlService } from '@renderer/features/tabs/runtime/renderer-pending-open-url-service'
+import { chatBrowserProjectionFromNativeSnapshot } from '@renderer/features/tabs/runtime/renderer-chat-browser-projection'
 
 /** Radius-only state and producers. The native session keeps observing tabs;
  * stopping these owners never closes, freezes or reorders their native guests. */
@@ -66,7 +67,11 @@ export function createRadiusProductCheckpointOwner(options: {
       // revalidates scope and fresh durable metadata; failed preparation leaves
       // native-owned checkpoint bytes intact and never starts the product.
       await restoreChatHostCheckpoint(bytes, scope, 4 * 1024 * 1024, signal,
-        rendererChatHostStore, browserShellTabExtrasStore)
+        { getSnapshot: rendererChatHostStore.getSnapshot,
+          installPreparedCheckpoint: (prepared, expected, extras) => rendererChatHostStore.installPreparedCheckpoint(
+            prepared, expected, extras,
+            chatBrowserProjectionFromNativeSnapshot(options.session.getNativeSnapshot())),
+        }, browserShellTabExtrasStore)
     },
   }
 }

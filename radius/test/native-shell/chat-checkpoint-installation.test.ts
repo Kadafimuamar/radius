@@ -68,6 +68,33 @@ test('checkpoint installs both product owners before any persistence or notifica
   }
 })
 
+test('cold installation publishes fresh native context with surface-local checkpoint drafts atomically', async () => {
+  const f = await fixture()
+  const cold = { ...f.initial, activeBrowserTabId: null, activeBrowserViewContext: null, browserTabs: [] }
+  f.store.setState(cold)
+  const projection = { activeBrowserTabId: 52,
+    activeBrowserViewContext: { id: 'tab-slot:current', slotId: 'current', focusedBrowserTabId: 52, visibleBrowserTabIds: [51, 52] },
+    browserTabs: [{ tabId: 52, title: 'Current native page', url: 'https://example.test/current', active: true }] }
+  let notifications = 0
+  const verify = () => {
+    notifications++
+    const current = f.store.getSnapshot()
+    assert.equal(current.activeBrowserTabId, 52)
+    assert.equal(current.activeBrowserViewContext, projection.activeBrowserViewContext)
+    assert.equal(current.browserTabs, projection.browserTabs)
+    assert.equal(current.tabExtrasById, extras.getSnapshot())
+    assert.equal(current.pendingSeedByBrowserTabId[51], 'first surface')
+    assert.equal(current.pendingSeedByBrowserTabId[52], 'second surface')
+    assert.deepEqual(current.pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
+  }
+  const offHost = f.store.subscribe(verify), offExtras = extras.subscribe(verify)
+  try {
+    assert.equal(f.store.installPreparedCheckpoint(f.prepared, cold, f.initialExtras, projection), true)
+    assert.equal(notifications, 2)
+    assert.deepEqual(f.writes, [])
+  } finally { offHost(); offExtras(); f.store.dispose() }
+})
+
 test('newer extras or host state rejects the entire stale checkpoint without publication', async () => {
   for (const changed of ['extras', 'host']) {
     const f = await fixture()

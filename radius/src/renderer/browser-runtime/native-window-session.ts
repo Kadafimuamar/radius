@@ -52,7 +52,7 @@ export class NativeWindowSession {
   private readonly listeners = new Set<SnapshotListener>()
   private readonly nativeSnapshotListeners = new Set<NativeSnapshotListener>()
   private readonly nativeChangeListeners = new Set<NativeChangeListener>()
-  private readonly deliveries: Array<() => void> = []
+  private readonly deliveries: Array<(() => void) | undefined> = []
   private delivering = false
 
   constructor(
@@ -73,12 +73,25 @@ export class NativeWindowSession {
         const accept = () => {
           if (this.status !== 'running') return
           const snapshot = source.getSnapshot()
+          if (this.status !== 'running') return
           if (!snapshot.membershipComplete) throw Error('Incomplete native window session snapshot')
-          this.acceptIdentity({ revision: snapshot.revision, layoutRevision: snapshot.layoutRevision,
-            ids: snapshot.ids, activeTabId: snapshot.activeTabId,
-            pinnedTabIds: snapshot.states.filter(state => state.pinned).map(state => state.id) })
-          this.nativeSnapshot = snapshot
-          this.deliver(this.nativeSnapshotListeners, listener => listener(snapshot))
+          const previous = this.nativeSnapshot
+          if (previous && (snapshot.revision < previous.revision || snapshot.layoutRevision < previous.layoutRevision)) return
+          // Publish both caches and queue both observer streams before invoking
+          // application code. Reentry must see one current native projection,
+          // and a newer update must not overtake this full-snapshot delivery.
+          const delivering = this.delivering
+          this.delivering = true
+          try {
+            this.nativeSnapshot = snapshot
+            this.acceptIdentity({ revision: snapshot.revision, layoutRevision: snapshot.layoutRevision,
+              ids: snapshot.ids, activeTabId: snapshot.activeTabId,
+              pinnedTabIds: snapshot.states.filter(state => state.pinned).map(state => state.id) })
+            this.deliver(this.nativeSnapshotListeners, listener => listener(snapshot))
+          } finally {
+            this.delivering = delivering
+            this.flushDeliveries()
+          }
         }
         this.own(source.subscribe(accept))
         accept()
@@ -363,14 +376,23 @@ export class NativeWindowSession {
 
   private enqueue(delivery: () => void): void {
     this.deliveries.push(delivery)
+    this.flushDeliveries()
+  }
+
+  private flushDeliveries(): void {
     if (this.delivering) return
     this.delivering = true
     try {
-      while (this.status === 'running' && this.deliveries.length > 0) {
-        const next = this.deliveries.shift()
+      // Reentrant notifications append to this drain. A cursor avoids shifting
+      // the remaining queue on every callback during a large native burst.
+      for (let index = 0; this.status === 'running' && index < this.deliveries.length; index++) {
+        const next = this.deliveries[index]
+        // Release consumed snapshot closures before the rest of a burst drains.
+        this.deliveries[index] = undefined
         try { next?.() } catch (error) { this.reportSubscriberError(error) }
       }
     } finally {
+      this.deliveries.length = 0
       this.delivering = false
     }
   }

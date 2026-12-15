@@ -100,6 +100,114 @@ test('main session projection never attaches the synchronous legacy observation 
   assert.equal(detached, true)
 })
 
+function managedSnapshotFixture() {
+  const f = fixture()
+  let current!: BrowserShellElectronWebContentsCurrentWindowSnapshot
+  f.native.onCurrentWindowSnapshotChanged(value => { current = value })
+  f.snapshotListeners.clear()
+  let notify!: () => void
+  const session = new NativeWindowSession(f.native, error => f.errors.push(error), {
+    getSnapshot: () => current,
+    subscribe(listener) { notify = listener; return () => {} },
+  })
+  session.start()
+  return { session, errors: f.errors, emit(patch: Partial<typeof current>) {
+    current = { ...current, ...patch }
+    notify()
+  } }
+}
+
+test('managed identity observers read the matching current full native snapshot', () => {
+  const f = managedSnapshotFixture(), seen: number[][] = []
+  try {
+    f.session.subscribe(value => seen.push([value.native.revision, f.session.getNativeSnapshot().revision]))
+    f.emit({ revision: 6, activeTabId: 2 })
+    assert.deepEqual(seen, [[5, 5], [6, 6]])
+    assert.deepEqual(f.errors, [])
+  } finally { f.session.dispose() }
+})
+
+test('reentrant managed updates cannot publish full native snapshots backwards or replay to a new observer', () => {
+  const f = managedSnapshotFixture(), full: number[] = [], late: number[] = []
+  try {
+    f.session.subscribeNativeSnapshots(value => full.push(value.revision))
+    f.session.subscribe(value => {
+      if (value.native.revision !== 6) return
+      f.emit({ revision: 7, activeTabId: 1 })
+      f.session.subscribeNativeSnapshots(snapshot => late.push(snapshot.revision))
+    })
+    f.emit({ revision: 6, activeTabId: 2 })
+    assert.deepEqual(full, [5, 6, 7])
+    assert.deepEqual(late, [7])
+    assert.equal(f.session.getNativeSnapshot().revision, 7)
+    assert.deepEqual(f.errors, [])
+  } finally { f.session.dispose() }
+})
+
+test('a stale managed payload cannot regress the full cache while the identity rejects it', () => {
+  const f = managedSnapshotFixture(), full: number[] = []
+  try {
+    f.session.subscribeNativeSnapshots(value => full.push(value.revision))
+    f.emit({ revision: 6, layoutRevision: 3, activeTabId: 2 })
+    const expected = f.session.getNativeSnapshot()
+    f.emit({ revision: 5, layoutRevision: 4, activeTabId: 1 })
+    f.emit({ revision: 7, layoutRevision: 2, activeTabId: 1 })
+    assert.equal(f.session.getNativeSnapshot(), expected)
+    assert.equal(f.session.getSnapshot().native.activeTabId, 2)
+    assert.deepEqual(full, [5, 6])
+  } finally { f.session.dispose() }
+})
+
+test('property-only managed snapshots remain observable without republishing tab identity', () => {
+  const f = managedSnapshotFixture(), full: number[] = [], identities: number[] = []
+  try {
+    f.session.subscribeNativeSnapshots(value => full.push(value.revision))
+    f.session.subscribe(value => identities.push(value.revision))
+    f.emit({ states: [observedTabState({ id: 1, title: 'New title', pinned: true }), observedTabState({ id: 2 })] })
+    assert.equal(f.session.getNativeSnapshot().states[0].title, 'New title')
+    assert.deepEqual(full, [5, 5])
+    assert.deepEqual(identities, [1])
+  } finally { f.session.dispose() }
+})
+
+test('a thousand nested native notifications drain in order without recursive subscriber calls', () => {
+  const f = managedSnapshotFixture(), full: number[] = [], identities: number[] = []
+  let depth = 0, maximumDepth = 0
+  try {
+    f.session.subscribeNativeSnapshots(value => full.push(value.revision))
+    f.session.subscribe(value => {
+      maximumDepth = Math.max(maximumDepth, ++depth)
+      identities.push(value.native.revision)
+      if (value.native.revision === 6) {
+        for (let revision = 7; revision <= 1006; revision++) f.emit({ revision })
+      }
+      depth--
+    })
+    f.emit({ revision: 6 })
+    const expected = Array.from({ length: 1002 }, (_, index) => index + 5)
+    assert.deepEqual(identities, expected)
+    assert.deepEqual(full, expected)
+    assert.equal(maximumDepth, 1)
+    assert.equal(f.session.getNativeSnapshot().revision, 1006)
+    assert.deepEqual(f.errors, [])
+  } finally { f.session.dispose() }
+})
+
+test('disposal during managed identity delivery cancels the paired full delivery and queued updates', () => {
+  const f = managedSnapshotFixture(), full: number[] = []
+  f.session.subscribeNativeSnapshots(value => full.push(value.revision))
+  f.session.subscribe(value => {
+    if (value.native.revision !== 6) return
+    f.emit({ revision: 7 })
+    f.session.dispose()
+  })
+  f.emit({ revision: 6 })
+  assert.deepEqual(full, [5])
+  assert.throws(f.session.getSnapshot, /disposed/)
+  assert.throws(f.session.getNativeSnapshot, /disposed/)
+  assert.deepEqual(f.errors, [])
+})
+
 test('optional content services survive UI subscription disposal and retain one document owner across remounts', () => {
   const f = fixture()
   f.session.start()
