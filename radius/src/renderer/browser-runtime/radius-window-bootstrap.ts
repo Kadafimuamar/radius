@@ -24,18 +24,26 @@ export function startRadiusWindowBootstrap(
   let handedOff = false
   let contextReady = false
   let adapter: AppKitWindowAdapter | null = null
+  const adapterSubscriptions: Array<() => void> = []
+  const stopObservingAdapter = () => {
+    for (const unsubscribe of adapterSubscriptions.splice(0)) unsubscribe()
+  }
   const reconcile = () => {
     if (disposed || handedOff || configuration.mainOwned) return
     // The richer application adapter uses the same transport session. Relinquish
     // subscriptions before it publishes, without hide/show or viewport teardown.
     if (rendererNativeBrowserShellTabsBridgeStore.getSnapshot()) {
       handedOff = true
-      adapter?.detach()
+      const detached = adapter
+      adapter = null
+      detached?.detach()
+      stopObservingAdapter()
       return
     }
+    if (!contextReady) return
     const profile = rendererProfilesStore.getSnapshot().currentProfile
     const { session } = rendererAuthSessionStore.getSnapshot()
-    if (!contextReady || !profile || !(session.authenticated || session.authDisabled)
+    if (!profile || !(session.authenticated || session.authDisabled)
       || rendererNativeBrowserShellModeStore.getSnapshot().mode !== 'native') {
       adapter?.dispose()
       adapter = null
@@ -73,14 +81,23 @@ export function startRadiusWindowBootstrap(
     }
   }
   initializeWindowRendererAppearanceApplication()
-  const subscriptions = [
-    ...(configuration.mainOwned ? [startLocalGroupTitleProvider(window.browserShell.localGroupTitles)] : []),
-    rendererNativeBrowserShellTabsBridgeStore.subscribe(reconcile),
-    rendererAuthSessionStore.subscribe(reconcile),
-    rendererProfilesStore.subscribe(reconcile),
-    rendererAppearanceStore.subscribe(reconcile),
-    rendererNativeBrowserShellModeStore.subscribe(reconcile),
-  ]
+  const disposeGroupTitles = configuration.mainOwned
+    ? startLocalGroupTitleProvider(window.browserShell.localGroupTitles) : null
+  // These observers exist only while this document owns the lightweight
+  // adapter. Main-owned windows never need them, and a completed handoff is
+  // permanent even if the richer shell subsequently clears its bridge.
+  reconcile()
+  if (!configuration.mainOwned) {
+    for (const store of [rendererNativeBrowserShellTabsBridgeStore, rendererAuthSessionStore,
+      rendererProfilesStore, rendererAppearanceStore, rendererNativeBrowserShellModeStore]) {
+      if (handedOff || disposed) break
+      const unsubscribe = store.subscribe(reconcile)
+      // A subscription can synchronously publish the handoff before returning
+      // its cleanup handle. Such a handle must never outlive the retired owner.
+      if (handedOff || disposed) unsubscribe()
+      else adapterSubscriptions.push(unsubscribe)
+    }
+  }
   rendererAuthSessionStore.start()
   // A failed context query must not turn a popup or PWA into a browser window.
   void window.browserShell.getPwaWindowContext().then((context) => {
@@ -98,9 +115,13 @@ export function startRadiusWindowBootstrap(
     console.warn('[browser-window-session] native window context unavailable', error)
   })
   const dispose = () => {
+    if (disposed) return
     disposed = true
-    for (const unsubscribe of subscriptions) unsubscribe()
-    adapter?.dispose()
+    disposeGroupTitles?.()
+    stopObservingAdapter()
+    const owned = adapter
+    adapter = null
+    owned?.dispose()
     window.removeEventListener('unload', dispose)
   }
   window.addEventListener('unload', dispose, { once: true })
