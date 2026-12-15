@@ -1,0 +1,49 @@
+{
+  "status": "implemented-focused-and-broad-tests-pass-packaged-runtime-pending",
+  "releaseReady": false,
+  "sourceCommit": "852d399e2b6d4a635c8965bb5d5abe72fefd8675",
+  "baselineCommit": "c2acedbe0e02415ddc08272cfadf2a3be205e2df",
+  "reproducedFailures": [
+    "Empty pending queues still read the tab projection on every notification",
+    "Retired host callbacks enqueue into replacement ownership",
+    "A throwing source cleanup strands host cleanup and corrupts reentrant binding",
+    "A synchronous addTab exception drops unattempted queued requests"
+  ],
+  "implementation": "Return before reading the source when no intent is queued. Bind callbacks and late cleanup handles to their exact owner lifetime; reserve installation before synchronous delivery, detach ownership before external cleanup and attempt both cleanups. Drain by cursor in FIFO order, recheck current readiness/ownership per issued command, and preserve untouched tail on synchronous failure. Count async commands across release/rebind until they settle, report rejection without automatic replay, and expose queued/in-flight/dispatching activity for future product checkpoint admission.",
+  "tests": {
+    "baselinePassed": 3,
+    "baselineFailed": 4,
+    "focusedPassed": 13,
+    "broaderPassed": 1849,
+    "broaderFailed": 0,
+    "broaderSkipped": 1,
+    "beforeLog": "radius/tmp/pending-intents-before.log",
+    "focusedLog": "radius/tmp/pending-intents-focused.log",
+    "broaderLog": "radius/tmp/pending-intents-broad.log"
+  },
+  "workCount": {
+    "ordinaryNotifications": 1000,
+    "baselineProjectionReadsIncludingBinding": 1001,
+    "candidateProjectionReads": 0,
+    "scope": "Actual production class, synthetic source; not application input-to-frame latency"
+  },
+  "checks": {
+    "productionBuild": "passed",
+    "changedEslint": "passed",
+    "whitespace": "passed",
+    "typescriptCompiler": "6.0.3",
+    "nodeBaseline": 137,
+    "nodeCurrent": 137,
+    "rendererBaseline": 98,
+    "rendererCurrent": 98,
+    "introduced": 0,
+    "removed": 0
+  },
+  "limitations": [
+    "Does not implement complete product service pause/drain",
+    "Producers must stop before activity inspection; a momentarily empty queue is not retirement authority",
+    "Already attempted native commands are not replayed after an ambiguous failure",
+    "No host retirement registration or production publication",
+    "Exact new packaged runtime and full memory/physical-frame/input acceptance remain pending"
+  ]
+}
