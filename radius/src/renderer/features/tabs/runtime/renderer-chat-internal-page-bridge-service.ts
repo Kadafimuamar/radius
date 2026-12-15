@@ -67,25 +67,41 @@ export class RendererChatInternalPageBridgeService {
     release: () => void
   }>()
   private unsubscribeReady: (() => void) | null = null
+  private lifetime = 0
+  private updateRevision = 0
 
   constructor(private readonly runtime: RendererChatInternalPageBridgeRuntime) {}
 
   update(owner: object, input: RendererChatInternalPageBridgeInput): void {
+    const revision = ++this.updateRevision
+    const current = () => this.updateRevision === revision && this.owner === owner && this.input === input
     if (this.owner !== owner) {
       this.releaseLifetime()
+      if (this.updateRevision !== revision) return
       this.owner = owner
-      this.desiredSignature = ''
-      this.browserTabsSnapshotSignature = ''
-      this.runtimeSelectionRevision = null
-      this.unsubscribeReady = this.runtime.subscribeReady(({ browserTabId }) => {
-        const entry = this.appearanceSurfaces.get(browserTabId)
-        if (entry) this.runtime.postLatestAppearance(entry.surface)
-      })
+      this.input = input
+      const lifetime = this.lifetime
+      try {
+        const unsubscribe = this.runtime.subscribeReady(({ browserTabId }) => {
+          if (this.lifetime !== lifetime || this.owner !== owner) return
+          const entry = this.appearanceSurfaces.get(browserTabId)
+          if (entry) this.runtime.postLatestAppearance(entry.surface)
+        })
+        if (this.lifetime === lifetime && this.owner === owner) this.unsubscribeReady = unsubscribe
+        else unsubscribe()
+      } catch (error) {
+        if (this.lifetime === lifetime) {
+          try { this.releaseLifetime() } catch { /* Preserve the subscription failure. */ }
+        }
+        throw error
+      }
+      if (!current()) return
     }
     this.input = input
     const desired = this.desiredBridges(input)
+    if (!current()) return
     this.reconcileAppearanceSurfaces(desired)
-    if (this.owner !== owner || this.input !== input) return
+    if (!current()) return
     const nextDesiredSignature = desired
       .map((entry) => `${entry.webContents.id}:${entry.tabId ?? ''}`)
       .sort()
@@ -104,7 +120,7 @@ export class RendererChatInternalPageBridgeService {
     this.reconcile(desired)
     // A ready callback may synchronously publish chat state, replace this
     // owner, or release the window while a bridge is being installed.
-    if (this.owner !== owner || this.input !== input) return
+    if (!current()) return
     this.desiredSignature = nextDesiredSignature
     this.runtimeSelectionRevision = input.runtimeSelectionRevision
     this.browserTabsSnapshotSignature = browserTabsSnapshotSignature
@@ -114,7 +130,8 @@ export class RendererChatInternalPageBridgeService {
         webContentsIds: [...this.installed.keys()],
         runtimeSelectionRevision: input.runtimeSelectionRevision,
       })
-      for (const webContentsId of this.installed.keys()) {
+      for (const webContentsId of [...this.installed.keys()]) {
+        if (!current()) return
         this.runtime.refresh(webContentsId)
       }
     }
@@ -122,11 +139,7 @@ export class RendererChatInternalPageBridgeService {
 
   release(owner: object): void {
     if (this.owner !== owner) return
-    this.owner = null
-    this.input = null
-    this.desiredSignature = ''
-    this.browserTabsSnapshotSignature = ''
-    this.runtimeSelectionRevision = null
+    this.updateRevision++
     this.releaseLifetime()
   }
 
@@ -216,12 +229,6 @@ export class RendererChatInternalPageBridgeService {
     return this.input
   }
 
-  private releaseInstalled(): void {
-    const entries = [...this.installed.values()]
-    this.installed.clear()
-    for (const entry of entries) entry.cleanup()
-  }
-
   private reconcileAppearanceSurfaces(desired: readonly DesiredBridge[]): void {
     const owner = this.owner
     const input = this.input
@@ -246,11 +253,27 @@ export class RendererChatInternalPageBridgeService {
   }
 
   private releaseLifetime(): void {
-    this.releaseInstalled()
+    // Detach every resource before invoking external cleanup. A cleanup can
+    // synchronously bind a new lifetime, including with the same owner object.
+    this.lifetime++
+    this.owner = null
+    this.input = null
+    this.desiredSignature = ''
+    this.browserTabsSnapshotSignature = ''
+    this.runtimeSelectionRevision = null
+    const installed = [...this.installed.values()]
+    this.installed.clear()
     const appearances = [...this.appearanceSurfaces.values()]
     this.appearanceSurfaces.clear()
-    for (const entry of appearances) entry.release()
-    this.unsubscribeReady?.()
+    const unsubscribe = this.unsubscribeReady
     this.unsubscribeReady = null
+    let failed = false, failure: unknown
+    for (const cleanup of [...installed.map(entry => entry.cleanup),
+      ...appearances.map(entry => entry.release), ...(unsubscribe ? [unsubscribe] : [])]) {
+      try { cleanup() } catch (error) {
+        if (!failed) { failed = true; failure = error }
+      }
+    }
+    if (failed) throw failure
   }
 }

@@ -342,3 +342,85 @@ test('an installation failure leaves no reservation and can be retried', () => {
   harness.service.release(owner)
   assert.equal(harness.installed[0]?.cleaned, true)
 })
+
+test('retired ready events cannot post appearance into a replacement with the same owner', () => {
+  const h = createHarness(), owner = {}
+  h.service.update(owner, bridgeInput())
+  const retired = h.readyListener()!
+  h.service.release(owner)
+  h.service.update(owner, bridgeInput())
+  for (let index = 0; index < 1000; index++) retired({ browserTabId: 2 })
+  assert.deepEqual(h.appearancePosts, [])
+  h.readyListener()!({ browserTabId: 2 })
+  assert.deepEqual(h.appearancePosts, [2])
+  h.service.release(owner)
+})
+
+test('bridge cleanup failure still retires all bridges, appearances and the ready subscription', () => {
+  const cleaned: number[] = []
+  const h = createHarness(probe => {
+    cleaned.push(probe.webContentsId)
+    if (probe.webContentsId === 1) throw new Error('cleanup failed')
+  })
+  const owner = {}
+  h.service.update(owner, bridgeInput())
+  assert.throws(() => h.service.release(owner), /cleanup failed/)
+  assert.deepEqual(cleaned, [1, 2])
+  assert.equal(h.appearanceRegistrations.every(entry => entry.cleaned), true)
+  assert.equal(h.readyReleases(), 1)
+  h.service.release(owner)
+  assert.deepEqual(cleaned, [1, 2])
+})
+
+test('bridge replacement during cleanup retains its own appearances and ready subscription', () => {
+  const owner = {}, replacement = {}, superseded = {}
+  let replace = true
+  const h = createHarness(() => {
+    if (replace) { replace = false; h.service.update(replacement, bridgeInput({ conversationId: 'replacement' })) }
+  })
+  h.service.update(owner, bridgeInput())
+  h.service.update(superseded, bridgeInput({ conversationId: 'superseded' }))
+  assert.equal(h.installed.length, 4)
+  assert.equal(h.installed.slice(0, 2).every(entry => entry.cleaned), true)
+  assert.equal(h.installed.slice(2).every(entry => !entry.cleaned), true)
+  assert.equal(h.appearanceRegistrations.slice(2).every(entry => !entry.cleaned), true)
+  assert.equal(h.readyReleases(), 1)
+  h.readyListener()!({ browserTabId: 2 })
+  assert.deepEqual(h.appearancePosts, [2])
+  h.service.release(replacement)
+  assert.equal(h.installed.every(entry => entry.cleaned), true)
+  assert.equal(h.appearanceRegistrations.every(entry => entry.cleaned), true)
+  assert.equal(h.readyReleases(), 2)
+})
+
+test('release during ready subscription cleans the late handle without installing bridges', () => {
+  const h = createHarness(), owner = {}, subscribe = h.runtime.subscribeReady
+  h.runtime.subscribeReady = listener => {
+    const cleanup = subscribe(listener)
+    h.service.release(owner)
+    return cleanup
+  }
+  h.service.update(owner, bridgeInput())
+  assert.equal(h.readyReleases(), 1)
+  assert.equal(h.installed.length, 0)
+  assert.equal(h.appearanceRegistrations.length, 0)
+})
+
+test('a throwing ready subscription leaves the bridge unbound for a real retry', () => {
+  const h = createHarness(), owner = {}, subscribe = h.runtime.subscribeReady
+  h.runtime.subscribeReady = () => { throw new Error('subscribe failed') }
+  assert.throws(() => h.service.update(owner, bridgeInput()), /subscribe failed/)
+  h.runtime.subscribeReady = subscribe
+  h.service.update(owner, bridgeInput())
+  assert.notEqual(h.readyListener(), null)
+  h.service.release(owner)
+  assert.equal(h.readyReleases(), 1)
+})
+
+test('release during refresh stops the rest of the old refresh batch', () => {
+  const h = createHarness(), owner = {}, refresh = h.runtime.refresh
+  h.runtime.refresh = id => { refresh(id); h.service.release(owner) }
+  h.service.update(owner, bridgeInput())
+  assert.deepEqual(h.refreshed, [1])
+  assert.equal(h.installed.every(entry => entry.cleaned), true)
+})

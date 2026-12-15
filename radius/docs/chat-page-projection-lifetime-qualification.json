@@ -1,0 +1,14 @@
+{
+  "status": "implemented-controlled-work-counts-and-regressions-pass",
+  "releaseReady": false,
+  "baseline": "1497593e0fd591f1b7375fca0577203ebabd72b3",
+  "implementation": "Project only the eight chat-state inputs used by page bridges. Unrelated transcript/history bookkeeping does not read the native tab snapshot or reconcile bridges. Keep native/profile/appearance refreshes independent and preserve all surface-local pending seed inputs. Cache only the small projection, not the conversation graph. Fence callbacks and reentrant reads by exact binding lifetime, reserve subscription ownership before external calls, retire late handles, and release every bridge/appearance/ready/source subscription even if cleanup throws. Reentrant replacement wins; retired callbacks cannot borrow a replacement with the same product owner. Stopped runtime drops its binding and projection references.",
+  "before": {"lifecycleFailures": 11, "projectionFailures": 1, "logs": ["radius/tmp/chat-transport-lifetime-before.log", "radius/tmp/chat-bridge-lifetime-before.log", "radius/tmp/chat-page-projection-before.log"]},
+  "focused": {"passed": 28, "failed": 0, "evidence": "radius/tmp/chat-page-lifetime-after.log"},
+  "broader": {"passed": 1813, "failed": 0, "skipped": 1, "evidence": "radius/tmp/chat-page-lifetime-broad-commitable.log", "scope": "Native-shell TypeScript suite, concurrency4. Not native Chromium execution."},
+  "workCounts": {"iterations": 1000, "tabCounts": [1,30,40,70,200,500], "beforeNativeReadsPerCount": 1000, "afterNativeReadsPerCount": 0, "beforeBridgeUpdatesPerCount": 1000, "afterBridgeUpdatesPerCount": 0, "before500TabVisits": 500000, "after500TabVisits": 0, "scope": "Actual baseline and candidate service classes with controlled dependencies; separately measures unrelated chat notifications and captured retired notifications after same-owner replacement. Not user latency, CPU percentage or whole-host quiescence.", "evidence": "radius/tmp/chat-page-work-counts.json"},
+  "productionBuild": "passed-main-preload-renderer",
+  "lint": "Changed source and tests pass ESLint with zero warnings; whitespace check passes.",
+  "types": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137, "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0, "removed": 0, "evidence": "radius/tmp/chat-page-lifetime-types-final.json", "scope": "Same compiler, dependencies, declarations and configuration; existing diagnostics remain."},
+  "remaining": "Exact packaged runtime qualification of these latest chat-page changes; complete all-owner quiescence, atomic restore, private/project metadata and host retirement integration; memory-pressure and calibrated physical-frame/input acceptance. Native startup error-page correction967edb4f67 is building, not qualified. No Radius automatic host retirement enabled."
+}
