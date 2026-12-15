@@ -8,7 +8,10 @@ const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/b
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
-function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; synchronousHandoff?: boolean } = {}) {
+function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; synchronousHandoff?: boolean;
+  cleanupThrowsAt?: number; detachThrows?: boolean; providerCleanupThrows?: boolean;
+  subscribeThrowsAt?: number; authStartThrows?: boolean; unloadDuringProviderStart?: boolean;
+  reenterDispose?: boolean } = {}) {
   const listeners = Array.from({ length: 5 }, () => new Set<() => void>())
   const reads = [0, 0, 0, 0, 0], subscriptions = [0, 0, 0, 0, 0], removals = [0, 0, 0, 0, 0]
   let bridge: object | null = options.alreadyHandedOff ? {} : null
@@ -25,24 +28,35 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
   const stores = snapshots.map((snapshot, index) => ({
     getSnapshot() { reads[index]++; return snapshot() },
     subscribe(listener: () => void) {
+      if (options.subscribeThrowsAt === index) throw new Error('subscribe failed')
       subscriptions[index]++; listeners[index].add(listener)
       if (options.synchronousHandoff && index === 0) { bridge = {}; listener() }
-      return () => { removals[index]++; listeners[index].delete(listener) }
+      return () => {
+        removals[index]++; listeners[index].delete(listener)
+        if (options.cleanupThrowsAt === index) throw new Error('unsubscribe failed')
+      }
     },
-    start: () => events.push('auth-start'), configure: () => events.push('configure'), reportUnavailable() {},
+    start: () => { events.push('auth-start'); if (options.authStartThrows) throw new Error('auth failed') },
+    configure: () => events.push('configure'), reportUnavailable() {},
   }))
   class Adapter {
     constructor() { events.push('construct') }
     start() { events.push('start') }
-    detach() { events.push('detach') }
-    dispose() { events.push('dispose') }
+    detach() { events.push('detach'); if (options.detachThrows) throw new Error('detach failed') }
+    dispose() {
+      events.push('dispose')
+      if (options.reenterDispose && events.filter(event => event === 'dispose').length === 1) {
+        for (const listener of [...listeners[1]]) listener()
+      }
+    }
     updatePresentation() { events.push('update') }
     flush() { return flushPromise }
   }
   const modules: Record<string, unknown> = {
     './group-title-provider': { startLocalGroupTitleProvider() {
       events.push('provider-start')
-      return () => events.push('provider-dispose')
+      if (options.unloadDuringProviderStart) for (const listener of [...unload]) listener()
+      return () => { events.push('provider-dispose'); if (options.providerCleanupThrows) throw new Error('provider failed') }
     } },
     './appkit-window-adapter': { AppKitWindowAdapter: Adapter },
     '@renderer/features/auth/renderer-auth-session-store': { rendererAuthSessionStore: stores[1] },
@@ -68,9 +82,12 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
       removeEventListener: (name: string, callback: () => void) => { assert.equal(name, 'unload'); unload.delete(callback) },
     },
   })
-  const dispose = exports.startRadiusWindowBootstrap({}, options)
+  let dispose = () => {}
+  let startupError: unknown
+  try { dispose = exports.startRadiusWindowBootstrap({}, options) }
+  catch (error) { startupError = error }
   const emit = (index: number) => { for (const listener of [...listeners[index]]) listener() }
-  return { events, reads, subscriptions, removals, listeners, unload, dispose, context, flush, emit,
+  return { events, reads, subscriptions, removals, listeners, unload, dispose, context, flush, emit, startupError,
     handOff: () => { bridge = {}; emit(0) },
     clearBridge: () => { bridge = null; emit(0) },
     authenticate: (value: boolean) => { authenticated = value; emit(1) },
@@ -165,4 +182,69 @@ test('the current lightweight owner still responds to auth, presentation and mod
   f.dispose()
   assert.equal(f.events.filter(event => event === 'dispose').length, 3)
   assert(f.listeners.every(listeners => listeners.size === 0))
+})
+
+test('dispose releases all listeners and its adapter even when one cleanup throws', async () => {
+  const f = fixture({ cleanupThrowsAt: 1 })
+  f.context({ mode: 'browser' }); await settled()
+  assert.throws(f.dispose, /unsubscribe failed/)
+  assert(f.listeners.every(listeners => listeners.size === 0))
+  assert.deepEqual(f.removals, [1, 1, 1, 1, 1])
+  assert.equal(f.events.filter(event => event === 'dispose').length, 1)
+  assert.equal(f.unload.size, 0)
+  f.dispose()
+  f.flush(true); await settled()
+  assert(!f.events.includes('remove-splash'))
+})
+
+test('handoff retires subscriptions even when native detach throws', async () => {
+  const f = fixture({ detachThrows: true, cleanupThrowsAt: 1 })
+  f.context({ mode: 'browser' }); await settled()
+  assert.throws(f.handOff, /detach failed/)
+  assert(f.listeners.every(listeners => listeners.size === 0))
+  assert.deepEqual(f.removals, [1, 1, 1, 1, 1])
+  f.dispose()
+  assert(!f.events.includes('dispose'), 'a handed-off adapter must not be disposed by its predecessor')
+})
+
+test('throwing product provider cleanup still removes the unload listener exactly once', () => {
+  const f = fixture({ mainOwned: true, providerCleanupThrows: true })
+  assert.throws(f.dispose, /provider failed/)
+  assert.equal(f.unload.size, 0)
+  f.dispose()
+  assert.equal(f.events.filter(event => event === 'provider-dispose').length, 1)
+})
+
+test('partial startup failure cleans installed resources and preserves the startup error', async () => {
+  for (const options of [{ subscribeThrowsAt: 3, cleanupThrowsAt: 0 }, { authStartThrows: true }]) {
+    const f = fixture(options)
+    assert.match(String(f.startupError), options.subscribeThrowsAt === 3 ? /subscribe failed/ : /auth failed/)
+    assert(f.listeners.every(listeners => listeners.size === 0))
+    assert.equal(f.unload.size, 0)
+    assert.deepEqual(f.removals, f.subscriptions)
+    f.context({ mode: 'browser' }); await settled()
+    assert(!f.events.includes('configure'))
+  }
+})
+
+test('unload during provider installation retires its late handle and stops startup', async () => {
+  const f = fixture({ mainOwned: true, unloadDuringProviderStart: true })
+  assert.equal(f.events.filter(event => event === 'provider-dispose').length, 1)
+  assert(!f.events.includes('auth-start'))
+  assert.equal(f.unload.size, 0)
+  f.context({ mode: 'browser' }); await settled()
+  assert(!f.events.includes('configure'))
+  f.dispose()
+  assert.equal(f.events.filter(event => event === 'provider-dispose').length, 1)
+})
+
+test('presentation loss clears adapter ownership before re-entrant disposal callbacks', async () => {
+  const f = fixture({ reenterDispose: true })
+  f.context({ mode: 'browser' }); await settled()
+  f.authenticate(false)
+  assert.equal(f.events.filter(event => event === 'dispose').length, 1)
+  f.authenticate(true)
+  assert.equal(f.events.filter(event => event === 'construct').length, 2)
+  f.dispose()
+  assert.equal(f.events.filter(event => event === 'dispose').length, 2)
 })
