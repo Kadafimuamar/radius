@@ -172,6 +172,162 @@ test('synchronously failed inference releases its slot and reports a declined ti
   } finally { stop() }
 })
 
+function providerFixture() {
+  let request!: Parameters<Parameters<typeof startLocalGroupTitleProvider>[0]['onRequest']>[0]
+  let cancel!: (id: string) => void
+  let detached = 0
+  const calls: Array<{ signal: AbortSignal; finish(title: string): void }> = []
+  const responses: Array<{ id: string; title: string | null }> = []
+  let onResponse = () => {}
+  const provider = startLocalGroupTitleProvider({
+    onRequest: listener => { request = listener; return () => { detached++ } },
+    onCancel: listener => { cancel = listener; return () => { detached++ } },
+    respond: (id, title) => { onResponse(); responses.push({ id, title }) },
+  }, (_tabs, signal) => new Promise(finish => { calls.push({ signal, finish }) }))
+  return { provider, calls, responses, detached: () => detached,
+    request: (id: string) => request({ requestId: id, tabs: [] }),
+    cancel: (id: string) => cancel(id), onResponse: (callback: () => void) => { onResponse = callback } }
+}
+
+test('idle local inference pauses without starting or queueing new producers', async () => {
+  const f = providerFixture()
+  try {
+    assert.equal(f.provider.tryPauseForCheckpoint(), true)
+    assert.equal(f.provider.tryPauseForCheckpoint(), false)
+    for (let i = 0; i < 100; i++) f.request(`paused-${i}`)
+    assert.equal(f.calls.length, 0)
+    assert.equal(f.responses.length, 100)
+    assert(f.responses.every(response => response.title === null), 'Main receives an explicit optional-provider decline')
+    assert.equal(f.provider.resumeFromCheckpoint(), true)
+    assert.equal(f.provider.resumeFromCheckpoint(), false)
+    f.request('resumed')
+    assert.equal(f.calls.length, 1)
+    f.calls[0].finish('Resumed')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.deepEqual(f.responses.at(-1), { id: 'resumed', title: 'Resumed' })
+  } finally { f.provider() }
+})
+
+test('checkpoint pause refuses live inference even after cooperative cancellation', async () => {
+  const f = providerFixture()
+  try {
+    f.request('first'); f.request('second')
+    assert.equal(f.provider.tryPauseForCheckpoint(), false)
+    f.cancel('first'); f.cancel('second')
+    assert(f.calls.every(call => call.signal.aborted))
+    assert.equal(f.provider.tryPauseForCheckpoint(), false, 'Abort is not producer settlement')
+    f.calls[0].finish('Obsolete')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(f.provider.tryPauseForCheckpoint(), false, 'The other producer is still cleaning up')
+    f.calls[1].finish('Obsolete')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(f.provider.tryPauseForCheckpoint(), true)
+    assert.deepEqual(f.responses, [])
+  } finally { f.provider(); for (const call of f.calls) call.finish('Cleanup') }
+})
+
+test('inference response delivery remains busy through a reentrant checkpoint request', async () => {
+  const f = providerFixture()
+  try {
+    f.onResponse(() => assert.equal(f.provider.tryPauseForCheckpoint(), false))
+    f.request('first'); f.calls[0].finish('Title')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.deepEqual(f.responses, [{ id: 'first', title: 'Title' }])
+    assert.equal(f.provider.tryPauseForCheckpoint(), true)
+  } finally { f.provider() }
+})
+
+test('disposing a paused inference provider permanently revokes resumption', () => {
+  const f = providerFixture()
+  assert.equal(f.provider.tryPauseForCheckpoint(), true)
+  f.provider(); f.provider()
+  assert.equal(f.detached(), 2)
+  assert.equal(f.provider.resumeFromCheckpoint(), false)
+  assert.equal(f.provider.tryPauseForCheckpoint(), false)
+  f.request('late'); f.cancel('late')
+  assert.deepEqual(f.calls, [])
+  assert.deepEqual(f.responses, [])
+})
+
+for (const stage of ['availability', 'create', 'prompt'] as const) {
+  test(`real local naming holds its slot through cancelled ${stage} work`, async () => {
+    const globals = globalThis as { LanguageModel?: unknown }
+    const previous = globals.LanguageModel
+    const pending: Array<() => void> = []
+    let creates = 0, destroyed = 0
+    globals.LanguageModel = {
+      availability: () => stage === 'availability'
+        ? new Promise(resolve => pending.push(() => resolve('available'))) : Promise.resolve('available'),
+      create: async () => {
+        creates++
+        const session = {
+          prompt: () => new Promise(resolve => pending.push(() => resolve('Late title'))),
+          destroy: () => { destroyed++ },
+        }
+        return stage === 'create' ? new Promise(resolve => pending.push(() => resolve(session))) : session
+      },
+    }
+    let request!: Parameters<Parameters<typeof startLocalGroupTitleProvider>[0]['onRequest']>[0]
+    let cancel!: (id: string) => void
+    const responses: Array<{ id: string; title: string | null }> = []
+    const provider = startLocalGroupTitleProvider({
+      onRequest: listener => { request = listener; return () => {} },
+      onCancel: listener => { cancel = listener; return () => {} },
+      respond: (id, title) => responses.push({ id, title }),
+    })
+    try {
+      request({ requestId: 'one', tabs: [{ title: 'First', hostname: 'example.com' }] })
+      request({ requestId: 'two', tabs: [{ title: 'Second', hostname: 'example.com' }] })
+      await wait(() => pending.length === 2)
+      cancel('one'); cancel('two')
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(provider.tryPauseForCheckpoint(), false, 'The real native producer has not settled')
+      for (let i = 0; i < 100; i++) request({ requestId: `excess-${i}`, tabs: [] })
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(pending.length, 2, 'Cancellation must not admit replacement model work')
+      assert.equal(responses.length, 100)
+      assert(responses.every(response => response.title === null))
+      pending[0](); pending[1]()
+      await new Promise<void>(resolve => setImmediate(resolve))
+      assert.equal(provider.tryPauseForCheckpoint(), true)
+      assert.equal(creates, stage === 'availability' ? 0 : 2, 'A cancelled availability check cannot create a model')
+      assert.equal(destroyed, creates, 'Every acquired session is destroyed before idle is reported')
+      assert.equal(responses.length, 100, 'No cancelled title is delivered')
+    } finally {
+      provider()
+      for (const finish of pending) finish()
+      await new Promise<void>(resolve => setImmediate(resolve))
+      globals.LanguageModel = previous
+    }
+  })
+}
+
+test('cancellation during the lazy naming import never starts model work', async () => {
+  const globals = globalThis as { LanguageModel?: unknown }
+  const previous = globals.LanguageModel
+  let availabilityCalls = 0
+  globals.LanguageModel = {
+    availability: async () => { availabilityCalls++; return 'available' },
+    create: () => { throw Error('A cancelled request cannot create a model') },
+  }
+  let request!: Parameters<Parameters<typeof startLocalGroupTitleProvider>[0]['onRequest']>[0]
+  let cancel!: (id: string) => void
+  const responses: unknown[] = []
+  const provider = startLocalGroupTitleProvider({
+    onRequest: listener => { request = listener; return () => {} },
+    onCancel: listener => { cancel = listener; return () => {} },
+    respond: (...response) => responses.push(response),
+  })
+  try {
+    request({ requestId: 'cancelled-before-import', tabs: [] })
+    cancel('cancelled-before-import')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(availabilityCalls, 0)
+    assert.equal(provider.tryPauseForCheckpoint(), true)
+    assert.deepEqual(responses, [])
+  } finally { provider(); globals.LanguageModel = previous }
+})
+
 test('registration and title commit validate native pages even when observations lag', async () => {
   let cached: BrowserWindowModel = {
     revision: 1, layoutRevision: 1, ids: [1], activeTabId: 1,

@@ -71,18 +71,17 @@ export async function generateGroupTitle(tabs: readonly GroupTitleTab[], signal:
 
 export async function generateLocalGroupTitle(tabs: readonly GroupTitleTab[], signal: AbortSignal): Promise<string> {
   const fallback = localGroupTitle(tabs)
+  if (signal.aborted) return groupTitleWithEmoji(fallback)
   const timeout = new AbortController()
   const requestSignal = AbortSignal.any([signal, timeout.signal])
   const timer = setTimeout(() => timeout.abort(), 8_000)
-  let onAbort: () => void = () => {}
   let title = fallback
   try {
-    const unavailable = new Promise<{ title: null }>((resolve) => {
-      onAbort = () => resolve({ title: null })
-      requestSignal.addEventListener('abort', onAbort, { once: true })
-      if (requestSignal.aborted) onAbort()
-    })
-    const result = await Promise.race([unavailable, generatePromptApiTitle({
+    // Keep the provider's concurrency slot until the actual model operation
+    // and session destruction finish. Racing an abort-only Promise released
+    // that slot while availability/create/prompt work could still be running.
+    // Main's independent request deadline already supplies timely fallback.
+    const result = await generatePromptApiTitle({
       userMessage: JSON.stringify(tabs.slice(0, 8).map(tab => ({
         title: boundedInputTitle(tab.title), hostname: tab.hostname.slice(0, 253),
       }))),
@@ -94,11 +93,10 @@ export async function generateLocalGroupTitle(tabs: readonly GroupTitleTab[], si
       systemPrompt: GROUP_TITLE_PROMPT,
       availableOnly: true,
       signal: requestSignal,
-    })])
-    title = result.title || fallback
+    })
+    if (!requestSignal.aborted) title = result.title || fallback
   } finally {
     clearTimeout(timer)
-    requestSignal.removeEventListener('abort', onAbort)
   }
   // The label's emoji is visible in expanded and collapsed headers, including
   // sites without favicons. Existing native favicon previews stay untouched.
