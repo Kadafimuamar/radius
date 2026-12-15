@@ -1,7 +1,40 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia } from './fixtures/packaged-combined-load-probe.mjs'
+import { createSocket } from 'node:dgram'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('local STUN fixture echoes transaction identity and encodes the actual mapped endpoint', () => {
+  const request = Buffer.from('000100002112a4420102030405060708090a0b0c', 'hex')
+  const response = stunBindingResponse(request, '192.168.64.7', 54321)!
+  assert.equal(response.length, 32)
+  assert.equal(response.readUInt16BE(0), 0x0101)
+  assert.equal(response.readUInt16BE(2), 12)
+  assert.deepEqual(response.subarray(4, 20), request.subarray(4))
+  assert.equal(response.readUInt16BE(20), 0x0020)
+  assert.equal(response[25], 1)
+  assert.equal(response.readUInt16BE(26) ^ 0x2112, 54321)
+  assert.deepEqual([...response.subarray(28)].map((n, i) => n ^ request[4 + i]), [192, 168, 64, 7])
+  assert.equal(stunBindingResponse(Buffer.alloc(4), '127.0.0.1', 1), null)
+  assert.equal(stunBindingResponse(Buffer.alloc(20), '127.0.0.1', 1), null)
+  assert.equal(stunBindingResponse(request, '999.0.0.1', 1), null)
+})
+
+test('isolated STUN helper replies over real loopback UDP and closes its socket', async () => {
+  const server = await startLocalStunFixture('127.0.0.1'), client = createSocket('udp4')
+  const request = Buffer.from('000100002112a4420102030405060708090a0b0c', 'hex')
+  let timer: NodeJS.Timeout | undefined
+  try {
+    const received = new Promise<Buffer>((resolve, reject) => {
+      timer = setTimeout(() => reject(Error('Local UDP test timeout')), 2000)
+      client.once('message', resolve); client.once('error', reject)
+    })
+    client.send(request, Number(server.url.split(':').at(-1)), '127.0.0.1')
+    const response = await received
+    assert.deepEqual(response, stunBindingResponse(request, '127.0.0.1', client.address().port))
+    assert.equal(server.state.requests, 1)
+  } finally { clearTimeout(timer); client.close(); await server.close() }
+})
 
 test('combined browser page is deterministic, substantial and has no external resources', () => {
   const html = combinedPageHtml()

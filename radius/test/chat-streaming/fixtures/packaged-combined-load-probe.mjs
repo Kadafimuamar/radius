@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { performance } from 'node:perf_hooks'
+import { Buffer } from 'node:buffer'
+import { createSocket } from 'node:dgram'
+import { networkInterfaces } from 'node:os'
 /* global window, document, AudioContext, RTCPeerConnection, MediaStream, setInterval, clearInterval */
 
 /** Runs inside a synthetic localhost page. No microphone, camera or external peers. */
-export async function startLoopbackMedia() {
+export async function startLoopbackMedia(stunURL) {
+  if (!/^stun:[\d.]+:\d+$/.test(stunURL)) throw Error('An explicit isolated IPv4 STUN fixture is required')
   if (window.__combinedMedia) throw Error('Media fixture already started')
   const canvas = document.querySelector('canvas'), context = canvas.getContext('2d')
   const audio = new AudioContext(), oscillator = audio.createOscillator(), destination = audio.createMediaStreamDestination()
@@ -19,7 +23,8 @@ export async function startLoopbackMedia() {
   }, 1000 / 30)
   const stream = canvas.captureStream(30)
   for (const track of destination.stream.getAudioTracks()) stream.addTrack(track)
-  const sender = new RTCPeerConnection({ iceServers: [] }), receiver = new RTCPeerConnection({ iceServers: [] })
+  const configuration = { iceServers: [{ urls: stunURL }] }
+  const sender = new RTCPeerConnection(configuration), receiver = new RTCPeerConnection(configuration)
   const errors = [], received = new MediaStream(), video = document.querySelector('video')
   Object.assign(state, { canvas, timer, stream, sender, receiver, video,
     errors, received, presentedFrames: 0, maxFrameCallbackGapMs: 0 })
@@ -54,6 +59,37 @@ export async function startLoopbackMedia() {
   return true
 }
 
+/** Private fixture subset of RFC 8489 section 14.2, not a general STUN service. */
+export function stunBindingResponse(request, address, port) {
+  const octets = address.split('.').map(Number)
+  if (request.length < 20 || request.length > 1024 || request.readUInt16BE(0) !== 1
+    || request.readUInt16BE(2) + 20 !== request.length || request.readUInt32BE(4) !== 0x2112a442
+    || octets.length !== 4 || octets.some(n => !Number.isInteger(n) || n < 0 || n > 255)
+    || !Number.isInteger(port) || port < 1 || port > 65535) return null
+  const response = Buffer.alloc(32)
+  request.copy(response, 0, 0, 20)
+  response.writeUInt16BE(0x0101, 0); response.writeUInt16BE(12, 2)
+  response.writeUInt16BE(0x0020, 20); response.writeUInt16BE(8, 22)
+  response[25] = 1; response.writeUInt16BE(port ^ 0x2112, 26)
+  octets.forEach((value, index) => { response[28 + index] = value ^ request[4 + index] })
+  return response
+}
+
+export async function startLocalStunFixture(address) {
+  address ??= Object.values(networkInterfaces()).flat().find(n => n.family === 'IPv4' && !n.internal)?.address
+  assert(address, 'The isolated VM must have an IPv4 interface')
+  const socket = createSocket('udp4'), state = { requests: 0, rejected: 0, sendErrors: 0 }
+  socket.on('message', (message, remote) => {
+    // Respond only to this machine, never expose an Internet-facing reflector.
+    const response = remote.address === address ? stunBindingResponse(message, remote.address, remote.port) : null
+    if (!response) { state.rejected++; return }
+    state.requests++; socket.send(response, remote.port, remote.address, error => { if (error) state.sendErrors++ })
+  })
+  await new Promise((resolve, reject) => { socket.once('error', reject); socket.bind(0, address, resolve) })
+  return { url: `stun:${address}:${socket.address().port}`, state,
+    close: () => new Promise(resolve => socket.close(resolve)) }
+}
+
 export async function readLoopbackMedia() {
   const m = window.__combinedMedia
   if (!m) throw Error('Media fixture is not running')
@@ -84,7 +120,8 @@ export function combinedPageHtml() {
     Array.from({ length: 500 }, (_, i) => '<p>Document row ' + i + ': deterministic browser workload text.</p>').join('')
 }
 
-export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample }) {
+export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun }) {
+  assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
     scope: 'Short combined functional load. Real Spaces, materialized native tabs, unsaved edits, native download and synthetic localhost WebRTC audio/video/PiP alongside chat replay. Not microphone/camera quality, physical pressure, retirement, frame-latency or full combined acceptance.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
@@ -103,6 +140,10 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     const value = await page(mediaPage, `(${readLoopbackMedia.toString()})()`)
     assert.equal(value.connection, 'connected'); assert.equal(value.audioContext, 'running')
     assert.equal(value.pip, true); assert.equal(value.paused, false); assert.deepEqual(value.errors, [])
+    const resource = await main(`return e.webContents.fromId(${mediaPage}).getBrowserResourceState();`)
+    assert(!resource.cannotDiscardReasons.includes("The user has edited the tab's content"), 'Media protection must not be confounded by an unsaved edit')
+    assert(resource.cannotDiscardReasons.some(reason => /webrtc|picture.in.picture|playing|captur/i.test(reason)), 'Actual native media protection is required')
+    value.nativeResource = resource
     for (const kind of ['audio', 'video']) assert(value.inbound.some(s => s.kind === kind && s.bytesReceived > 0), kind + ' must actually arrive')
     result.mediaSamples.push({ at: new Date().toISOString(), ...value }); save(); return value
   }
@@ -110,7 +151,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     mediaPage = id
     const button = await page(id, `(()=>{const b=document.querySelector('#media-start');
       b.onclick=event=>{window.__mediaStart={trusted:event.isTrusted,active:navigator.userActivation.isActive};
-        (${startLoopbackMedia.toString()})().then(()=>{window.__mediaStart.done=true},error=>{window.__mediaStart.error=String(error)});};
+        (${startLoopbackMedia.toString()})(${JSON.stringify(stun.url)}).then(()=>{window.__mediaStart.done=true},error=>{window.__mediaStart.error=String(error)});};
       const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`)
     await main(`const d=e.webContents.fromId(${id}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
     try {
@@ -175,7 +216,16 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         const draft = await until('native document edit acknowledged', () => page(id, '(()=>{const value=document.querySelector("#document").value;return value.includes("x")&&value})()'), 10000)
         result.documents.push({ pageId: id, tabId: browser.id, windowId: space.windowId, draft })
         log('combined: materialized Space', spaceIndex, 'tabs', tabs.length); save()
-        if (spaceIndex === 0) await initializeMedia(id)
+        if (spaceIndex === 0) {
+          const mediaTab = tabs.find(t => t.url === url)
+          assert(mediaTab, 'Keep the untouched original tab separate from edited documents')
+          const mediaId = await main(`const target=e.BrowserWindow.fromId(${space.windowId});
+            await target.webContents.executeJavaScript('window.__browserShellBenchmark.focusTab(${mediaTab.id},{settleMs:0,forceFocus:true})');
+            const c=target.getBrowserTab(${mediaTab.id}).webContents;await c.loadURL(${JSON.stringify(url + 'combined?media')});return c.id;`)
+          result.mediaPrivacyPolicy = await main(`return e.webContents.fromId(${mediaId}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`)
+          assert.equal(result.mediaPrivacyPolicy, 'default_public_interface_only')
+          await initializeMedia(mediaId)
+        }
       }
       result.materializedTabs = await main(`return ${JSON.stringify(result.spaces.map(s => s.windowId))}.reduce((n,id)=>n+e.BrowserWindow.fromId(id).getBrowserTabs().filter(t=>t.materialized).length,0);`)
       assert.equal(result.materializedTabs, 70)
@@ -219,6 +269,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       assert.equal(result.download.bytes, 4 * 1024 * 1024)
       const expected = await main(`return process.mainModule.require('node:crypto').createHash('sha256').update(Buffer.alloc(4*1024*1024,37)).digest('hex');`)
       assert.equal(result.download.sha256, expected)
+      result.stun = { ...stun.state, scope: 'Same-VM IPv4 binding replies; no public STUN or policy override' }
+      assert(result.stun.requests > 0); assert.equal(result.stun.sendErrors, 0)
+      assert.equal(await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`), result.mediaPrivacyPolicy)
       result.passed = true; save(); log('combined: media, download, documents and switching verified')
     },
     async cleanup() {
