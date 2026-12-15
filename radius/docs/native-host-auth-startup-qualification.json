@@ -8,6 +8,8 @@
   "verification": {
     "startupAuthStoreAndLegalLinkTests": "14 passed, zero skipped",
     "changedEslint": "passed",
+    "productionBundle": "electron-vite build passed for main, preload and renderer at cda6e8a9; existing circular chunk warnings remain. This is a bundle build, not packaged-runtime qualification.",
+    "rendererTypecheckComparison": "Equivalent TypeScript6.0.3/tsconfig.web.json/dependencies/source-list comparison: a74fb689 baseline98diagnostics,cda6e8a9 current98, zero introduced or removed. Not a clean renderer typecheck.",
     "reactDoctor": "90 changed-branch files scanned;84/100 with three JSON clone warnings only in existing protocol/VM-boundary tests. Those clones intentionally normalize JSON wire values or cross-realm objects; no production component finding and no suppression added."
   },
   "limits": [
