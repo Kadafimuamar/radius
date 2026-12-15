@@ -1,5 +1,5 @@
 {
-  "status": "implemented-local-tests-pass-real-electron-qualification-pending",
+  "status": "controlled-tests-and-real-electron-recovery-consumer-pass",
   "sourceCommit": "7618d20895859591821507fba500793de0aa6b1d",
   "baselineCommit": "b7e048eb464f791279f7a6223fdd6b6dde7a700d",
   "releaseReady": false,
@@ -13,11 +13,11 @@
   "productionBuild": "main/preload/renderer electron-vite build passed",
   "lint": "all changed TypeScript/CJS files pass ESLint with zero warnings; git diff --check passed",
   "typecheck": {"configuration":"radius/tsconfig.node.json","compiler":"6.0.3","baseline":137,"candidate":137,"introduced":0,"removed":0,"method":"Equivalent compiler/dependencies/config/source list and declarations, baseline source substitution in memory; not a clean typecheck."},
-  "runtime": {"status":"pending","fixture":"radius/test/profiles/fixtures/profile-space-preparation-electron.cjs","addedGate":"Abrupt destruction of the active backing source, asynchronous replacement preparation, preserved document/draft and shared controller/native active identity."},
+  "runtime": {"status":"passed","fixture":"radius/test/profiles/fixtures/profile-space-preparation-electron.cjs","addedGate":"Abrupt destruction of the active backing source, asynchronous replacement preparation, preserved document/draft and shared controller/native active identity.","run":"candidate-tart-2XxAxg","nativeSource":"5655ebf02ebd3f078d4a10a3dd8c4beb4003579b","radiusSource":"49ff9c61765e173aa640748856ca771f767c9fef","cpus":2,"memoryMiB":4096,"warmSwitches":36,"retainedDocuments":3,"unexpectedClosureRecoveryPassed":true,"resultSha256":"c89beb65cbc5753608b17ad9153b6dfa83ee800f35a2e60eb7d21bcaadeb443c","finishedAt":"2026-12-15T02:58:29.227Z","cleanupAt":"2026-12-15T02:58:33.872Z","cleanup":"Guest absence and filesystem synchronization verified, VM stopped."},
   "limitations": [
     "Controlled production-class tests are not native/AppKit or physical-frame evidence.",
     "Abrupt closure can require cold readiness; no latency claim or elimination of the unavoidable lost source frame.",
-    "The real-Electron consumer's new abrupt-close case must pass on an exact-source Preview before native compatibility is claimed.",
+    "The real-Electron consumer passes hidden-window recovery, retained drafts/documents, rollback, close veto and replacement. Its chrome/focus callbacks are controlled; it is not physical-frame or complete AppKit recovery acceptance.",
     "Complete product host checkpoint/restoration, constrained memory/pressure, physical-frame/typing and final fresh/restored latency matrix remain open.",
     "No Radius host eviction, dependency promotion or production publication enabled."
   ],

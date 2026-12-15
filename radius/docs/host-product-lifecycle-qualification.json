@@ -1,5 +1,5 @@
 {
-  "status": "production-adapters-and-controlled-tests-pass-real-isolated-transport-pending",
+  "status": "production-adapters-and-real-sandboxed-context-transport-pass",
   "releaseReady": false,
   "ownership": "The fork owns admission, operation identity, native activity, sequencing, checkpoint storage and wake-up. Radius supplies product preparation, abort/resume and restore callbacks. Installing the bridge does not register a host for retirement.",
   "implementation": "Expose callback-based cancellation through the isolated preload; construct an AbortSignal in the renderer's own world. Forward byte payloads and actual product promise settlement. Remove cancellation listeners after settlement or rejection. Native protocol sequencing remains in Electron.",
@@ -8,6 +8,7 @@
   "build": "Production main/preload/renderer electron-vite build passes; not a packaged runtime test.",
   "types": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137, "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0, "removed": 0, "scope": "Equivalent installed compiler, dependencies, declarations and configuration; restore baseline source and omit newly added files for baseline compilation. Existing diagnostics remain; not a clean typecheck."},
   "lint": "All changed production, unit and runtime fixture files pass ESLint with zero warnings; whitespace check passes.",
-  "runtimeFixture": "Sandboxed, context-isolated BrowserWindow exercises production preload/renderer adapters across real contextBridge, using a controlled native endpoint. Tests typed bytes, late/already-aborted cancellation, callback cleanup, promise acknowledgements and rejection propagation. Not run yet.",
-  "remaining": "Actual isolated transport execution; complete product-owner quiescence and checkpoint state coverage; durable-metadata reconciliation; native registration/integration; final constrained memory, first-frame and interaction acceptance. Radius host retirement remains disabled."
+  "runtimeFixture": "Sandboxed, context-isolated BrowserWindow exercises production preload/renderer adapters across real contextBridge, using a controlled native endpoint. Typed bytes, late/already-aborted cancellation, callback cleanup, promise acknowledgements and rejection propagation all pass on the exact5655ebf binary.",
+  "runtime": {"run":"candidate-tart-2XxAxg","nativeSource":"5655ebf02ebd3f078d4a10a3dd8c4beb4003579b","radiusSource":"49ff9c61765e173aa640748856ca771f767c9fef","cpus":2,"memoryMiB":4096,"passed":true,"resultSha256":"c89beb65cbc5753608b17ad9153b6dfa83ee800f35a2e60eb7d21bcaadeb443c","finishedAt":"2026-12-15T02:58:29.227Z","cleanupAt":"2026-12-15T02:58:33.872Z","scope":"Transport correctness, not actual product quiescence or full native retirement. Entire short run passes110selected native cases plus all consumers and AppKit; guest absence/sync and stopped VM verified."},
+  "remaining": "Complete product-owner quiescence and checkpoint state coverage; durable-metadata reconciliation; native registration/integration; final constrained memory, first-frame and interaction acceptance. Full111-case native cold recovery rerun candidate-tart-DywUYo is active with normal600-second visibility grace, not yet a pass. Radius host retirement remains disabled."
 }
