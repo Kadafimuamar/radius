@@ -170,6 +170,8 @@ export type BrowserShellProfileExtensionAccessPolicy = {
 
 export type CurrentProfileContext = {
   profile: BrowserShellProfileRecord | null
+  /** Main-owned service-host identity. Not a registration or discard grant. */
+  hostCheckpointScope?: import('../browser-runtime/host-product-lifecycle').HostCheckpointScope | null
 }
 
 export type CreateProfileInput = {

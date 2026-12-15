@@ -7,6 +7,41 @@ import * as channels from '../../src/shared/profiles/channels'
 import * as spaceChannels from '../../src/shared/profiles/spaces'
 import { dispatchNativeProfileMenuResponse } from '../../src/main/features/profiles/profile-menu-command'
 
+test('checkpoint scope is returned only for its owning shell, and each request reads current main scope', () => {
+  const source = readFileSync(new URL('../../src/main/features/profiles/ipc/register-profile-ipc.ts', import.meta.url), 'utf8')
+  const executable = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  type Event = { sender: unknown; returnValue?: unknown }
+  type Handler = (event: Event) => unknown
+  const handlers = new Map<string, Handler>(), sender = {}, guest = {}, unknown = {}
+  const window = { id: 17, webContents: sender }, profile = { id: 'work', partition: 'persist:work' }
+  let scope: object | null = { windowId: 17, spaceId: 'first', profileId: 'work', partition: 'persist:work', private: false }
+  let reads = 0
+  const exports = {} as { registerProfileIpc: (options: Record<string, unknown>) => void }
+  vm.runInNewContext(executable, { exports, process: { platform: 'darwin' }, require: (name: string) => {
+    if (name === 'electron') return { BrowserWindow: { fromWebContents: (candidate: unknown) => candidate === unknown ? null : window },
+      ipcMain: { handle: (key: string, value: Handler) => handlers.set(key, value), on: (key: string, value: Handler) => handlers.set(key, value) } }
+    if (name.endsWith('/channels')) return channels
+    if (name.endsWith('/spaces')) return spaceChannels
+    if (name.endsWith('/register-profile-space-ipc')) return { registerProfileSpaceIpc() {} }
+    if (name.endsWith('/profile-window-manager')) return { getProfileWindowManager: () => ({ getWindowProfileId: () => profile.id }) }
+    if (name.endsWith('/profile-registry')) return { getProfileRegistry: () => ({ getProfile: () => profile }) }
+    return {}
+  } })
+  exports.registerProfileIpc({ hostCheckpointScopeForWindow: (owner: unknown) => { assert.equal(owner, window); reads++; return scope } })
+  const current = (candidate: unknown) => handlers.get(channels.PROFILE_CURRENT_CHANNEL)!({ sender: candidate }) as { profile: unknown; hostCheckpointScope: unknown }
+  assert.equal(current(sender).hostCheckpointScope, scope)
+  scope = { ...scope, spaceId: 'second' }
+  assert.equal(current(sender).hostCheckpointScope, scope)
+  assert.equal(current(guest).hostCheckpointScope, null)
+  assert.equal(current(unknown).hostCheckpointScope, null)
+  assert.equal(reads, 2)
+  scope = null // Main revoked authorization, or the window became ineligible.
+  const event: Event = { sender }
+  handlers.get(channels.PROFILE_CURRENT_SYNC_CHANNEL)!(event)
+  assert.deepEqual(JSON.parse(JSON.stringify(event.returnValue)), { profile, hostCheckpointScope: null })
+  assert.equal(reads, 3)
+})
+
 test('profile import routes preserve payloads and reject foreign owners before demand loading', async () => {
   const source = readFileSync(new URL('../../src/main/features/profiles/ipc/register-profile-ipc.ts', import.meta.url), 'utf8')
   const executable = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText

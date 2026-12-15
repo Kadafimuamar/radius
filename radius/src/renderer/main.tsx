@@ -141,11 +141,16 @@ async function bootstrapRenderer(): Promise<void> {
       '@renderer/browser-runtime/radius-window-bootstrap',
       () => import('@renderer/browser-runtime/radius-window-bootstrap'),
     )
-    startRadiusWindowBootstrap(windowSession, {
+    const bootstrapConfiguration = {
       mainOwned: isMainOwnedWindow(),
       nativeShellPreference: import.meta.env.VITE_RADIUS_NATIVE_SHELL,
       nativeSplitControlPreference: import.meta.env.VITE_RADIUS_NATIVE_SPLIT_CONTROL,
-    })
+    }
+    let windowBootstrap: ReturnType<typeof startRadiusWindowBootstrap> | undefined
+    const startBootstrap = () => windowBootstrap ??= startRadiusWindowBootstrap(windowSession, bootstrapConfiguration)
+    // Native recovery identity is available before application code. A cold
+    // host must install its checkpoint before bootstrap providers or writers.
+    if (!window.browserShell.hostProductLifecycle.isRecovery) startBootstrap()
 
     startupDebug('renderer:imports:start')
     const [
@@ -160,6 +165,9 @@ async function bootstrapRenderer(): Promise<void> {
       { initializeWindowRendererAppearanceApplication },
       { initializeWindowNativeBrowserShellRenderer },
       { installBrowserHarnessCursorBridge },
+      { installProductCheckpointStartup },
+      { createRadiusProductCheckpointOwner },
+      { flushSync },
     ] = await Promise.all([
       importStartupModule('react', () => import('react')),
       importStartupModule('react-dom/client', () => import('react-dom/client')),
@@ -209,6 +217,11 @@ async function bootstrapRenderer(): Promise<void> {
         '@renderer/shared/styles/browser-shell.css',
         () => import('@renderer/shared/styles/browser-shell.css'),
       ),
+      importStartupModule('@renderer/browser-runtime/product-checkpoint-startup',
+        () => import('@renderer/browser-runtime/product-checkpoint-startup')),
+      importStartupModule('@renderer/browser-runtime/radius-product-checkpoint-owner',
+        () => import('@renderer/browser-runtime/radius-product-checkpoint-owner')),
+      importStartupModule('react-dom', () => import('react-dom')),
     ]).then(([
       React,
       reactDomClient,
@@ -221,6 +234,10 @@ async function bootstrapRenderer(): Promise<void> {
       appearanceApplicationService,
       nativeShellRendererBootstrap,
       cursorRegistry,
+      _styles,
+      productCheckpointStartup,
+      radiusCheckpointOwner,
+      reactDom,
     ]) => [
       React,
       reactDomClient,
@@ -233,6 +250,9 @@ async function bootstrapRenderer(): Promise<void> {
       appearanceApplicationService,
       nativeShellRendererBootstrap,
       cursorRegistry,
+      productCheckpointStartup,
+      radiusCheckpointOwner,
+      reactDom,
     ] as const)
     window.clearTimeout(importStallTimer)
     startupDebug('renderer:imports:resolved', {
@@ -242,49 +262,66 @@ async function bootstrapRenderer(): Promise<void> {
     initSentryRenderer()
     startupDebug('renderer:sentry-initialized')
 
-    initializeWindowRendererAuthSession()
-    startupDebug('renderer:auth-session-initialized')
-    initializeWindowRendererChatHost()
-    startupDebug('renderer:chat-host-initialized')
-    initializeWindowRendererChatRuntime()
-    startupDebug('renderer:chat-runtime-initialized')
-    initializeWindowRendererAppearanceApplication()
-    startupDebug('renderer:appearance-application-initialized')
-
-    installBrowserHarnessCursorBridge()
-    startupDebug('renderer:browser-harness-cursor-initialized')
-
-    await initializeWindowNativeBrowserShellRenderer({
-      allowLegacyReactFallback: window.browserShell.isTestBridgeEnabled,
-      nativeShellPreference: import.meta.env.VITE_RADIUS_NATIVE_SHELL,
-      nativeSplitControlPreference: import.meta.env.VITE_RADIUS_NATIVE_SPLIT_CONTROL,
-    })
-    startupDebug('renderer:native-shell-initialized')
-
-    if (window.browserShell.isAgentHarnessEnabled) {
-      const { installRendererAgentHarnessBridge } = await import(
-        '@renderer/features/browser-harness/renderer-agent-harness-bridge'
-      )
-      installRendererAgentHarnessBridge()
-    }
-
     const appElement = document.getElementById('app')
-    if (!appElement) {
-      startupDebug('renderer:missing-app-root')
-      throw new Error('Missing #app root for host renderer')
-    }
-
-    startupDebug('renderer:root-create-start', {
-      appElementChildCount: appElement.childElementCount,
-    })
+    if (!appElement) throw new Error('Missing #app root for host renderer')
     const root = createRoot(appElement)
-    startupDebug('renderer:root-render-start')
     const application = React.createElement(
-        SentryErrorBoundary,
-        { boundaryName: 'host-renderer' },
-        React.createElement(RendererRoot),
-      )
-    root.render(application)
+      SentryErrorBoundary,
+      { boundaryName: 'host-renderer' },
+      React.createElement(RendererRoot),
+    )
+    const mountProduct = async (signal: AbortSignal) => {
+      signal.throwIfAborted()
+      root.render(application)
+      if (isMainOwnedWindow()) await windowSession.whenApplicationServicesRetained('radius-content', signal)
+      signal.throwIfAborted()
+    }
+    const startProduct = async (signal: AbortSignal) => {
+      signal.throwIfAborted()
+      startBootstrap()
+      initializeWindowRendererAuthSession()
+      startupDebug('renderer:auth-session-initialized')
+      initializeWindowRendererChatHost()
+      startupDebug('renderer:chat-host-initialized')
+      initializeWindowRendererChatRuntime()
+      startupDebug('renderer:chat-runtime-initialized')
+      initializeWindowRendererAppearanceApplication()
+      startupDebug('renderer:appearance-application-initialized')
+
+      installBrowserHarnessCursorBridge()
+      startupDebug('renderer:browser-harness-cursor-initialized')
+
+      await initializeWindowNativeBrowserShellRenderer({
+        allowLegacyReactFallback: window.browserShell.isTestBridgeEnabled,
+        nativeShellPreference: import.meta.env.VITE_RADIUS_NATIVE_SHELL,
+        nativeSplitControlPreference: import.meta.env.VITE_RADIUS_NATIVE_SPLIT_CONTROL,
+      })
+      signal.throwIfAborted()
+      startupDebug('renderer:native-shell-initialized')
+
+      if (window.browserShell.isAgentHarnessEnabled) {
+        const { installRendererAgentHarnessBridge } = await import(
+          '@renderer/features/browser-harness/renderer-agent-harness-bridge'
+        )
+        signal.throwIfAborted()
+        installRendererAgentHarnessBridge()
+      }
+      startupDebug('renderer:root-render-start')
+      await mountProduct(signal)
+    }
+    const lifecycle = installProductCheckpointStartup(window.browserShell.hostProductLifecycle,
+      createRadiusProductCheckpointOwner({
+        session: windowSession,
+        bootstrap: () => windowBootstrap,
+        readScope: async () => (await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope ?? null,
+        start: startProduct,
+        // This is a checkpoint barrier, never an input-path render. Effect
+        // cleanup must finish before retained producers can be stopped.
+        unmount: () => flushSync(() => root.render(null)),
+        mount: mountProduct,
+      }))
+    window.addEventListener('unload', () => lifecycle.dispose(), { once: true })
+    await lifecycle.start()
     if (window.browserShell.isTestBridgeEnabled) {
       Object.defineProperty(window, '__radiusTestUiAdapter', {
         configurable: true, value: (mounted: boolean) => root.render(mounted ? application : null),

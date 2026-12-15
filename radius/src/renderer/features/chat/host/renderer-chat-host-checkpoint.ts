@@ -3,13 +3,8 @@ import { buildChatConversationIndexEntries, markRestoredChatMetadata } from './c
 import { parseChatConversationsLookupRequest, type BrowserShellChatConversationIndexEntry,
   type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
 
-export interface ChatHostCheckpointScope {
-  windowId: number
-  profileId: string
-  spaceId: string
-  partition: string
-  private: boolean
-}
+import type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
+export type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
 
 // Every host field must be classified when the state changes. Native browser
 // observations and derived caches are reconstructed, never restored as authority.

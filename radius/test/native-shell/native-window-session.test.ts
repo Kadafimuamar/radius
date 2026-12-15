@@ -119,6 +119,107 @@ test('optional content services survive UI subscription disposal and retain one 
   assert.throws(() => f.session.retainApplicationServices('late', () => {}), /disposed/)
 })
 
+test('product suspension releases retained services but keeps canonical native observation live', () => {
+  const f = fixture(), released: string[] = []
+  f.session.start()
+  f.session.retainApplicationServices('first', () => { released.push('first') })
+  f.session.retainApplicationServices('second', () => { released.push('second') })
+  const updates: number[] = []
+  const off = f.session.subscribe(snapshot => updates.push(snapshot.native.activeTabId!))
+  assert.equal(f.session.pauseApplicationServices(), true)
+  assert.equal(f.session.pauseApplicationServices(), false)
+  assert.deepEqual(released, ['second', 'first'])
+  assert.equal(f.identityListeners.size, 1)
+  assert.equal(f.snapshotListeners.size, 1)
+  assert.equal(f.changeListeners.size, 1)
+  f.change({ activeTabId: 2, revision: 6 })
+  assert.equal(updates.at(-1), 2)
+  assert.equal(f.session.getSnapshot().native.activeTabId, 2)
+  assert.deepEqual([...f.transactions, ...f.opens, ...f.closes], [])
+  f.session.retainApplicationServices('late', () => {
+    released.push('late')
+    assert.equal(f.session.resumeApplicationServices(), false, 'late cleanup cannot reopen admission')
+  })
+  assert.deepEqual(released, ['second', 'first', 'late'])
+  assert.equal(f.session.resumeApplicationServices(), true)
+  assert.equal(f.session.resumeApplicationServices(), false)
+  f.session.retainApplicationServices('replacement', () => { released.push('replacement') })
+  off(); f.session.dispose()
+  assert.deepEqual(released, ['second', 'first', 'late', 'replacement'])
+})
+
+test('product readiness waits for the requested retained owner, not a render request or a paused late mount', async () => {
+  const f = fixture()
+  f.session.start()
+  let resolved = 0
+  const waiting = [f.session.whenApplicationServicesRetained('content'), f.session.whenApplicationServicesRetained('content')]
+    .map(pending => pending.then(() => { resolved++ }))
+  f.session.retainApplicationServices('unrelated', () => {})
+  await Promise.resolve()
+  assert.equal(resolved, 0)
+  f.session.pauseApplicationServices()
+  let lateReleased = 0
+  f.session.retainApplicationServices('content', () => { lateReleased++ })
+  await Promise.resolve()
+  assert.equal(resolved, 0)
+  assert.equal(lateReleased, 1)
+  f.session.resumeApplicationServices()
+  f.session.retainApplicationServices('content', () => {})
+  await Promise.all(waiting)
+  assert.equal(resolved, 2)
+  await f.session.whenApplicationServicesRetained('content')
+  assert.deepEqual([...f.transactions, ...f.opens, ...f.closes], [])
+  f.session.dispose()
+})
+
+test('product readiness cancellation and disposal settle waiters without affecting other mounts', async () => {
+  const f = fixture(), abort = new AbortController(), reason = new Error('product disposed')
+  f.session.start()
+  const cancelled = assert.rejects(f.session.whenApplicationServicesRetained('content', abort.signal), error => error === reason)
+  const other = f.session.whenApplicationServicesRetained('content')
+  abort.abort(reason)
+  await cancelled
+  assert.throws(() => f.session.whenApplicationServicesRetained('content', abort.signal), error => error === reason)
+  f.session.retainApplicationServices('content', () => {})
+  await other
+  const disposed = assert.rejects(f.session.whenApplicationServicesRetained('never-mounted'), /disposed/)
+  f.session.dispose()
+  await disposed
+})
+
+test('failed product suspension attempts every cleanup and stays closed until explicit resume', () => {
+  const f = fixture(), released: string[] = [], failure = new Error('cleanup failed')
+  f.session.start()
+  f.session.retainApplicationServices('first', () => { released.push('first') })
+  f.session.retainApplicationServices('last', () => {
+    released.push('last')
+    assert.equal(f.session.resumeApplicationServices(), false)
+    assert.equal(f.session.pauseApplicationServices(), false)
+    f.session.retainApplicationServices('reentrant', () => { released.push('reentrant') })
+    throw failure
+  })
+  assert.throws(() => f.session.pauseApplicationServices(), error => error === failure)
+  assert.deepEqual(released, ['last', 'reentrant', 'first'])
+  f.change({ activeTabId: 2 })
+  assert.equal(f.session.getSnapshot().native.activeTabId, 2)
+  f.session.retainApplicationServices('still-paused', () => { released.push('still-paused') })
+  assert.equal(released.at(-1), 'still-paused')
+  assert.equal(f.session.resumeApplicationServices(), true)
+  f.session.dispose()
+})
+
+test('session disposal during product suspension revokes resumption without double cleanup', () => {
+  const f = fixture(), released: string[] = []
+  f.session.start()
+  f.session.retainApplicationServices('first', () => { released.push('first') })
+  f.session.retainApplicationServices('last', () => { released.push('last'); f.session.dispose() })
+  assert.equal(f.session.pauseApplicationServices(), false)
+  assert.equal(f.session.resumeApplicationServices(), false)
+  assert.deepEqual(released, ['last', 'first'])
+  assert.equal(f.identityListeners.size + f.snapshotListeners.size + f.changeListeners.size, 0)
+  assert.throws(() => f.session.pauseApplicationServices(), /disposed/)
+})
+
 test('content cleanup failure cannot strand sibling owners or native observers on window disposal', () => {
   const f = fixture(), released: string[] = [], failure = new Error('snapshot cleanup')
   f.session.start()
@@ -395,7 +496,7 @@ test('production renderer entry starts the session even when the React import ne
   const context = {
     exports: {}, console: { info() {}, error() {} }, performance,
     window: {
-      location: { href: 'radius://host' }, browserShell: {},
+      location: { href: 'radius://host' }, browserShell: { hostProductLifecycle: { isRecovery: false } },
       addEventListener() {}, setTimeout: () => 1, clearTimeout() {},
     },
     document: { readyState: 'complete', addEventListener() {} },

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import type { RadiusWindowBootstrap } from '../../src/renderer/browser-runtime/radius-window-bootstrap'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/browser-runtime/radius-window-bootstrap.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -11,7 +12,7 @@ const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/b
 function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; synchronousHandoff?: boolean;
   cleanupThrowsAt?: number; detachThrows?: boolean; providerCleanupThrows?: boolean;
   subscribeThrowsAt?: number; authStartThrows?: boolean; unloadDuringProviderStart?: boolean;
-  reenterDispose?: boolean } = {}) {
+  reenterDispose?: boolean; providerBusy?: boolean } = {}) {
   const listeners = Array.from({ length: 5 }, () => new Set<() => void>())
   const reads = [0, 0, 0, 0, 0], subscriptions = [0, 0, 0, 0, 0], removals = [0, 0, 0, 0, 0]
   let bridge: object | null = options.alreadyHandedOff ? {} : null
@@ -56,7 +57,21 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
     './group-title-provider': { startLocalGroupTitleProvider() {
       events.push('provider-start')
       if (options.unloadDuringProviderStart) for (const listener of [...unload]) listener()
-      return () => { events.push('provider-dispose'); if (options.providerCleanupThrows) throw new Error('provider failed') }
+      let paused = false
+      return Object.assign(() => { events.push('provider-dispose'); if (options.providerCleanupThrows) throw new Error('provider failed') }, {
+        tryPauseForCheckpoint() {
+          events.push('provider-pause')
+          if (options.providerBusy || paused) return false
+          paused = true
+          return true
+        },
+        resumeFromCheckpoint() {
+          events.push('provider-resume')
+          if (!paused) return false
+          paused = false
+          return true
+        },
+      })
     } },
     './appkit-window-adapter': { AppKitWindowAdapter: Adapter },
     '@renderer/features/auth/renderer-auth-session-store': { rendererAuthSessionStore: stores[1] },
@@ -70,7 +85,7 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
     '@shared/internal-pages/urls': { NEWTAB_URL: 'radius://newtab' },
     '@renderer/features/tabs/runtime/content-web-preferences': { radiusContentWebPreferences: () => ({}) },
   }
-  const exports = {} as { startRadiusWindowBootstrap(runtime: object, configuration: object): () => void }
+  const exports = {} as { startRadiusWindowBootstrap(runtime: object, configuration: object): RadiusWindowBootstrap }
   vm.runInNewContext(executable, {
     exports, console: { warn: () => events.push('warn') },
     require: (name: string) => { assert(name in modules, name); return modules[name] },
@@ -82,7 +97,9 @@ function fixture(options: { mainOwned?: boolean; alreadyHandedOff?: boolean; syn
       removeEventListener: (name: string, callback: () => void) => { assert.equal(name, 'unload'); unload.delete(callback) },
     },
   })
-  let dispose = () => {}
+  let dispose: RadiusWindowBootstrap = Object.assign(() => {}, {
+    tryPauseForCheckpoint: () => false, resumeFromCheckpoint: () => false,
+  })
   let startupError: unknown
   try { dispose = exports.startRadiusWindowBootstrap({}, options) }
   catch (error) { startupError = error }
@@ -247,4 +264,32 @@ test('presentation loss clears adapter ownership before re-entrant disposal call
   assert.equal(f.events.filter(event => event === 'construct').length, 2)
   f.dispose()
   assert.equal(f.events.filter(event => event === 'dispose').length, 2)
+})
+
+test('managed browser bootstrap pauses inference without disposing its document owner', async () => {
+  const options = { mainOwned: true, providerBusy: true }, f = fixture(options)
+  assert.equal(f.dispose.tryPauseForCheckpoint(), false, 'context is not known yet')
+  f.context({ mode: 'browser' }); await settled()
+  assert.equal(f.dispose.tryPauseForCheckpoint(), false, 'inference still owns work')
+  options.providerBusy = false
+  assert.equal(f.dispose.tryPauseForCheckpoint(), true)
+  assert.equal(f.dispose.tryPauseForCheckpoint(), false)
+  assert.equal(f.events.filter(event => event === 'provider-dispose').length, 0)
+  assert.equal(f.dispose.resumeFromCheckpoint(), true)
+  assert.equal(f.dispose.resumeFromCheckpoint(), false)
+  assert.equal(f.dispose.tryPauseForCheckpoint(), true)
+  f.dispose()
+  assert.equal(f.dispose.resumeFromCheckpoint(), false)
+  assert.equal(f.dispose.tryPauseForCheckpoint(), false)
+  assert.equal(f.events.filter(event => event === 'provider-dispose').length, 1)
+})
+
+test('unmanaged and non-browser bootstraps cannot pause as service-only Space hosts', async () => {
+  for (const [mainOwned, mode] of [[false, 'browser'], [true, 'page-popup'], [true, 'pwa']] as const) {
+    const f = fixture({ mainOwned })
+    f.context({ mode }); await settled()
+    assert.equal(f.dispose.tryPauseForCheckpoint(), false)
+    assert(!f.events.includes('provider-pause'))
+    f.dispose()
+  }
 })

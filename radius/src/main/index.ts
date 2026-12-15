@@ -8544,6 +8544,15 @@ app.whenReady().then(async () => {
       const look = spaceRegistry.effectiveLook(space.id)
       return look ? spaceLookAccent(look) : getProfileColorDefinition(space.color).hex
     },
+    hostCheckpointScopeForWindow: window => {
+      const space = spaceForWindow(window)
+      const profile = space ? profileRegistry.getProfile(space.profileId) : null
+      if (!space || !profile || profile.offTheRecord || window.isDestroyed()
+        || getWindowContext(window).mode !== 'browser'
+        || !browserWindowRuntimes.get(window.id)?.isAuthorized()) return null
+      return { windowId: window.id, spaceId: space.id, profileId: profile.id,
+        partition: profile.partition, private: false }
+    },
     decorateProfile: withProfileNewtabOverride,
     setProfileColor: (profileId, color) => profileRegistry.setProfileColor(profileId, color),
     onProfilesChanged: () => {
