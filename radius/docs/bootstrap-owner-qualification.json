@@ -1,0 +1,28 @@
+{
+  "status": "product-bootstrap-observer-lifetime-qualified-full-host-retirement-open",
+  "sourceCommit": "df7fc9dad35cbc6df3d97bba73d41f20624757b8",
+  "ownership": "Radius owns its optional renderer adapter, product initialization and handoff. Native observation authority, pressure, frame readiness and pending engine activity stay in the fork.",
+  "finding": "Main-process-owned browser windows installed five renderer-adapter subscriptions even though every callback immediately returned. After permanent handoff to the richer renderer shell, those subscriptions and the lightweight adapter reference were retained until unload. Repeated disposal also called cleanup handles repeatedly.",
+  "implementation": [
+    "Install zero adapter observers in main-owned windows or when a richer shell is already installed; keep auth/appearance initialization, context configuration and optional group naming intact.",
+    "Release all five adapter subscriptions and the adapter reference on permanent handoff, without stopping the transferred native shell or disposing shared stores.",
+    "Fence a cleanup handle returned after a synchronous subscription-time handoff.",
+    "Make disposal idempotent and prevent a detached adapter's late flush from removing its successor's startup splash.",
+    "Preserve active-owner reactions to auth, profile, appearance and native/legacy mode changes; temporary unavailability does not retire the observers."
+  ],
+  "before": {"sourceCommit":"7b924436d63c92462c852286da5a58cd6f375c74","newRegressions":5,"passed":0,"failed":5,"evidence":"radius/tmp/bootstrap-owner-before.log"},
+  "checks": {
+    "focused": {"passed":48,"failed":0,"skipped":0,"scope":"Six production-bootstrap behavioral tests plus native-window-session, AppKit adapter and group-title lifetime regressions."},
+    "broadInitial": {"passed":1742,"failed":1,"skipped":1,"failure":"Unchanged renderer-worktree-lifecycle-service.test.ts:76 expected retry transaction2 after a5ms timer but observed1. That file and its implementation are unchanged versus the baseline. All7 of its tests passed in isolation. Preserve this initial failure; do not call that run a pass."},
+    "broadRerun": {"passed":1743,"failed":0,"skipped":1,"testConcurrency":4,"skip":"Native split smoke requires the monorepo-only virtual-display parity harness script.","scope":"All test/native-shell/*.test.ts, with the same tests/assertions and bounded Node test concurrency. Not a constrained-machine latency benchmark."},
+    "typecheck": {"compiler":"6.0.3","baselineCommit":"a74fb6894cebca400b17ab68b3b0c0705b51bba4","baselineDiagnostics":98,"candidateDiagnostics":98,"introduced":0,"removed":0,"method":"Equivalent compiler/config/dependencies and source list, with baseline production file contents substituted in memory. Not a clean renderer typecheck."},
+    "build":"electron-vite production main/preload/renderer build passed; no application package or physical UI run in this increment.",
+    "lint":"Changed production/test files pass ESLint with zero warnings and git diff --check.",
+    "initialInvocationCorrection":"A first broader tsx command omitted tsconfig.test.json and three sibling suites failed alias resolution; the new five bootstrap regressions passed. The corrected focused and broad runs use the repository's test config."
+  },
+  "limits": [
+    "These tests execute the production bootstrap module with controlled stores, adapter and context promises; they prove listener/callback ownership and work counts, not frame latency or process-memory savings.",
+    "The bootstrap cleanup handle is still window-owned; complete product pause/checkpoint/restore wiring and safe Radius host retirement remain unfinished.",
+    "No new native APIs, speculative capacity, timers, input delays, forced eviction, release or changed animation timing."
+  ]
+}
