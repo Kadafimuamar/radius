@@ -51,6 +51,8 @@ export class NativeBrowserShellRendererBootstrap {
   private initializePromise: Promise<PwaWindowContext> | null = null
   private observedFullscreenChange = false
   private unsubscribeFullscreen: (() => void) | null = null
+  private disposed = false
+  private cancelInitialization: (() => void) | null = null
 
   constructor(
     private readonly host: NativeBrowserShellRendererBootstrapHost,
@@ -67,41 +69,73 @@ export class NativeBrowserShellRendererBootstrap {
   initialize(
     configuration: NativeBrowserShellRendererBootstrapConfiguration = {},
   ): Promise<PwaWindowContext> {
+    if (this.disposed) return Promise.reject(new Error('Native renderer bootstrap is disposed.'))
     if (this.initializePromise) return this.initializePromise
-
-    this.ensureShortcutTransport()
-    this.ensureApplicationShortcuts()
-    this.ensureApplicationBootstrap()
-    this.initializeTabLayoutPreference()
-    this.startFullscreenObservation()
-    this.initializePromise = this.resolveWindowContext().then((context) => {
+    const cancellation = new Promise<never>((_resolve, reject) => {
+      this.cancelInitialization = () => reject(new Error('Native renderer bootstrap is disposed.'))
+    })
+    // Reserve the shared attempt before callbacks can synchronously reenter.
+    // Disposal settles the caller even when an obsolete context IPC stalls.
+    const work = Promise.resolve().then(() => {
+      for (const start of [this.ensureShortcutTransport, this.ensureApplicationShortcuts,
+        this.ensureApplicationBootstrap, this.initializeTabLayoutPreference]) {
+        this.requireLive()
+        start.call(this)
+      }
+      this.requireLive()
+      this.startFullscreenObservation()
+      this.requireLive()
+      return this.resolveWindowContext()
+    }).then((context) => {
+      this.requireLive()
       this.mode.configure({
         ...configuration,
         isStandaloneWindow: context.mode !== 'browser',
         pagePopupWindow: context.mode === 'page-popup',
         platform: this.host.platform,
       })
+      this.requireLive()
       this.windowContext.resolve(context)
+      this.requireLive()
       this.ensureTrafficLightController()
+      this.requireLive()
       return context
+    })
+    this.initializePromise = Promise.race([work, cancellation])
+    void this.initializePromise.catch(() => {
+      // Preserve the original initialization error if a disposer also fails.
+      try { this.dispose() } catch { /* The caller owns startup failure reporting. */ }
     })
     return this.initializePromise
   }
 
   dispose(): void {
-    this.unsubscribeFullscreen?.()
+    if (this.disposed) return
+    this.disposed = true
+    const cancel = this.cancelInitialization
+    this.cancelInitialization = null
+    cancel?.()
+    const unsubscribe = this.unsubscribeFullscreen
     this.unsubscribeFullscreen = null
+    unsubscribe?.()
+  }
+
+  private requireLive(): void {
+    if (this.disposed) throw new Error('Native renderer bootstrap is disposed.')
   }
 
   private startFullscreenObservation(): void {
-    if (this.unsubscribeFullscreen) return
-    this.unsubscribeFullscreen = this.host.onWindowFullscreenChanged((fullscreen) => {
+    if (this.disposed || this.unsubscribeFullscreen) return
+    const unsubscribe = this.host.onWindowFullscreenChanged((fullscreen) => {
+      if (this.disposed) return
       this.observedFullscreenChange = true
       this.windowFullscreen.setFullscreen(fullscreen)
     })
+    if (this.disposed) { unsubscribe(); return }
+    this.unsubscribeFullscreen = unsubscribe
     void this.host.getWindowFullscreenState()
       .then((fullscreen) => {
-        if (!this.observedFullscreenChange) this.windowFullscreen.setFullscreen(fullscreen)
+        if (!this.disposed && !this.observedFullscreenChange) this.windowFullscreen.setFullscreen(fullscreen)
       })
       .catch(() => {})
   }

@@ -166,3 +166,93 @@ test('renderer bootstrap owns fullscreen observation outside React', async () =>
   bootstrap.dispose()
   assert.equal(unsubscribed, true)
 })
+
+test('disposed bootstrap settles initialization and fences late context and fullscreen producers', async () => {
+  let context!: (value: PwaWindowContext) => void, fullscreen!: (value: boolean) => void
+  let listener!: (value: boolean) => void, unsubscribed = 0
+  const effects: string[] = []
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: () => new Promise(resolve => { context = resolve }),
+    getWindowFullscreenState: () => new Promise(resolve => { fullscreen = resolve }),
+    onWindowFullscreenChanged: callback => { listener = callback; return () => { unsubscribed++ } },
+    platform: 'darwin',
+  }, { configure: () => { effects.push('mode'); return true } },
+  { resolve: () => { effects.push('context'); return true } },
+  { setFullscreen: () => { effects.push('fullscreen'); return true } }, () => {}, () => {},
+  () => { effects.push('traffic-lights') })
+  const pending = bootstrap.initialize()
+  await Promise.resolve()
+  const rejected = assert.rejects(pending, /disposed/)
+  bootstrap.dispose(); bootstrap.dispose()
+  await rejected
+  context({ mode: 'browser' }); fullscreen(true); listener(false)
+  await Promise.resolve(); await Promise.resolve()
+  assert.deepEqual(effects, [])
+  assert.equal(unsubscribed, 1)
+  await assert.rejects(bootstrap.initialize(), /disposed/)
+})
+
+test('synchronous startup reentry shares the reserved initialization instead of starting twice', async () => {
+  let starts = 0, reentrant: Promise<PwaWindowContext> | undefined
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: async () => ({ mode: 'browser' }), getWindowFullscreenState: async () => false,
+    onWindowFullscreenChanged: () => () => {}, platform: 'darwin',
+  }, { configure: () => true }, { resolve: () => true }, { setFullscreen: () => true }, () => {
+    starts++
+    if (starts === 1) reentrant = bootstrap.initialize()
+  })
+  const first = bootstrap.initialize()
+  await first
+  assert.equal(starts, 1)
+  assert.equal(first, reentrant)
+  bootstrap.dispose()
+})
+
+test('disposal from a synchronous subscription callback releases the late cleanup handle', async () => {
+  let unsubscribed = 0, contextReads = 0, fullscreenReads = 0
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: async () => { contextReads++; return { mode: 'browser' } },
+    getWindowFullscreenState: async () => { fullscreenReads++; return false },
+    onWindowFullscreenChanged: listener => { listener(true); return () => { unsubscribed++ } }, platform: 'darwin',
+  }, { configure: () => { assert.fail('no mode publication after disposal') } },
+  { resolve: () => { assert.fail('no context publication after disposal') } },
+  { setFullscreen: () => { bootstrap.dispose(); return true } }, () => {})
+  await assert.rejects(bootstrap.initialize(), /disposed/)
+  assert.equal(unsubscribed, 1)
+  assert.equal(contextReads, 0)
+  assert.equal(fullscreenReads, 0)
+})
+
+test('disposal during mode publication cannot publish context or create traffic lights afterward', async () => {
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: async () => ({ mode: 'browser' }), getWindowFullscreenState: async () => false,
+    onWindowFullscreenChanged: () => () => {}, platform: 'darwin',
+  }, { configure: () => { bootstrap.dispose(); return true } },
+  { resolve: () => { assert.fail('obsolete context publication') } },
+  { setFullscreen: () => true }, () => {}, () => {}, () => { assert.fail('obsolete controller creation') })
+  await assert.rejects(bootstrap.initialize(), /disposed/)
+})
+
+test('disposing before initialization work starts creates no observers or services', async () => {
+  const unused = () => { assert.fail('disposed initialization must not start work') }
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: unused, getWindowFullscreenState: unused, onWindowFullscreenChanged: unused, platform: 'darwin',
+  }, { configure: unused }, { resolve: unused }, { setFullscreen: unused }, unused)
+  const pending = bootstrap.initialize()
+  bootstrap.dispose()
+  await assert.rejects(pending, /disposed/)
+})
+
+test('startup callback failure keeps its original error and releases its fullscreen subscription', async () => {
+  let unsubscribed = 0
+  const original = new Error('mode configuration failed')
+  const bootstrap = new NativeBrowserShellRendererBootstrap({
+    getWindowContext: async () => ({ mode: 'browser' }), getWindowFullscreenState: async () => false,
+    onWindowFullscreenChanged: () => () => { unsubscribed++ }, platform: 'darwin',
+  }, { configure: () => { throw original } }, { resolve: () => true }, { setFullscreen: () => true }, () => {})
+  await assert.rejects(bootstrap.initialize(), error => error === original)
+  assert.equal(unsubscribed, 1)
+  bootstrap.dispose()
+  assert.equal(unsubscribed, 1)
+  await assert.rejects(bootstrap.initialize(), /disposed/)
+})
