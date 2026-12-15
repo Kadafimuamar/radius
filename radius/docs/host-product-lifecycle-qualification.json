@@ -4,6 +4,7 @@
   "ownership": "The fork owns admission, operation identity, native activity, sequencing, checkpoint storage and wake-up. Radius supplies product preparation, abort/resume and restore callbacks. Installing the bridge does not register a host for retirement.",
   "implementation": "Expose callback-based cancellation through the isolated preload; construct an AbortSignal in the renderer's own world. Forward byte payloads and actual product promise settlement. Remove cancellation listeners after settlement or rejection. Native protocol sequencing remains in Electron.",
   "controlledTests": {"passed": 7, "failed": 0, "skipped": 0, "scope": "Direct adapter calls, not actual contextBridge or native retirement."},
+  "broaderTests": {"passed": 1756, "failed": 0, "skipped": 1, "scope": "Native-shell suite at source539e880e, bounded concurrency4. Not native Chromium unit execution."},
   "build": "Production main/preload/renderer electron-vite build passes; not a packaged runtime test.",
   "types": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137, "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0, "removed": 0, "scope": "Equivalent installed compiler, dependencies, declarations and configuration; restore baseline source and omit newly added files for baseline compilation. Existing diagnostics remain; not a clean typecheck."},
   "lint": "All changed production, unit and runtime fixture files pass ESLint with zero warnings; whitespace check passes.",

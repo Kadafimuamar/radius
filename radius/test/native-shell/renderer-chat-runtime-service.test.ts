@@ -35,6 +35,130 @@ class MutableSource<T> {
   }
 }
 
+test('retired settings callbacks do no work, including after a new runtime service lifetime starts', () => {
+  const callbacks: Array<() => void> = []
+  let reads = 0, cleanups = 0
+  const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false }, {
+    getSnapshot: () => { reads++; return { declaredChatDefaults: null } },
+    subscribe: callback => { callbacks.push(callback); return () => { cleanups++ } },
+  }, { getSnapshot: () => ({ statuses: null }), subscribe: callback => { callbacks.push(callback); return () => { cleanups++ } } })
+  service.start()
+  service.dispose()
+  const retired = callbacks.slice(), afterDispose = reads
+  for (let i = 0; i < 500; i++) for (const callback of retired) callback()
+  assert.equal(reads, afterDispose)
+  assert.equal(service.getSnapshot(), 0)
+  assert.equal(cleanups, 2)
+  service.start()
+  const afterRestart = reads
+  for (const callback of retired) callback()
+  assert.equal(reads, afterRestart)
+  callbacks.at(-1)!()
+  assert.equal(service.getSnapshot(), 1)
+  service.dispose()
+  assert.equal(cleanups, 4)
+})
+
+test('synchronous settings delivery can dispose startup without leaking its late cleanup handle', () => {
+  let settingsCleanup = 0, authSubscriptions = 0
+  const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false }, {
+    getSnapshot: () => ({ declaredChatDefaults: null }),
+    subscribe: callback => { callback(); return () => { settingsCleanup++ } },
+  }, { getSnapshot: () => ({ statuses: null }), subscribe: () => { authSubscriptions++; return () => {} } })
+  service.subscribe(() => service.dispose())
+  assert.equal(service.start(), false)
+  assert.equal(settingsCleanup, 1)
+  assert.equal(authSubscriptions, 0)
+  assert.equal(service.dispose(), false)
+})
+
+test('auth startup disposal prevents subsequent settings reads and subscriptions', () => {
+  let reads = 0, subscriptions = 0
+  const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false }, {
+    getSnapshot: () => { reads++; return { declaredChatDefaults: null } },
+    subscribe: () => { subscriptions++; return () => {} },
+  }, { getSnapshot: () => ({ statuses: null }), subscribe: () => { subscriptions++; return () => {} },
+    start: () => { service.dispose(); return true } })
+  assert.equal(service.start(), false)
+  assert.equal(reads, 0)
+  assert.equal(subscriptions, 0)
+})
+
+test('failed runtime subscription releases already acquired observers and preserves the failure', () => {
+  const failure = new Error('subscription failed')
+  let cleanups = 0
+  const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false }, {
+    getSnapshot: () => ({ declaredChatDefaults: null }),
+    subscribe: () => () => { cleanups++ },
+  }, { getSnapshot: () => ({ statuses: null }), subscribe: () => { throw failure } })
+  assert.throws(() => service.start(), error => error === failure)
+  assert.equal(cleanups, 1)
+  assert.equal(service.dispose(), false)
+})
+
+test('a throwing cleanup does not retain the other runtime observer or mask the startup error', () => {
+  const cleanupFailure = new Error('cleanup failed'), startupFailure = new Error('startup failed')
+  for (const failingStartup of [false, true]) {
+    let cleanups = 0, callback!: () => void
+    const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false }, {
+      getSnapshot: () => ({ declaredChatDefaults: null }),
+      subscribe: value => { callback = value; return () => { cleanups++; throw cleanupFailure } },
+    }, { getSnapshot: () => ({ statuses: null }), subscribe: () => {
+      if (failingStartup) throw startupFailure
+      return () => { cleanups++ }
+    } })
+    if (failingStartup) assert.throws(() => service.start(), error => error === startupFailure)
+    else { service.start(); assert.throws(() => service.dispose(), error => error === cleanupFailure) }
+    assert.equal(cleanups, failingStartup ? 1 : 2)
+    callback()
+    assert.equal(service.getSnapshot(), 0)
+    assert.equal(service.dispose(), false)
+  }
+})
+
+test('a replacement runtime lifetime keeps its observers when the old subscription returns', () => {
+  let subscriptions = 0, cleanups = 0, replace = true
+  const callbacks: Array<() => void> = []
+  const settings = {
+    getSnapshot: () => ({ declaredChatDefaults: null }),
+    subscribe: (callback: () => void) => {
+      callbacks.push(callback); subscriptions++
+      if (replace) { replace = false; service.dispose(); assert.equal(service.start(), true) }
+      return () => { cleanups++ }
+    },
+  }
+  const service = new RendererChatRuntimeService({ getSnapshot: createInitialBrowserShellChatHostState, dispatch: () => false },
+    settings, { getSnapshot: () => ({ statuses: null }), subscribe: callback => { callbacks.push(callback); subscriptions++; return () => { cleanups++ } } })
+  assert.equal(service.start(), false)
+  assert.equal(subscriptions, 3)
+  assert.equal(cleanups, 1)
+  callbacks[0]()
+  assert.equal(service.getSnapshot(), 0)
+  callbacks[1]()
+  assert.equal(service.getSnapshot(), 1)
+  service.dispose()
+  assert.equal(cleanups, 3)
+})
+
+test('disposal during draft pinning stops the old scan and its revision publication', () => {
+  const state = { ...createInitialBrowserShellChatHostState(), browserTabs: [1, 2].map(tabId => ({
+    tabId, title: 'Draft', url: 'radius://chat/', active: tabId === 1,
+  })) }
+  const settings = new MutableSource<{ declaredChatDefaults: null; chatLastUsedRuntime: import('../../src/shared/chat/last-used-runtime').ChatLastUsedRuntimeMemory }>({
+    declaredChatDefaults: null, chatLastUsedRuntime: { projects: {} },
+  })
+  const writes: number[] = []
+  let published = 0
+  const service = new RendererChatRuntimeService({ getSnapshot: () => state, dispatch: () => false }, settings,
+    new MutableSource({ statuses: null }), { getExtras: () => undefined, updateExtras: id => { writes.push(id); service.dispose() } })
+  service.subscribe(() => { published++ })
+  service.start()
+  settings.publish({ declaredChatDefaults: null, chatLastUsedRuntime: { global: { model: 'codex-bridge/gpt-5.4' }, projects: {} } })
+  assert.deepEqual(writes, [1])
+  assert.equal(published, 0)
+  assert.equal(service.getSnapshot(), 0)
+})
+
 test('runtime defaults and committed turn state are resolved outside React', () => {
   let state: BrowserShellChatHostState = {
     ...createInitialBrowserShellChatHostState(),

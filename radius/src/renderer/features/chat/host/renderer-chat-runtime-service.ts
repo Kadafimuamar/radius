@@ -51,6 +51,7 @@ interface RendererChatRuntimeAuthSource {
  */
 export class RendererChatRuntimeService {
   private started = false
+  private lifecycle = 0
   private revision = 0
   private unsubscribers: Array<() => void> = []
   private lastSettings: ReturnType<RendererChatRuntimeSettingsSource['getSnapshot']> | null = null
@@ -74,21 +75,47 @@ export class RendererChatRuntimeService {
   start(): boolean {
     if (this.started) return false
     this.started = true
-    this.auth.start?.()
-    this.lastSettings = this.settings.getSnapshot()
-    this.lastMemory = JSON.stringify(this.lastSettings.chatLastUsedRuntime ?? null)
-    this.unsubscribers = [
-      this.settings.subscribe(this.refresh),
-      this.auth.subscribe(this.refresh),
-    ]
-    return true
+    const lifecycle = ++this.lifecycle
+    try {
+      this.auth.start?.()
+      if (!this.isLive(lifecycle)) return false
+      const settings = this.settings.getSnapshot()
+      if (!this.isLive(lifecycle)) return false
+      this.lastSettings = settings
+      this.lastMemory = JSON.stringify(settings.chatLastUsedRuntime ?? null)
+      for (const source of [this.settings, this.auth]) {
+        if (!this.isLive(lifecycle)) return false
+        const unsubscribe = source.subscribe(() => this.refresh(lifecycle))
+        // Immediate delivery can retire or replace this lifetime before the
+        // subscription returns. Never retain its cleanup in the new owner.
+        if (!this.isLive(lifecycle)) unsubscribe()
+        else this.unsubscribers.push(unsubscribe)
+      }
+      return this.isLive(lifecycle)
+    } catch (error) {
+      if (this.isLive(lifecycle)) {
+        try { this.dispose() } catch { /* Preserve the original startup error. */ }
+      }
+      throw error
+    }
   }
 
   dispose(): boolean {
     if (!this.started) return false
     this.started = false
-    for (const unsubscribe of this.unsubscribers.splice(0)) unsubscribe()
+    this.lifecycle++
+    this.lastSettings = null
+    this.lastMemory = 'null'
+    let failure: { error: unknown } | undefined
+    for (const unsubscribe of this.unsubscribers.splice(0)) {
+      try { unsubscribe() } catch (error) { failure ??= { error } }
+    }
+    if (failure) throw failure.error
     return true
+  }
+
+  private isLive(lifecycle: number): boolean {
+    return this.started && this.lifecycle === lifecycle
   }
 
   readonly getRuntimeSelection = (
@@ -292,9 +319,10 @@ export class RendererChatRuntimeService {
    * pane would change the untouched pane next to it. Pin each of them to what
    * it was showing before the change.
    */
-  private freezeOpenDrafts(previous: ReturnType<RendererChatRuntimeSettingsSource['getSnapshot']>): void {
+  private freezeOpenDrafts(previous: ReturnType<RendererChatRuntimeSettingsSource['getSnapshot']>, lifecycle: number): void {
     const state = this.state.getSnapshot()
     for (const tab of state.browserTabs ?? []) {
+      if (!this.isLive(lifecycle)) return
       if (!isChatCreationUrl(tab.url)) continue
       const extras = this.tabExtras.getExtras(tab.tabId)
       if (extras?.startChatRuntime || extras?.activeConversationId
@@ -305,18 +333,25 @@ export class RendererChatRuntimeService {
         })
       // Permissions and chat mode are shared settings and keep following them.
       const { permissionMode: _permissionMode, chatMode: _chatMode, ...pinned } = seed
+      if (!this.isLive(lifecycle)) return
       this.tabExtras.updateExtras(tab.tabId, { startChatRuntime: pinned, startChatRuntimePinned: true })
     }
   }
 
-  private readonly refresh = (): void => {
+  private refresh(lifecycle: number): void {
+    if (!this.isLive(lifecycle)) return
     const settings = this.settings.getSnapshot()
+    if (!this.isLive(lifecycle)) return
     const memory = JSON.stringify(settings.chatLastUsedRuntime ?? null)
-    if (this.lastSettings && memory !== this.lastMemory) this.freezeOpenDrafts(this.lastSettings)
+    if (this.lastSettings && memory !== this.lastMemory) this.freezeOpenDrafts(this.lastSettings, lifecycle)
+    if (!this.isLive(lifecycle)) return
     this.lastSettings = settings
     this.lastMemory = memory
     this.revision += 1
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) {
+      if (!this.isLive(lifecycle)) return
+      listener()
+    }
   }
 }
 
