@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { createApplicationServiceCleanup } from '@renderer/browser-runtime/application-service-cleanup'
 import { enqueueWindowProjection } from '@renderer/browser-runtime/window-projection-queue'
 import { closeMainWindowGroupPeers, closeMainWindowTab, closeMainWindowTabs, editMainWindowGroup, getMainWindowClient, getWindowSession, isMainOwnedWindow, joinMainWindowGroup, loadMainWindowAddress, moveMainWindowGroup, navigateMainWindowTab, openMainWindowGroupTab, openMainWindowTab, pinMainWindowTab, selectMainWindowTab, ungroupMainWindowTab } from '@renderer/browser-runtime/window-session'
 import { createMainWindowTab } from '@renderer/browser-runtime/tab-creation-adapter'
@@ -6757,11 +6758,11 @@ export function useContentViewRuntime(options: {
     )
   })
   React.useLayoutEffect(() => {
-    const release = () => {
-      rendererNewtabSnapshotService.release(tabContentRuntimeOwner)
-      rendererChatInternalPageRuntimeService.release(tabContentRuntimeOwner)
-      rendererTabContentRuntimeService.release(tabContentRuntimeOwner)
-    }
+    const release = createApplicationServiceCleanup([
+      () => rendererNewtabSnapshotService.release(tabContentRuntimeOwner),
+      () => rendererChatInternalPageRuntimeService.release(tabContentRuntimeOwner),
+      () => rendererTabContentRuntimeService.release(tabContentRuntimeOwner),
+    ])
     if (isMainOwnedWindow()) {
       getWindowSession().retainApplicationServices('radius-content', release)
       return

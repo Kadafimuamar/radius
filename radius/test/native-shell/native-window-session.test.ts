@@ -10,6 +10,7 @@ import {
   type NativeWindowSessionPort,
 } from '../../src/renderer/browser-runtime/native-window-session'
 import { RendererNativeTabWindowEventService } from '../../src/renderer/features/tabs/runtime/renderer-native-tab-window-event-service'
+import { createApplicationServiceCleanup } from '../../src/renderer/browser-runtime/application-service-cleanup'
 
 function fixture() {
   let identity: NativeWindowIdentity = {
@@ -116,6 +117,23 @@ test('optional content services survive UI subscription disposal and retain one 
   f.session.dispose(); f.session.dispose()
   assert.deepEqual(released, ['current binding'])
   assert.throws(() => f.session.retainApplicationServices('late', () => {}), /disposed/)
+})
+
+test('content cleanup failure cannot strand sibling owners or native observers on window disposal', () => {
+  const f = fixture(), released: string[] = [], failure = new Error('snapshot cleanup')
+  f.session.start()
+  f.session.retainApplicationServices('radius-content', createApplicationServiceCleanup([
+    () => { released.push('snapshot'); f.session.dispose(); throw failure },
+    () => { released.push('chat') },
+    () => { released.push('tabs') },
+  ]))
+  f.session.dispose()
+  f.session.dispose()
+  assert.deepEqual(released, ['snapshot', 'chat', 'tabs'])
+  assert.deepEqual(f.errors, [failure])
+  assert.equal(f.identityListeners.size, 0)
+  assert.equal(f.snapshotListeners.size, 0)
+  assert.equal(f.changeListeners.size, 0)
 })
 
 test('session starts once, reads cached native identity, and survives adapter detach', () => {
