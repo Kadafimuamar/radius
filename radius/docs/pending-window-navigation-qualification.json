@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "status": "packaged-space-creation-fixed-product-retirement-protected",
+  "radiusSource": "1d75dc27b748e6f0e7002ddfd59a92677300c64d",
+  "electronSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+  "electronSpecSource": "13a9563067ff68e0b4c5e9048f9aac72a64b09ed",
+  "candidate": "candidate_aCX0Sk5vGN08TqVI4Bmc5TwI",
+  "build": {
+    "architectures": ["arm64", "x64"],
+    "status": "succeeded",
+    "arm64ArchiveSha256": "d24060aa7f533d9ea995d97febfd132cbd3b6b4c4523fcc6103908eea35ab287",
+    "manifestSha256": "710b513dede65e4d3fc84b1196c2baa457e1cf42a949ef3fb8ce9d9df05537d9",
+    "nativeUnitTests": 32,
+    "nativeUnitBinarySha256": "aea74e2c972bbbceec93d82f7eb5c414f442b71c2d604c333ee12de760d806a2",
+    "nativeUnitReportSha256": "93d0cb44dcf8475550c3173f20580c1c3182c0bd7ef52e952e39dd433297bc4d",
+    "nativeUnitCompletedAt": "2026-12-15T07:11:26.440Z",
+    "ciDependencySetupFix": "49bbd119f8ecb6c3af8b41462c0e7eddb949544c",
+    "ciLifecycleRun": 49485469667,
+    "ciLifecycleConclusion": "success"
+  },
+  "package": {
+    "path": "tmp/performance-packaged-pending-window-navigation/mac-arm64/Radius.app",
+    "asarSha256": "4bbc47e469649f5045a6fd656de10f9848578745a2cf74751d6db1d505226c7b",
+    "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+    "completeVerifier": "passed, including CLI and executed native Sharp resources",
+    "verifiedAt": "2026-12-15T07:13:59.945Z",
+    "published": false,
+    "productionSigning": false
+  },
+  "quickNativeRun": {
+    "run": "candidate-tart-payFD6",
+    "passed": 121,
+    "failed": 1,
+    "newNavigationCasesPassed": 9,
+    "failure": "Network-error fixture dropped the first HTTP response but left Chromium's retry pending; the 5-second assertion timed out.",
+    "fixtureCorrection": "13a9563067 fails every retry and asserts ERR_EMPTY_RESPONSE; no timeout or native acceptance check was relaxed.",
+    "consumers": "Thumbnail, observation journal, real sandboxed lifecycle transport, 36 retained Space switches/rollback/close veto and AppKit delta passed.",
+    "cleanupVerifiedAt": "2026-12-15T07:15:23.887Z",
+    "vmStopped": true
+  },
+  "packagedProductRun": {
+    "run": "packaged-space-vm-z1r5C0",
+    "cpus": 2,
+    "memoryGiB": 4,
+    "initialRootAndAuthorizedScopeReady": true,
+    "newSpacesCreatedAndSelected": 2,
+    "nativeHostRegistrationAccepted": true,
+    "pendingNativeActivitySettled": true,
+    "retirementPassed": false,
+    "retirementBlocker": "discard-policy",
+    "cannotDiscardReasons": ["Tab is recently visible", "Notification permission is granted"],
+    "checkpointBytes": 0,
+    "resultSha256": "ca157bac922335f9679132078abd78bfca011c0ed2023e34dda142127437f008",
+    "finishedAt": "2026-12-15T07:17:42.622Z",
+    "cleanupVerifiedAt": "2026-12-15T07:17:44.222Z",
+    "vmStoppedBeforeNextRun": true,
+    "assessment": "The original packaged new-Space cancellation is fixed. The native notification protection correctly prevented retirement; no permission override, policy bypass, or shortened grace was used."
+  },
+  "fullNativeRun": {
+    "run": "candidate-tart-EVcJCj",
+    "statusAtRecording": "running, with normal 600-second recent-visibility grace",
+    "scope": "Includes corrected navigation error fixture and full cold/sandbox recovery; not yet a pass."
+  },
+  "remaining": [
+    "Explicit product permission decision for internal service hosts; registration must not silently revoke notification permissions.",
+    "Full product producer/catalog/native metadata reconciliation and actual cold recovery before production registration.",
+    "Memory/pressure and calibrated physical-input/frame/typing/visual qualification remain open."
+  ]
+}
