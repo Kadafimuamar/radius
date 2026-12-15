@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "8275a4d51ea50c4de4a636132329fee22c777764",
+  "scope": "Radius-specific native-shell presentation projection. Native tab state, selection, ordering and grouping remain authoritative in the fork.",
+  "measurement": "Count manager-record enumeration during actual observed-state merging, using immutable fixture rows and the real source class. This is deterministic work-count evidence, not elapsed-time or physical-input latency.",
+  "countsTested": [1, 30, 40, 70, 500],
+  "at500Tabs": {
+    "initialProjection": { "before": 500, "after": 500 },
+    "nineUnchangedNotifications": { "before": 4500, "after": 0 },
+    "activation": { "before": 500, "after": 2 },
+    "oneManagerRecordUpdate": { "before": 500, "after": 1 },
+    "oneDisplayMetadataUpdate": { "before": 500, "after": 1 },
+    "reorder": { "before": 500, "after": 0 },
+    "equivalentReactPublication": { "before": 500, "after": 0 },
+    "equalStateHandleReplacement": { "before": 500, "after": 1 }
+  },
+  "retiredSubscriptionCallbacks": {
+    "invocations": 3000,
+    "replacementSnapshotReadsBefore": 9000,
+    "replacementSnapshotReadsAfter": 0,
+    "generationFence": "Rebinding A to B to A does not revive callbacks from the first A lifetime."
+  },
+  "correctness": [
+    "Real TabWorkspaceModel activation projects the changed selected pair while preserving untouched row identity.",
+    "Manager and metadata updates invalidate independently of workspace revisions.",
+    "Equal-state handle replacement still notifies target consumers.",
+    "Fallback browserTabId changes and React-owned navigation history remain visible.",
+    "Cache retains one entry per current display tab and drops removed rows and retired authorities.",
+    "Synchronous subscription acquisition defers refresh until installation completes.",
+    "Reentrant acquisition releases late cleanup; retirement drains all cleanup even after a failure without overwriting a newer owner.",
+    "Failed subscription acquisition fences callbacks, releases acquired subscriptions and permits retry."
+  ],
+  "checks": {
+    "exactBaselineSelectedTests": { "passed": 0, "failed": 6 },
+    "focused": { "passed": 24, "failed": 0 },
+    "nativeShellAndTabs": { "passed": 3505, "failed": 0, "skipped": 203 },
+    "eslint": "passed",
+    "typeDiagnosticComparison": { "nodeBefore": 137, "nodeAfter": 137, "rendererBefore": 98, "rendererAfter": 98, "introduced": 0, "cleanTypecheck": false }
+  },
+  "limitations": [
+    "Map creation, display membership traversal and snapshot-array comparisons remain linear in tab count.",
+    "Per-row reuse depends on the existing immutable record replacement contract of the three authority providers; it does not skip events using a global revision.",
+    "The cache adds one small record per live display tab, retaining existing objects rather than cloning metadata payloads. No RSS improvement is claimed.",
+    "Packaged runtime, physical-input first-correct-frame latency, typing, memory pressure and before/after visuals are separate gates.",
+    "No production retirement registration, notification policy override, animation timing change or release is included."
+  ]
+}

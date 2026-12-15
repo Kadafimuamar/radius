@@ -196,6 +196,9 @@ export interface NativeBrowserShellTabsSourceSnapshot {
 }
 
 export interface NativeBrowserShellTabsAuthority {
+  // Owners publish replacement per-row records when observed state or display
+  // metadata changes. Containers/revisions alone are not change indicators:
+  // manager updates and handle replacement may leave workspace revisions alone.
   displayMetadata?: {
     getSnapshot: () => Readonly<Record<number, BrowserTabDisplayMetadata | undefined>>
     subscribe: (listener: () => void) => () => void
@@ -451,34 +454,66 @@ function tabFromAuthority(
   }
 }
 
+interface AuthorityTabProjection {
+  workspaceState: WebContentsObservedState | undefined
+  managerState: WebContentsObservedState | undefined
+  handle: WebContentsHandle | undefined
+  handleBrowserTabId: number | undefined
+  displayMetadata: BrowserTabDisplayMetadata | undefined
+  hasDisplayMetadataAuthority: boolean
+  active: boolean
+  tab: BrowserTab
+}
+
 function projectAuthoritySnapshot(
   current: NativeBrowserShellTabsSourceSnapshot,
   workspace: WorkspaceSnapshot,
   manager: TabManagerSnapshot,
   displayMetadataByTabId: Readonly<Record<number, BrowserTabDisplayMetadata | undefined>> | null,
-): NativeBrowserShellTabsSourceSnapshot {
+  previousProjections: ReadonlyMap<number, AuthorityTabProjection>,
+): { snapshot: NativeBrowserShellTabsSourceSnapshot; projections: Map<number, AuthorityTabProjection> } {
   const currentTabs = new Map(current.tabs.map((tab) => [tab.tabId, tab]))
   const handles = new Map(manager.tabs.map((handle) => [handle.id, handle]))
+  const projections = new Map<number, AuthorityTabProjection>()
   const tabs = workspace.displayTabIds.map((tabId) => {
     const handle = handles.get(tabId)
     const workspaceState = workspace.statesById.get(tabId) as WebContentsObservedState | undefined
     const managerState = handle ? manager.observedStates.get(handle) : undefined
     const previous = currentTabs.get(tabId)
+    const displayMetadata = displayMetadataByTabId?.[tabId]
+    const hasDisplayMetadataAuthority = displayMetadataByTabId !== null
+    const active = workspace.activeTabId === tabId
+    const observedBrowserTabId = managerState?.browserTabId === undefined
+      ? workspaceState?.browserTabId : managerState.browserTabId
+    // A handle's native browser ID may become available without replacing the
+    // handle. Read it only when the observed authorities do not supply the ID.
+    const handleBrowserTabId = typeof observedBrowserTabId === 'number' ? undefined : handle?.browserTabId
+    const cached = previousProjections.get(tabId)
+    if (cached && cached.workspaceState === workspaceState && cached.managerState === managerState
+      && cached.handle === handle && cached.handleBrowserTabId === handleBrowserTabId
+      && cached.displayMetadata === displayMetadata && cached.hasDisplayMetadataAuthority === hasDisplayMetadataAuthority
+      && cached.active === active && (cached.tab === previous || projectedValueEqual(cached.tab, previous))) {
+      projections.set(tabId, cached)
+      return cached.tab
+    }
     const projected = tabFromAuthority(
       tabId,
       workspace.activeTabId,
-      currentTabs.get(tabId),
+      previous,
       mergeDefinedObservedState(workspaceState, managerState),
       handle,
-      displayMetadataByTabId?.[tabId],
-      displayMetadataByTabId !== null,
+      displayMetadata,
+      hasDisplayMetadataAuthority,
     )
-    return previous && projectedValueEqual(previous, projected) ? previous : projected
+    const tab = previous && projectedValueEqual(previous, projected) ? previous : projected
+    projections.set(tabId, { workspaceState, managerState, handle, handleBrowserTabId,
+      displayMetadata, hasDisplayMetadataAuthority, active, tab })
+    return tab
   })
   const splitLayout = projectedValueEqual(current.splitLayout, workspace.splits)
     ? current.splitLayout
     : workspace.splits
-  return {
+  return { projections, snapshot: {
     ...current,
     workspaceRevision: workspace.workspaceRevision,
     nativeRevision: workspace.nativeRevision,
@@ -489,7 +524,7 @@ function projectAuthoritySnapshot(
     tabSlots: splitLayout === current.splitLayout ? current.tabSlots : tabSlotViews(splitLayout),
     splitLayout,
     activeTabId: workspace.activeTabId,
-  }
+  } }
 }
 
 /** Compare the JSON-shaped projection, including metadata and materialization.
@@ -524,8 +559,10 @@ function projectedValueEqual(left: unknown, right: unknown): boolean {
  */
 export class NativeBrowserShellTabsSource {
   private authority: NativeBrowserShellTabsAuthority | null = null
+  private authorityGeneration = 0
   private authorityUnsubscribers: Array<() => void> = []
   private authorityHandles: readonly WebContentsHandle[] = []
+  private authorityTabProjections = new Map<number, AuthorityTabProjection>()
   private commandOwner: object | null = null
   private commandBinding: NativeBrowserShellTabsSourceCommands | null
   private snapshot: NativeBrowserShellTabsSourceSnapshot
@@ -714,14 +751,53 @@ export class NativeBrowserShellTabsSource {
       this.authority.displayMetadata === authority.displayMetadata
     ) return
 
-    for (const unsubscribe of this.authorityUnsubscribers) unsubscribe()
+    const generation = ++this.authorityGeneration
+    const retired = this.authorityUnsubscribers
+    this.authorityUnsubscribers = []
+    this.authority = null
+    this.authorityHandles = []
+    this.authorityTabProjections.clear()
+    // Detach before calling external cleanup: a disposer can rebind this source
+    // or throw, and neither may retain or resurrect the retired subscriptions.
+    const dispose = (subscriptions: Array<() => void>): unknown[] => {
+      const errors: unknown[] = []
+      for (const unsubscribe of subscriptions.splice(0)) {
+        try { unsubscribe() } catch (error) { errors.push(error) }
+      }
+      return errors
+    }
+    const errors = dispose(retired)
+    if (errors.length) throw new AggregateError(errors, 'Failed to release native tab authority')
+    if (this.authorityGeneration !== generation) return
+
     this.authority = authority
-    const refresh = () => this.refreshFromAuthority()
-    this.authorityUnsubscribers = [
-      authority.workspaceModel.subscribe(refresh),
-      authority.tabManager.subscribe(refresh),
-      ...(authority.displayMetadata ? [authority.displayMetadata.subscribe(refresh)] : []),
-    ]
+    const subscriptions: Array<() => void> = []
+    this.authorityUnsubscribers = subscriptions
+    let ready = false
+    const refresh = () => {
+      if (ready && this.authorityGeneration === generation) this.refreshFromAuthority()
+    }
+    try {
+      for (const provider of [authority.workspaceModel, authority.tabManager, authority.displayMetadata]) {
+        if (!provider) continue
+        const unsubscribe = provider.subscribe(refresh)
+        // A synchronous subscriber can install a newer owner before returning
+        // its cleanup. Dispose that late handle rather than adopting it.
+        if (this.authorityGeneration !== generation) {
+          unsubscribe()
+          return
+        }
+        subscriptions.push(unsubscribe)
+      }
+    } catch (error) {
+      if (this.authorityGeneration === generation) {
+        ++this.authorityGeneration
+        this.authority = null
+        this.authorityUnsubscribers = []
+      }
+      throw new AggregateError([error, ...dispose(subscriptions)], 'Failed to bind native tab authority')
+    }
+    ready = true
     this.refreshFromAuthority()
   }
 
@@ -772,12 +848,16 @@ export class NativeBrowserShellTabsSource {
     const handlesChanged = this.authorityHandles.length !== manager.tabs.length ||
       manager.tabs.some((handle, index) => handle !== this.authorityHandles[index])
     this.authorityHandles = manager.tabs
-    const stateChanged = this.replace(projectAuthoritySnapshot(
+    const projection = projectAuthoritySnapshot(
       projected,
       this.authority.workspaceModel.getSnapshot(),
       manager,
       this.authority.displayMetadata?.getSnapshot() ?? null,
-    ))
+      this.authorityTabProjections,
+    )
+    // Keep only current display membership; no historical row/handle cache.
+    this.authorityTabProjections = projection.projections
+    const stateChanged = this.replace(projection.snapshot)
     // A replacement handle can have the same IDs and observed fields. Notify
     // target consumers even though the presentation can keep its references.
     if (handlesChanged && !stateChanged) this.notify()
