@@ -153,6 +153,33 @@ export const browserShellTabExtrasStore = {
     })
   },
 
+  /** Remove an acknowledged orphan batch with one copy, persistence and emit.
+   * commitHost must only compare/install its in-memory snapshot: no callbacks
+   * or other extras mutations. Both owners are then installed before storage
+   * or observers run. Normal observer writes remain allowed and win afterward.
+   * This is not checkpoint installation and does not pause normal writers. */
+  pruneExtras(
+    expected: BrowserShellTabExtrasState,
+    tabIds: readonly number[],
+    commitHost: () => boolean,
+  ): boolean {
+    if (installingCheckpoint || updatingState) return false
+    let committed = false
+    setState(previous => {
+      if (previous !== expected) return previous
+      let next = previous
+      for (const tabId of tabIds) {
+        if (!Object.hasOwn(next, tabId)) continue
+        if (next === previous) next = { ...previous }
+        delete next[tabId]
+      }
+      if (!commitHost()) return previous
+      committed = true
+      return next
+    })
+    return committed
+  },
+
   transferExtras(
     sourceTabId: number,
     targetTabId: number,

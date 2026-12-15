@@ -1,0 +1,142 @@
+{
+  "scope": "Ownership-safe batched startup cleanup of Radius product metadata; native tab membership remains Electron-owned",
+  "baseline": "7a11c337bf70b108462a75b5d0e24b0ca4218685",
+  "implementationSourceHashes": {
+    "src/renderer/features/chat/host/renderer-chat-host-store.ts": "e10c191e6c65c7bef3ee1c361748bac858eecffa4eac328bbe290d4c93b65aaa",
+    "src/renderer/features/tabs/state/tab-extras-store.ts": "0f4ef8c3a0eb3ad888415819b1d9955c620eb7dc49631e256e547d2016652297"
+  },
+  "changes": [
+    "Replace one full tab-extras copy/write/publication per orphan with one batch",
+    "Compare both owners before committing and install both snapshots before persistence or notification",
+    "Preserve normal newer observer writes; stop old-owner notifications after disposal or replacement",
+    "Attempt host publication/persistence after a committed extras observer failure, preserving the first failure",
+    "Retain live tabs in other windows and persisted tabs in cold Spaces",
+    "No per-entry fallback, native mutation, permission override, timer or animation change"
+  ],
+  "qualification": {
+    "initialBehavioralTests": {
+      "tests": 10,
+      "passed": 2,
+      "failed": 8
+    },
+    "finalNewTests": 19,
+    "focusedPassed": 77,
+    "nativeShellPassed": 2000,
+    "nativeShellSkipped": 1,
+    "nativeShellFailed": 0,
+    "surfaceHelperPassed": 72,
+    "matchedSurfaceContractPassed": 1,
+    "eslint": "passed",
+    "types": {
+      "baselineCommit": "7a11c337bf70b108462a75b5d0e24b0ca4218685",
+      "compilerVersion": "6.0.3",
+      "changed": [
+        "radius/src/renderer/features/chat/host/renderer-chat-host-store.ts",
+        "radius/src/renderer/features/tabs/state/tab-extras-store.ts"
+      ],
+      "results": [
+        {
+          "configuration": "tsconfig.node.json",
+          "baselineDiagnostics": 137,
+          "currentDiagnostics": 137,
+          "introduced": [],
+          "removed": []
+        },
+        {
+          "configuration": "tsconfig.web.json",
+          "baselineDiagnostics": 98,
+          "currentDiagnostics": 98,
+          "introduced": [],
+          "removed": []
+        }
+      ],
+      "method": "Identical compiler, dependencies and configuration; substitute changed source contents in memory and exclude candidate-added source files from baseline resolution and root names. Diagnostic multiset comparison, not a clean typecheck."
+    },
+    "reportHashes": {
+      "radius/tmp/chat-prune-batch-broad-final.log": "0c761e6e326deae0ace59b455f37588b0b22df257585f2aa0e3c5dcd264a6da4",
+      "radius/tmp/chat-prune-batch-focused-final.log": "b0fdfe420618b118f3de909ead0adbf10c1fca2dd432ab56e5d69e2f521f15c1",
+      "radius/tmp/chat-prune-batch-before.log": "42ace77f52e2813eb33e25c9f1b0308ef17f01d5f5aa69b60c7b1e8f6ff2db5c",
+      "radius/tmp/chat-prune-batch-types.json": "dac601542cc8ade925a0ac6ef0b4df8cf820a05bfafe85b5f688858047517c8e",
+      "radius/tmp/chat-prune-work-audit-after.json": "2940a42f021a31de2b44a3890bfd4ea1685bda4773c371e685d75c3c2f86ad64"
+    }
+  },
+  "workCounts": {
+    "scope": "Actual host and tab-extras stores; controlled native reply and storage sink; work counts, not runtime latency",
+    "beforeSource": "d0a2435c652255f75a1a826a4ca8da180a020669",
+    "before": [
+      {
+        "count": 1,
+        "extrasWrites": 1,
+        "serializedExtrasBytes": 2,
+        "extrasNotifications": 1,
+        "hostWrites": 3,
+        "remainingExtras": 0
+      },
+      {
+        "count": 30,
+        "extrasWrites": 30,
+        "serializedExtrasBytes": 12610,
+        "extrasNotifications": 30,
+        "hostWrites": 32,
+        "remainingExtras": 0
+      },
+      {
+        "count": 70,
+        "extrasWrites": 70,
+        "serializedExtrasBytes": 70070,
+        "extrasNotifications": 70,
+        "hostWrites": 72,
+        "remainingExtras": 0
+      },
+      {
+        "count": 500,
+        "extrasWrites": 500,
+        "serializedExtrasBytes": 3738114,
+        "extrasNotifications": 500,
+        "hostWrites": 502,
+        "remainingExtras": 0
+      }
+    ],
+    "after": [
+      {
+        "count": 1,
+        "extrasWrites": 1,
+        "serializedExtrasBytes": 2,
+        "extrasNotifications": 1,
+        "hostWrites": 2,
+        "remainingExtras": 0
+      },
+      {
+        "count": 30,
+        "extrasWrites": 1,
+        "serializedExtrasBytes": 2,
+        "extrasNotifications": 1,
+        "hostWrites": 2,
+        "remainingExtras": 0
+      },
+      {
+        "count": 70,
+        "extrasWrites": 1,
+        "serializedExtrasBytes": 2,
+        "extrasNotifications": 1,
+        "hostWrites": 2,
+        "remainingExtras": 0
+      },
+      {
+        "count": 500,
+        "extrasWrites": 1,
+        "serializedExtrasBytes": 2,
+        "extrasNotifications": 1,
+        "hostWrites": 2,
+        "remainingExtras": 0
+      }
+    ],
+    "note": "All-orphan fixtures serialize the final empty extras object as 2 bytes. The mixed 500-entry behavioral fixture separately verifies one write retaining 250 live entries. These are work counts, not measured user latency; prune-plan diagnostic sorting is unchanged."
+  },
+  "limits": [
+    "No new packaged/Tart runtime qualification for this patch yet. Last qualified package is d0a2435c with native2a5103c3, which does not include this patch.",
+    "Whole product/catalog recovery, memory-pressure bounds and calibrated physical-input/visible-frame gates remain open.",
+    "Production host retirement remains unregistered and notification protection unchanged.",
+    "Ordinary per-tab extras APIs remain available for real individual mutations; only startup orphan reconciliation is batched."
+  ]
+}

@@ -50,7 +50,7 @@ function fixture() {
   let extras: BrowserShellTabExtrasState = {}
   state.conversationsByScopeId.scope = [{ id: 'chat:one', get label() { labelReads++; return 'Chat' }, createdAt: 1, lastUsedAt: 1 }]
   const store = new RendererChatHostStore(state, undefined, { subscribe: () => () => {} }, {
-    getSnapshot: () => extras, subscribe: changed => { extrasChanged = changed; return () => {} }, removeExtras: () => {},
+    getSnapshot: () => extras, subscribe: changed => { extrasChanged = changed; return () => {} }, pruneExtras: (_expected, _ids, commit) => commit(),
   }, {
     persist: () => { writes++; return succeeds },
     publishConversationIndex: async () => { indexCalls++; if (indexFails) throw Error('temporary index failure') },

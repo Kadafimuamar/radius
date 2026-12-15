@@ -68,7 +68,7 @@ test('restoring an acknowledged old choice cannot overwrite newer durable runtim
   let durableModel = 'codex-bridge/newer-choice'
   const store = new RendererChatHostStore(state(), undefined,
     { subscribe: () => () => {} },
-    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async (...args) => {
       writes.push(args)
       const [entries, backfill] = args
@@ -147,7 +147,7 @@ test('checkpoint preparation reads newer metadata from real SQLite while preserv
     } })) })
     let extras = restored.tabExtrasById
     const store = new RendererChatHostStore(state(), undefined, { subscribe: () => () => {} },
-      { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+      { getSnapshot: () => extras, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
       { persist: () => true, publishConversationIndex: async (conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId) => {
         index.upsertMany({ conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId })
       } }, async () => ({ ids: [51, 52], persistedIds: [], windowCount: 1 }))
@@ -191,7 +191,7 @@ test('restored metadata signatures remain bounded when conversations leave the h
   const f = restoreFixture(500)
   const restored = await prepareChatHostCheckpointRestore(f.bytes, scope, state(), limit, new AbortController().signal, async () => f.entries)
   const store = new RendererChatHostStore(restored, undefined, { subscribe: () => () => {} },
-    { getSnapshot: () => restored.tabExtrasById, subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => restored.tabExtrasById, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, async () => ({ ids: [], persistedIds: [], windowCount: 0 }))
   const signatures = () => (Reflect.get(store, 'cachedMetadata') as { signatures: Map<string, string> }).signatures.size
   try {

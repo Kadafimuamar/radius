@@ -39,7 +39,7 @@ test('disposal during subscription releases the late handle and does not start t
   let cleaned = 0, extrasSubscriptions = 0, queries = 0, writes = 0
   const store = new RendererChatHostStore(initialState(), undefined,
     { subscribe: () => { store.dispose(); return () => { cleaned++ } } },
-    { getSnapshot: () => ({}), subscribe: () => { extrasSubscriptions++; return () => {} }, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => { extrasSubscriptions++; return () => {} }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => { writes++; return true }, publishConversationIndex: async () => {} },
     async () => { queries++; return emptyTabIds() })
   store.start()
@@ -54,7 +54,7 @@ test('failed startup releases acquired subscriptions and allows a clean retry', 
   const failure = new Error('subscription failed')
   const store = new RendererChatHostStore(initialState(), undefined,
     { subscribe: () => { subscriptions++; return () => { subscriptions-- } } },
-    { getSnapshot: () => ({}), subscribe: () => { if (failed) throw failure; return () => {} }, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => { if (failed) throw failure; return () => {} }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
   assert.throws(() => store.start(), error => error === failure)
   assert.equal(subscriptions, 0)
@@ -70,7 +70,7 @@ test('one failing unsubscribe does not leak the other owner or repeat cleanup', 
   const failure = new Error('cleanup failed')
   const store = new RendererChatHostStore(initialState(), undefined,
     { subscribe: () => () => { cleaned.push('project'); throw failure } },
-    { getSnapshot: () => ({}), subscribe: () => () => { cleaned.push('extras') }, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => { cleaned.push('extras') }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
   store.start()
   assert.throws(() => store.dispose(), error => error === failure)
@@ -85,7 +85,7 @@ test('obsolete extras observers do not read or serialize state in a replacement 
   const extras = {}
   const store = new RendererChatHostStore(initialState(), undefined,
     { subscribe: () => () => {} },
-    { getSnapshot: () => { reads++; return extras }, subscribe: listener => { callbacks.push(listener); return () => {} }, removeExtras: () => {} },
+    { getSnapshot: () => { reads++; return extras }, subscribe: listener => { callbacks.push(listener); return () => {} }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
   store.start(); store.dispose(); store.start()
   const before = reads
@@ -107,7 +107,7 @@ test('cleanup reentry retains the replacement subscriptions until their own disp
     { getSnapshot: () => ({}), subscribe: () => {
       const id = generation
       return () => { cleaned.push(`extras-${id}`) }
-    }, removeExtras: () => {} },
+    }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
   store.start(); store.dispose()
   assert.deepEqual(cleaned, ['project-1', 'extras-1'])
@@ -122,7 +122,7 @@ test('retirement during synchronous persistence prevents follow-up index and nat
   state.conversationsByScopeId.scope = [{ id: 'chat', label: 'Chat', createdAt: 1, lastUsedAt: 1 }]
   const store = new RendererChatHostStore(state, undefined,
     { subscribe: () => () => {} },
-    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => { store.dispose(); return true }, publishConversationIndex: async () => { indexed++ } },
     async () => { queries++; return emptyTabIds() })
   store.start()
@@ -135,7 +135,7 @@ test('checkpoint preparation cannot acknowledge a pause revoked during subscript
   const extras = {}
   const store = new RendererChatHostStore(initialState(), undefined,
     { subscribe: () => () => { store.dispose() } },
-    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => extras, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => {} }, emptyTabIds)
   store.start()
   await settleProductWork()
@@ -181,7 +181,7 @@ test('chat host store starts once and publishes synchronous state updates outsid
     {
       getSnapshot: () => extras,
       subscribe: () => () => {},
-      removeExtras: () => {},
+      pruneExtras: (_expected, _ids, commit) => commit(),
     },
     {
       persist: (state) => { persisted.push(state); return true },
@@ -221,7 +221,7 @@ test('changing the composer publishes the model without a turn or a metadata cha
     state,
     undefined,
     { subscribe: () => () => {} },
-    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async (...args) => { published.push(args) } },
     emptyTabIds,
   )
@@ -247,7 +247,7 @@ test('a rename queued during a failed model save retries the model with the late
   const batches: Array<Parameters<RendererChatHostPersistenceHost['publishConversationIndex']>> = []
   const store = new RendererChatHostStore(state, undefined,
     { subscribe: () => () => {} },
-    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async (...args) => {
       batches.push(args)
       if (batches.length === 2) await failedWrite.promise
@@ -297,7 +297,7 @@ test('chat host store applies committed project binding events without changing 
     {
       getSnapshot: () => ({ 7: previousExtras }),
       subscribe: () => () => {},
-      removeExtras: () => {},
+      pruneExtras: (_expected, _ids, commit) => commit(),
     },
     {
       persist: () => true,
@@ -349,7 +349,14 @@ function reconciliationFixture() {
     { subscribe: () => () => {} },
     {
       getSnapshot: () => extras, subscribe: () => () => {},
-      removeExtras: id => { const next = { ...extras }; delete next[id]; extras = next },
+      pruneExtras: (expected, ids, commit) => {
+        if (extras !== expected) return false
+        const next = { ...extras }
+        for (const id of ids) delete next[id]
+        if (!commit()) return false
+        extras = next
+        return true
+      },
     },
     { persist: next => { persisted.push(next); return true }, publishConversationIndex: async () => {} },
     () => { const query = deferred<LiveBrowserTabIdsResponse>(); queries.push(query); return query.promise },
@@ -437,7 +444,7 @@ for (const restartBeforeCompletion of [false, true]) {
     const extras = {}
     const store = new RendererChatHostStore(state, undefined,
       { subscribe: () => () => {} },
-      { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+      { getSnapshot: () => extras, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
       { persist: () => true, publishConversationIndex: async (...args) => {
         batches.push(args)
         if (batches.length === 1) await pending.promise
@@ -477,7 +484,7 @@ function checkpointFixture() {
   let persistOk = true
   const store = new RendererChatHostStore(state, undefined,
     { subscribe: listener => { subscriptions.add(listener); return () => { subscriptions.delete(listener) } } },
-    { getSnapshot: () => extras, subscribe: listener => { subscriptions.add(listener); return () => { subscriptions.delete(listener) } }, removeExtras: () => {} },
+    { getSnapshot: () => extras, subscribe: listener => { subscriptions.add(listener); return () => { subscriptions.delete(listener) } }, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => persistOk, publishConversationIndex: entries => {
       const complete = deferred<void>(); writes.push({ complete, entries }); return complete.promise
     } },
@@ -502,7 +509,7 @@ test('acknowledged runtime signature cache releases removed conversations and em
   const extras = {}
   let writes = 0
   const store = new RendererChatHostStore(state, undefined, { subscribe: () => () => {} },
-    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => extras, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async () => { writes++ } }, emptyTabIds)
   // Inspect only cache cardinality; it is deliberately not part of the public
   // product snapshot or checkpoint. Native/browser authority is unaffected.
@@ -535,7 +542,7 @@ test('partial index failures cannot accumulate historical runtime signatures acr
   const metadata = { id: 'metadata', label: 'Metadata', createdAt: 1, lastUsedAt: 1 }
   const extras = {}
   const store = new RendererChatHostStore(state, undefined, { subscribe: () => () => {} },
-    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { getSnapshot: () => extras, subscribe: () => () => {}, pruneExtras: (_expected, _ids, commit) => commit() },
     { persist: () => true, publishConversationIndex: async (_entries, backfill) => {
       if (!backfill) throw new Error('Synthetic metadata failure after the runtime batch')
     } }, emptyTabIds)

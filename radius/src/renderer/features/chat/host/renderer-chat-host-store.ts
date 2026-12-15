@@ -46,7 +46,7 @@ interface RendererChatHostProjectBindingSource {
 interface RendererChatHostTabExtrasSource {
   getSnapshot: typeof browserShellTabExtrasStore.getSnapshot
   subscribe: typeof browserShellTabExtrasStore.subscribe
-  removeExtras: typeof browserShellTabExtrasStore.removeExtras
+  pruneExtras: typeof browserShellTabExtrasStore.pruneExtras
   installCheckpoint?: typeof browserShellTabExtrasStore.installCheckpoint
 }
 
@@ -270,15 +270,19 @@ export class RendererChatHostStore {
     // binding created while IPC is pending must not be removed by an older
     // native snapshot. Readiness is owned by main, not a React mount timer.
     this.pendingReconciliations++
+    const current = () => this.started && this.lifecycle === lifecycle
     try {
       const initialExtras = this.tabExtras.getSnapshot()
+      if (!current()) return
       const initialHostExtras = this.snapshot.tabExtrasById
       const initialActive = this.snapshot.activeConversationIdByBrowserTabId
       const { ids, persistedIds, windowCount } = await this.readTabIds()
-      if (!this.started || this.lifecycle !== lifecycle) return
+      if (!current()) return
       const currentExtras = this.tabExtras.getSnapshot()
-      const currentHostExtras = this.snapshot.tabExtrasById
-      const currentActive = this.snapshot.activeConversationIdByBrowserTabId
+      if (!current()) return
+      const expected = this.snapshot
+      const currentHostExtras = expected.tabExtrasById
+      const currentActive = expected.activeConversationIdByBrowserTabId
       const initialIds = new Set([
         ...Object.keys(initialExtras), ...Object.keys(initialHostExtras), ...Object.keys(initialActive),
       ].map(Number))
@@ -300,9 +304,35 @@ export class RendererChatHostStore {
         for (const { browserTabId } of plan.drop) {
           delete activeConversationIdByBrowserTabId[browserTabId]
           delete tabExtrasById[browserTabId]
-          this.tabExtras.removeExtras(browserTabId)
         }
-        this.setState(previous => ({ ...previous, activeConversationIdByBrowserTabId, tabExtrasById }))
+        const next = { ...expected, activeConversationIdByBrowserTabId, tabExtrasById }
+        let committed = false, failed = false, failure: unknown
+        const capture = (error: unknown) => { if (!failed) { failed = true; failure = error } }
+        try {
+          const accepted = this.tabExtras.pruneExtras(currentExtras, plan.drop.map(drop => drop.browserTabId), () => {
+            // Pure paired commit: extras checks its own exact snapshot before
+            // invoking this callback. Neither owner notifies until both exist.
+            if (!current() || this.snapshot !== expected || this.installingCheckpoint || this.updatingState) return false
+            this.snapshot = next
+            committed = true
+            return true
+          })
+          if (!accepted) return
+        } catch (error) { capture(error) }
+        // An extras observer may throw, replace state or dispose/restart us.
+        // Publish an already committed pair despite an observer error, but
+        // never overwrite or perform work for a superseded owner/snapshot.
+        if (committed && current() && this.snapshot === next) {
+          for (const listener of this.listeners) {
+            if (!current() || this.snapshot !== next) break
+            try { listener() } catch (error) { capture(error) }
+          }
+          if (current() && this.snapshot === next) {
+            try { this.publishSideEffects() } catch (error) { capture(error) }
+          }
+        }
+        if (failed) throw failure
+        if (!committed || !current() || this.snapshot !== next) return
       }
       const withState = new Set([
         ...Object.keys(currentExtras), ...Object.keys(currentHostExtras), ...Object.keys(currentActive),
@@ -312,7 +342,7 @@ export class RendererChatHostStore {
       })
     } catch (error) {
       if (this.started && this.lifecycle === lifecycle) {
-        console.warn('[chat-host] preserving per-tab state because reconciliation failed', error)
+        console.warn('[chat-host] per-tab state reconciliation did not finish', error)
       }
     } finally {
       this.pendingReconciliations--
