@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "status": "raw-validation-improved-calibration-still-open",
+  "implementationParent": "6039c67101efd3c24c6cc3278425b9fee5cef039",
+  "scope": "Offline diagnostic and tests only. No production application/native runtime, clock conversion, display configuration or acceptance threshold changed.",
+  "finding": "summarizeCapturedSwitches trusted a saved qualified:true without checking raw callback timestamps. A callback-future or missing callback could therefore be labeled clockQualified:true by this summary. The recorder's original strict gate and the historical optimized capture remained failed; this was a downstream validation gap, not proof that an actual failed capture had been released as passing.",
+  "change": "auditCapturedClock checks exact bounded integer timestamps, valid Mach timebase, nonempty samples, nondecreasing display ticks and display <= callback. The summary now requires both the saved upstream flag and these raw checks. CMTime recorded value/scale is compared with display ticks by BigInt cross multiplication without floating-point conversion. No offsets or synthetic timestamps are applied.",
+  "checks": {
+    "baseline": {
+      "passed": 0,
+      "failed": 1,
+      "method": "Exact parent summary module with the new regression; failure was true !== false for clockQualified, not a missing new API. Candidate source restored immediately."
+    },
+    "focused": {
+      "passed": 11,
+      "failed": 0,
+      "includes": "Existing optimized Swift recorder no-GUI self-tests; new raw validation, overflow and >2^53 rational comparisons."
+    },
+    "broadNativeShell": {
+      "passed": 2064,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4
+    },
+    "eslint": "passed",
+    "diffWhitespace": "passed"
+  },
+  "evidence": [
+    {
+      "run": "p0lug3",
+      "manifestSha256": "1c787df87f1a89f9eb849a3cf55030d484ed3b09c0d147c60115dea02c225689",
+      "resultSha256": "a622f865923c8859763eff8a707c7b4e192548dc9c175c9d37ccf7d2a388da47",
+      "timebaseNumer": 125,
+      "timebaseDenom": 3,
+      "sampleCount": 344,
+      "reportedQualified": false,
+      "strictTimingPassed": false,
+      "clockQualified": false,
+      "futureDisplaySamples": 84,
+      "reorderedDisplaySamples": 0,
+      "callbackMinusDisplayMachTicks": {
+        "minimum": "-113552",
+        "maximum": "13735250"
+      },
+      "presentationComparison": {
+        "matchingSamples": 344,
+        "invalidSamples": 0,
+        "mismatchingSamples": 0,
+        "allRecordedValuesMatch": true,
+        "scope": "Exact value/scale versus Mach timebase only; legacy captures omit CMTime epoch/flags. This is not independent presentation calibration."
+      },
+      "scope": "Rechecks the existing empty/missing/zero/reordered/callback-future gate. Does not correct offsets, relabel callbacks as display time or establish physical-input latency.",
+      "issueCount": 84
+    },
+    {
+      "run": "xqQWJA",
+      "manifestSha256": "40eb9762ff55e4b20208c04008a3b20cde57da04e1bb9423f668fa2fd5eca194",
+      "resultSha256": "bc1ba5a4de99c09e696903a1814b8cc4afca4761e9eff7f9443e0dd28c80dd3e",
+      "timebaseNumer": 125,
+      "timebaseDenom": 3,
+      "sampleCount": 134,
+      "reportedQualified": true,
+      "strictTimingPassed": true,
+      "clockQualified": true,
+      "futureDisplaySamples": 0,
+      "reorderedDisplaySamples": 0,
+      "callbackMinusDisplayMachTicks": {
+        "minimum": "21789",
+        "maximum": "13932884"
+      },
+      "presentationComparison": {
+        "matchingSamples": 134,
+        "invalidSamples": 0,
+        "mismatchingSamples": 0,
+        "allRecordedValuesMatch": true,
+        "scope": "Exact value/scale versus Mach timebase only; legacy captures omit CMTime epoch/flags. This is not independent presentation calibration."
+      },
+      "scope": "Rechecks the existing empty/missing/zero/reordered/callback-future gate. Does not correct offsets, relabel callbacks as display time or establish physical-input latency.",
+      "issueCount": 0
+    }
+  ],
+  "inferences": [
+    "The 84 negative callback-minus-display differences survive exact integer subtraction. They are not introduced by the JavaScript analysis converting large absolute ticks to Number.",
+    "All 344 optimized and 134 unoptimized recorded PTS value/scale pairs exactly match display ticks using the recorded 125/3 Mach timebase. Replacing one with the other would not resolve the discrepancy.",
+    "This eliminates a simple downstream numeric conversion explanation for these records. It does not establish why WindowServer display stamps sometimes lead callback entry, prove a constant offset, or establish physical presentation timing."
+  ],
+  "limits": [
+    "The optimized capture remains clockQualified:false. The older unoptimized capture passes only the existing clock gate, not the complete performance acceptance criteria.",
+    "Legacy captures do not include CMTime epoch/flags. Recorded scalar agreement is explicitly not independent host/display-clock calibration.",
+    "Old captures use an earlier controlled resource overlay, not the current integrated package; they cannot quantify current browser p95/p99 or improvement.",
+    "No fresh display, recording, GUI interaction, root cleanup, notification-policy change or VM launch occurred in this audit.",
+    "New display capture is still gated by the unresolved VM ColorSync cleanup. Product retirement remains protected by native notification policy pending the user's scoped decision.",
+    "No causal claim about the OS/VM clock or performance claim is made. Semantic target-frame matching, instrumentation overhead, physical-input/frame/typing and memory-pressure acceptance remain open."
+  ],
+  "sha256": {
+    "radius/scripts/lib/captured-switch-timing.cjs": "17ad6a65b4419d43056e0e7dd51f4b31d34b6de1ad49e13fe139bc4c3a1bf4af",
+    "radius/test/native-shell/captured-switch-timing.test.ts": "88cc473741ec1b4a921ce11bd6bd66ba263ee1e79e69b14d11a8a895a39139bf",
+    "radius/tmp/capture-clock-audit-before.log": "5d7ce15ff68267eeabb876677501b7f764e091ef37fa79c4f80ea5cc54473314",
+    "radius/tmp/capture-clock-audit-focused.log": "8f7fd3b84f5bb16b5d1d96eb9ad252ee9dfebac5f8dfb2c4f031cb030aa9507a",
+    "radius/tmp/capture-clock-audit-broad.log": "defce9e58d36b0eced7f1954aa0b439650a511da3023930c58dc6851433500ba"
+  }
+}
