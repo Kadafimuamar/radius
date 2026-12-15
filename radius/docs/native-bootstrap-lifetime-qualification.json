@@ -1,0 +1,19 @@
+{
+  "status": "one-product-owner-lifetime-fixed-not-whole-host-quiescence",
+  "sourceCommit": "5ab0fdb05f1b28aff23f32a0a38b559244475467",
+  "releaseReady": false,
+  "before": {"existingPassed":4,"newFailed":4,"cause":"Initialization callbacks can synchronously reenter before the shared promise is assigned. Disposal only removes the current fullscreen subscription; late context/fullscreen producers still publish or create controllers, and synchronous subscription delivery can strand its late cleanup handle."},
+  "change": "Reserve one shared initialization before invoking startup callbacks, reject pending initialization on disposal without waiting for obsolete context IPC, fence each callback boundary, retire late subscription handles, and release fullscreen observation on failure. Explicit disposal is final and idempotent. Preserve the original startup error, window policy and context fallback behavior.",
+  "focused": {"passed":18,"failed":0,"skipped":0,"newCases":6},
+  "nativeShellSuite": {"passed":1749,"failed":0,"skipped":1,"concurrency":4},
+  "build": "production main/preload/renderer electron-vite build passed",
+  "lint": "changed-file ESLint zero warnings and git diff --check passed",
+  "types": {"compiler":"6.0.3","configuration":"radius/tsconfig.web.json","baseline":98,"candidate":98,"introduced":0,"removed":0,"method":"Same installed compiler/dependencies/config/source list; baseline source substitution in memory. Not a clean typecheck."},
+  "limits": [
+    "This fixes NativeBrowserShellRendererBootstrap itself, not every controller it starts or the entire React/product graph.",
+    "Does not wire restorable-host registration, enable retirement or prove that pending native requests have settled.",
+    "No physical-frame latency, memory-pressure or packaged-runtime improvement claimed.",
+    "The new abrupt-Space-close consumer from7618d208 still needs actual native runtime qualification."
+  ],
+  "logs": ["radius/tmp/native-bootstrap-lifetime-before.log","radius/tmp/native-bootstrap-lifetime-focused.log","radius/tmp/native-bootstrap-lifetime-broad.log","radius/tmp/native-bootstrap-lifetime-build.log","radius/tmp/native-bootstrap-lifetime-typecheck.json"]
+}
