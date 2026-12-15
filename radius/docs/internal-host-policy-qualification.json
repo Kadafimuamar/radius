@@ -36,7 +36,44 @@
   "runtime": {
     "environment": "Dedicated Tart VM, 2 CPUs / 4 GiB RAM, disposable identity and local content; normal native grace and protection rules.",
     "testRequestedRetirement": { "run": "packaged-space-vm-twe6Vj", "status": "failed", "finishedAt": "2026-12-15T17:22:04.570Z", "cleanupVerifiedAt": "2026-12-15T17:22:06.476Z", "cause": "Normal native visibility protection expired, but the product never checkpointed. App logs expose startup failure: Browser window session is new, from mountProduct waiting for application services on the lazy projection before React starts it. Registration and narrow notification policy passed; restoration did not." },
-    "automaticBudgetRetirement": { "run": "packaged-space-vm-v8iTth", "status": "failed", "cleanupVerifiedAt": "2026-12-15T17:38:35.087Z", "scope": "Explicit test-only 32 MiB soft budget, real native memory samples; no test retirement request. Not a default-budget RSS or OS-pressure benchmark.", "observation": "All three hosts completed startup without the previous bootstrap error. Budget observed 20 samples / 19 evaluations / 18 reclamation attempts and one ordinary discard pass. Target host remained ready with zero checkpoint bytes after normal grace expired. Its script-seeded guest was also discarded: programmatic input is not genuine native user-edit protection. No cold recovery, unsaved-edit protection or automatic host-retirement acceptance is claimed. A one-off read-only owner diagnostic near timeout observed its chat store running with no pending reconciliation." }
+    "automaticBudgetRetirement": { "run": "packaged-space-vm-v8iTth", "status": "failed", "cleanupVerifiedAt": "2026-12-15T17:38:35.087Z", "scope": "Explicit test-only 32 MiB soft budget, real native memory samples; no test retirement request. Not a default-budget RSS or OS-pressure benchmark.", "observation": "All three hosts completed startup without the previous bootstrap error. Budget observed 20 samples / 19 evaluations / 18 reclamation attempts and one ordinary discard pass. Target host remained ready with zero checkpoint bytes after normal grace expired. Its script-seeded guest was also discarded: programmatic input is not genuine native user-edit protection. No cold recovery, unsaved-edit protection or automatic host-retirement acceptance is claimed. A one-off read-only owner diagnostic near timeout observed its chat store running with no pending reconciliation." },
+    "nativeInputDiagnostic": {
+      "run": "packaged-space-vm-VyU1DR",
+      "status": "failed",
+      "scope": "Default budget, test-requested admission after normal grace, native character input. Logging-only guard/request wrappers added during the diagnostic; not performance evidence.",
+      "observations": [
+        "Chromium reported both form interactions and user edits on the guest. All ten persistence inputs and six index inputs matched the host state; no pending submissions/reconciliations.",
+        "The real chat checkpoint guard accepted. A post-grace native snapshot showed 28 admitted requests, a 1184-byte checkpoint, phase restoring and one queued operation retaining 3980 bytes, before the fixture requested a wake.",
+        "The run never observed a stable checkpointed host and timed out. Admission failure alone cannot explain this run: incidental delivery/recovery must be traced. Do not claim checkpoint-and-wake or memory savings passed.",
+        "The old diagnostic repeatedly requested admission after each recovery. Its rapid reconnect loop is test-amplified, not evidence of a production one-second retirement cadence. The updated fixture permits only one accepted request."
+      ],
+      "resultSha256": "73dc97b6836a58de7a37e9fa7e6ded6d262cf848e670eb4292345b6fb59833a1",
+      "cleanupVerifiedAt": "2026-12-15T17:53:41.208Z"
+    },
+    "deliveryTrace": {
+      "run": "packaged-space-vm-dJAz28",
+      "status": "failed",
+      "resultSha256": "78c01f5f513baff55c594f6383d0a4b71f7e1a5551a715168b7317a50fdfd0b5",
+      "cleanupVerifiedAt": "2026-12-15T18:09:55.411Z",
+      "observation": "The first observed browser-runtime:event subscription snapshot was sent only after the host was already restoring. It does not explain the initiating wake. No observed JS reload, script, input or focus call initiated recovery. Do not suppress subscriptions or discard IPC based on this disproved hypothesis; the native lifecycle still needs tracing."
+    },
+    "separateSwitchFailure": {
+      "run": "packaged-space-vm-k289TI",
+      "status": "failed-before-retirement",
+      "resultSha256": "a6701c6a9abde1731bc15b33864e2f33db0eb29053d225beb00023c5e3dac831",
+      "observation": "Destination Space creation was cancelled. The fixture subsequently removed redundant guest.focus after creating the tab with focus:page. This is not proof that a product cancellation bug was fixed."
+    },
+    "nativeWakeTrace": {
+      "run": "packaged-space-vm-6aXGIn",
+      "status": "failed-root-cause-traced",
+      "resultSha256": "7c37ea8d550e5e6a47a9a66e632ac16f887c93f260f213019bd3b2a4d444c14e",
+      "nativeTraceSha256": "0d05d1f931e8449e8056cc3848de79e1b08a25843c0f1380ea6932f61bd096c3",
+      "cleanupVerifiedAt": "2026-12-15T18:30:56.366Z",
+      "observation": "Exact-symbol LLDB captured the first wake through native IPC reply protection while retiring. Separate recorded tracing admissions identified browser-runtime:disconnect from outgoing-document unload, followed by preload availability/sync requests. The fork must not interpret an old-document reply as demand to restore a new document; no Radius channel suppression or protection override was applied.",
+      "nativeFix": "3b59b2e0441d8f4d80235e5533279598ca6836df",
+      "nativePreview": "candidate_G9tbfSsqu6Uk14ntGgIgLg9y",
+      "qualification": "Native build/regression and a fresh corrected-fork Radius package are pending. This trace is not performance evidence."
+    }
   },
   "startupFollowup": {
     "change": "Start the lazy renderer native projection at product attachment, after UI imports and before recovery reads or mounted-service waits. Native main observation remains independent of UI startup.",
