@@ -362,6 +362,42 @@ function checkpointFixture() {
     } }
 }
 
+test('acknowledged runtime signature cache releases removed conversations and empty histories', async () => {
+  const state = initialState()
+  state.conversationsByScopeId.scope = Array.from({ length: 500 }, (_, index) => ({
+    id: `chat-${index}`, label: `Chat ${index}`, createdAt: 1, lastUsedAt: 1,
+  }))
+  state.runtimeByConversationId = Object.fromEntries(state.conversationsByScopeId.scope.map(chat => [
+    chat.id, { provider: 'codex-bridge' as const, model: 'codex-bridge/gpt-5.4' },
+  ]))
+  const extras = {}
+  let writes = 0
+  const store = new RendererChatHostStore(state, undefined, { subscribe: () => () => {} },
+    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async () => { writes++ } }, emptyTabIds)
+  // Inspect only cache cardinality; it is deliberately not part of the public
+  // product snapshot or checkpoint. Native/browser authority is unaffected.
+  const cachedCount = () => (Reflect.get(store, 'publishedRuntimeSignatures') as Map<string, string>).size
+  try {
+    store.start()
+    await settleProductWork()
+    assert.equal(cachedCount(), 500)
+    store.setState(previous => ({ ...previous,
+      conversationsByScopeId: { scope: previous.conversationsByScopeId.scope.slice(0, 1) },
+      runtimeByConversationId: { 'chat-0': previous.runtimeByConversationId['chat-0'] },
+    }))
+    await settleProductWork()
+    assert.equal(cachedCount(), 1, 'A long-lived owner must not retain every historical signature')
+    const acknowledgedWrites = writes
+    store.setState(previous => ({ ...previous, activeBrowserTabId: 77 }))
+    await settleProductWork()
+    assert.equal(writes, acknowledgedWrites, 'Selection still uses the unchanged-input fast path')
+    store.setState(previous => ({ ...previous, conversationsByScopeId: {}, runtimeByConversationId: {} }))
+    await settleProductWork()
+    assert.equal(cachedCount(), 0, 'An empty index has no acknowledgement cache to retain')
+  } finally { store.dispose() }
+})
+
 const settleProductWork = () => new Promise<void>(resolve => setImmediate(resolve))
 const liveCheckpointTabs = { ids: [7], persistedIds: [], windowCount: 1 }
 

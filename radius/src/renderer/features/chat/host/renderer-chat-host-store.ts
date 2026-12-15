@@ -259,17 +259,23 @@ export class RendererChatHostStore {
     // user write. Only the cached version is restricted to filling empty rows.
     const signature = JSON.stringify(entries.map(entry => [entry, isBackfill(entry.conversationId)]))
     if (!entries.length || signature === this.publishedConversationIndexSignature) {
+      if (!entries.length) {
+        this.publishedRuntimeSignatures.clear()
+        this.publishedConversationIndexSignature = signature
+      }
       this.indexedInputs = inputs
       return
     }
 
     const backfills: typeof entries = []
     const updates: typeof entries = []
+    const runtimeIds = new Set<string>()
     for (const entry of entries) {
       const { runtime, ...metadata } = entry
       const id = entry.conversationId
       const backfill = isBackfill(id)
       const runtimeSignature = runtime && JSON.stringify([runtime, backfill])
+      if (runtime) runtimeIds.add(id)
       if (!runtimeSignature || this.publishedRuntimeSignatures.get(id) === runtimeSignature) {
         updates.push(metadata)
       } else if (backfill) {
@@ -295,6 +301,12 @@ export class RendererChatHostStore {
             this.publishedRuntimeSignatures.set(entry.conversationId, JSON.stringify([entry.runtime, batch === backfills]))
           }
         }
+      }
+      // This cache acknowledges the current index, not every conversation the
+      // document ever hosted. Prune only after all current batches succeed;
+      // failed or obsolete writes must not replace acknowledged ownership.
+      for (const id of this.publishedRuntimeSignatures.keys()) {
+        if (!runtimeIds.has(id)) this.publishedRuntimeSignatures.delete(id)
       }
       this.publishedConversationIndexSignature = signature
       this.indexedInputs = inputs
