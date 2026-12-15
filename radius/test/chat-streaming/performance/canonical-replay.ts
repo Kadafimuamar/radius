@@ -3,7 +3,7 @@ import { validateChatLoad, type ChatLoad } from './workloads.ts'
 
 // Checked-in synthetic trace shape, not a recording of a user's private session.
 // The provider is replaced; consumers receive the production canonical protocol.
-export const TRACE_VERSION = 'synthetic-message-and-tool-v1'
+export const TRACE_VERSION = 'synthetic-message-and-tool-v2-full-completion'
 const EPOCH = 1_800_000_000_000
 
 /** Journal normalization may reorder object keys, but must not lose values. */
@@ -28,27 +28,31 @@ export function historyEvents(index: number, load: ChatLoad): CanonicalRadiusAge
     event(3, 'tool.started', { toolId: 'tool', toolName: 'Read', args: { path: '/synthetic/fixture.txt' } }),
     event(4, 'tool.output.delta', { toolId: 'tool', text: 'Synthetic tool output\n'.repeat(50) }),
     event(5, 'tool.completed', { toolId: 'tool', toolName: 'Read' }),
-    event(6, 'message.completed', { itemId: 'answer' }), event(7, 'turn.completed')]
+    event(6, 'message.completed', { itemId: 'answer', text: `History ${index}\n` + 'x'.repeat(load.historyTextChars) }), event(7, 'turn.completed')]
 }
 
 export interface ScheduledBatch { dueMs: number; events: CanonicalRadiusAgentEvent[] }
 
-/** Lazily generated: benchmark setup must not retain the entire stream in memory. */
+/** Lazy event generation; retain only the final message text required by the protocol. */
 export function* replayBatches(load: ChatLoad): Generator<ScheduledBatch> {
   validateChatLoad(load)
   const ticks = load.durationSeconds * load.updatesPerSecondPerStream
+  const answers: string[][] = Array.from({ length: load.concurrentStreams }, () => [])
   for (let tick = 0; tick <= ticks + 1; tick++) {
     const events: CanonicalRadiusAgentEvent[] = []
     for (let stream = 0; stream < load.concurrentStreams; stream++) {
       const event = (seq: number, kind: RadiusAgentEventKind, payload: Record<string, unknown> = {}) =>
         canonicalEvent(`live-${stream}`, `conversation-${stream}`, seq, kind, payload)
       if (tick === 0) events.push(event(1, 'turn.started'), event(2, 'tool.started', { toolId: 'tool', toolName: 'Read' }))
-      else if (tick <= ticks) events.push(event(tick + 2,
-        tick % 4 === 0 ? 'tool.output.delta' : 'message.delta',
-        { ...(tick % 4 === 0 ? { toolId: 'tool' } : { itemId: 'answer' }),
-          text: `${stream}:${tick}:` + 'y'.repeat(load.deltaTextChars) }))
+      else if (tick <= ticks) {
+        const text = `${stream}:${tick}:` + 'y'.repeat(load.deltaTextChars)
+        if (tick % 4 !== 0) answers[stream].push(text)
+        events.push(event(tick + 2,
+          tick % 4 === 0 ? 'tool.output.delta' : 'message.delta',
+          { ...(tick % 4 === 0 ? { toolId: 'tool' } : { itemId: 'answer' }), text }))
+      }
       else events.push(event(ticks + 3, 'tool.completed', { toolId: 'tool', toolName: 'Read' }),
-        event(ticks + 4, 'message.completed', { itemId: 'answer' }), event(ticks + 5, 'turn.completed'))
+        event(ticks + 4, 'message.completed', { itemId: 'answer', text: answers[stream].join('') }), event(ticks + 5, 'turn.completed'))
     }
     yield { dueMs: Math.min(tick, ticks) * 1000 / load.updatesPerSecondPerStream, events }
   }

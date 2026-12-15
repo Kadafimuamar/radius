@@ -102,6 +102,9 @@ export async function benchmarkJournal(load: ChatLoad) {
           assert.equal(page.turns[0]?.turnId, `history-${index}`)
           assert.ok(page.turns[0]?.agentRuns?.length, 'Real reducer must produce a viewport projection')
           assert.equal(page.turns[0]?.renderManifest?.version, 2)
+          assert.ok(page.turns[0].agentRuns.some(run => run.items.some(item => item.kind === 'assistant'
+            && item.text === `History ${index}\n` + 'x'.repeat(load.historyTextChars))),
+          'History completion must retain the full assistant text, not merely a nonempty run')
           viewportMs.push(performance.now() - begin)
         }
       }

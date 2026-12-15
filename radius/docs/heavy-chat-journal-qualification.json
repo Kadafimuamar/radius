@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
-  "status": "component-only-qualified-product-acceptance-open",
+  "status": "superseded-empty-completion-fixture",
+  "supersededReason": "Packaged UI validation revealed that the v1 synthetic trace completed assistant messages without the canonical full text. The real reducer correctly replaced item text with empty text. Durable event integrity remains demonstrated, but viewport projection timings below are withdrawn as representative heavy-text evidence. Use the corrected v2 full-completion receipt instead.",
   "releaseReady": false,
   "createdAt": "2026-12-15T22:37:06.189Z",
   "sourceCommit": "ea1ad1a03ef189c1a21db351a9a60f5184c30614",

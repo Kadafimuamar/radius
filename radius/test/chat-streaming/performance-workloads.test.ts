@@ -53,6 +53,8 @@ test('synthetic replay is deterministic, grammar-valid and independently sequenc
     const events = first.flatMap(batch => batch.events).filter(event => event.turnId === `live-${stream}`)
     assert.equal(events.length, load.updatesPerSecondPerStream + 5)
     assert.deepEqual(events.map(event => event.seq), events.map((_, index) => index + 1))
+    assert.equal(events.find(event => event.kind === 'message.completed')?.payload.text,
+      events.filter(event => event.kind === 'message.delta').map(event => event.payload.text).join(''))
   }
 })
 
