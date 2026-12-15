@@ -5,6 +5,9 @@ import 'electron'
 // This is not an optional capability: stable Space presentation requires it.
 declare global {
   namespace Electron {
+    interface WebContents {
+      registerRestorableHost(maximumCheckpointBytes?: number): boolean
+    }
     interface BrowserWindow {
       prepareBrowserWindowPresentation(source: BrowserWindow): Promise<boolean>
       cancelBrowserWindowPresentationPreparation(): void

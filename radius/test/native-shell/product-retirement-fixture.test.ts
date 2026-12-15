@@ -104,7 +104,8 @@ test('serialized fixture runs without module closures and both generated rendere
 })
 
 test('packaged fixture stops at an extra native protection before requesting retirement', async () => {
-  const before = { host: { scope: { spaceId: 'source' }, draft: {
+  const before = { notifications: { separateSessions: true, hostPermission: 'denied', hostDefaults: { notifications: 'block' } },
+    host: { scope: { spaceId: 'source' }, draft: {
     pendingCommandCount: 0, inputState: { inputValue: 'passive host draft 🌍' },
   } } }
   const protectedState = { state: { phase: 'ready', retirementBlocker: 'discard-policy',

@@ -8588,6 +8588,12 @@ app.whenReady().then(async () => {
       if (!space || !profile || profile.offTheRecord || window.isDestroyed()
         || getWindowContext(window).mode !== 'browser'
         || !browserWindowRuntimes.get(window.id)?.isAuthorized()) return null
+      // Opt the authorized product owner into the fork's adaptive budget, not
+      // an app-side eviction loop. Native lease/document checks, normal grace,
+      // protected activity and the product prepare callback remain mandatory.
+      // Repeated scope reads are idempotent; unsupported/unleased documents
+      // are refused by the native API and stay resident.
+      window.webContents.registerRestorableHost(4 * 1024 * 1024)
       return { windowId: window.id, spaceId: space.id, profileId: profile.id,
         partition: profile.partition, private: false }
     },

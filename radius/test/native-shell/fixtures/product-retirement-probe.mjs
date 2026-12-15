@@ -48,8 +48,8 @@ export function buildRetirementDraftExpression({ asset, exportName, tabId }, ini
 }
 
 
-/** Diagnostic of real packaged Radius callbacks. Only disposable fixture hosts
- * are registered. The native test request uses ordinary eligibility/protection
+/** Diagnostic of real packaged Radius callbacks and production registration.
+ * The native test request uses ordinary eligibility/protection
  * checks and visibility grace; no clock, discard reason or permission override.
  * This is not automatic-budget, physical-input or memory-saving acceptance. */
 export async function exerciseProductRetirement({ evaluate, until, pause, url, report, save }) {
@@ -120,8 +120,15 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     const guest=w.getBrowserTab(f.tabId).webContents;
     const draft=await guest.executeJavaScript('(()=>{const input=document.querySelector("#draft");input.value="retained guest draft";input.dispatchEvent(new Event("input",{bubbles:true}));return {draft:input.value,origin:performance.timeOrigin};})()');
     const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, true))});
-    return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id)};
+    return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id),
+      notifications:{separateSessions:w.webContents.session!==guest.session,
+        hostPermission:await w.webContents.executeJavaScript('Notification.permission'),
+        hostDefaults:w.webContents.session.getContentSettingsPrefs().defaults,
+        websitePrefs:guest.session.getContentSettingsPrefs()}};
   })()`);
+  assert.equal(result.before.notifications.separateSessions, true);
+  assert.equal(result.before.notifications.hostPermission, 'denied');
+  assert.equal(result.before.notifications.hostDefaults.notifications, 'block');
   assert.equal(result.before.host.scope.spaceId, result.source.spaceId);
   assert.equal(result.before.host.draft.pendingCommandCount, 0);
   assert.equal(result.before.host.draft.inputState.inputValue, 'passive host draft 🌍');
@@ -133,9 +140,10 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   })()`));
   result.registration = await evaluate(`(()=>{
     const w=globalThis.__productRetirement.window;
-    return {registered:w.webContents.registerRestorableHost(4*1024*1024),state:w.webContents.getRestorableHostState(),resource:w.webContents.getBrowserResourceState()};
+    const state=w.webContents.getRestorableHostState();
+    return {registered:state.registered,state,resource:w.webContents.getBrowserResourceState()};
   })()`);
-  assert.equal(result.registration.registered, true, 'Actual Radius source must satisfy native registration ownership');
+  assert.equal(result.registration.registered, true, 'Production Radius must register its authorized native source without fixture assistance');
   save();
   const read = () => evaluate(`(()=>{
     const c=globalThis.__productRetirement.window.webContents;
@@ -182,6 +190,8 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     const f=globalThis.__productRetirement,w=f.window,guest=w.getBrowserTab(f.tabId).webContents;
     const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, false))});
     return {host,state:w.webContents.getRestorableHostState(),guestId:guest.id,tabIds:w.getBrowserTabs().map(tab=>tab.id),
+      notifications:{hostPermission:await w.webContents.executeJavaScript('Notification.permission'),
+        websitePrefs:guest.session.getContentSettingsPrefs()},
       draft:await guest.executeJavaScript('({draft:document.querySelector("#draft").value,origin:performance.timeOrigin})')};
   })()`);
   assert.notEqual(result.after.host.origin, result.before.host.origin);
@@ -189,5 +199,8 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   for (const key of ['draft', 'scope']) assert.deepEqual(result.after.host[key], result.before.host[key], key);
   for (const key of ['guestId', 'draft', 'tabIds']) assert.deepEqual(result.after[key], result.before[key], key);
   assert.equal(result.after.state.phase, 'ready'); assert.equal(result.after.state.checkpointBytes, 0);
+  assert.equal(result.after.notifications.hostPermission, 'denied');
+  assert.deepEqual(result.after.notifications.websitePrefs, result.before.notifications.websitePrefs,
+    'Website notification and other content settings must survive host retirement unchanged');
   result.passed = true; save();
 }

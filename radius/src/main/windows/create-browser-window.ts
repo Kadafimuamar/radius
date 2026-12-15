@@ -1,5 +1,6 @@
 import {
   BrowserWindow,
+  session,
   type BrowserWindowConstructorOptions,
   type Rectangle,
 } from 'electron'
@@ -47,6 +48,7 @@ import {
   type BrowserShellTabSessionRestorePolicy,
 } from '@shared/tabs/tab-session'
 import { WINDOW_CONTROLS_FULLSCREEN_STATE_CHANGED_CHANNEL } from '@shared/window-controls/contracts'
+import { configureInternalHostNotifications } from './internal-host-notification-policy'
 
 interface CreateBrowserWindowOptions {
   bounds?: Rectangle
@@ -460,6 +462,10 @@ export function createBrowserWindow(options: CreateBrowserWindowOptions = {}): B
   const presentationWindow = () => options.presentationWindow?.(window) ?? window
   const windowId = window.id
   const { webContents } = window
+  // Configure before the first host document loads or installs page observers.
+  // Never change the content session used by website tabs or native app alerts.
+  configureInternalHostNotifications({ hostPartition, hostSession: webContents.session,
+    contentSession: partition ? session.fromPartition(partition) : session.defaultSession })
   let shownAfterReady = false
   let preparingToShow = false
   // Timestamps of recent auto-reloads after a render-process death, used to
