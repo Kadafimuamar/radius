@@ -1,0 +1,15 @@
+{
+  "status": "implemented-release-ordering-and-failure-regressions-pass",
+  "releaseReady": false,
+  "source": "effe0c2cd4df6041627cd6755c8098b10ff7482c",
+  "baseline": "38072c9b6d4d47e7bf3b6cda63c1b0270c1ca907",
+  "implementation": "Disable and detach the old adapter binding before external cleanup. Attempt every product-service release in the existing order, including later services after an exception. Report the first failure. Reentrant replacement is retained until same-stack cleanup completes; a newer binding or explicit revocation supersedes it. Implicit owner/source handoff uses the same teardown. Ordinary same-owner/source updates do not tear down services. The installed AppKit source and native tab state are preserved; no timer, input delay or new native authority is introduced.",
+  "before": {"failed": 5, "passed": 0, "evidence": "radius/tmp/runtime-release-before.log"},
+  "focused": {"passed": 19, "failed": 0, "evidence": "radius/tmp/runtime-release-after.log", "coverage": "Five red-before cases plus multiple cleanup exceptions, latest replacement, pending replacement cancellation, retained native source, stale adapter commands, all existing runtime command routes, and1000 ordinary updates with zero source/project teardown."},
+  "broader": {"passed": 1820, "failed": 0, "skipped": 1, "evidence": "radius/tmp/runtime-release-broad-final.log", "scope": "Final committed source, native-shell TypeScript tests with concurrency4; not native Chromium execution."},
+  "build": "Production main/preload/renderer passes.",
+  "lint": "Changed source and tests pass ESLint with zero warnings; whitespace passes.",
+  "types": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137, "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0, "removed": 0, "evidence": "radius/tmp/runtime-release-types.json", "scope": "Identical compiler/dependencies/configuration/declarations; existing diagnostics remain."},
+  "package": {"radius":"effe0c2cd4df6041627cd6755c8098b10ff7482c","native":"967edb4f67e5ae48f06bfcf646d9f94f523d6716","candidate":"candidate_wjj2-g1o0oudAKXb-doE0G9F","completeVerifier":"passed-including-CLI-and-Sharp","finishedAt":"2026-12-15T04:37:58.156Z","asarSha256":"a4c6d5823948766717902c2892a0840a43b7dc7d1182e6fab405ebe4594c5cbb","frameworkSha256":"66c5b0b744337ba690522d352b7978cbc3f746fcefa4bdbff1f8d131b4c31129","receipt":"tmp/performance-package-host-startup-error-receipt.json","tartRuntime":"pending-after-active-native-full-run"},
+  "limits": "Attempting every cleanup is not proof every asynchronous product task drained. A thrown cleanup must prevent checkpoint acceptance. This does not add checkpoint pause/resume, atomic restore, private/project metadata reconciliation, or native host retirement registration. Those integration and memory/physical-frame/input gates remain open."
+}
