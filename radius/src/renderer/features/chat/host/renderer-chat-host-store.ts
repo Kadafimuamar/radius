@@ -178,6 +178,16 @@ export class RendererChatHostStore {
   tryPauseForCheckpoint(): BrowserShellChatHostState | null {
     if (!this.started || this.checkpointPaused || this.updatingState || this.pendingReconciliations
       || this.publishingIndex || this.indexPublishQueued) return null
+    // These seeds are pending submit commands, not passive composer drafts:
+    // use-chat-submission consumes them automatically. A quiet persistence
+    // queue does not make that command handoff quiescent. Keep the live owner
+    // until the consumer clears the entire payload; never drop or replay it to
+    // make room in the resource budget. Ordinary conversation inputState and
+    // guest-owned drafts remain losslessly checkpointable.
+    if (Object.values(this.snapshot.pendingSeedByBrowserTabId).some(Boolean)
+      || Object.values(this.snapshot.pendingSeedHtmlContentByBrowserTabId).some(Boolean)
+      || Object.values(this.snapshot.pendingSeedMentionContextsByBrowserTabId).some(items => items.length > 0)
+      || Object.values(this.snapshot.pendingSeedImageAttachmentsByBrowserTabId).some(items => items.length > 0)) return null
     const extras = this.tabExtras.getSnapshot()
     const persisted = chatConversationsPersistenceState(this.snapshot)
     persisted.tabExtrasById = extras

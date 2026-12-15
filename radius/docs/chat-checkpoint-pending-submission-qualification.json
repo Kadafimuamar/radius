@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "implementationParent": "ddd679991580d4541c736d326a40e25b8896ee26",
+  "scope": "Product-only readiness signal; the fork remains the admission, budget and lifecycle authority.",
+  "finding": "pendingSeedByBrowserTabId and its HTML/mention/image payloads are not passive drafts. internal-pages/chat/use-chat-submission.ts automatically submits composer.pendingSeed, with a deduplication key that includes the resolved conversation id. A drained persistence/index queue alone did not establish that this command handoff was quiescent.",
+  "change": "RendererChatHostStore.tryPauseForCheckpoint declines while any pending submission payload is nonempty. It neither consumes nor rewrites the command, and keeps its live subscriptions. Once the consumer clears the payload, normal admission resumes. Passive conversation inputState and guest-owned composer drafts remain checkpointable. No new timer, input delay, policy override or production retirement registration.",
+  "sourceSha256": {
+    "radius/src/renderer/features/chat/host/renderer-chat-host-store.ts": "5918673cbc16b46a160aafa60d791238fa9fa1464a754827246fdca448c62212",
+    "radius/test/native-shell/renderer-chat-host-store.test.ts": "dee6c9eab7d54755d9735c5b0fbf9daa2fc4168d73896a24c3d1d41f092e33d2",
+    "radius/test/native-shell/renderer-chat-host-checkpoint.test.ts": "566573937a03542bd7508f29567c9e41697947ea982b0477c77b5e35de8b103a"
+  },
+  "tests": {
+    "baseline": {
+      "passed": 0,
+      "failed": 4,
+      "method": "Correctly typed prompt/HTML/mention/image fixtures against exact ddd store source, verified with a clean source diff while the new guard was temporarily absent; restored the guard immediately afterward.",
+      "logSha256": "bbc32b89fb098591305400828f8fae87a6e249e7eb2001aa3a6a2ef728e08449"
+    },
+    "focused": {
+      "passed": 123,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "87c132a558614f04d577f04b1dce65d2eef303b0241848cda75d137b9a15daa8"
+    },
+    "broad": {
+      "passed": 2042,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4,
+      "logSha256": "f4f1dd6ca8bafbe24533be7d6de8b24e5d84f3b102ac466316972d758b69dd6b"
+    },
+    "draftsAndAttachments": {
+      "passed": 72,
+      "failed": 0,
+      "logSha256": "a2ca30b2d2ec06e02616762477fed4a5a149ddf5c9e23ced65bfcdab35797cff"
+    },
+    "fixtureChanges": "The general checkpoint fixture now uses a genuine passive conversation inputState rather than labeling an automatically submitted seed as an unsent draft. Four dedicated regressions test submission protection. The durable-ownership failure regression clears pending submission payloads first, preventing the new guard from making that assertion pass for the wrong reason."
+  },
+  "checks": {
+    "eslint": "passed",
+    "diffWhitespace": "passed",
+    "productionBuild": "main/preload/renderer passed",
+    "buildLogSha256": "11ed19e59a2d44e97517fc419ef5fc9b090dd1554596ec8c638c50b67ea2c49a",
+    "types": {
+      "compiler": "6.0.3",
+      "node": [
+        137,
+        137
+      ],
+      "renderer": [
+        98,
+        98
+      ],
+      "introduced": 0,
+      "removed": 0,
+      "logSha256": "50f066c52247252a1326b35cc4638584282922dde0b860206009c9d24b872c82",
+      "scope": "Equivalent baseline, not a clean typecheck."
+    }
+  },
+  "limits": [
+    "Native registration remains off, notification policy unchanged. No packaged retired-host test or production-release claim for this source.",
+    "The lossless codec still accepts pending payloads for compatibility and tests; new production checkpoint admission cannot retire a host carrying those in-flight commands. Recovery still refuses ambiguous reassignment of such payloads.",
+    "Missing/deleted or no-longer-owned durable records, complete product cold runtime and memory-pressure/physical-input/frame/typing/visual gates remain open.",
+    "Prior relocation source ddd67999 has seven primary CI jobs and CodeQL analyses passing. No CI result for this follow-up is implied."
+  ]
+}

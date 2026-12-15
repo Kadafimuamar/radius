@@ -172,6 +172,10 @@ test('checkpoint preparation reads newer metadata from real SQLite while preserv
       await new Promise<void>(resolve => setImmediate(resolve))
       assert.equal(index.getByConversationId('chat-0')?.runtime?.selection.model, 'explicit-user-model')
       assert.equal(index.getByConversationId('chat-0')?.label, 'Even newer rename')
+      // Isolate the durable-ownership failure below from the separate pending
+      // submission admission guard. Passive conversation drafts stay intact.
+      store.setState(previous => ({ ...previous, pendingSeedByBrowserTabId: {}, pendingSeedHtmlContentByBrowserTabId: {},
+        pendingSeedMentionContextsByBrowserTabId: {}, pendingSeedImageAttachmentsByBrowserTabId: {} }))
       const durable = index.getByConversationId('chat-0')
       assert(durable)
       index.upsertMany({ conversations: [{ ...durable, profileId: 'foreign' }] })

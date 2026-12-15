@@ -475,8 +475,8 @@ for (const restartBeforeCompletion of [false, true]) {
 
 function checkpointFixture() {
   const state = initialState()
-  state.conversationsByScopeId.scope = [{ id: 'checkpoint', label: 'Original', createdAt: 1, lastUsedAt: 1 }]
-  state.pendingSeedByBrowserTabId[7] = 'unsent prompt'
+  state.conversationsByScopeId.scope = [{ id: 'checkpoint', label: 'Original', createdAt: 1, lastUsedAt: 1,
+    inputState: { inputValue: 'unsent draft' } }]
   const extras = {}
   const subscriptions = new Set<unknown>()
   const queries: ReturnType<typeof deferred<LiveBrowserTabIdsResponse>>[] = []
@@ -578,7 +578,7 @@ test('chat checkpoint preparation waits for real reconciliation and index comple
     await settleProductWork()
     const state = f.store.tryPauseForCheckpoint()
     assert.equal(state, f.store.getSnapshot())
-    assert.equal(state?.pendingSeedByBrowserTabId[7], 'unsent prompt')
+    assert.equal(state?.conversationsByScopeId.scope[0].inputState?.inputValue, 'unsent draft')
     assert.equal(f.subscriptions.size, 0)
     let called = false
     assert.throws(() => f.store.setState(previous => { called = true; return previous }), /paused for checkpointing/)
@@ -592,6 +592,34 @@ test('chat checkpoint preparation waits for real reconciliation and index comple
     assert.equal(f.writes.length, 1, 'Acknowledged metadata does not need another IPC write')
   } finally { await f.cleanup() }
 })
+
+for (const kind of ['prompt', 'html', 'mentions', 'attachments'] as const) {
+  test(`checkpoint cannot suspend an unconsumed ${kind} seed, but passive drafts remain checkpointable`, async () => {
+    const f = checkpointFixture()
+    f.store.setState(previous => ({ ...previous,
+      pendingSeedByBrowserTabId: kind === 'prompt' ? { 7: 'automatically submitted command' } : {},
+      pendingSeedHtmlContentByBrowserTabId: kind === 'html' ? { 7: '<b>command</b>' } : {},
+      pendingSeedMentionContextsByBrowserTabId: kind === 'mentions' ? { 7: [{ kind: 'file' as const, path: '/pending.txt' }] } : {},
+      pendingSeedImageAttachmentsByBrowserTabId: kind === 'attachments' ? { 7: [{ originalName: 'pending.png', dataUrl: 'data:image/png;base64,AA==' }] } : {},
+    }))
+    try {
+      f.store.start(); f.queries[0].resolve(liveCheckpointTabs); f.writes[0].complete.resolve()
+      await settleProductWork()
+      const pending = f.store.getSnapshot()
+      assert.equal(f.store.tryPauseForCheckpoint(), null)
+      assert.equal(f.store.getSnapshot(), pending, 'Declining must not consume or rewrite a command')
+      assert.equal(f.subscriptions.size, 2, 'A pending command keeps its live consumer owner')
+      f.store.setState(previous => ({ ...previous, pendingSeedByBrowserTabId: { 7: null },
+        pendingSeedHtmlContentByBrowserTabId: {}, pendingSeedMentionContextsByBrowserTabId: { 7: [] },
+        pendingSeedImageAttachmentsByBrowserTabId: { 7: [] } }))
+      await settleProductWork()
+      const checkpoint = f.store.tryPauseForCheckpoint()
+      assert(checkpoint)
+      assert.equal(checkpoint.conversationsByScopeId.scope[0].inputState?.inputValue, 'unsent draft')
+      assert.equal(f.subscriptions.size, 0)
+    } finally { await f.cleanup() }
+  })
+}
 
 test('a newer failed durable write cannot checkpoint using stale successful input caches', async () => {
   const f = checkpointFixture()
