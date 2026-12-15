@@ -76,6 +76,7 @@
     }
   ],
   "crossCuttingGates": [
+    { "item": "Heavy chat, heavy multitasking and combined stress are required primary profiles", "status": "incomplete", "evidence": "heavy-chat-performance-acceptance.json", "limit": "Independent history/stream/rate component measurements cannot satisfy packaged combined UI, protected-work, lifecycle and memory acceptance." },
     { "item": "Exact-source release-grade before/after evidence", "status": "partial", "limit": "Exact-source locally packaged Preview exists; earlier reviewed clips remain pinned to older sources, not current acceptance." },
     { "item": "Fresh/restored 1/30/40/70 plus high-count tab/Space switching", "status": "partial", "limit": "Capability command matrices are qualified separately from physical input and full Space switching." },
     { "item": "p95/p99, long frames, typing, bytes, events and memory pressure", "status": "incomplete" },
@@ -98,5 +99,5 @@
     "cleanupReceipt": "tmp/authorized-vm-display-cleanup-Huu1XE/result.json",
     "requirement": "User-authorized cleanup removed 21 stale VM registrations; zero remain after reboot. Active VM display and host registry preserved. Continue skill-pooled stable identities and fresh dry runs for display-heavy work."
   },
-  "interpretation": "This audit covers all 20 workstream acceptance items and all six cross-cutting gates without silently reducing scope. Implemented does not mean accepted, merged does not mean released, and fewer operations do not prove a visible speedup."
+  "interpretation": "This audit covers all workstream acceptance items and cross-cutting gates, including the required combined heavy-chat/multitasking profile, without silently reducing scope. Implemented does not mean accepted, merged does not mean released, and fewer operations do not prove a visible speedup."
 }

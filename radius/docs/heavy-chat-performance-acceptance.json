@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "status": "component-harness-added-product-acceptance-open",
+  "releaseReady": false,
+  "profileSource": "test/chat-streaming/performance/workloads.ts",
+  "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
+  "combinedStressIsPrimaryAcceptance": true,
+  "measurementLayers": {
+    "component": "Deterministic synthetic canonical events through real journal batching, SQLite persistence, bounded replay and viewport hydration. This does not run a provider, UI, browser or OS pressure workload.",
+    "packagedReplay": "Still required: substitute only the agent-output boundary, exercise production routing, journal, subscriptions, reducers, actual composers/transcripts, tab/Space operations and lifecycle. Use no real credentials or model calls for this layer.",
+    "liveAgent": "Still required: a small separately reported real-agent run, explicitly bounded in duration and spend. Replay coverage cannot establish live harness continuity."
+  },
+  "independentAxes": {
+    "historyTurnsTotalAcrossEightConversations": [100, 1000, 5000],
+    "concurrentStreams": [1, 4, 8],
+    "updatesPerSecondPerStream": [5, 20, 60],
+    "controls": "Hold conversation count, payload size and measurement duration fixed for each one-axis sweep. Higher rate intentionally delivers more events/bytes; report counts and bytes alongside latency. Include a separate all-high interaction case."
+  },
+  "packagedProtocol": {
+    "machines": ["2-vCPU/4-GiB constrained VM", "normal host without injected pressure"],
+    "chatActions": [
+      "Type and edit a 32-KiB surface-local draft while output streams",
+      "Attach synthetic files; verify names, content hashes and ownership after switching/restore",
+      "Scroll through old and live tool output while other conversations stream",
+      "Switch conversations, including the same conversation bound to two surfaces with different drafts",
+      "Save selection offsets and scroll anchor plus offset; compare after returning",
+      "Retire eligible UI with no active subscriber; confirm agent/output persistence independently, then restore"
+    ],
+    "browserActions": [
+      "70 tabs across 7 Spaces; switch every 2 seconds during the measured phase",
+      "Edit a document and verify unsaved content; complete downloads and compare hashes",
+      "Keep actual video/PiP and a loopback test call active, measure audio/video continuity",
+      "Keep background agents running during switching and pressure recovery"
+    ],
+    "pressure": "Run no-pressure control, explicit soft-budget control and bounded physical-pressure phases separately. Record VM memory, swap, OS pressure and process tree. Stop injection and recover before host safety reserve is threatened. A soft budget alone is not OS pressure.",
+    "timing": "The component sweep uses 10-second streams, not lifecycle qualification. Packaged lifecycle profiles run for at least 900 seconds, with repeated uniquely identified turns and streams active across retirement eligibility. Warm up before measurement. Use paced replay with monotonic intended/actual event timestamps; report delivery lag rather than dropping late events. Full lifecycle runs must exceed the normal 600-second eligibility grace; do not shorten production policy to get a pass.",
+    "memory": "Sample the whole application process tree before load, during load, after streams finish, after closing surfaces and after a defined idle interval. Repeat at least three cycles; report slope, peak, settled delta and swap. A single Node RSS measurement or forced GC is not this acceptance test.",
+    "comparison": "Same exact fixture hashes, app/fork receipts, resources and input schedule before/after; interleave at least three runs per revision. Keep warm/cold distributions separate. Record p50/p95/p99/max, sample counts, long frames, wake counts, IPC bytes/events, process CPU and memory.",
+    "thresholds": "Calibrate physical-input/frame clocks and document explicit UX limits before declaring a pass. Always fail correctness on lost output, wrong surface state, interrupted protected work or unbounded wake/retention growth. No invented numeric latency pass from component results."
+  },
+  "blockingEvidence": [
+    "Packaged runs for all three required profiles with exact Radius/Electron/fixture receipts",
+    "Typing/scroll/conversation/Space latency and frame evidence during combined load",
+    "Agent continuity plus lossless output and full surface-state restoration across real UI retirement",
+    "Protected call/media/document/download continuity during bounded pressure",
+    "Whole-process-tree memory settlement across repeated lifecycle cycles",
+    "Small, separately bounded live-agent validation"
+  ]
+}
