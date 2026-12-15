@@ -164,3 +164,32 @@ test('retirement diagnostic does not repeatedly retire a host that wakes after o
   assert.equal(report.productRetirement?.passed, false)
   assert.equal(typeof report.productRetirement?.admittedAt, 'string')
 })
+
+test('product retirement rejects a transient checkpoint before issuing an explicit wake', async () => {
+  const before = { guestResource: { cannotDiscardReasons: ["The user has edited the tab's content"] },
+    notifications: { separateSessions: true, hostPermission: 'denied', hostDefaults: { notifications: 'block' } },
+    host: { scope: { spaceId: 'source' }, draft: {
+      pendingCommandCount: 0, inputState: { inputValue: 'passive host draft 🌍' },
+    } } }
+  const ready = { state: { phase: 'ready', retirementBlocker: 'discard-policy',
+    cannotDiscardReasons: ['Tab is recently visible'] }, resource: { hasPendingHostActivity: false } }
+  const replies: unknown[] = ['function', undefined, true, { spaceId: 'source', windowId: 2 }, true, true,
+    { windowId: 2, tabId: 7, asset: 'renderer-chat-host-store-fixture.js', exportName: 's' }, undefined, true, undefined, true, before,
+    { spaceId: 'destination', windowId: 3 }, true, { registered: true }, ready,
+    { state: { phase: 'checkpointed', checkpointBytes: 100 } }, ready]
+  let calls = 0, wakes = 0
+  const pauses: number[] = []
+  await assert.rejects(() => exerciseProductRetirement({
+    evaluate: async (expression: string) => {
+      if (expression.includes('wakeRestorableHost')) wakes++
+      assert(calls < replies.length, 'A transient checkpoint must not proceed to guest or host recovery')
+      return replies[calls++]
+    },
+    until: async (_label: string, probe: () => Promise<unknown>) => probe(),
+    pause: async (ms: number) => { pauses.push(ms) },
+    url: 'http://fixture.test/', report: {}, save: () => {},
+  }), /must remain cold/)
+  assert.equal(calls, replies.length)
+  assert.equal(wakes, 0)
+  assert.deepEqual(pauses, [1000])
+})

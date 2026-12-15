@@ -228,6 +228,12 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     await pause(1000);
   }
   assert(result.checkpoint.state.checkpointBytes > 0);
+  // A transient checkpoint immediately followed by incidental recovery is not
+  // a cold host. This observation delay is not an input or animation delay.
+  await pause(1000);
+  result.stableCheckpoint = await read(); save();
+  assert.equal(result.stableCheckpoint.state.phase, 'checkpointed', 'The inactive host must remain cold before an explicit wake');
+  assert(result.stableCheckpoint.state.checkpointBytes > 0);
   result.checkpointGuest = await evaluate(`(async()=>{
     const f=globalThis.__productRetirement,t=f.window.getBrowserTab(f.tabId),guest=t.webContents;
     return {guestId:guest.id,tabIds:f.window.getBrowserTabs().map(tab=>tab.id),
