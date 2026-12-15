@@ -1,0 +1,26 @@
+{
+  "status": "source-lifetime-and-linear-prefetch-selection-qualified",
+  "releaseReady": false,
+  "baseline": "521f8fb2c64f58dbdaf266505403ad29970102e3",
+  "ownership": "Chat-context prefetch policy belongs to Radius. Native retirement eligibility, activity protection and wake control remain in Electron. This change does not establish complete product quiescence or enable retirement.",
+  "changes": [
+    "Resolve visible pane identities in one early-exit tab scan, storing only visible records and preserving pane order and first-match semantics; replace repeated per-pane full-array searches.",
+    "Fence notifications, extraction resolvers and timer callbacks by their exact binding, including reuse of the same owner object. Retired callbacks cannot schedule or read the replacement binding.",
+    "Detach cleanup ownership before callbacks, release late handles, unwind failed subscriptions, release all resources despite cleanup errors, and preserve reentrant replacement ownership.",
+    "Stop a prefetch scan when its owner is released, and prevent an obsolete timer from publishing or clearing a newer timer. Existing750ms network-prefetch settling remains unchanged; no input or animation timing change."
+  ],
+  "before": {"passed": 7, "failed": 4, "evidence": "radius/tmp/content-fetch-lifetime-before.log"},
+  "focused": {"passed": 14, "failed": 0, "skipped": 0, "evidence": "radius/tmp/content-fetch-lifetime-after.log"},
+  "broader": {"passed": 1797, "failed": 0, "skipped": 1, "evidence": "radius/tmp/content-fetch-lifetime-broad.log", "scope": "Native-shell TypeScript suite, concurrency4; not native Chromium execution."},
+  "workCounts": {
+    "method": "Execute baseline production isWebUrl/prefetchCandidates functions extracted through the TypeScript AST and the candidate production function on identical inputs, using the same actual isChatPageUrl implementation. Compare results and count identity reads. No app latency inferred.",
+    "twoVisiblePanes": [{"tabs":30,"before":60,"after":31},{"tabs":40,"before":80,"after":41},{"tabs":70,"before":140,"after":71},{"tabs":200,"before":400,"after":201},{"tabs":500,"before":1000,"after":501}],
+    "worstCaseAllVisible": {"tabs":500,"before":125749,"after":999,"scope":"Algorithmic stress fixture, not realistic500-pane UI."},
+    "retiredNotifications": {"calls":1000,"timersScheduledAfterRelease":0},
+    "evidence": "radius/tmp/content-prefetch-work-counts.json"
+  },
+  "build": "Final production main/preload/renderer electron-vite build passes.",
+  "types": {"compiler":"6.0.3","nodeBaseline":137,"nodeCandidate":137,"rendererBaseline":98,"rendererCandidate":98,"introduced":0,"removed":0,"scope":"Equivalent installed dependencies/configuration/declarations; existing diagnostics remain."},
+  "lint": "Changed production/test files pass ESLint with zero warnings; whitespace check passes.",
+  "remaining": "Exact packaged product regression coverage, all-owner pause/atomic restoration and full memory-pressure/physical-frame/input acceptance. No latency or whole-host retirement claim."
+}

@@ -57,8 +57,19 @@ export function prefetchCandidates(
   const visibleTabIds = activeSlot
     ? activeSlot.leaves.map((leaf) => leaf.tabId)
     : snapshot.activeTabId === null || snapshot.activeTabId === undefined ? [] : [snapshot.activeTabId]
+  if (!visibleTabIds.length) return []
+  // One scan, bounded storage for visible panes only. Preserve pane order and
+  // the first matching native record without indexing every background tab.
+  const pending = new Set(visibleTabIds)
+  const byId = new Map<number, PrefetchSnapshot['tabs'][number]>()
+  for (const tab of snapshot.tabs) {
+    const id = tab.tabId
+    if (!pending.delete(id)) continue
+    byId.set(id, tab)
+    if (!pending.size) break
+  }
   const visibleTabs = visibleTabIds.flatMap((tabId) => {
-    const tab = snapshot.tabs.find((candidate) => candidate.tabId === tabId)
+    const tab = byId.get(tabId)
     return tab ? [tab] : []
   })
   const chatBesidePage = visibleTabs.some((tab) => isChatPageUrl(tab.url))
@@ -72,67 +83,91 @@ export function prefetchCandidates(
 
 /** Owns page-extraction registration and chat-context prefetch outside React. */
 export class RendererContentFetchService {
-  private owner: object | null = null
-  private source: ContentFetchTabsSource | null = null
-  private unsubscribeSource: (() => void) | null = null
-  private unwire: (() => void) | null = null
-  private settleTimer: unknown = null
-  /** `tabId\nurl` of the pages already hinted while they stayed candidates. */
-  private hinted = new Set<string>()
+  private binding: ContentFetchBinding | null = null
+  private generation = 0
 
   constructor(private readonly dependencies = DEFAULT_DEPENDENCIES) {}
 
   bind(owner: object, source: ContentFetchTabsSource): void {
-    if (this.owner === owner && this.source === source) {
-      this.schedulePrefetch()
+    if (this.binding?.owner === owner && this.binding.source === source) {
+      this.schedulePrefetch(this.binding)
       return
     }
 
+    const generation = ++this.generation
     this.stop()
-    this.owner = owner
-    this.source = source
-    this.unwire = this.dependencies.wire({
-      getWebContentsById: (tabId) => {
-        const snapshot = this.currentSnapshot(owner)
-        return snapshot?.getWebContentsById(tabId) ?? null
-      },
-      getCurrentState: (tabId) => {
-        const tab = this.currentSnapshot(owner)?.tabs.find((candidate) => (
-          candidate.tabId === tabId
-        ))
-        return tab ? { url: tab.url ?? '', title: tab.displayTitle || tab.title || '' } : null
-      },
-    })
-    this.unsubscribeSource = source.subscribe(this.schedulePrefetch)
-    this.schedulePrefetch()
+    if (generation !== this.generation) return
+    const binding: ContentFetchBinding = { owner, source, releases: [], timer: null, hinted: new Set() }
+    this.binding = binding
+    const retain = (release: () => void) => {
+      if (this.binding === binding) binding.releases.push(release)
+      else release()
+    }
+    try {
+      retain(this.dependencies.wire({
+        getWebContentsById: (tabId) => {
+          const handle = this.currentSnapshot(binding)?.getWebContentsById(tabId) ?? null
+          return this.binding === binding ? handle : null
+        },
+        getCurrentState: (tabId) => {
+          const tab = this.currentSnapshot(binding)?.tabs.find(candidate => candidate.tabId === tabId)
+          const state = tab ? { url: tab.url ?? '', title: tab.displayTitle || tab.title || '' } : null
+          return this.binding === binding ? state : null
+        },
+      }))
+      if (this.binding !== binding) return
+      retain(source.subscribe(() => this.schedulePrefetch(binding)))
+      this.schedulePrefetch(binding)
+    } catch (error) {
+      if (this.binding === binding) { try { this.stop() } catch { /* Preserve the startup error. */ } }
+      throw error
+    }
   }
 
   release(owner: object): boolean {
-    if (this.owner !== owner) return false
+    if (this.binding?.owner !== owner) return false
+    ++this.generation
     this.stop()
     return true
   }
 
-  private currentSnapshot(owner: object) {
-    return this.owner === owner ? this.source?.getSnapshot() ?? null : null
+  private currentSnapshot(binding: ContentFetchBinding) {
+    if (this.binding !== binding) return null
+    const snapshot = binding.source.getSnapshot()
+    return this.binding === binding ? snapshot : null
   }
 
-  private readonly schedulePrefetch = (): void => {
-    if (this.settleTimer !== null) this.dependencies.clearTimer(this.settleTimer)
-    this.settleTimer = this.dependencies.setTimer(() => {
-      this.settleTimer = null
-      this.publishPrefetch()
-    }, PREFETCH_SETTLE_MS)
+  private schedulePrefetch(binding: ContentFetchBinding): void {
+    if (this.binding !== binding) return
+    const previous = binding.timer
+    binding.timer = null
+    if (previous?.ready) this.dependencies.clearTimer(previous.handle)
+    if (this.binding !== binding || binding.timer) return
+    const timer: PrefetchTimer = { ready: false, handle: undefined }
+    binding.timer = timer
+    try {
+      timer.handle = this.dependencies.setTimer(() => {
+        if (this.binding !== binding || binding.timer !== timer) return
+        binding.timer = null
+        this.publishPrefetch(binding)
+      }, PREFETCH_SETTLE_MS)
+      timer.ready = true
+      if (this.binding !== binding || binding.timer !== timer) this.dependencies.clearTimer(timer.handle)
+    } catch (error) {
+      if (binding.timer === timer) binding.timer = null
+      throw error
+    }
   }
 
-  private publishPrefetch(): void {
-    const snapshot = this.source?.getSnapshot()
+  private publishPrefetch(binding: ContentFetchBinding): void {
+    const snapshot = this.currentSnapshot(binding)
     if (!snapshot) return
     const current = new Set<string>()
     for (const tab of prefetchCandidates(snapshot)) {
+      if (this.binding !== binding) return
       const key = `${tab.tabId}\n${tab.url}`
       current.add(key)
-      if (this.hinted.has(key)) continue
+      if (binding.hinted.has(key)) continue
       this.dependencies.prefetchHint({
         tabId: `tab:${tab.tabId}`,
         url: tab.url,
@@ -141,20 +176,34 @@ export class RendererContentFetchService {
     }
     // A page that stops being a candidate is hinted again when it returns.
     // Main answers that from its stored read unless the page has changed.
-    this.hinted = current
+    if (this.binding === binding) binding.hinted = current
   }
 
   private stop(): void {
-    this.unsubscribeSource?.()
-    this.unsubscribeSource = null
-    this.unwire?.()
-    this.unwire = null
-    if (this.settleTimer !== null) this.dependencies.clearTimer(this.settleTimer)
-    this.settleTimer = null
-    this.hinted = new Set()
-    this.owner = null
-    this.source = null
+    const binding = this.binding
+    if (!binding) return
+    this.binding = null
+    const timer = binding.timer
+    binding.timer = null
+    binding.hinted.clear()
+    const releases = binding.releases.splice(0).reverse()
+    if (timer?.ready) releases.unshift(() => this.dependencies.clearTimer(timer.handle))
+    let failed = false, failure: unknown
+    for (const release of releases) {
+      try { release() } catch (error) { if (!failed) { failed = true; failure = error } }
+    }
+    if (failed) throw failure
   }
+}
+
+interface PrefetchTimer { ready: boolean; handle: unknown }
+interface ContentFetchBinding {
+  owner: object
+  source: ContentFetchTabsSource
+  releases: Array<() => void>
+  timer: PrefetchTimer | null
+  /** `tabId\nurl` already hinted while it stayed a candidate. */
+  hinted: Set<string>
 }
 
 export const rendererContentFetchService = new RendererContentFetchService()

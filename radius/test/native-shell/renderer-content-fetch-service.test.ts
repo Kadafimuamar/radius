@@ -4,6 +4,7 @@ import test from 'node:test'
 import type { NativeBrowserShellTabsSourceSnapshot } from '../../src/renderer/features/native-shell/native-browser-shell-tabs-source.ts'
 import {
   PREFETCH_SETTLE_MS,
+  prefetchCandidates,
   RendererContentFetchService,
   type RendererContentFetchDependencies,
 } from '../../src/renderer/features/content-fetch/renderer-content-fetch-service.ts'
@@ -214,4 +215,109 @@ test('content fetch service replaces stale owners and their extraction resolver'
   assert.equal(service.release(oldOwner), false)
   assert.equal(service.release(currentOwner), true)
   assert.equal(unwireCount, 2)
+})
+
+test('released source notifications and timer callbacks cannot schedule or read a replacement lifetime', () => {
+  const h = harness(snapshotOf([PAGE, CHAT], [1, CHAT_TAB]))
+  const oldNotify = [...h.listeners][0]
+  const oldTimer = [...h.timers.values()][0].callback
+  assert(h.service.release(h.owner))
+  for (let i = 0; i < 1000; i++) oldNotify()
+  assert.equal(h.timers.size, 0)
+  let reads = 0
+  h.service.bind({}, { getSnapshot: () => { reads++; return snapshotOf([PAGE, CHAT], [1, CHAT_TAB]) }, subscribe: () => () => {} })
+  oldTimer()
+  assert.equal(reads, 0)
+  assert.equal(h.prefetches.length, 0)
+})
+
+test('same-owner rebind does not let an old extraction resolver access the new source', () => {
+  const h = harness(snapshotOf([PAGE], [1], () => ({ executeJavaScript: async () => 'old' })))
+  const old = h.wire()!
+  h.service.bind(h.owner, { getSnapshot: () => snapshotOf([PAGE], [1], () => ({ executeJavaScript: async () => 'new' })),
+    subscribe: () => () => {} })
+  assert.equal(old.getWebContentsById(1), null)
+  assert.equal(old.getCurrentState?.(1), null)
+})
+
+test('late subscription cleanup and failed binding cannot retain extraction or prefetch work', () => {
+  let unwired = 0, unsubscribed = 0, timers = 0
+  const owner = {}
+  const service = new RendererContentFetchService({ prefetchHint() {},
+    wire: () => () => { unwired++ }, setTimer: () => { timers++; return 1 }, clearTimer() {} })
+  service.bind(owner, { getSnapshot: () => snapshotOf([PAGE], [1]), subscribe() {
+    service.release(owner)
+    return () => { unsubscribed++ }
+  } })
+  assert.equal(unwired, 1)
+  assert.equal(unsubscribed, 1)
+  assert.equal(timers, 0)
+  const failure = new Error('subscription failed')
+  assert.throws(() => service.bind(owner, { getSnapshot: () => snapshotOf([PAGE], [1]), subscribe() { throw failure } }),
+    error => error === failure)
+  assert.equal(unwired, 2)
+  assert.equal(service.release(owner), false)
+})
+
+test('split prefetch resolves visible identities in one bounded scan, preserving pane order', () => {
+  for (const count of [1, 30, 40, 70, 200, 500]) {
+    let reads = 0
+    const tabs = Array.from({ length: count }, (_, i) => ({
+      get tabId() { reads++; return i + 1 },
+      url: i === count - 1 ? CHAT_URL : `https://page-${i + 1}.test/`,
+    })) as NativeBrowserShellTabsSourceSnapshot['tabs']
+    const visible = Array.from({ length: count }, (_, i) => count - i)
+    const snapshot = { activeTabId: count, tabs,
+      tabSlots: [{ active: true, leaves: visible.map(tabId => ({ tabId })) }] } as unknown as NativeBrowserShellTabsSourceSnapshot
+    assert.deepEqual(prefetchCandidates(snapshot).map(tab => tab.tabId), visible.slice(1))
+    assert(reads <= count * 2, `${count} tabs required ${reads} identity reads`)
+  }
+})
+
+test('an obsolete timer cannot publish or clear a newer timer on the same binding', () => {
+  const h = harness(snapshotOf([PAGE, CHAT], [1, CHAT_TAB]))
+  const old = [...h.timers.values()][0].callback
+  h.update(snapshotOf([{ ...PAGE, title: 'Updated' }, CHAT], [1, CHAT_TAB]))
+  old()
+  assert.equal(h.prefetches.length, 0)
+  assert.equal(h.timers.size, 1)
+  h.settle()
+  assert.equal(h.prefetches.length, 1)
+})
+
+test('cleanup releases every handle despite errors and retains a reentrant replacement owner', () => {
+  const owner = {}, replacement = {}, callbacks: WireContentFetchOptions[] = []
+  let unsubscribed = 0, unwired = 0, failClear = true
+  const failure = new Error('timer cleanup failed')
+  const service = new RendererContentFetchService({ prefetchHint() {},
+    wire(options) { callbacks.push(options); return () => { unwired++ } },
+    setTimer: () => 1,
+    clearTimer() { if (failClear) { failClear = false; throw failure } },
+  })
+  const next = { getSnapshot: () => snapshotOf([PAGE], [1]), subscribe: () => () => { unsubscribed++ } }
+  service.bind(owner, { getSnapshot: next.getSnapshot, subscribe: () => () => {
+    unsubscribed++
+    service.bind(replacement, next)
+  } })
+  assert.throws(() => service.release(owner), error => error === failure)
+  assert.equal(unsubscribed, 1)
+  assert.equal(unwired, 1)
+  assert.equal(callbacks[0].getCurrentState?.(1), null)
+  assert.deepEqual(callbacks[1].getCurrentState?.(1), { url: PAGE.url, title: PAGE.title })
+  assert.equal(service.release(replacement), true)
+  assert.equal(unsubscribed, 2)
+  assert.equal(unwired, 2)
+})
+
+test('release during a prefetch hint prevents remaining hints from a stale snapshot', () => {
+  const owner = {}, hints: string[] = []
+  let tick!: () => void
+  const service = new RendererContentFetchService({
+    prefetchHint(request) { hints.push(request.tabId); service.release(owner) },
+    wire: () => () => {}, setTimer(callback) { tick = callback; return 1 }, clearTimer() {},
+  })
+  service.bind(owner, { getSnapshot: () => snapshotOf([PAGE, { ...PAGE, tabId: 2 }, CHAT], [1, 2, CHAT_TAB]),
+    subscribe: () => () => {} })
+  tick()
+  assert.deepEqual(hints, ['tab:1'])
 })
