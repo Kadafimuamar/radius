@@ -15,7 +15,8 @@
     "guestCleanup": {"verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-15T00:01:55.216Z"},
     "limits": "Native cold fixture is not Radius product checkpoint integration. Hidden warm consumer is not full-AppKit, typing or physical-frame evidence. Never-painted initial sources remain separate qualification work."
   },
-  "requiredElectronImplementation": "25a5760b9b8632ea0d01198f731665095b39d0a8",
+  "requiredElectronImplementation": "c752f48064f512daa2e6363c6f9d2c871f70b1c0",
+  "requiredElectronQualification": "Not ready:175aed passes actual cold recovery and the warm consumer, but a separate never-painted-source regression reproduces premature preparation success. Native c752f480 adds document/frame/size-scoped warm readiness and is building; it must be runtime-qualified before shipping this integration.",
   "ownership": {
     "fork": ["restoration and bounded wake mailbox", "one native preparation per physical host", "document, geometry and frame validation", "temporary rendering and activity protection", "native cancellation and destruction cleanup"],
     "radius": ["Space selection intent and cancellation", "product chrome and focus after native commit", "opaque product state and restored-service readiness"]
