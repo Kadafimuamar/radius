@@ -177,9 +177,9 @@ export async function installSyntheticRuntime(config, installBoundary) {
   return { installed: true, electron: process.versions.electron, productionJournal: Boolean(fixture.journal) }
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample }) {
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad }) {
   const config = { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
-    historyTurnsPerConversation: 625, hz: 60, durationSeconds: 30 }
+    historyTurnsPerConversation: 625, hz: 60, durationSeconds: browserLoad ? 60 : 30 }
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'CDP Input.dispatchMouseEvent; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
@@ -221,6 +221,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       step('seeded-chat-' + index)
     }
     result.history = { totalTurns: 5000, conversations: tabs.length, rendererHistorySeed: 'real service setMessages API, not a startup persistence test' }
+    await browserLoad?.prepare()
     await sample('heavy-chat-seeded')
     for (const tab of tabs) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
@@ -228,6 +229,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     await main('__heavyRuntime.start();return true;')
     step('eight-streams-running')
     for (let iteration = 0; iteration < 16; iteration++) {
+      await browserLoad?.interleave(iteration)
       const tab = tabs[iteration % tabs.length], before = performance.now()
       selectedTab = tab
       await host(`window.__browserShellBenchmark.focusTab(${tab.tabId},{settleMs:0,forceFocus:true})`)
@@ -282,6 +284,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     }
     result.metrics = { typingAutomationRoundTripP95Ms: percentile(result.typing.map(x=>x.automationRoundTripToDomAckMs),0.95),
       switchingAutomationRoundTripP95Ms: percentile(result.switching.map(x=>x.automationRoundTripMs),0.95) }
+    await browserLoad?.verify()
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
   } catch (error) {
@@ -290,6 +293,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       .catch(failure => ({ error: String(failure) }))
     throw error
   } finally {
+    await browserLoad?.cleanup()
     for (const id of attachedDebuggers) await main(`const d=e.webContents.fromId(${id})?.debugger;if(d?.isAttached())d.detach();return true;`).catch(() => {})
     await main('globalThis.__heavyRuntime?.cleanup();return true;').catch(() => {})
     save()
