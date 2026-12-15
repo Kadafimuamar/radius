@@ -1,5 +1,11 @@
 # Browser performance follow-up — implementation checkpoint
 
+For the current requirement-by-requirement status, see
+`browser-performance-acceptance-audit.json`. The sections below are historical
+checkpoints: their source identities and limitations remain applicable, but
+statements that a later-implemented mechanism is still pending are not current
+release status. Electron #283 merged into the performance branch, not stable.
+
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.
 

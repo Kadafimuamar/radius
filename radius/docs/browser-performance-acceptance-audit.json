@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "auditedOn": "2026-12-15",
+  "status": "implementation-and-scoped-runtime-verified-full-acceptance-open",
+  "releaseReady": false,
+  "radiusImplementation": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+  "electronImplementation": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+  "electronReviewHead": "3aac6313955c79ae0a859463e8f25c1b140031f2",
+  "latestPackageQualification": "parked-session-order-qualification.json",
+  "recheckedNativeEvidence": [
+    { "run": "candidate-tart-9mWK0v", "resultSha256": "1167075259dd6b482c56bf644d6e788d2209b0641447d6f4774353f505b9576f", "cleanupVerified": true },
+    { "run": "candidate-tart-TmzKzc", "resultSha256": "6227eaed48dac71e1ae718a99136a0a691df8face0a1e1b84166772a1b92bac2", "cleanupVerified": true },
+    { "run": "candidate-tart-srXRVD", "resultSha256": "9b03aaf4069bebea4ac9cb739113da8da5e738d3f1f708182784d80996b8579f", "cleanupVerified": true }
+  ],
+  "nativeSourceIdentity": "The only changes from the built native implementation to the review head are the qualification document and api-native-tab-performance.spec.ts. No later native runtime implementation is attributed to that binary.",
+  "ownership": {
+    "fork": ["Authoritative tab commands and ownership", "Immutable observation store and revision recovery", "Target validation and topology-proof invalidation", "Native presentation preparation and focus", "Resource eligibility, adaptive budgets and bounded prewarm"],
+    "radius": ["Space/chat/profile intent and presentation", "Checkpointable product state and readiness/protection signals", "Rendering and durable product persistence", "Agent-harness event routing"],
+    "boundary": "Reusable browser machinery is not duplicated as a Radius fallback. Product checkpoint semantics cannot safely be inferred by the fork."
+  },
+  "workstreams": [
+    {
+      "id": "incremental-protocol",
+      "acceptance": [
+        { "item": "Revisioned authoritative selection, metadata and ownership", "status": "implemented-scoped-runtime-tested" },
+        { "item": "Avoid full native snapshots and full AppKit JSON on ordinary hot paths", "status": "implemented-scoped-runtime-tested", "limit": "Map/order/layout work is not universally constant-time." },
+        { "item": "Snapshot recovery at startup, structural gaps and lost history", "status": "implemented-scoped-runtime-tested" },
+        { "item": "Splits, groups, pins, moves, close, metadata and stale/out-of-order changes", "status": "native-and-consumer-regressions-tested" }
+      ],
+      "evidence": ["fork-owned-tab-store-broad-qualification.json", "native-structural-observation-broad-qualification.json", "tab-row-projection-work-counts.json"],
+      "remaining": "Latest-source physical-input/frame, serialized-byte and event-count distributions across the complete product matrix. Work counts do not establish end-user latency."
+    },
+    {
+      "id": "native-validation",
+      "acceptance": [
+        { "item": "Selection avoids unrelated ownership scans", "status": "implemented-scoped-runtime-tested" },
+        { "item": "Proof invalidation follows owning lifecycle and topology changes", "status": "implemented-native-regressions-tested" },
+        { "item": "Native model is sole authority and rejects foreign/destroyed targets", "status": "implemented-native-regressions-tested" },
+        { "item": "Scaling and native regression coverage at 1/30/40/70/200/500", "status": "work-count-and-command-matrix-tested", "limit": "Not a physical-input/frame benchmark." }
+      ],
+      "evidence": ["native-tab-context-runtime-qualification.json", "Electron docs/development/tab-layout-normalization-qualification.json"],
+      "remaining": "Whole-product timing acceptance, not another application ownership cache."
+    },
+    {
+      "id": "space-switch",
+      "acceptance": [
+        { "item": "Deferred persistence/menu work reconciled", "status": "implemented-and-tested" },
+        { "item": "Warm retained presentation without synchronous persistence or repeated preparation/focus work", "status": "implemented-scoped-runtime-tested" },
+        { "item": "Rapid switching, rollback, durability and private/profile isolation", "status": "unit-and-native-consumer-tested", "limit": "Latest full-product input/typing/frame qualification is incomplete." }
+      ],
+      "evidence": ["deferred-profile-snapshot-qualification.json", "native-window-preparation-qualification.json", "pending-window-navigation-qualification.json", "space-presentation-refresh-qualification.json"],
+      "remaining": "Calibrated physical input to first correct frame, typing during rapid switching, and paired latest-source visuals. Historical consumer checks are not new package measurements."
+    },
+    {
+      "id": "resource-budgets",
+      "acceptance": [
+        { "item": "Catalog startup does not require every live runtime", "status": "implemented-and-tested" },
+        { "item": "Active and bounded recent Spaces; cold on-demand preparation", "status": "partial", "limit": "Cold preparation exists, but production host retirement is deliberately unregistered. No bounded visited-Space claim." },
+        { "item": "Explicit preview/image/warm-surface budgets", "status": "native-budgets-implemented", "limit": "Bound presentation resources may exceed a soft limit; this is not a total application RSS cap or proof that every image cache is bounded." },
+        { "item": "Calls, recording, playback, unsaved state and in-flight work protected", "status": "native-eligibility-and-product-guards-tested", "limit": "No blanket discard or notification-protection bypass." },
+        { "item": "Pressure/eviction and constrained-machine bounded behavior", "status": "partial", "limit": "Native component scenarios pass; whole-product retirement/recovery and bounded visited-host memory remain unqualified." }
+      ],
+      "evidence": ["host-product-lifecycle-qualification.json", "product-checkpoint-startup-qualification.json", "product-pause-guards-qualification.json", "Electron docs/development/tab-layout-normalization-qualification.json"],
+      "remaining": "Product decision about page-level notifications on internal service hosts, then complete product retirement/recovery under unchanged eligibility/grace rules and measure memory pressure. Website and native application notifications must remain unaffected."
+    },
+    {
+      "id": "first-usable-frame",
+      "acceptance": [
+        { "item": "Defer nonessential startup work behind usable surface", "status": "implemented-with-scoped-visual-evidence" },
+        { "item": "Measure editable frame separately from hydration", "status": "incomplete", "limit": "Historical optimized capture has 84/344 callback-future timestamps and is not accepted latency evidence." },
+        { "item": "Bounded profile/privacy/presentation-seeded prewarm", "status": "implemented-native-and-product-fixture-tested" },
+        { "item": "One authoritative focus handoff without retry fanout or optimistic authority", "status": "implemented-native-and-product-fixture-tested" }
+      ],
+      "evidence": ["chat-boot-render-opportunity-qualification.json", "native-prewarm-product-qualification.json", "native-active-pane-focus-qualification.json", "capture-host-clock-brackets-qualification.json"],
+      "remaining": "New schema2 recordings, complete clock/recorder validation and physical-input first-editable/hydrated distributions. Sub-nanosecond representation bounds do not explain the historical multi-millisecond future timestamps."
+    }
+  ],
+  "crossCuttingGates": [
+    { "item": "Exact-source release-grade before/after evidence", "status": "partial", "limit": "Exact-source locally packaged Preview exists; earlier reviewed clips remain pinned to older sources, not current acceptance." },
+    { "item": "Fresh/restored 1/30/40/70 plus high-count tab/Space switching", "status": "partial", "limit": "Capability command matrices are qualified separately from physical input and full Space switching." },
+    { "item": "p95/p99, long frames, typing, bytes, events and memory pressure", "status": "incomplete" },
+    { "item": "80ms shared motion, Reduced Motion and no added input delay", "status": "source-contract-preserved", "limit": "PaneTiming remains 80ms; latest-source Reduced Motion physical-frame validation is still open." },
+    { "item": "Signed commits, focused tests, PRs and receipts", "status": "maintained", "limit": "Check current CI independently; baseline type errors are not a clean typecheck." },
+    { "item": "No production publication without completion and release authorization", "status": "preserved" }
+  ],
+  "prStack": {
+    "electron282": "Open draft against stable",
+    "electron283": "Merged into the incremental-browser-performance branch, not stable",
+    "electron284": "Open draft, currently based on browser-resource-budgets",
+    "radius456": "Open draft; requires the paired fork APIs and a subsequently qualified published dependency"
+  },
+  "environmentGate": {
+    "resultSha256": "51a6f796c5b73cb03e77b413e5eadf992b17a632abebf7b344a97f4cdc6a17d1",
+    "freshDryRun": "2026-12-15T12:38:20.175Z",
+    "hostStaleDisplays": 9,
+    "dedicatedVmStaleDisplays": 21,
+    "cleanupApplied": false,
+    "requirement": "macos-virtual-display-lab requires user/root ColorSync cleanup before creating another display in this VM. Non-visual checks do not waive this prerequisite."
+  },
+  "interpretation": "This audit covers all 20 workstream acceptance items and all six cross-cutting gates without silently reducing scope. Implemented does not mean accepted, merged does not mean released, and fewer operations do not prove a visible speedup."
+}

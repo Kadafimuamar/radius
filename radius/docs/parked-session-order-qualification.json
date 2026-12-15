@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "implementationCommit": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+  "baselineCommit": "2ff65d48b8036a5fc38c6f6006e4e80ce12539c6",
+  "status": "notification-ordering-regressions-and-packaged-command-matrix-passed",
+  "cause": "ACP invokes notification handlers without awaiting them. The completion packet could reach the installed handler before the message that woke a parked session, ending an empty transcript.",
+  "fix": "Deliver the initiating message within start, install the wake latch before product callbacks, and forward packets held during lazy service loading only to the current owner of the same peer.",
+  "scope": "Radius harness event routing, not generic Electron tab or resource machinery. No provider auth/config, agent loop, notification policy, discard protection or animation duration change.",
+  "tests": {
+    "before": {
+      "pass": 3,
+      "fail": 4,
+      "skipped": 0
+    },
+    "focused": {
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0
+    },
+    "broad": {
+      "pass": 2102,
+      "fail": 0,
+      "skipped": 1
+    },
+    "lint": "passed",
+    "types": {
+      "baselineCommit": "2ff65d48b8036a5fc38c6f6006e4e80ce12539c6",
+      "compilerVersion": "6.0.3",
+      "changed": [
+        "radius/src/main/lib/antigravity/runner.ts"
+      ],
+      "results": [
+        {
+          "configuration": "tsconfig.node.json",
+          "baselineDiagnostics": 137,
+          "currentDiagnostics": 137,
+          "introduced": [],
+          "removed": []
+        },
+        {
+          "configuration": "tsconfig.web.json",
+          "baselineDiagnostics": 98,
+          "currentDiagnostics": 98,
+          "introduced": [],
+          "removed": []
+        }
+      ],
+      "method": "Identical compiler, dependencies and configuration; substitute changed source contents in memory and exclude candidate-added source files from baseline resolution and root names. Diagnostic multiset comparison, not a clean typecheck."
+    },
+    "logs": [
+      {
+        "path": "radius/tmp/antigravity-parked-order-exact-before.log",
+        "sha256": "8157559c5c3a9ee1f3b5fa27b66b39ad9e1dcc260350c3fc77b67a68067046fe"
+      },
+      {
+        "path": "radius/tmp/ci-stability-all-focused.log",
+        "sha256": "640f454ed163eb3c7cea9bf09d98c70a02814d301b95f9bf7477887e873049ac"
+      },
+      {
+        "path": "radius/tmp/ci-stability-broad.log",
+        "sha256": "92fafa8a68635415cbd25008c7efe159862c996b8628211e0e9c8199d7d5e869"
+      },
+      {
+        "path": "radius/tmp/ci-stability-lint.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ],
+    "scenarios": [
+      "Adjacent first message and completion",
+      "Consecutive background turns",
+      "Usage-only and foreign sessions",
+      "Lazy service loading",
+      "Permission-initiated wake",
+      "100-turn burst and checkout release",
+      "Revoked peer"
+    ],
+    "ciTimingFixture": "Worktree lifecycle tests now await the actual retried transaction instead of sleeping 5ms. Retry cardinality, operation identity and publication checks remain intact."
+  },
+  "package": {
+    "schemaVersion": 1,
+    "status": "scoped-command-and-metadata-runtime-passed",
+    "checkoutCommit": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+    "productionImplementationCommit": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+    "radiusBundleCommit": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+    "electronSourceCommit": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "electronCandidateId": "candidate_0bG6-0jSpRPi7oNof-8V9dY2",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-parked-session-order/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "420984f0cdb63736340920afd5505ec46415ed702d3de4e3b9761b085428de5f",
+      "frameworkSha256": "dbb9f8a1dc0ec4078bfcbe8f85fa2772b6e8ea29b3d7eb88a438e56388698182",
+      "mainSha256": "231e9a63e4fdb36d823eba9bb522457ec2d97c1424a9747a05a234bd62890b6b",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "1e1b62936567c53f5107b4f5b0c7a0c19e9f8b87bb5c02aaac8ccf09d95da2e0"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "build": {
+      "sourceCommit": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+      "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+      "previousNativeResourcesSource": null,
+      "nativeResourcesInputsUnchanged": false,
+      "fullCanonicalAppBuild": true,
+      "completePackageVerifier": "passed",
+      "productionSigning": false,
+      "publication": false,
+      "finishedAt": "2026-12-15T12:50:09.238Z"
+    }
+  },
+  "runtime": {
+    "schemaVersion": 1,
+    "passed": true,
+    "packageSource": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+    "nativeSource": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "asarSha256": "420984f0cdb63736340920afd5505ec46415ed702d3de4e3b9761b085428de5f",
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandScaling": {
+      "run": "packaged-space-vm-PtaF13",
+      "resultSha256": "71c793f7de505130dae0a2908b68742d21aa5a211da72bf575ec1b972e933a77",
+      "finishedAt": "2026-12-15T12:51:42.945Z",
+      "cleanupVerifiedAt": "2026-12-15T12:51:44.642Z",
+      "restoredTabCount": 1,
+      "startingTabCounts": [
+        1,
+        30,
+        40,
+        70,
+        200,
+        500
+      ],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0
+    },
+    "savedSessionRuns": [
+      {
+        "run": "packaged-space-vm-u4dRWZ",
+        "resultSha256": "aa2a3d36d21e2c72527be50dadd7809f0b80d6fd5c2e824df67fd8e2432c92e8",
+        "finishedAt": "2026-12-15T12:54:04.379Z",
+        "cleanupVerifiedAt": "2026-12-15T12:54:06.003Z",
+        "restoredTabCount": 1,
+        "startingTabCounts": [
+          1
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-BSbawn",
+        "resultSha256": "38d36bc3120c5efc7dc132582e85531d63a3d52255a76257d69ce9e0cbe0f1ed",
+        "finishedAt": "2026-12-15T12:55:14.061Z",
+        "cleanupVerifiedAt": "2026-12-15T12:55:15.934Z",
+        "restoredTabCount": 30,
+        "startingTabCounts": [
+          30
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-sgS2FH",
+        "resultSha256": "2d732314724e6716c199d7ae38f9f997b23e98f00cc475dfe75d9fd5d5bddad1",
+        "finishedAt": "2026-12-15T12:56:26.545Z",
+        "cleanupVerifiedAt": "2026-12-15T12:56:27.811Z",
+        "restoredTabCount": 40,
+        "startingTabCounts": [
+          40
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      },
+      {
+        "run": "packaged-space-vm-Qxer3N",
+        "resultSha256": "0811b6e450e4f3dd7dab7adb375fc6ffb3abe49e66ac2992aee205d1a8df6213",
+        "finishedAt": "2026-12-15T12:57:40.171Z",
+        "cleanupVerifiedAt": "2026-12-15T12:57:41.243Z",
+        "restoredTabCount": 70,
+        "startingTabCounts": [
+          70
+        ],
+        "createCloseCasesPassed": 6,
+        "activeCommandsPassed": 30,
+        "fullModelReads": 0
+      }
+    ],
+    "savedSessionTotals": {
+      "createCloseCasesPassed": 24,
+      "activeCommandsPassed": 120,
+      "fullModelReads": 0
+    },
+    "metadataAndStartup": {
+      "run": "packaged-space-vm-WPFDF3",
+      "resultSha256": "a34346475f634a92cde8c9d3bcd7b1d27708884bb089977746d6883686a5b2e7",
+      "finishedAt": "2026-12-15T12:52:53.224Z",
+      "cleanupVerifiedAt": "2026-12-15T12:52:54.774Z",
+      "rows": 500,
+      "checksPassed": 9,
+      "productionRetirementRegistered": false
+    },
+    "scope": "Actual packaged capability commands and startup/metadata transport. Lazy saved background tabs. No physical-input/frame-latency, memory-bound or product cold-recovery claim."
+  },
+  "ci": {
+    "source": "0f7b19aae7b0d1cd99e8c389de6f7c853c5bca92",
+    "workflow": 49543850984,
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "Radius Tests (Linux 4/4)",
+        "conclusion": "success"
+      },
+      {
+        "name": "Radius Tests (Linux 1/4)",
+        "conclusion": "success"
+      },
+      {
+        "name": "Chat Surface Tests (Vitest)",
+        "conclusion": "success"
+      },
+      {
+        "name": "ESLint",
+        "conclusion": "success"
+      },
+      {
+        "name": "Radius Tests (Linux 2/4)",
+        "conclusion": "success"
+      },
+      {
+        "name": "Radius Tests (Linux 3/4)",
+        "conclusion": "success"
+      },
+      {
+        "name": "Build & Unit Tests (macOS)",
+        "conclusion": "success"
+      }
+    ],
+    "codeql": {
+      "workflow": 49543851066,
+      "conclusion": "success"
+    }
+  },
+  "limitations": [
+    "The ACP race is tested through the extracted actual production handoff and existing child-process integration. The packaged matrix exercises browser commands and startup, not a live Antigravity provider account.",
+    "No new physical-input/frame latency, typing, memory-bound, full product cold-recovery or paired-video qualification.",
+    "Production host retirement remains unregistered and the complete five-workstream goal remains open.",
+    "No production signing, notarization, publication or dependency promotion."
+  ]
+}
