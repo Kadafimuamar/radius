@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "status": "product-startup-integrated-retirement-disabled",
+  "implementationCommit": "3994e7f66392308a024825fd1aebdf9fcbb824f1",
+  "baselineCommit": "f5848a7f81affe1498096b1439297be24ac13356",
+  "ownership": {
+    "fork": "Admission, cancellation ordering, checkpoint storage, native guest ownership, native activity protection, bounded IPC mailbox and recovery identity.",
+    "radius": "Product producer pause/resume, authorized Profile/Space identity, chat-state encoding/installation and actual mounted-service readiness.",
+    "newApplicationEvictionPolicy": false,
+    "nativeRetirementRegisteredByRadius": false
+  },
+  "implementation": [
+    "Cold entry installs prepared product state before starting bootstrap providers, chat/runtime writers and React presentation.",
+    "Native restore acknowledgement waits for actual retained radius-content services, not scheduling root.render.",
+    "Product pause releases retained application resources while native observation remains live and authoritative.",
+    "Cancellation and document disposal reach pending scope reads, metadata restore and service-readiness waits.",
+    "Native restoration failure leaves the startup barrier available for retry; mount retry never reinstalls successfully installed old checkpoint bytes.",
+    "Scope is supplied by main for an authorized, non-private browser Space host; guest WebContents receive no host checkpoint scope.",
+    "Busy inference, pending URL dispatch, unsettled chat state, unsupported encoding and cleanup failure cannot acknowledge preparation. Partial pauses have an explicit resume path."
+  ],
+  "localVerification": {
+    "focused": { "passed": 70, "failed": 0, "skipped": 0 },
+    "nativeShellAndProfileRegression": { "passed": 1896, "failed": 0, "skipped": 1 },
+    "fullEslint": "passed",
+    "productionBuild": "passed",
+    "types": {
+      "compiler": "6.0.3",
+      "node": { "baseline": 137, "candidate": 137, "introduced": 0 },
+      "renderer": { "baseline": 98, "candidate": 98, "introduced": 0 },
+      "method": "Identical compiler/dependencies/configuration with in-memory baseline substitution and candidate-added files excluded from baseline resolution. Diagnostic multiset comparison, not a clean typecheck."
+    },
+    "reactDoctor": {
+      "warnings": 4,
+      "scope": "Branch changes relative to origin/main",
+      "assessment": "Test-only JSON wire normalization and cross-VM prototype normalization (three existing sites plus the new scope test); not product hot-path cloning. No production finding, no suppression or unrelated rewrite."
+    },
+    "coldEntryScope": "Executable production entry with controlled imported services and actual preload/lifecycle transport adapters. This is not a packaged native retirement roundtrip."
+  },
+  "package": {
+    "radiusSource": "3994e7f66392308a024825fd1aebdf9fcbb824f1",
+    "electronSource": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+    "electronCandidate": "candidate_A6-VrUAsWKky1rlTV3bdEjVx",
+    "architecture": "arm64",
+    "path": "tmp/performance-packaged-product-checkpoint-startup/mac-arm64/Radius.app",
+    "asarSha256": "0fd6efa9963d111e4354b55d9a3b56fef14ce970d86352482bef03dd43c86cd3",
+    "frameworkSha256": "ba49cf47ae221e47a4078c0260ec541e79b24e0262824cbf9d2fc3af4453eef4",
+    "verifier": "Complete packaged-runtime verifier passed, including CLI and executed Sharp/native resources.",
+    "verifiedAt": "2026-12-15T06:30:58.768Z",
+    "productionSigning": false,
+    "published": false
+  },
+  "packagedCommands": {
+    "run": "packaged-space-vm-vaHOOt",
+    "cpus": 2,
+    "memoryGiB": 4,
+    "tabCounts": [1, 30, 40, 70, 200, 500],
+    "createCloseCases": 36,
+    "activeCommands": 180,
+    "fullModelReads": 0,
+    "passed": true,
+    "resultSha256": "8772af8f9e4db130cb3610fdcfe15419c292326974e5f78f1261fec2e9f8b02b",
+    "finishedAt": "2026-12-15T06:32:40.978Z",
+    "guestCleanupVerifiedAndSynchronizedAt": "2026-12-15T06:32:42.689Z",
+    "vmStopped": true
+  },
+  "packagedStartupAndMetadata": {
+    "run": "packaged-space-vm-v4qRfT",
+    "passed": true,
+    "cpus": 2,
+    "memoryGiB": 4,
+    "actualProductRootMounted": true,
+    "authorizedMainScopeMatchesNativeWindow": true,
+    "scopeProfileAndSpace": "default",
+    "scopePartition": "persist:profile-default",
+    "nativeRecoveryIdentity": false,
+    "nativeRetirementPhase": "unregistered",
+    "metadataRows": 500,
+    "metadataAssertions": ["ordering", "preview omission", "archived inclusion", "profile isolation", "request bounds", "newer metadata preservation", "explicit edits", "no resurrection", "batch rollback"],
+    "resultSha256": "a70b8e981a0b82071b75714ee8c155ec5bda8bbe753c5ca907bbadd92ce5439a",
+    "finishedAt": "2026-12-15T06:34:26.089Z",
+    "guestCleanupVerifiedAndSynchronizedAt": "2026-12-15T06:34:27.502Z",
+    "vmStopped": true,
+    "scope": "Actual packaged ordinary startup and metadata transport, not native product retirement/cold recovery."
+  },
+  "remaining": [
+    "Audit/prove every product producer and pending surface state before enabling host registration, including compatibility presentation refusal.",
+    "Reconcile project/catalog changes and current native tab metadata atomically during actual product recovery; never restore stale browser authority.",
+    "Qualify actual packaged native product retirement/recovery, protection scenarios and memory pressure with normal native grace periods.",
+    "Complete calibrated physical-input/frame, typing and before/after visual acceptance. Current results are correctness/work counts, not p95/p99 or memory savings."
+  ]
+}
