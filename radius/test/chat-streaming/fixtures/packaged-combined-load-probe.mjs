@@ -105,6 +105,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       source = await main(`const scope=await w.webContents.executeJavaScript('(async()=>(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope)()');
         if(!scope?.spaceId)throw Error('Missing authorized initial Space');return {windowId:w.id,spaceId:scope.spaceId};`)
       current = source; result.spaces.push(source)
+      save()
       for (let index = 1; index < 7; index++) {
         const created = await main(`const source=e.BrowserWindow.fromId(${current.windowId});
           const created=await e.ipcMain._invokeHandlers.get('browser-shell:spaces:create')({sender:source.webContents,senderFrame:source.webContents.mainFrame},
@@ -112,14 +113,23 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
           const windowId=source.getBrowserViewportPresentation().activeSourceWindowId;
           if(!windowId||windowId===source.id)throw Error('Space creation failed');return {spaceId:created.id,windowId};`)
         current = created; result.spaces.push(created)
+        save()
         await until('combined Space product ready', () => main(`const target=e.BrowserWindow.fromId(${created.windowId});return !target.webContents.isLoading()&&await target.webContents.executeJavaScript('Boolean(document.querySelector("[data-native-browser-content-host]"))');`))
       }
       for (const [spaceIndex, space] of result.spaces.entries()) {
         await select(space)
-        const tabs = await main(`const target=e.BrowserWindow.fromId(${space.windowId});const before=target.getBrowserTabs();
-          if(before.length>10)throw Error('Unexpected initial cardinality');
-          for(let index=before.length;index<10;index++)target.createBrowserTab({url:${JSON.stringify(url)}+'combined?space=${spaceIndex}&tab='+index,active:false,lazyBrowserTabs:false,partition:'persist:profile-default'});
-          return target.getBrowserTabs().map(t=>({id:t.id,url:t.url}));`)
+        await until('Space command subscription', () => main(`return Boolean(globalThis.__commandObserver.token(e.BrowserWindow.fromId(${space.windowId})));`))
+        const count = await main(`return e.BrowserWindow.fromId(${space.windowId}).getBrowserTabs().length;`)
+        assert(count <= 10, 'Unexpected initial cardinality')
+        for (let index = count; index < 10; index++) {
+          const targetURL = url + 'combined?space=' + spaceIndex + '&tab=' + index
+          const opened = await main(`return globalThis.__commandObserver.command(e.BrowserWindow.fromId(${space.windowId}),
+            {type:'capability',capability:'tab-creation',command:'open',argument:{url:${JSON.stringify(targetURL)},active:true,focus:'page'}});`)
+          assert(opened.tabId > 0, 'Product command must return a native tab')
+          await until('product-created document ' + spaceIndex + ':' + index, () => main(`const t=e.BrowserWindow.fromId(${space.windowId}).getBrowserTab(${opened.tabId});
+            return t&&!t.loading&&t.webContents?.getOSProcessId()>0&&t.url===${JSON.stringify(targetURL)};`))
+        }
+        const tabs = await main(`return e.BrowserWindow.fromId(${space.windowId}).getBrowserTabs().map(t=>({id:t.id,url:t.url}));`)
         assert.equal(tabs.length, 10)
         await until('all ten tabs materialized ' + spaceIndex, () => main(`return e.BrowserWindow.fromId(${space.windowId}).getBrowserTabs().every(t=>t.materialized&&!t.loading&&t.webContents?.getOSProcessId()>0);`), 120000)
         const browser = tabs.find(t => t.url.startsWith(url + 'combined'))
