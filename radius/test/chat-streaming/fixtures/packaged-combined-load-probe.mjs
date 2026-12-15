@@ -90,6 +90,17 @@ export async function startLocalStunFixture(address) {
     close: () => new Promise(resolve => socket.close(resolve)) }
 }
 
+/** Observer failures must fail the test, never escape an EventEmitter callback. */
+export function collectDownloadEvidence(item, status, expectedPath, readFile, hashBytes) {
+  const result = { done: true, status }
+  try {
+    if (status !== 'completed') return result
+    if (item.getSavePath() !== expectedPath) throw Error('Unexpected download path')
+    const bytes = readFile(expectedPath)
+    return { ...result, bytes: bytes.length, sha256: hashBytes(bytes) }
+  } catch (error) { return { ...result, error: String(error) } }
+}
+
 export async function readLoopbackMedia() {
   const m = window.__combinedMedia
   if (!m) throw Error('Media fixture is not running')
@@ -233,12 +244,13 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       downloadURL = url + 'combined-download'
       await main(`const fs=process.mainModule.require('node:fs'),p=process.mainModule.require('node:path');
         const page=e.webContents.fromId(${mediaPage}),url=${JSON.stringify(downloadURL)};
-        const state=globalThis.__combinedDownload={url,done:false};
+        const directory=p.join(process.cwd(),'downloads');fs.mkdirSync(directory,{recursive:true});
+        const previous=page.session.getDownloadPrefs();
+        if(!page.session.setDownloadPrefs({defaultDirectory:directory,promptForDownload:false}))throw Error('Native download preferences rejected isolated directory');
+        const state=globalThis.__combinedDownload={url,done:false,previous};
         state.session=page.session;state.listener=(event,item)=>{if(item.getURL()!==url)return;
-          item.setSavePath(p.join(process.cwd(),'combined-download.bin'));
-          item.once('done',(_event,status)=>{state.status=status;state.done=true;if(status==='completed'){
-            const path=item.getSavePath();if(path!==p.join(process.cwd(),'combined-download.bin')){state.error='Unexpected download path';return;}
-            const bytes=fs.readFileSync(path);state.bytes=bytes.length;state.sha256=process.mainModule.require('node:crypto').createHash('sha256').update(bytes).digest('hex');}});};
+          item.once('done',(_event,status)=>Object.assign(state,(${collectDownloadEvidence.toString()})(item,status,
+            p.join(directory,'combined-download.bin'),fs.readFileSync,bytes=>process.mainModule.require('node:crypto').createHash('sha256').update(bytes).digest('hex'))));};
         page.session.on('will-download',state.listener);return true;`)
       await select(source); await sample('combined-prepared'); log('combined: browser load prepared')
     },
@@ -276,7 +288,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     },
     async cleanup() {
       if (mediaPage) await page(mediaPage, `(${stopLoopbackMedia.toString()})()`).catch(error => { result.cleanupError = String(error) })
-      await main(`const d=globalThis.__combinedDownload;if(d)d.session.removeListener('will-download',d.listener);delete globalThis.__combinedDownload;return true;`).catch(error => { result.cleanupError = String(error) })
+      await main(`const d=globalThis.__combinedDownload;if(d){d.session.removeListener('will-download',d.listener);
+        if(!d.session.setDownloadPrefs({defaultDirectory:d.previous.defaultDirectory,promptForDownload:d.previous.promptForDownload}))throw Error('Could not restore fixture download preferences');}
+        delete globalThis.__combinedDownload;return true;`).catch(error => { result.cleanupError = String(error) })
       save()
     },
   }

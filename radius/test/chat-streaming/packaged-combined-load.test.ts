@@ -2,7 +2,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('native download observer records failures instead of opening an uncaught-exception modal', () => {
+  const expected = '/isolated/download.bin', item = { getSavePath: () => expected }
+  assert.deepEqual(collectDownloadEvidence(item, 'completed', expected, () => Buffer.alloc(4), () => 'hash'),
+    { done: true, status: 'completed', bytes: 4, sha256: 'hash' })
+  assert.match(collectDownloadEvidence(item, 'completed', expected, () => { throw Error('missing file') }, () => 'hash').error!, /missing file/)
+  let reads = 0
+  assert.match(collectDownloadEvidence({ getSavePath: () => '/foreign/file' }, 'completed', expected,
+    () => { reads++; return Buffer.alloc(1) }, () => 'hash').error!, /Unexpected download path/)
+  assert.equal(reads, 0)
+  assert.deepEqual(collectDownloadEvidence(item, 'cancelled', expected, () => { throw Error('must not read') }, () => 'hash'),
+    { done: true, status: 'cancelled' })
+})
 
 test('local STUN fixture echoes transaction identity and encodes the actual mapped endpoint', () => {
   const request = Buffer.from('000100002112a4420102030405060708090a0b0c', 'hex')
