@@ -177,7 +177,6 @@ export class IncrementalAgentProcessor {
   private cachedRuns: AgentRunEntry[] | null = null
   private cachedItemLocationByKey = new Map<string, CachedItemLocation>()
   private cachedBatchMetaByBatch = new Map<InterleavedBatch, CachedBatchMeta>()
-  private lastInterleavedGroupingOption: Record<string, InterleavedToolGrouping> | undefined = undefined
   private pendingOptionsChanged = false
   private isDirty = false
 
@@ -222,12 +221,11 @@ export class IncrementalAgentProcessor {
       this.interleavedToolGrouping = options.interleavedToolGrouping
       optionsChanged = true
     }
-    if (
-      options?.interleavedToolGroupingByRunId
-      && options.interleavedToolGroupingByRunId !== this.lastInterleavedGroupingOption
-    ) {
-      this.lastInterleavedGroupingOption = options.interleavedToolGroupingByRunId
-      for (const [runId, mode] of Object.entries(options.interleavedToolGroupingByRunId)) {
+    if (options?.interleavedToolGroupingByRunId) {
+      const byRunId = options.interleavedToolGroupingByRunId
+      for (const runId in byRunId) {
+        if (!Object.prototype.hasOwnProperty.call(byRunId, runId)) continue
+        const mode = byRunId[runId]
         if (this.interleavedModeByRunId.get(runId) !== mode) {
           this.interleavedModeByRunId.set(runId, mode)
           optionsChanged = true
@@ -357,7 +355,6 @@ export class IncrementalAgentProcessor {
     this.cachedRuns = null
     this.cachedItemLocationByKey.clear()
     this.cachedBatchMetaByBatch.clear()
-    this.lastInterleavedGroupingOption = undefined
     this.pendingOptionsChanged = false
     this.batchStructureChanged = false
     this.batchDirtyItems.clear()
@@ -1459,6 +1456,9 @@ export class IncrementalAgentProcessor {
       return true
     }
 
+    // Shallow-copy only the pointer arrays so immutable snapshot consumers
+    // (`useMemo`, `sameEntries`) observe fresh top-level references while
+    // untouched historical items and runs retain object identity.
     const nextItems = this.cachedItems.slice()
     const nextRuns = this.cachedRuns.slice()
     const clonedRunIndexes = new Set<number>()

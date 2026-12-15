@@ -1093,5 +1093,39 @@ describe('IncrementalAgentProcessor', () => {
       })
       expect(unchanged.items[0]).toMatchObject({ kind: 'interleaved-explore', isActive: true })
     })
+
+    it('picks up in-place mutations to a caller-reused interleavedToolGroupingByRunId record', () => {
+      const processor = new IncrementalAgentProcessor()
+      const modes: Record<string, 'all' | 'explore-and-edits' | 'off'> = { 'run-1': 'all' }
+      const step1: AgentEvent[] = [
+        {
+          type: 'tool_call', subtype: 'started', runId: 'run-1', callId: 'cmd-1',
+          toolName: 'Bash', toolLabel: 'pnpm test', args: { command: 'pnpm test' }, timestampMs: 100,
+        } as AgentToolCallEvent,
+      ]
+      const first = processor.processEvents(step1, {
+        isStreaming: true,
+        interleavedToolGroupingByRunId: modes,
+      })
+      expect(first.items).toHaveLength(1)
+      expect(first.items[0].kind).toBe('interleaved-explore')
+
+      // Mutate the same record object in place before a new run starts.
+      modes['run-2'] = 'explore-and-edits'
+      const step2: AgentEvent[] = [
+        ...step1,
+        {
+          type: 'tool_call', subtype: 'started', runId: 'run-2', callId: 'cmd-2',
+          toolName: 'Bash', toolLabel: 'pnpm build', args: { command: 'pnpm build' }, timestampMs: 200,
+        } as AgentToolCallEvent,
+      ]
+      const second = processor.processEvents(step2, {
+        isStreaming: true,
+        interleavedToolGroupingByRunId: modes,
+      })
+      const run2 = second.runs.find((run) => run.runId === 'run-2')
+      expect(run2?.items).toHaveLength(1)
+      expect(run2?.items[0]).toMatchObject({ kind: 'tool', callId: 'cmd-2', toolName: 'Bash' })
+    })
   })
 })
