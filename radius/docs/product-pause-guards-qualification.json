@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "guards-qualified-packaged-space-navigation-regression-found",
+  "implementationCommit": "d6329df8f1e17240031db40e88aaaf3424278dfe",
+  "baselineCommit": "f52ba0e94d8818ccda20f98c299bd4108dc02c6b",
+  "changes": [
+    "Compatibility presentation cannot enter the native-only checkpoint pause path.",
+    "Web-to-chat focus uses the existing document-owned initial-focus URL hint, not a 120 ms host callback that can outlive pause/remount."
+  ],
+  "verification": {
+    "before": { "passed": 32, "failed": 2 },
+    "focusedAfter": { "passed": 61, "failed": 0 },
+    "existingFocusAndBridge": { "passed": 27, "failed": 0 },
+    "nativeShell": { "passed": 1892, "failed": 0, "skipped": 1 },
+    "fullEslint": "passed",
+    "types": {
+      "compiler": "6.0.3",
+      "nodeBaseline": 137,
+      "nodeCandidate": 137,
+      "rendererBaseline": 98,
+      "rendererCandidate": 98,
+      "introduced": 0,
+      "method": "Equivalent compiler, dependencies and configurations; diagnostic multiset comparison, not a clean typecheck."
+    }
+  },
+  "package": {
+    "electronSource": "b1afcdb272abe02fabaee689a255c2970d20f8ec",
+    "electronCandidate": "candidate_A6-VrUAsWKky1rlTV3bdEjVx",
+    "path": "tmp/performance-packaged-product-pause-guards/mac-arm64/Radius.app",
+    "asarSha256": "77d5192cc255a73b4086b096ec367da8fddfd931f4b37acb852e16cdd7169cfe",
+    "frameworkSha256": "ba49cf47ae221e47a4078c0260ec541e79b24e0262824cbf9d2fc3af4453eef4",
+    "completePackageVerifier": "passed, including CLI and executed native Sharp resources",
+    "verifiedAt": "2026-12-15T06:41:51.345Z",
+    "productionSigning": false,
+    "published": false
+  },
+  "packagedDiagnosis": {
+    "run": "packaged-space-vm-Ffrt0E",
+    "cpus": 2,
+    "memoryGiB": 4,
+    "passed": false,
+    "initialProductRootAndAuthorizedScopeReady": true,
+    "failure": "New Space presentation preparation resolves false when the already-in-flight initial file navigation commits; ProfileSpaceSwitchCancelledError follows.",
+    "nativeTrace": [
+      "[WindowPreparation] repaint sent=0 allocated=1",
+      "[WindowPreparation] finish ready=0 reason=navigation restoring=0 rendering=1 visual_state=0"
+    ],
+    "sourceBefore": { "url": "", "loading": true, "bounds": { "x": 220, "y": 0, "width": 1060, "height": 791 }, "active": false },
+    "sourceAfter": { "url": "packaged out/renderer/index.html", "loading": true, "active": false },
+    "resultSha256": "a9466614ce12e01e47e4e72301499262272479e9e1d67a2b233f982b8e744fff",
+    "finishedAt": "2026-12-15T06:50:19.979Z",
+    "guestCleanupVerifiedAndSynchronizedAt": "2026-12-15T06:50:20.906Z",
+    "vmStopped": true,
+    "nativeHostRegistrationReached": false,
+    "coldRecoveryReached": false,
+    "fixtureCorrections": "Earlier runs lacked the diagnostic observer or native INFO logging; the final run installs both and verifies initial product readiness before its one creation request. No retry or app-side load delay hides the failure."
+  },
+  "forkFollowUp": {
+    "source": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+    "candidate": "candidate_aCX0Sk5vGN08TqVI4Bmc5TwI",
+    "job": "job_yzeKHF0pYFDbMYtFLWYkI7w-",
+    "statusAtRecording": "native build and runtime qualification pending",
+    "scope": "Prepare the exact already-in-flight primary navigation and its new document frame; preserve supersession, failure, geometry, registration and ownership checks. No application readiness timer or URL-only matching.",
+    "newRuntimeRegressions": 10,
+    "localLifecycleAndAccountingTests": 16
+  },
+  "remaining": [
+    "Qualify the fork correction and repeat actual packaged Space creation and product cold recovery.",
+    "Complete all-producer quiescence and fresh project/catalog/native metadata reconciliation before production host registration.",
+    "Complete ordinary-grace protection/memory-pressure scenarios and calibrated physical-input/frame/typing/visual gates.",
+    "Keep draft: no measured speedup, bounded visited-Space memory, or completed whole-product cold recovery claim."
+  ]
+}
