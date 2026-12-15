@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
 import { conversationRuntimePersistence, type BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
 import { encodeChatHostCheckpoint, decodeChatHostCheckpoint, type ChatHostCheckpointScope } from '../../src/renderer/features/chat/host/renderer-chat-host-checkpoint'
+import { RendererChatHostStore, type RendererChatHostPersistenceHost } from '../../src/renderer/features/chat/host/renderer-chat-host-store'
 
 const scope: ChatHostCheckpointScope = { windowId: 7, profileId: 'profile-a', spaceId: 'space-a', partition: 'profile-a', private: false }
 const limit = 1024 * 1024
@@ -45,9 +46,42 @@ test('checkpoint roundtrip preserves complete pending product state and per-surf
   assert.equal(restored.activeBrowserTabId, 999)
   assert.equal(restored.browserTabs, current.browserTabs)
   assert.equal(restored.runtimeSelectionRevision, 10)
-  assert.equal(conversationRuntimePersistence.get(restored.runtimeByConversationId['chat-a']), 'saved')
+  assert.equal(conversationRuntimePersistence.get(restored.runtimeByConversationId['chat-a']), 'cached')
   assert.equal(conversationRuntimePersistence.get(restored.runtimeByConversationId['chat-b']), 'cached')
   assert.equal(current.runtimeSelectionRevision, 9, 'decode does not mutate the live owner')
+})
+
+test('restoring an acknowledged old choice cannot overwrite newer durable runtime metadata', async () => {
+  const original = state(), id = 'chat:checkpoint'
+  original.conversationsByScopeId.scope = [{ id, label: 'Draft', createdAt: 1, lastUsedAt: 1 }]
+  original.runtimeByConversationId[id] = { provider: 'codex-bridge', model: 'codex-bridge/old-choice' }
+  conversationRuntimePersistence.set(original.runtimeByConversationId[id], 'saved')
+  const bytes = encodeChatHostCheckpoint(scope, original, {}, limit)
+  assert(bytes)
+  const writes: Array<Parameters<RendererChatHostPersistenceHost['publishConversationIndex']>> = []
+  let durableModel = 'codex-bridge/newer-choice'
+  const store = new RendererChatHostStore(state(), undefined,
+    { subscribe: () => () => {} },
+    { getSnapshot: () => ({}), subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async (...args) => {
+      writes.push(args)
+      const [entries, backfill] = args
+      for (const entry of entries) if (entry.runtime && !backfill) durableModel = entry.runtime.selection.model
+    } }, async () => ({ ids: [], persistedIds: [], windowCount: 0 }))
+  try {
+    // The renderer singleton already exists when native restoration arrives;
+    // do not accidentally rely on its constructor to classify restored data.
+    store.setState(decodeChatHostCheckpoint(bytes, scope, store.getSnapshot(), limit))
+    store.start()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(writes[0]?.[1], true)
+    assert.equal(durableModel, 'codex-bridge/newer-choice')
+    assert.equal(store.getSnapshot().runtimeByConversationId[id].model, 'codex-bridge/old-choice', 'Checkpoint is lossless until fresh metadata is reconciled')
+    store.dispatch({ kind: 'setRuntimeSelection', conversationId: id, patch: { model: 'codex-bridge/explicit-new-choice' } })
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(writes.at(-1)?.[1], false, 'An actual user edit remains authoritative')
+    assert.equal(durableModel, 'codex-bridge/explicit-new-choice')
+  } finally { store.dispose() }
 })
 
 test('checkpoint rejects every cross-window, profile, Space, partition and privacy boundary', () => {

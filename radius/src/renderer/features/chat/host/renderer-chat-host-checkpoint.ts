@@ -147,8 +147,14 @@ export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheck
   // No native selection/order/context is copied from the checkpoint. The live
   // projection and surface-local guest composers retain their own ownership.
   const restored = { ...current, ...state, runtimeSelectionRevision: current.runtimeSelectionRevision + 1 } as BrowserShellChatHostState
-  for (const [id, runtime] of Object.entries(restored.runtimeByConversationId)) {
-    conversationRuntimePersistence.set(runtime, origins[id] as RuntimeOrigin)
+  // A checkpoint records a prior lifetime, not a new composer edit. Even an
+  // acknowledged choice can be older than durable metadata written while the
+  // host was cold. Keep its value losslessly but use the normal cache/backfill
+  // path until fresh metadata arrives; only a subsequent user edit can write
+  // over an existing durable choice. Validate v1 origins above for compatibility,
+  // never replay their former write authority into the replacement lifetime.
+  for (const runtime of Object.values(restored.runtimeByConversationId)) {
+    conversationRuntimePersistence.set(runtime, 'cached')
   }
   return restored
 }

@@ -21,5 +21,6 @@
     "Complete product host checkpoint/restoration, constrained memory/pressure, physical-frame/typing and final fresh/restored latency matrix remain open.",
     "No Radius host eviction, dependency promotion or production publication enabled."
   ],
+  "fullColdNativeRerun": {"run":"candidate-tart-DywUYo","nativeSource":"5655ebf02ebd3f078d4a10a3dd8c4beb4003579b","radiusSource":"49ff9c61765e173aa640748856ca771f767c9fef","selectedPassed":111,"selectedFailed":0,"consumerPassed":true,"resultSha256":"c961cb0558e53fc7e5f0eaa6116185eac702f47c795f6c52cca5059935ce8053","finishedAt":"2026-12-15T03:11:01.189Z","cleanupAt":"2026-12-15T03:11:06.024Z","scope":"Normal600-second native visibility grace,2CPU4GiB; all consumers/AppKit pass, guest absence/sync and stopped VMs verified. Not physical-frame/typing or whole-product host retirement."},
   "logs": ["radius/tmp/unexpected-space-close-before.log","radius/tmp/unexpected-space-close-final.log","radius/tmp/unexpected-space-close-profile-suite.log","radius/tmp/unexpected-space-close-profile-suite-rerun.log","radius/tmp/unexpected-space-close-typecheck.json","radius/tmp/unexpected-space-close-production-build.log"]
 }
