@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import type { createRadiusProductCheckpointOwner } from '../../src/renderer/browser-runtime/radius-product-checkpoint-owner'
 import { createEmptyChatConversationsState } from '../../src/renderer/features/chat/context/chat-conversations-state'
 import type { BrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
-import { RendererChatHostStore } from '../../src/renderer/features/chat/host/renderer-chat-host-store'
+import { RendererChatHostStore, type RendererChatHostPersistenceHost } from '../../src/renderer/features/chat/host/renderer-chat-host-store'
 import * as checkpoint from '../../src/renderer/features/chat/host/renderer-chat-host-checkpoint'
 import { buildChatConversationIndexEntries } from '../../src/renderer/features/chat/host/chat-conversation-index-sync'
 import { browserShellTabExtrasStore as extras } from '../../src/renderer/features/tabs/state/tab-extras-store'
@@ -15,6 +18,9 @@ import { browserShellTabExtrasFromMetadata, browserShellMetadataHasPersistentTab
 import * as projection from '../../src/renderer/features/tabs/runtime/renderer-chat-browser-projection'
 import { observedTabState } from './fixtures/observed-tab-state'
 import type { BrowserShellChatConversationIndexEntry, ChatConversationsLookupRequest } from '../../src/shared/chat/history-contracts'
+import { createProjectRecord, withProjectWorkspace } from '../../src/renderer/features/chat/lib/chat-project-domain'
+import { openAgentChatDatabase } from '../../src/main/lib/chat/chat-sqlite'
+import { SqliteChatConversationIndexStore } from '../../src/main/lib/chat/chat-conversation-index'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/browser-runtime/radius-product-checkpoint-owner.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -48,8 +54,9 @@ function fixture(metadata: unknown, configure: (original: BrowserShellChatHostSt
     layout: { slots: [], activeSlotId: null, focusedCellId: null },
   }
   let nativeReads = 0, starts = 0
+  let publish: RendererChatHostPersistenceHost['publishConversationIndex'] = async () => {}
   const host = new RendererChatHostStore(state(), undefined, { subscribe: () => () => {} }, extras,
-    { persist: () => true, publishConversationIndex: async () => {} },
+    { persist: () => true, publishConversationIndex: (...args) => publish(...args) },
     async () => ({ ids: [51], persistedIds: [81], windowCount: 2 }))
   const modules: Record<string, unknown> = {
     '@renderer/features/tabs/runtime/renderer-chat-browser-projection': projection,
@@ -71,6 +78,7 @@ function fixture(metadata: unknown, configure: (original: BrowserShellChatHostSt
   })
   return { host, owner, bytes, original,
     setLookup(next: typeof lookup) { lookup = next },
+    setPublicationSink(next: typeof publish) { publish = next },
     replaceNative(patch: Partial<typeof native>) { native = { ...native, ...patch } },
     get nativeReads() { return nativeReads }, get starts() { return starts },
     dispose() { host.dispose(); extras.clear() },
@@ -329,3 +337,133 @@ for (const invalid of ['incomplete', 'invalid', 'missing-state', 'duplicate-id',
     } finally { f.dispose() }
   })
 }
+
+function bindProjectConversation(original: BrowserShellChatHostState, count = 1) {
+  const project = createProjectRecord('/old-project', 'Old project', 1)
+  original.projectsById[project.id] = project
+  original.conversationsByScopeId['scope:project:/old-project'] = Array.from({ length: count }, (_, index) =>
+    withProjectWorkspace({ id: `chat:project-${index}`, label: 'Old chat', createdAt: 1, lastUsedAt: 2,
+      inputState: { inputValue: `unsent ${index}`, inputHtmlValue: `<b>unsent ${index}</b>` } }, project))
+  original.activeConversationIdByBrowserTabId[51] = 'chat:project-0'
+  original.tabExtrasById[51] = { profileId: 'work', activeConversationId: 'chat:project-0',
+    projectPath: '/old-project', workspaceKind: 'project', persistenceRootPath: '/old-project' }
+}
+
+function relocatedEntries(original: BrowserShellChatHostState) {
+  return buildChatConversationIndexEntries(original, original.tabExtrasById).map(entry => ({ ...entry, profileId: 'work',
+    scopeId: 'scope:project:/new-project', projectId: 'project:%2Fnew-project', projectPath: '/new-project',
+    projectLabel: 'New project', persistenceRootPath: '/new-project', label: `Moved ${entry.conversationId}` }))
+}
+
+function relocatedNative() {
+  return { radius: {
+    tabExtras: { profileId: 'work', projectPath: '/new-project', workspaceKind: 'project', persistenceRootPath: '/new-project' },
+    chat: { conversationId: 'chat:project-0', profileId: 'work', scopeId: 'scope:project:/new-project',
+      projectPath: '/new-project', persistenceRootPath: '/new-project' },
+  } }
+}
+
+for (const count of [1, 500]) {
+  test(`cold recovery relocates ${count} authorized conversations with one batched lookup without losing drafts`, async () => {
+    const f = fixture(relocatedNative(), original => bindProjectConversation(original, count))
+    const entries = relocatedEntries(f.original)
+    let reads = 0, publications = 0
+    f.setLookup(async request => { reads++; assert.equal(request.conversationIds.length, count); return entries })
+    const off = f.host.subscribe(() => { publications++; assert.equal(f.host.getSnapshot().tabExtrasById, extras.getSnapshot()) })
+    try {
+      await f.owner.restore(f.bytes, new AbortController().signal)
+      const restored = f.host.getSnapshot()
+      assert.equal(reads, 1)
+      assert.equal(publications, 1)
+      assert.equal(restored.conversationsByScopeId['scope:project:/old-project']?.length ?? 0, 0)
+      const conversations = restored.conversationsByScopeId['scope:project:/new-project']
+      assert.equal(conversations.length, count)
+      for (let index = 0; index < count; index++) {
+        assert.deepEqual(conversations[index].inputState, { inputValue: `unsent ${index}`, inputHtmlValue: `<b>unsent ${index}</b>` })
+        assert.equal(conversations[index].workspace?.cwdPath, '/new-project')
+      }
+      assert.equal(restored.activeConversationIdByBrowserTabId[51], 'chat:project-0')
+      assert.equal(extras.getExtras(51)?.projectPath, '/new-project')
+      assert.deepEqual(restored.pendingSeedByBrowserTabId, f.original.pendingSeedByBrowserTabId)
+      assert.deepEqual(restored.pendingSeedImageAttachmentsByBrowserTabId, f.original.pendingSeedImageAttachmentsByBrowserTabId)
+      assert.deepEqual(extras.getExtras(81), f.original.tabExtrasById[81])
+      assert.equal(f.starts, 0)
+    } finally { off(); f.dispose() }
+  })
+}
+
+for (const mutation of ['rebound', 'unbound'] as const) {
+  test(`cold native ${mutation} without a pending surface seed recovers without replaying an old binding`, async () => {
+    const entry = addedConversation(0)
+    const metadata = { radius: { tabExtras: { profileId: 'work' }, ...(mutation === 'rebound' ? { chat: {
+      conversationId: entry.conversationId, profileId: 'work', scopeId: entry.scopeId,
+    } } : {}) } }
+    const f = fixture(metadata, original => {
+      bindConversation(original)
+      original.pendingSeedByBrowserTabId[51] = null
+      original.pendingSeedImageAttachmentsByBrowserTabId[51] = []
+      original.conversationsByScopeId['no-project:work:source'][0].inputState = { inputValue: 'belongs to old transcript' }
+    })
+    const prior = buildChatConversationIndexEntries(f.original, f.original.tabExtrasById)
+    f.setLookup(async request => {
+      assert.deepEqual(request.conversationIds, mutation === 'rebound' ? ['chat:bound', entry.conversationId] : ['chat:bound'])
+      return mutation === 'rebound' ? [...prior, entry] : prior
+    })
+    try {
+      await f.owner.restore(f.bytes, new AbortController().signal)
+      const restored = f.host.getSnapshot()
+      assert.equal(restored.activeConversationIdByBrowserTabId[51], mutation === 'rebound' ? entry.conversationId : undefined)
+      assert.equal(extras.getExtras(51)?.activeConversationId, mutation === 'rebound' ? entry.conversationId : undefined)
+      assert.deepEqual(restored.conversationsByScopeId['no-project:work:source'][0].inputState, { inputValue: 'belongs to old transcript' })
+      if (mutation === 'rebound') assert.equal(restored.conversationsByScopeId[entry.scopeId][0].inputState, undefined)
+      assert.equal(f.starts, 0)
+    } finally { f.dispose() }
+  })
+}
+
+test('a relocated durable root does not override a contradictory current native binding', async () => {
+  const f = fixture({ radius: { tabExtras: { profileId: 'work', projectPath: '/old-project' },
+    chat: { conversationId: 'chat:project-0', scopeId: 'scope:project:/old-project' } } }, bindProjectConversation)
+  f.setLookup(async () => relocatedEntries(f.original))
+  const before = f.host.getSnapshot(), beforeExtras = extras.getSnapshot()
+  try {
+    await assert.rejects(() => f.owner.restore(f.bytes, new AbortController().signal), /ownership/)
+    assert.equal(f.host.getSnapshot(), before)
+    assert.equal(extras.getSnapshot(), beforeExtras)
+  } finally { f.dispose() }
+})
+
+test('cold relocation follows real SQLite authority and resumed writers cannot undo a later rename', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'radius-cold-relocation-'))
+  const f = fixture(relocatedNative(), bindProjectConversation)
+  try {
+    const index = new SqliteChatConversationIndexStore(openAgentChatDatabase({ dbPath: join(directory, 'chat.sqlite') }))
+    index.upsertMany({ conversations: buildChatConversationIndexEntries(f.original, f.original.tabExtrasById) })
+    const moved = relocatedEntries(f.original)
+    index.upsertMany({ conversations: moved })
+    let reads = 0, publications = 0
+    f.setLookup(async request => {
+      reads++
+      const fresh = index.getByConversationIds(request)
+      index.upsertMany({ conversations: moved.map(entry => ({ ...entry, label: 'Renamed after the read' })) })
+      return fresh
+    })
+    f.setPublicationSink(async (conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId) => {
+      publications++
+      assert.equal(cachedMetadata, true)
+      index.upsertMany({ conversations, backfillRuntime, cachedMetadata, cachedMetadataProfileId })
+    })
+    await f.owner.restore(f.bytes, new AbortController().signal)
+    assert.equal(publications, 0, 'Preparation and installation cannot start metadata writers')
+    assert.equal(reads, 1)
+    f.host.start()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert(publications > 0)
+    const durable = index.getByConversationId('chat:project-0')
+    assert.equal(durable?.scopeId, 'scope:project:/new-project')
+    assert.equal(durable?.persistenceRootPath, '/new-project')
+    assert.equal(durable?.label, 'Renamed after the read')
+    assert.equal(f.host.getSnapshot().conversationsByScopeId['scope:project:/new-project'][0].inputState?.inputValue, 'unsent 0')
+    assert.equal(f.host.getSnapshot().pendingSeedByBrowserTabId[51], 'first draft')
+  } finally { f.dispose(); await rm(directory, { recursive: true, force: true }) }
+})

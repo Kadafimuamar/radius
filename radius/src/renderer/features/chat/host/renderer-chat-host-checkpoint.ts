@@ -5,6 +5,7 @@ import { chatRestoreMetadataFromNativeMetadata } from '@shared/tabs/chat-restore
 import { parseChatConversationsLookupRequest, type BrowserShellChatConversationIndexEntry,
   type ChatConversationsLookupRequest } from '@shared/chat/history-contracts'
 import { createProjectRecord, withProjectWorkspace, withScratchWorkspace } from '../lib/chat-project-domain'
+import type { BrowserShellChatConversation } from '../context/chat-conversations-state'
 
 import type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
 export type { HostCheckpointScope as ChatHostCheckpointScope } from '@shared/browser-runtime/host-product-lifecycle'
@@ -46,9 +47,9 @@ interface Checkpoint {
 }
 
 const maximumTransportBytes = 4 * 1024 * 1024
-// A newly imported binding is speculative until the synchronous native cache
+// An imported binding is speculative until the synchronous native cache
 // check at installation. Weak ownership never retains retired checkpoints.
-const preparedNativeAdditions = new WeakMap<BrowserShellChatHostState, readonly number[]>()
+const preparedNativeBindings = new WeakMap<BrowserShellChatHostState, ReadonlyMap<number, string | undefined>>()
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
 const validLimit = (limit: number) => Number.isSafeInteger(limit) && limit > 0 && limit <= maximumTransportBytes
 const validScope = (scope: ChatHostCheckpointScope) => Object.keys(scope).length === 5 && Number.isSafeInteger(scope.windowId) && scope.windowId > 0
@@ -169,8 +170,8 @@ export function decodeChatHostCheckpoint(bytes: Uint8Array, scope: ChatHostCheck
  * not through the first normal metadata writer (which would see a local edit).
  * Only the current window's complete native membership is in scope; absent IDs
  * can belong to other windows or persistent sessions and are not pruned here.
- * Conversation relocation/rebinding still needs fresh product preparation;
- * reject that ownership change rather than silently reusing old transcripts. */
+ * Preparation resolves durable relocation/rebinding; this final check rejects
+ * native ownership changes during that asynchronous read. */
 export function reconcileChatHostCheckpointNativeMetadata(
   prepared: BrowserShellChatHostState,
   native: BrowserShellElectronWebContentsCurrentWindowSnapshot,
@@ -184,8 +185,10 @@ export function reconcileChatHostCheckpointNativeMetadata(
   const states = new Map(native.states.map(state => [state.id, state]))
   const ids = new Set(native.ids)
   if (ids.size !== native.ids.length || states.size !== native.states.length) throw new Error('Chat restoration has ambiguous native membership.')
-  if (preparedNativeAdditions.get(prepared)?.some(id => !ids.has(id))) {
-    throw new Error('Chat checkpoint new native conversation ownership changed.')
+  for (const [id, conversationId] of preparedNativeBindings.get(prepared) ?? []) {
+    if (!ids.has(id) || chatRestoreMetadataFromNativeMetadata(states.get(id)?.metadata)?.conversationId !== conversationId) {
+      throw new Error('Chat checkpoint native conversation ownership changed during preparation.')
+    }
   }
   const indexed = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
   const tabExtrasById = { ...prepared.tabExtrasById }
@@ -243,12 +246,12 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
   const restored = decodeChatHostCheckpoint(bytes, scope, current, maximumBytes)
   if (scope.private) throw new Error('Private chat host checkpoint restoration requires an isolated metadata owner.')
   const indexed = buildChatConversationIndexEntries(restored, restored.tabExtrasById)
-  // A new tab can be bound while the product host is cold. Capture only owned
+  // Tabs can be rebound while the product host is cold. Capture only owned
   // native annotations (not handles) before the await, and fetch their durable
   // records in the SAME bounded lookup as the old catalog. This is preparation,
   // not permission to publish: the owner rechecks the current native cache at
   // installation, so a binding changed during I/O cannot install stale data.
-  const additions: Array<{ id: number; conversationId: string; extras: BrowserShellChatHostState['tabExtrasById'][number] }> = []
+  const bindings: Array<{ id: number; conversationId: string | undefined; extras: BrowserShellChatHostState['tabExtrasById'][number] }> = []
   if (native) {
     if (!native.membershipComplete || !native.validation.valid) throw new Error('Chat restoration requires complete valid native membership.')
     const states = new Map(native.states.map(state => [state.id, state]))
@@ -261,20 +264,28 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
       if (chat?.profileId && chat.profileId !== scope.profileId || observed?.profileId && observed.profileId !== scope.profileId) {
         throw new Error('Chat checkpoint native tab profile ownership changed.')
       }
-      const previous = restored.activeConversationIdByBrowserTabId[id] ?? restored.tabExtrasById[id]?.activeConversationId
-      if (!chat || previous) continue
+      const oldExtras = restored.tabExtrasById[id]
+      const oldActive = restored.activeConversationIdByBrowserTabId[id]
+      if (oldActive && oldExtras?.activeConversationId && oldActive !== oldExtras.activeConversationId) {
+        throw new Error('Chat checkpoint has ambiguous conversation ownership.')
+      }
+      const previous = oldActive ?? oldExtras?.activeConversationId
+      if (!chat && !previous) continue
       // A pending composer is owned by its old surface. Do not silently attach
       // that unsent content to a newly observed conversation.
-      if (restored.pendingSeedByBrowserTabId[id] || restored.pendingSeedHtmlContentByBrowserTabId[id]
-        || restored.pendingSeedMentionContextsByBrowserTabId[id]?.length || restored.pendingSeedImageAttachmentsByBrowserTabId[id]?.length) {
+      if (previous !== chat?.conversationId && (restored.pendingSeedByBrowserTabId[id] || restored.pendingSeedHtmlContentByBrowserTabId[id]
+        || restored.pendingSeedMentionContextsByBrowserTabId[id]?.length || restored.pendingSeedImageAttachmentsByBrowserTabId[id]?.length)) {
         throw new Error('Chat checkpoint native conversation ownership changed with a pending draft.')
       }
-      additions.push({ id, conversationId: chat.conversationId,
-        extras: { ...persistedTabExtras(observed), activeConversationId: chat.conversationId } })
+      bindings.push({ id, conversationId: chat?.conversationId,
+        extras: { ...persistedTabExtras(observed), ...(chat ? { activeConversationId: chat.conversationId } : {}),
+          ...(oldExtras?.worktreeRetrying && oldExtras.workspaceId === observed?.workspaceId && previous === chat?.conversationId
+            ? { worktreeRetrying: true } : {}),
+        } })
     }
   }
   const request = parseChatConversationsLookupRequest({ profileId: scope.profileId,
-    conversationIds: [...indexed.map(entry => entry.conversationId), ...additions.map(entry => entry.conversationId)] })
+    conversationIds: [...indexed.map(entry => entry.conversationId), ...bindings.flatMap(entry => entry.conversationId ? [entry.conversationId] : [])] })
   if (!request.conversationIds.length) {
     markRestoredChatMetadata(restored, scope.profileId, true)
     return restored
@@ -293,27 +304,38 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
       throw new Error('Chat host checkpoint conversation ownership changed.')
     }
   }
-  // Do not resurrect deleted conversations, overwrite a new profile/project
-  // owner, or partially accept a snapshot. Preserve the native checkpoint for
-  // retry; product relocation needs an explicit ownership transaction.
-  for (const old of indexed) {
-    const entry = fresh.get(old.conversationId)
-    const belongs = entry && (entry.profileId ? entry.profileId === scope.profileId
-      : entry.scopeId.startsWith(`no-project:${scope.profileId}:`))
-    if (!belongs || !entry || entry.scopeId !== old.scopeId || entry.sessionId !== old.sessionId
-      || entry.persistenceRootPath !== old.persistenceRootPath || entry.workspaceKind !== old.workspaceKind
-      || entry.projectId !== old.projectId || entry.projectPath !== old.projectPath) {
-      throw new Error('Chat host checkpoint conversation ownership changed.')
-    }
+  const originalIndex = new Map(indexed.map(entry => [entry.conversationId, entry]))
+  const projectsById = { ...restored.projectsById }
+  const sameIdentity = (left: BrowserShellChatConversationIndexEntry | undefined, right: BrowserShellChatConversationIndexEntry) =>
+    left && left.scopeId === right.scopeId && left.sessionId === right.sessionId
+      && left.persistenceRootPath === right.persistenceRootPath && left.workspaceKind === right.workspaceKind
+      && left.projectId === right.projectId && left.projectPath === right.projectPath
+  const materialize = (entry: BrowserShellChatConversationIndexEntry, previous?: BrowserShellChatConversation): BrowserShellChatConversation => {
+    const base = { ...previous, id: entry.conversationId, label: entry.label, createdAt: entry.createdAt,
+      lastUsedAt: entry.lastUsedAt, lastMessageAt: entry.lastMessageAt }
+    if (previous && sameIdentity(originalIndex.get(entry.conversationId), entry)) return base
+    // Transcript identity remains the same across an authorized relocation.
+    // Rebuild only its workspace identity; preserve its unsent input state.
+    const { projectId: _oldProject, workspace: _oldWorkspace, ...portable } = base
+    const project = entry.workspaceKind === 'project' && entry.projectPath
+      ? createProjectRecord(entry.projectPath, entry.projectLabel, entry.lastUsedAt) : null
+    if (project && !projectsById[project.id]) projectsById[project.id] = project
+    return project ? withProjectWorkspace(portable, project)
+      : entry.workspaceKind === 'scratch' ? withScratchWorkspace(portable, { persistenceRootPath: entry.persistenceRootPath }) : portable
   }
-  const refreshBucket = (buckets: BrowserShellChatHostState['conversationsByScopeId']) => Object.fromEntries(
-    Object.entries(buckets).map(([id, conversations]) => [id, conversations.map(conversation => {
-      const entry = fresh.get(conversation.id)
-      if (!entry) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
-      return { ...conversation, label: entry.label, createdAt: entry.createdAt,
-        lastUsedAt: entry.lastUsedAt, lastMessageAt: entry.lastMessageAt }
-    })]),
-  )
+  const refreshBuckets = (buckets: BrowserShellChatHostState['conversationsByScopeId']) => {
+    const refreshed: BrowserShellChatHostState['conversationsByScopeId'] = {}
+    for (const [scopeId, conversations] of Object.entries(buckets)) {
+      if (!conversations.length) refreshed[scopeId] ??= []
+      for (const conversation of conversations) {
+        const entry = fresh.get(conversation.id)
+        if (!entry) throw new Error('Incomplete chat host checkpoint metadata snapshot.')
+        const bucket = refreshed[entry.scopeId] ??= []
+        bucket.push(materialize(entry, conversation))
+      }
+    }
+    return refreshed
+  }
   const runtimeByConversationId = { ...restored.runtimeByConversationId }
   const runtimeStatusByConversationId = { ...restored.runtimeStatusByConversationId }
   for (const entry of entries) {
@@ -327,48 +349,41 @@ export async function prepareChatHostCheckpointRestore(bytes: Uint8Array, scope:
     runtimeByConversationId[entry.conversationId] = selection
     runtimeStatusByConversationId[entry.conversationId] = runtime.status
   }
-  const prepared: BrowserShellChatHostState = { ...restored, conversationsByScopeId: refreshBucket(restored.conversationsByScopeId),
-    conversationHistoryByScopeId: refreshBucket(restored.conversationHistoryByScopeId),
-    runtimeByConversationId, runtimeStatusByConversationId }
-  if (additions.length) {
-    prepared.projectsById = { ...prepared.projectsById }
+  const prepared: BrowserShellChatHostState = { ...restored, conversationsByScopeId: refreshBuckets(restored.conversationsByScopeId),
+    conversationHistoryByScopeId: refreshBuckets(restored.conversationHistoryByScopeId),
+    projectsById, runtimeByConversationId, runtimeStatusByConversationId }
+  if (bindings.length) {
     prepared.tabExtrasById = { ...prepared.tabExtrasById }
     prepared.activeConversationIdByBrowserTabId = { ...prepared.activeConversationIdByBrowserTabId }
     const known = new Set(indexed.map(entry => entry.conversationId))
-    for (const addition of additions) {
-      const entry = fresh.get(addition.conversationId)
-      if (!entry || addition.extras.projectPath && addition.extras.projectPath !== entry.projectPath
-        || addition.extras.persistenceRootPath && addition.extras.persistenceRootPath !== entry.persistenceRootPath) {
+    for (const binding of bindings) {
+      prepared.tabExtrasById[binding.id] = binding.extras
+      if (!binding.conversationId) {
+        delete prepared.activeConversationIdByBrowserTabId[binding.id]
+        continue
+      }
+      const entry = fresh.get(binding.conversationId)
+      if (!entry || binding.extras.projectPath && binding.extras.projectPath !== entry.projectPath
+        || binding.extras.persistenceRootPath && binding.extras.persistenceRootPath !== entry.persistenceRootPath) {
         throw new Error('Chat checkpoint native workspace ownership changed.')
       }
-      prepared.tabExtrasById[addition.id] = addition.extras
-      prepared.activeConversationIdByBrowserTabId[addition.id] = entry.conversationId
+      prepared.activeConversationIdByBrowserTabId[binding.id] = entry.conversationId
       if (known.has(entry.conversationId)) continue
       known.add(entry.conversationId)
-      const base = { id: entry.conversationId, label: entry.label, createdAt: entry.createdAt,
-        lastUsedAt: entry.lastUsedAt, lastMessageAt: entry.lastMessageAt }
-      const project = entry.workspaceKind === 'project' && entry.projectPath
-        ? createProjectRecord(entry.projectPath, entry.projectLabel, entry.lastUsedAt) : null
-      if (project && !prepared.projectsById[project.id]) prepared.projectsById[project.id] = project
-      const conversation = project ? withProjectWorkspace(base, project)
-        : entry.workspaceKind === 'scratch' ? withScratchWorkspace(base, { persistenceRootPath: entry.persistenceRootPath }) : base
       // Buckets above are already newly allocated, including empty buckets.
       const bucket = prepared.conversationsByScopeId[entry.scopeId] ??= []
-      bucket.push(conversation)
+      bucket.push(materialize(entry))
     }
-    // Do not acknowledge a durable identity the existing product domain cannot
-    // represent losslessly (e.g. a relocated root or an inconsistent project id).
-    // One projection for the whole batch, never one catalog scan per new tab.
-    const projected = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
-    for (const { conversationId } of additions) {
-      const entry = fresh.get(conversationId), actual = projected.get(conversationId)
-      if (!entry || !actual || actual.scopeId !== entry.scopeId || actual.sessionId !== entry.sessionId
-        || actual.persistenceRootPath !== entry.persistenceRootPath || actual.workspaceKind !== entry.workspaceKind
-        || actual.projectId !== entry.projectId || actual.projectPath !== entry.projectPath) {
-        throw new Error('Chat host checkpoint conversation ownership cannot be represented.')
-      }
+    preparedNativeBindings.set(prepared, new Map(bindings.map(entry => [entry.id, entry.conversationId])))
+  }
+  // Verify every imported identity in one projection, not just new bindings.
+  // Missing rows still cannot be treated as permission to delete local drafts,
+  // and an unrepresentable identity must never be acknowledged or written back.
+  const projected = new Map(buildChatConversationIndexEntries(prepared, prepared.tabExtrasById).map(entry => [entry.conversationId, entry]))
+  for (const entry of entries) {
+    if (!sameIdentity(projected.get(entry.conversationId), entry)) {
+      throw new Error('Chat host checkpoint conversation ownership cannot be represented.')
     }
-    preparedNativeAdditions.set(prepared, additions.map(entry => entry.id))
   }
   markRestoredChatMetadata(prepared, scope.profileId, true)
   return prepared

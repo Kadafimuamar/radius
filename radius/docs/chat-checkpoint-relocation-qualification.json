@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "implementationParent": "11e58185dd5396ba25ee147bbc7ef8b269f5019a",
+  "scope": "Product catalog reconciliation during cold host recovery. Native membership/focus/resource policy remains fork-owned; no production retirement opt-in.",
+  "problem": "The prior codec rejected every changed durable workspace identity and every already-bound native conversation change, even when current profile-scoped durable data and native annotations agreed. This could leave an otherwise valid cold host unable to finish restoration.",
+  "change": "Reconstruct authorized conversation workspace identities and regroup open/history buckets by current durable scope while preserving each conversation's input state and every surface-local pending map. Reconcile current native bindings (including removal) when there is no pending surface seed to misassign. Fetch the union in one bounded lookup; recheck captured bindings against the latest native cache before atomic publication. Preserve conditional cached-write authority after startup.",
+  "algorithm": "Map/set membership and batched bucket construction avoid per-conversation queries or complete catalog scans. Multiple linear projections remain; no claim of a single total catalog pass or measured end-user latency.",
+  "sourceSha256": {
+    "radius/src/renderer/features/chat/host/renderer-chat-host-checkpoint.ts": "6b07d0b0a148a1338c9a2029100acdd151b478355ffdeb5def488855d62eb471",
+    "radius/test/native-shell/chat-checkpoint-native-metadata.test.ts": "b9a400043d8f3b4bdba87f972a2264d9efda39caf2d784b2758c3b95dfd64c7a"
+  },
+  "tests": {
+    "before": {
+      "passed": 1,
+      "failed": 4,
+      "method": "New success regressions run before source edits against exact 11e production code; the negative contradictory-native case already passed.",
+      "logSha256": "6152f00359d2086cb70839fe81878b02232c72de50c792ee8724000fef2ebc68"
+    },
+    "focused": {
+      "passed": 94,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "36648afc01de76ca05b2b45789d595fb92487325ffa1fac8e4bd975281362f1a"
+    },
+    "broad": {
+      "passed": 2038,
+      "failed": 0,
+      "skipped": 1,
+      "workerConcurrency": 4,
+      "logSha256": "76b5a8560f8d50eeff369f06a76142c3ebe092c8906bac2702d6c67a1b95585e"
+    },
+    "coverage": [
+      "1 and 500 relocated conversations use one lookup and one host publication; draft text/HTML, pending attachments, tab identity and other-window metadata remain intact.",
+      "Native rebind/unbind without a pending surface seed uses the current binding; old conversation input stays with the old transcript and is not copied to its replacement.",
+      "Real SQLite move followed by a rename after the read; resumed actual host writers retain the new root and do not undo the subsequent durable rename.",
+      "Contradictory native ownership, foreign metadata, missing rows, cancellation, async ownership changes and prototype keys remain refused atomically."
+    ]
+  },
+  "checks": {
+    "eslint": "passed",
+    "diffWhitespace": "passed",
+    "productionBuild": "main/preload/renderer passed",
+    "buildLogSha256": "57930eeb4599e323cfc368cc9203ce1075567568b4aedec46392fd01119c9eff",
+    "types": {
+      "compiler": "6.0.3",
+      "node": [
+        137,
+        137
+      ],
+      "renderer": [
+        98,
+        98
+      ],
+      "introduced": 0,
+      "removed": 0,
+      "scope": "Equivalent baseline diagnostic multiset, not a clean typecheck.",
+      "logSha256": "16f43e106c47c626c0280b71673379c8c733d963e81e881724a89cc412328522"
+    }
+  },
+  "previousCommitCI": {
+    "commit": "11e58185dd5396ba25ee147bbc7ef8b269f5019a",
+    "run": 49522422920,
+    "failedJob": 152465136892,
+    "failure": "Linux shard4: unchanged Antigravity reuse/session-load test, final backgroundEnded assertion at runner.test.ts:303. Other six primary jobs passed. Failure log retained; no full-green claim.",
+    "localFailingCaseRetry": "passed",
+    "localRetryLogSha256": "07ff6383c4ac90a017ecab5a2a7a3d42c8c9f901e0c469f843c8adc546df62ab"
+  },
+  "limits": [
+    "Missing durable rows can mean deletion or loss of ownership; they are not yet transparently reconciled. Draft-bearing surface rebinding still refuses instead of moving unsent content.",
+    "No complete product retired-host runtime, new package, real-input/frame or resource-pressure result for this change. The e59/native20ef package predates these source changes.",
+    "Production host retirement and notification policy remain unchanged pending the recorded decision; no protection or timeout was relaxed.",
+    "All five workstreams and remaining cross-cutting gates stay in scope."
+  ]
+}
