@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "status": "component-harness-added-product-acceptance-open",
   "releaseReady": false,
+  "latestComponentQualification": "heavy-chat-journal-qualification.json",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,

@@ -1,0 +1,509 @@
+{
+  "schemaVersion": 1,
+  "status": "component-only-qualified-product-acceptance-open",
+  "releaseReady": false,
+  "createdAt": "2026-12-15T22:37:06.189Z",
+  "sourceCommit": "ea1ad1a03ef189c1a21db351a9a60f5184c30614",
+  "result": {
+    "path": "tmp/chat-journal-matrix-independent-clocks-20261215.json",
+    "sha256": "589b3b63077b46e050d3745163e9e691251b36a9f45844022c5a62b84ad6ac2c"
+  },
+  "command": "cd radius && pnpm benchmark:chat-journal --output tmp/chat-journal-matrix-independent-clocks-20261215.json",
+  "scope": "node-journal-and-viewport-component",
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v25.6.0",
+    "cpu": "Apple M3 Ultra",
+    "cpuCount": 28,
+    "totalMemoryBytes": 103079215104,
+    "freeMemoryBytes": 10812276736
+  },
+  "tests": {
+    "focusedPassed": 146,
+    "focusedFailed": 0,
+    "newWorkloadTests": 9,
+    "focusedLint": "passed",
+    "repositoryTypecheck": "fails with 1446 diagnostics; none in new benchmark files"
+  },
+  "streamedEventsVerified": 11785,
+  "caseResults": [
+    {
+      "id": "baseline",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 820,
+      "seedMs": 369.135959,
+      "appendCallMs": {
+        "samples": 202,
+        "median": 0.020042000000103144,
+        "p95": 0.03737499999999727,
+        "p99": 0.04195800000161398,
+        "max": 0.08645799999976589
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.2458340000002863,
+        "p95": 1.899042000000918,
+        "p99": 3.240833000000066,
+        "max": 3.240833000000066
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 202,
+        "median": 0.47595800000090094,
+        "p95": 1.8789999999999054,
+        "p99": 2.21270800000093,
+        "max": 2.258750000000873
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.7452920000005179,
+        "p95": 1.8913750000001528,
+        "p99": 2.393042000000605,
+        "max": 2.393042000000605
+      },
+      "sampledPeakNodeRssBytes": 140886016,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "0c2e0605ceabbaac4ab7b9386ca4aeaa6846d055d6df23c0b6fab25a26ce58bb",
+          "f8b2c11f05e2d3f0f5c0b533def7fc09164986d15b042b4be5af06681668047a",
+          "121fa1ac017590a17b97d89c4126fe1da4754aea941fca87c7dd2fe82cea26e8",
+          "1e6219f8da48d68f340083de2fa0ebd5ed5763ff924af43347e3faaf969eb27d"
+        ]
+      }
+    },
+    {
+      "id": "history-100",
+      "load": {
+        "historyTurnsTotal": 100,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 820,
+      "seedMs": 39.760917000000006,
+      "appendCallMs": {
+        "samples": 202,
+        "median": 0.019999999999527063,
+        "p95": 0.04116700000031415,
+        "p99": 0.07820800000035888,
+        "max": 0.13791600000013204
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.2254579999998896,
+        "p95": 1.871249999999236,
+        "p99": 3.674666000000002,
+        "max": 3.674666000000002
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 202,
+        "median": 0.521708000000217,
+        "p95": 1.7089160000004995,
+        "p99": 1.9984580000000278,
+        "max": 2.1009159999994154
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.7897079999997914,
+        "p95": 1.9411660000005213,
+        "p99": 2.0608750000001237,
+        "max": 2.0608750000001237
+      },
+      "sampledPeakNodeRssBytes": 119455744,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "0c2e0605ceabbaac4ab7b9386ca4aeaa6846d055d6df23c0b6fab25a26ce58bb",
+          "f8b2c11f05e2d3f0f5c0b533def7fc09164986d15b042b4be5af06681668047a",
+          "121fa1ac017590a17b97d89c4126fe1da4754aea941fca87c7dd2fe82cea26e8",
+          "1e6219f8da48d68f340083de2fa0ebd5ed5763ff924af43347e3faaf969eb27d"
+        ]
+      }
+    },
+    {
+      "id": "history-5000",
+      "load": {
+        "historyTurnsTotal": 5000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 820,
+      "seedMs": 2074.7603750000003,
+      "appendCallMs": {
+        "samples": 202,
+        "median": 0.020833000000493485,
+        "p95": 0.04620799999975134,
+        "p99": 0.09599999999954889,
+        "max": 0.14050000000133878
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.159791000000041,
+        "p95": 1.8300839999992604,
+        "p99": 3.4109589999998207,
+        "max": 3.4109589999998207
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 202,
+        "median": 0.46829099999968093,
+        "p95": 1.8379580000000715,
+        "p99": 2.6844579999997222,
+        "max": 2.8037500000000364
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.670999999999367,
+        "p95": 1.8347079999994094,
+        "p99": 2.5955409999996846,
+        "max": 2.5955409999996846
+      },
+      "sampledPeakNodeRssBytes": 119783424,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "0c2e0605ceabbaac4ab7b9386ca4aeaa6846d055d6df23c0b6fab25a26ce58bb",
+          "f8b2c11f05e2d3f0f5c0b533def7fc09164986d15b042b4be5af06681668047a",
+          "121fa1ac017590a17b97d89c4126fe1da4754aea941fca87c7dd2fe82cea26e8",
+          "1e6219f8da48d68f340083de2fa0ebd5ed5763ff924af43347e3faaf969eb27d"
+        ]
+      }
+    },
+    {
+      "id": "streams-1",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 1,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 205,
+      "seedMs": 349.015583,
+      "appendCallMs": {
+        "samples": 202,
+        "median": 0.020249999999577994,
+        "p95": 0.03508299999975861,
+        "p99": 0.042000000000371074,
+        "max": 0.07695800000146846
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.2840830000004644,
+        "p95": 1.9326249999994616,
+        "p99": 3.2147500000000377,
+        "max": 3.2147500000000377
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 202,
+        "median": 0.5193329999983689,
+        "p95": 1.8252079999983835,
+        "p99": 2.0452909999999065,
+        "max": 2.202083000000016
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.5121250000001965,
+        "p95": 1.9377499999991414,
+        "p99": 2.067749999998341,
+        "max": 2.067749999998341
+      },
+      "sampledPeakNodeRssBytes": 117424128,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "0c2e0605ceabbaac4ab7b9386ca4aeaa6846d055d6df23c0b6fab25a26ce58bb"
+        ]
+      }
+    },
+    {
+      "id": "streams-8",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 8,
+        "updatesPerSecondPerStream": 20,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 1640,
+      "seedMs": 368.625667,
+      "appendCallMs": {
+        "samples": 202,
+        "median": 0.020665999999891937,
+        "p95": 0.036041999999724794,
+        "p99": 0.04362500000024738,
+        "max": 0.057999999999992724
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.0942500000001019,
+        "p95": 1.8920829999999569,
+        "p99": 3.455500000000029,
+        "max": 3.455500000000029
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 202,
+        "median": 0.7386249999999563,
+        "p95": 1.9712500000005093,
+        "p99": 2.302082999999584,
+        "max": 2.4469159999998737
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.7317910000000438,
+        "p95": 1.8812909999996918,
+        "p99": 2.464958000000024,
+        "max": 2.464958000000024
+      },
+      "sampledPeakNodeRssBytes": 122847232,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "0c2e0605ceabbaac4ab7b9386ca4aeaa6846d055d6df23c0b6fab25a26ce58bb",
+          "f8b2c11f05e2d3f0f5c0b533def7fc09164986d15b042b4be5af06681668047a",
+          "121fa1ac017590a17b97d89c4126fe1da4754aea941fca87c7dd2fe82cea26e8",
+          "1e6219f8da48d68f340083de2fa0ebd5ed5763ff924af43347e3faaf969eb27d",
+          "863adf6d8456eb7c62fb7d826bbb495a443a9dc22a1141cd93e6cc66cef813c0",
+          "b13a9a4aa76dcdd57eb907d300d0d7b37b1aa0a9d58881369041050c572bbaec",
+          "5fa04bcaa06c4930a619c613e20a7a263c7389aa90e3e7784d40af6949ed07de",
+          "cf4e501addf787095b6bd813c6fab2162bc4fdb969c1b08e15414cf73c6c8def"
+        ]
+      }
+    },
+    {
+      "id": "rate-5",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 5,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 220,
+      "seedMs": 350.7975,
+      "appendCallMs": {
+        "samples": 52,
+        "median": 0.027874999999994543,
+        "p95": 0.0459580000006099,
+        "p99": 0.10162500000001273,
+        "max": 0.10162500000001273
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.1667079999999714,
+        "p95": 1.9314999999999145,
+        "p99": 3.216124999999977,
+        "max": 3.216124999999977
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 52,
+        "median": 0.569999999999709,
+        "p95": 2.054207999999562,
+        "p99": 2.1546659999994517,
+        "max": 2.1546659999994517
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.560790999999881,
+        "p95": 2.2292079999999714,
+        "p99": 2.3712079999995694,
+        "max": 2.3712079999995694
+      },
+      "sampledPeakNodeRssBytes": 117981184,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "b6504c2967a89ba057e6facbffb89cbc49bad93e1aa6893d7578172b3ca46de6",
+          "4fd1710041eb7c39e5bbdb7c27262f774737f1935d7c11f25c4ef5f506214b32",
+          "329c2e26f64a6b4d4121fc018119b7c41f7eb6a06d42d46d25a6986cb0788a48",
+          "b5e0a7fa173679ed18002092c09dc668ee8f3b3ac2d334863ad6862cd33e4274"
+        ]
+      }
+    },
+    {
+      "id": "rate-60",
+      "load": {
+        "historyTurnsTotal": 1000,
+        "conversations": 8,
+        "concurrentStreams": 4,
+        "updatesPerSecondPerStream": 60,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 2420,
+      "seedMs": 360.34362500000003,
+      "appendCallMs": {
+        "samples": 602,
+        "median": 0.01154099999985192,
+        "p95": 0.026290999999901032,
+        "p99": 0.037916000000222994,
+        "max": 0.09954100000004473
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 0.9075000000002547,
+        "p95": 1.6898330000003625,
+        "p99": 3.5496250000000487,
+        "max": 3.5496250000000487
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 602,
+        "median": 0.37370766666754207,
+        "p95": 1.7055416666667043,
+        "p99": 2.158124666666936,
+        "max": 2.6059159999999792
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.7367080000003625,
+        "p95": 2.27508300000045,
+        "p99": 3.074666000000434,
+        "max": 3.074666000000434
+      },
+      "sampledPeakNodeRssBytes": 117997568,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "7ae9c2872c526e55f19630646fd185a4df86965e0f2f5138ce986fa26460b879",
+          "cb8ba659eb5d6ca806586c7ab184aab65f1d59ceb309a2a1339bca73c0cbcdea",
+          "6086cd1d2f593080e9d9fa252b954f73967d33239e7ed9d3665c273296e59ce5",
+          "5d12560b693979adddd45fd2a78f828b81d068eb56c98c72c60cb5cb04e0aae7"
+        ]
+      }
+    },
+    {
+      "id": "heavy-chat-component",
+      "load": {
+        "historyTurnsTotal": 5000,
+        "conversations": 8,
+        "concurrentStreams": 8,
+        "updatesPerSecondPerStream": 60,
+        "durationSeconds": 10,
+        "historyTextChars": 4096,
+        "deltaTextChars": 256
+      },
+      "events": 4840,
+      "seedMs": 2497.936709,
+      "appendCallMs": {
+        "samples": 602,
+        "median": 0.011625000000094587,
+        "p95": 0.02758300000004965,
+        "p99": 0.04754200000024866,
+        "max": 0.1496660000002521
+      },
+      "viewportHydrationMs": {
+        "samples": 80,
+        "median": 1.0371250000007421,
+        "p95": 1.8248340000000098,
+        "p99": 3.2325419999997393,
+        "max": 3.2325419999997393
+      },
+      "streamScheduleLatenessMs": {
+        "samples": 602,
+        "median": 0.3507920000001832,
+        "p95": 1.6530003333336936,
+        "p99": 2.223834000000352,
+        "max": 2.628125000000182
+      },
+      "viewportScheduleLatenessMs": {
+        "samples": 80,
+        "median": 0.7746670000015001,
+        "p95": 2.3941670000003796,
+        "p99": 3.791541999999936,
+        "max": 3.791541999999936
+      },
+      "sampledPeakNodeRssBytes": 125370368,
+      "integrity": {
+        "persistedCanonicalEventsExact": true,
+        "traceHashes": [
+          "7ae9c2872c526e55f19630646fd185a4df86965e0f2f5138ce986fa26460b879",
+          "cb8ba659eb5d6ca806586c7ab184aab65f1d59ceb309a2a1339bca73c0cbcdea",
+          "6086cd1d2f593080e9d9fa252b954f73967d33239e7ed9d3665c273296e59ce5",
+          "5d12560b693979adddd45fd2a78f828b81d068eb56c98c72c60cb5cb04e0aae7",
+          "ab67040a115787e884f9b094789119364a7b2fbe547b1f4a34abca874f002642",
+          "b394ed6017f15bea0f9047403d915ed789c197611e1083155ece4fd244e38e47",
+          "4f360ad7b79a345fcd9f51362de7bed714deb43a9195266c8b373589cd4fde43",
+          "f11051bf6e0b6a47253c0389f9a5eeff015ce678a71f227f3aecbacfb0a9c107"
+        ]
+      }
+    }
+  ],
+  "missingProductChecks": [
+    "super-heavy-chatter:typing-to-visible-text",
+    "super-heavy-chatter:scroll-frame-delivery",
+    "super-heavy-chatter:conversation-switch-to-usable",
+    "super-heavy-chatter:background-ui-wake-count",
+    "super-heavy-chatter:agent-continues-during-ui-retirement",
+    "super-heavy-chatter:lossless-output-after-restore",
+    "super-heavy-chatter:surface-local-draft-attachments-selection-scroll-restored",
+    "super-heavy-chatter:memory-after-stream-completion-and-surface-close",
+    "heavy-multitasker:typing-to-visible-text",
+    "heavy-multitasker:scroll-frame-delivery",
+    "heavy-multitasker:conversation-switch-to-usable",
+    "heavy-multitasker:space-switch-to-correct-frame",
+    "heavy-multitasker:background-ui-wake-count",
+    "heavy-multitasker:agent-continues-during-ui-retirement",
+    "heavy-multitasker:lossless-output-after-restore",
+    "heavy-multitasker:surface-local-draft-attachments-selection-scroll-restored",
+    "heavy-multitasker:call-recording-video-pip-continuity",
+    "heavy-multitasker:document-and-download-continuity",
+    "heavy-multitasker:memory-after-stream-completion-and-surface-close",
+    "combined-stress:typing-to-visible-text",
+    "combined-stress:scroll-frame-delivery",
+    "combined-stress:conversation-switch-to-usable",
+    "combined-stress:space-switch-to-correct-frame",
+    "combined-stress:background-ui-wake-count",
+    "combined-stress:agent-continues-during-ui-retirement",
+    "combined-stress:lossless-output-after-restore",
+    "combined-stress:surface-local-draft-attachments-selection-scroll-restored",
+    "combined-stress:call-recording-video-pip-continuity",
+    "combined-stress:document-and-download-continuity",
+    "combined-stress:memory-after-stream-completion-and-surface-close",
+    "combined-stress:controlled-pressure-and-recovery"
+  ],
+  "excluded": [
+    "Electron and renderer latency",
+    "provider normalization and live agents",
+    "IPC/event fan-out",
+    "tabs/Spaces/media/calls/downloads",
+    "surface drafts/attachments/selection/scroll",
+    "UI retirement",
+    "OS memory pressure",
+    "memory settlement after conversation close"
+  ],
+  "interpretation": "One measured run per case against the same committed source on an M3 Ultra/96 GiB host, fresh Node process and isolated SQLite journal per case. Independent history, stream and rate sweeps plus all-high chat component. Synthetic canonical replay, not recorded private output or a live agent. Append-call time excludes deferred SQLite writes; schedule delay includes harness and hydration work. Node RSS is not whole-app or post-close memory. Not an Electron 45, low-end VM, before/after, full UI, pressure, or combined-product acceptance result. Viewport work uses a separate fixed 8-Hz clock in every variant; it does not piggyback on stream arrivals. RSS is sampled at 20-ms intervals. Earlier clock-coupled sweeps are superseded and not used as acceptance evidence.",
+  "nextAcceptance": "heavy-chat-performance-acceptance.json",
+  "vmRun": "Not launched: available host disk fell below the existing 8 GiB safety reserve (approximately 3.8 GiB at final check). No reserve bypass or additional VM copies.",
+  "sourceFiles": {
+    "test/chat-streaming/performance/workloads.ts": "e0e38fa8c09cd5bc3feb2a26ae0cf98d8ed81cff31878ccee1a144e17cce29f0",
+    "test/chat-streaming/performance/canonical-replay.ts": "8132feb3734524046191af65cd9f68bdfa1b679ba084727ece5ae03db37164ae",
+    "test/chat-streaming/performance/journal-benchmark.ts": "5f1caa0e69ef554ece37600446b308eb8bead10174930e5562cbdfeeb644e70b",
+    "src/main/lib/chat/chat-turn-journal.ts": "5732e312a5f7d3b2662cdb98e67af5aff7c350e50a717e57cc0e29eee225c6d4",
+    "src/main/lib/chat/chat-turn-hydration.ts": "c61d712215753a8c2d822a3187c0a2e8d48c8db6b33297ece1fd99ebf8c438ed",
+    "src/main/lib/chat/chat-turn-viewport-projection.ts": "cf2560699b9da7ab1524619123b40e45859b8957cbed3a20924e9bd9b8713bde",
+    "../packages/chat-core/src/agent/radius-event-reducer.ts": "dd440712c373b44088e32591f528f287c744bd6c5de3e1ae0b6275db2fda5073",
+    "../pnpm-lock.yaml": "60c2aa7cf5dd135595798a03e0d2d4a45a1318e12a3085d502f50880939cd5d5"
+  }
+}
