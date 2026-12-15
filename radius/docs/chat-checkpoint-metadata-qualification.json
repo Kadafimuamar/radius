@@ -12,6 +12,25 @@
     "Prune cached signatures to the live conversation index. Ordinary un-restored stores do not compute these additional metadata fingerprints, and unchanged native selection still takes the existing input-identity fast path."
   ],
   "checks": {
+    "packagedTransport": {
+      "passed": true,
+      "run": "packaged-space-vm-Ud2PTU",
+      "radiusCommit": "8066f4beec58916be56725b229a8c9466ad45919",
+      "electronCommit": "5655ebf02ebd3f078d4a10a3dd8c4beb4003579b",
+      "cpus": 2,
+      "memoryMiB": 4096,
+      "resultSha256": "8e7846e5b3a98b9abe9a6ccd94aa16ac17c8e96ca11175b8ec5e156542c62dc2",
+      "asarSha256": "3300428813452192833c384b759f53d6aacfee032d38e1450f9661c2cabe71e8",
+      "frameworkSha256": "12a41d5e4e1dc124af8bc71849287509894bcebd3e1bc6958f3df719419f497f",
+      "mainSha256": "267057ed58cd306c7519f5b955aa1c311e329bfd9b1f679543db7d2f42bc1236",
+      "preloadSha256": "72f65f0791aa4d339708f415d7dd61b9900b897c60eb11039604b5d2abff7325",
+      "finishedAt": "2026-12-15T03:40:48.386Z",
+      "cleanupAt": "2026-12-15T03:40:49.587Z",
+      "cleanup": "Guest fixture absent and filesystem synchronized before VM stop; both dedicated VMs verified stopped.",
+      "checks": "Actual packaged renderer contextBridge/main/storage-worker:500 ordered rows, previews omitted, archived rows retained, profile isolation, bounded request rejection, newer metadata preserved, explicit choice/rename saved, deleted row not resurrected and batch rollback all pass.",
+      "packageVerifier": "Complete verifier passes, including package budgets, CLI and executed Sharp loading. Current main/preload/renderer/internal-page/WebUI/extension outputs rebuilt; unchanged native/resources/workspace inputs verified against the previously qualified package. No production signing/notarization/publication.",
+      "limits": "Storage transport correctness only. No virtual display or capture was created. No complete host retirement, after-video, memory bound or physical-input/frame-latency claim."
+    },
     "focused": { "pass": 67, "fail": 0, "skip": 0 },
     "broaderNativeShell": { "pass": 1786, "fail": 0, "skip": 1 },
     "conversationAndStorage": { "pass": 230, "fail": 0, "skip": 0 },
@@ -26,7 +45,7 @@
     "Connect prepared state to complete product-service quiescence and atomic host/tab-extras application before any writers resume. No native Radius retirement registration is enabled.",
     "Reconcile project catalog presentation and ownership changes explicitly; relocated/missing durable identities currently refuse restoration instead of silently overwriting or resurrecting them.",
     "Private host metadata needs an isolated owner. Do not bypass the private refusal or query the shared durable store to satisfy readiness.",
-    "Verify the new preload route and complete retirement/restoration in the exact packaged Electron/Tart application. The earlier111-native-case result predates this Radius-only change.",
+    "The new preload route now passes in the exact packaged Tart app. Complete product retirement/restoration remains unverified; the earlier111-native-case fixture result does not establish Radius product quiescence.",
     "Finish constrained packaged memory/pressure and fresh/restored physical-frame/input-latency acceptance. Existing ColorSync/capture-clock gates are unchanged."
   ]
 }
