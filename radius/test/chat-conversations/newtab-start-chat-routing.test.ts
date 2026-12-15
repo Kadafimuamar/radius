@@ -380,6 +380,9 @@ test('chat internal-page bridge exposes one snapshot stream and one command lane
   const hostSyncSource = readRadiusSource(
     'src/renderer/features/tabs/runtime/renderer-chat-browser-state-service.ts',
   )
+  const browserProjectionSource = readRadiusSource(
+    'src/renderer/features/tabs/runtime/renderer-chat-browser-projection.ts',
+  )
   const chatHostSelectorsSource = readRadiusSource('src/renderer/features/chat/host/browser-shell-chat-host-selectors.ts')
 
   assert.match(bridgeSource, /chat:snapshot/)
@@ -481,8 +484,9 @@ test('chat internal-page bridge exposes one snapshot stream and one command lane
   assert.match(chatPageSource, /favicon: tab\.favicon/)
   // Host sync warms restored raw favicons (22bc26521c reversed the June rule).
   assert.doesNotMatch(hostSyncSource, /resolvedFaviconByRaw/)
-  assert.match(hostSyncSource, /favicon: rawFavicon \? getCachedFaviconDataUri\(rawFavicon\) : undefined/)
-  assert.doesNotMatch(hostSyncSource, /getCachedFaviconDataUri\(rawFavicon\) \?\? rawFavicon/)
+  assert.match(hostSyncSource, /import \{[\s\S]*?browserHostTabFromBrowserTab[\s\S]*?from '\.\/renderer-chat-browser-projection'/)
+  assert.match(browserProjectionSource, /favicon: rawFavicon \? getCachedFaviconDataUri\(rawFavicon\) : undefined/)
+  assert.doesNotMatch(browserProjectionSource, /getCachedFaviconDataUri\(rawFavicon\) \?\? rawFavicon/)
   assert.match(chatHostSelectorsSource, /favicon: tab\.favicon/)
   assert.match(chatPageSource, /loadChatPageState/)
   assert.match(chatPageSource, /saveChatPageState/)
