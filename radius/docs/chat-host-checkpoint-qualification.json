@@ -21,6 +21,7 @@
     "productWorkTypecheckComparison": "For ad1b308b and6c6dc12d only: equivalent TypeScript6.0.3/tsconfig.web.json/dependencies/source-list comparison against a74fb689 reports98baseline98current diagnostics, zero introduced/removed. This does not retroactively qualify the earlier codec or make the renderer typecheck clean.",
     "checkpointPauseTypecheckComparison": "0d37ea39 against the same a74fb689 baseline with identical TypeScript6.0.3/config/dependencies/source list:98baseline98current, zero introduced/removed. Includes the later auth-startup change. This is not a clean typecheck or retroactive codec baseline qualification.",
     "checkpointPauseProductionBundle": "Main/preload/renderer electron-vite build passes at0d37ea39; existing circular-chunk warnings remain. This is not packaged application retirement/restore qualification.",
+    "cacheFailureFollowUp": "At7af17ce2:29focused checkpoint/store/runtime tests plus200conversation regressions pass with zero skips. Changed ESLint passes. Main/preload/renderer production bundle passes. Equivalent a74fb689 baseline/current TypeScript6.0.3 diagnostics remain98/98 with zero introduced/removed; not a clean project typecheck. No packaged retirement or process-memory claim.",
     "broaderSpaceAndStoreTests": "123 passed",
     "closeAndSessionRegressionTests": "105 passed after updating the exposed-backing-window test fixture to the required native preparation contract; it now asserts preparation/release only for active-member deletion. Initial run104passed/1fixture failure."
   },
