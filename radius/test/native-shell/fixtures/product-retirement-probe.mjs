@@ -115,6 +115,21 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     globalThis.__productRetirement={window:w,tabId:created.tabId,asset:files[0],exportName:match[1]};
     return {windowId:w.id,tabId:created.tabId,asset:files[0],exportName:match[1]};
   })()`);
+  // Logging only: correlate main-to-host messages with lifecycle phases.
+  // A message observed during restore is not necessarily its initiating wake.
+  // Preserve exact arguments and return values.
+  await evaluate(`(()=>{
+    const target=globalThis.__productRetirement.window.webContents;
+    for(const method of ['send','postMessage']){
+      const original=target[method];
+      target[method]=function(...args){
+        const state=this.getRestorableHostState();
+        if(state.phase!=='ready')console.info('[retirement-delivery-diagnostic]',JSON.stringify({method,
+          channel:args[0],phase:state.phase,checkpointBytes:state.checkpointBytes,queued:state.queuedOperations}));
+        return original.apply(this,args);
+      };
+    }
+  })()`);
   await until('guest document ready', () => evaluate(`(async()=>{
     const {window:w,tabId}=globalThis.__productRetirement;
     const guest=w.getBrowserTab(tabId)?.webContents;
@@ -127,7 +142,8 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   await evaluate(`(async()=>{
     const f=globalThis.__productRetirement,guest=f.window.getBrowserTab(f.tabId).webContents;
     await guest.executeJavaScript('document.querySelector("#draft").focus()');
-    guest.focus();
+    // Creation already requested focus:'page'. Do not issue a second native
+    // focus request that can race the following Space switch.
     for(const keyCode of 'retained guest draft')guest.sendInputEvent({type:'char',keyCode});
   })()`);
   await until('native input establishes the guest draft', () => evaluate(`(async()=>{
@@ -139,7 +155,7 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
     const guest=w.getBrowserTab(f.tabId).webContents;
     const draft=await guest.executeJavaScript('({draft:document.querySelector("#draft").value,origin:performance.timeOrigin})');
     const host=await w.webContents.executeJavaScript(${JSON.stringify(buildRetirementDraftExpression(result.fixture, true))});
-    return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id),
+    return {guestId:guest.id,draft,host,tabIds:w.getBrowserTabs().map(tab=>tab.id),guestResource:guest.getBrowserResourceState(),
       notifications:{separateSessions:w.webContents.session!==guest.session,
         hostPermission:await w.webContents.executeJavaScript('Notification.permission'),
         hostDefaults:w.webContents.session.getContentSettingsPrefs().defaults,
@@ -148,6 +164,8 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   assert.equal(result.before.notifications.separateSessions, true);
   assert.equal(result.before.notifications.hostPermission, 'denied');
   assert.equal(result.before.notifications.hostDefaults.notifications, 'block');
+  assert(result.before.guestResource.cannotDiscardReasons.includes("The user has edited the tab's content"),
+    'The retained guest must have genuine native user-edit protection, not only a script-assigned draft');
   assert.equal(result.before.host.scope.spaceId, result.source.spaceId);
   assert.equal(result.before.host.draft.pendingCommandCount, 0);
   assert.equal(result.before.host.draft.inputState.inputValue, 'passive host draft 🌍');
@@ -191,11 +209,15 @@ export async function exerciseProductRetirement({ evaluate, until, pause, url, r
   }
   const deadline = Date.now() + 710000;
   let lastObservation = 0;
+  let requestedAdmission = false;
   while (true) {
     const value = await read();
     if (value.state.phase === 'checkpointed') { result.checkpoint = value; save(); break; }
-    if (!automaticBudgetMB && value.state.phase === 'ready') {
-      await evaluate('globalThis.__productRetirement.window.webContents._requestRestorableHostRetirementForTesting()');
+    if (!automaticBudgetMB && !requestedAdmission && value.state.phase === 'ready') {
+      requestedAdmission = await evaluate('globalThis.__productRetirement.window.webContents._requestRestorableHostRetirementForTesting()');
+      if (requestedAdmission) {
+        result.admittedAt = new Date().toISOString(); save();
+      }
     }
     if (Date.now() - lastObservation >= 60000) {
       result.observations.push({ at: new Date().toISOString(), ...value });
