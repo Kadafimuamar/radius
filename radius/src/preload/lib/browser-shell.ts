@@ -1,7 +1,8 @@
 import { createRampartPreviewBridge } from './rampart-preview'
+import { createHostProductLifecyclePort, type RestorableHostFrame } from './host-product-lifecycle'
 import { WINDOW_SESSION_COMMAND, WINDOW_SESSION_CONNECT, WINDOW_SESSION_DISCONNECT, WINDOW_SESSION_EVENT,
   type WindowSessionTransport } from '@shared/browser-runtime/window-session'
-import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from 'electron'
 import { CHAT_VISUALIZATION_LOAD, CHAT_VISUALIZATION_SAVE_STATE, CHAT_VISUALIZATION_PREPARE_FRAME, CHAT_VISUALIZATION_RELEASE_FRAME, type ChatVisualizationApi } from '@shared/chat/visualization-contracts'
 import { CHAT_INSPECTOR_CHANNEL, type ChatInspectorRequest, type ChatInspectorSnapshot } from '@shared/chat/inspector'
 import {
@@ -1519,6 +1520,7 @@ const captureProductAnalyticsEvent: ProductAnalyticsCapture = (
 }
 
 export const browserShell = {
+  hostProductLifecycle: createHostProductLifecyclePort(webFrame as typeof webFrame & RestorableHostFrame),
   windowSession: {
     connect: token => ipcRenderer.invoke(WINDOW_SESSION_CONNECT, token),
     disconnect: token => ipcRenderer.invoke(WINDOW_SESSION_DISCONNECT, token),

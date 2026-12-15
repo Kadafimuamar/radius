@@ -2144,6 +2144,7 @@ declare global {
     webContents?: ElectronWebContentsNamespace
     __browserShellExtensionActionIconUrls?: Map<string, string>
     browserShell: {
+      hostProductLifecycle: import('@shared/browser-runtime/host-product-lifecycle').HostProductLifecyclePort
       rampartPreview?: {
         getState(): { enabled: boolean; generation: number }
         onChanged(callback: (state: { enabled: boolean; generation: number }) => void): () => void
