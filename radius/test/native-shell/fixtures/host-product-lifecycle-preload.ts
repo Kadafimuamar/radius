@@ -7,6 +7,7 @@ import type { HostProductLifecycleHandlers } from '../../../src/shared/browser-r
 let handlers: HostProductLifecycleHandlers | undefined
 let controller: AbortController | undefined
 contextBridge.exposeInMainWorld('lifecyclePort', createHostProductLifecyclePort({
+  isRestorableHostRecovery: false,
   setRestorableHostLifecycleHandlers(value) {
     if (handlers) throw new Error('Duplicate lifecycle installation')
     handlers = value

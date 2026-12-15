@@ -19,9 +19,14 @@ function check(condition: unknown, message: string): asserts condition {
 export async function run() {
   const driver = window.lifecycleDriver
   check(driver.isolatedWorld(), 'Fixture must use a sandboxed isolated preload')
+  check(window.lifecyclePort.isRecovery === false, 'Native startup reason was not exposed')
   let mode = 'bytes', signal: AbortSignal | undefined
   let finish: (() => void) | undefined
   let restoredBytes = false
+  let enteredEarlyRestore!: () => void, earlyAcknowledged = false
+  const entered = new Promise<void>(resolve => { enteredEarlyRestore = resolve })
+  // Actual contextBridge call before the renderer installs product handlers.
+  const earlyRestore = driver.restore().then(() => { earlyAcknowledged = true })
   installHostProductLifecycle(window.lifecyclePort, {
     prepare(options) {
       check(options.signal instanceof AbortSignal, 'Product needs a local AbortSignal')
@@ -40,9 +45,13 @@ export async function run() {
       check(JSON.stringify(Array.from(bytes)) === '[7,0,255]', 'Restore payload changed')
       restoredBytes = true
       if (mode === 'reject') throw new Error('restore rejected by product')
-      return new Promise<void>(resolve => { finish = resolve })
+      return new Promise<void>(resolve => { finish = resolve; enteredEarlyRestore() })
     },
   })
+  await entered
+  check(!earlyAcknowledged, 'Early restore acknowledged before product completion')
+  finish!()
+  await earlyRestore
   check(JSON.stringify(await driver.prepare(false)) === '[1,0,255]', 'Prepare payload changed')
   driver.cancel()
   check(!signal!.aborted, 'Settled preparation retained its cancellation subscription')
@@ -75,6 +84,7 @@ export async function run() {
   driver.cancel()
   check(!signal!.aborted, 'Rejected preparation retained its cancellation subscription')
   return { passed: true, sandboxed: true, contextIsolated: true, prepareBytes: true,
+    preloadRegistration: true, earlyRestore: true,
     cancellation: true, earlyCancellation: true, settledCleanup: true,
     abortAcknowledgement: true, restoreAcknowledgement: true, rejectionPropagation: true }
 }

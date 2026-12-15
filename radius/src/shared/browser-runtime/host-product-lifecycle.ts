@@ -8,6 +8,8 @@ export interface HostProductLifecycleHandlers {
 
 /** Functions and bytes cross contextBridge; an AbortSignal never does. */
 export interface HostProductLifecyclePort {
+  /** Native document startup reason, not readiness or eviction permission. */
+  readonly isRecovery: boolean
   install(handlers: {
     prepare(options: { maximumBytes: number; onAbort(listener: () => void): () => void }): Promise<Uint8Array | null>
     abort(): void | Promise<void>

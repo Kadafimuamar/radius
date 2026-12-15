@@ -1,0 +1,14 @@
+{
+  "status": "preload-installation-barrier-implemented-runtime-pending",
+  "releaseReady": false,
+  "nativeDependency": "02d85a68f2e99cb126048f91345c0c60416c6379",
+  "implementation": "Register fork lifecycle callbacks in preload before renderer module evaluation. Expose a readonly snapshot of the native recovery startup reason. An early cold restore waits for the single product-handler installation and its actual restore completion; errors propagate and native retry remains authoritative. Preparation before installation declines without waiting; abort has no product owner to resume. Normal startup allocates no installation promise. Missing native startup identity refuses product installation, without breaking ordinary non-restorable startup. This never registers a host for retirement.",
+  "before": {"passed": 7, "failed": 3, "evidence": "radius/tmp/host-early-lifecycle-before.log", "scope": "Three controlled regressions demonstrate that callbacks did not exist before renderer installation."},
+  "focused": {"passed": 11, "failed": 0, "scope": "Includes early restore/acknowledgement, rejection/retry, invalid and duplicate installation, early preparation decline and immutable startup snapshot; existing cancellation and byte transport checks retained."},
+  "broader": {"passed": 1790, "failed": 0, "skipped": 1, "evidence": "radius/tmp/host-early-lifecycle-broad-final.log", "scope": "Complete native-shell TypeScript suite with concurrency4; not native Chromium execution."},
+  "build": "Production main/preload/renderer electron-vite build passes on final source.",
+  "types": {"compiler": "6.0.3", "nodeBaseline": 137, "nodeCandidate": 137, "rendererBaseline": 98, "rendererCandidate": 98, "introduced": 0, "removed": 0, "scope": "Equivalent compiler, dependencies, declarations and configuration. Existing diagnostics remain; not a clean typecheck."},
+  "lint": "Changed source/tests/fixtures pass ESLint with zero warnings; whitespace check passes.",
+  "runtime": "Sandboxed contextBridge fixture now invokes restore before installing product handlers, then verifies typed bytes and that acknowledgement waits for product completion. Updated fixture has not run in Tart yet. Earlier5655 runtime receipts predate this change.",
+  "remaining": "Exact paired native startup identity and real contextBridge qualification; all-owner product quiescence, atomic host/tab-extras restore, private and project/catalog metadata, native registration, constrained memory/pressure and physical-frame/input performance gates."
+}
