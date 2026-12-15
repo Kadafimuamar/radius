@@ -53,3 +53,22 @@ export function* replayBatches(load: ChatLoad): Generator<ScheduledBatch> {
     yield { dueMs: Math.min(tick, ticks) * 1000 / load.updatesPerSecondPerStream, events }
   }
 }
+
+export type ReplayStep = ({ kind: 'stream' } & ScheduledBatch)
+  | { kind: 'viewport'; dueMs: number; index: number }
+
+/** Merge independent clocks. Slow streams must not batch or delay viewport work. */
+export function* replaySchedule(load: ChatLoad): Generator<ReplayStep> {
+  const batches = replayBatches(load)
+  let batch = batches.next(), viewportIndex = 0
+  while (!batch.done || viewportIndex * 125 < load.durationSeconds * 1000) {
+    const streamDue = batch.done ? Infinity : batch.value.dueMs
+    const viewportDue = viewportIndex * 125 < load.durationSeconds * 1000 ? viewportIndex * 125 : Infinity
+    if (!batch.done && streamDue <= viewportDue) {
+      yield { kind: 'stream', ...batch.value }
+      batch = batches.next()
+    } else {
+      yield { kind: 'viewport', dueMs: viewportDue, index: viewportIndex++ }
+    }
+  }
+}

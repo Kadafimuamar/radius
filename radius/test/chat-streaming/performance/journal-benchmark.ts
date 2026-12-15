@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { openChatTurnJournal, type ChatTurnJournal } from '../../../src/main/lib/chat/chat-turn-journal.ts'
 import { ChatTurnHydration } from '../../../src/main/lib/chat/chat-turn-hydration.ts'
-import { TRACE_VERSION, canonicalJson, historyEvents, replayBatches } from './canonical-replay.ts'
+import { TRACE_VERSION, canonicalJson, historyEvents, replaySchedule } from './canonical-replay.ts'
 import { chatComponentMatrix, missingProductChecks, validateChatLoad, type ChatLoad } from './workloads.ts'
 
 const sha256 = (text: string | Buffer) => createHash('sha256').update(text).digest('hex')
@@ -69,29 +69,31 @@ export async function benchmarkJournal(load: ChatLoad) {
     const hydration = new ChatTurnHydration(journal, () => false)
     const hashes = Array.from({ length: load.concurrentStreams }, () => createHash('sha256'))
     const counts = Array.from({ length: load.concurrentStreams }, () => 0)
-    const appendMs: number[] = [], latenessMs: number[] = [], viewportMs: number[] = []
-    let inputBytes = 0, peakRss = afterSeed.rss, nextViewportAt = 0, viewportIndex = 0
+    const appendMs: number[] = [], latenessMs: number[] = [], viewportMs: number[] = [], viewportLatenessMs: number[] = []
+    let inputBytes = 0, peakRss = afterSeed.rss
     sampler = setInterval(() => { peakRss = Math.max(peakRss, process.memoryUsage().rss) }, 20)
     delay.enable()
     const start = performance.now()
-    for (const batch of replayBatches(load)) {
-      const remaining = start + batch.dueMs - performance.now()
+    for (const step of replaySchedule(load)) {
+      const remaining = start + step.dueMs - performance.now()
       if (remaining > 0) await wait(remaining)
-      latenessMs.push(Math.max(0, performance.now() - start - batch.dueMs))
-      const appendStart = performance.now()
-      journal.appendEvents(batch.events)
-      appendMs.push(performance.now() - appendStart)
-      for (const event of batch.events) {
-        const stream = Number(event.turnId.slice('live-'.length)), json = canonicalJson(event) + '\n'
-        hashes[stream].update(json)
-        counts[stream]++
-        inputBytes += Buffer.byteLength(json)
-      }
-      // Fixed 8 viewport hydrations/second across ALL stream-rate variants.
-      // A real production projection read, not a claim about UI switching latency.
-      while (batch.dueMs >= nextViewportAt && nextViewportAt < load.durationSeconds * 1000) {
+      if (step.kind === 'stream') {
+        latenessMs.push(Math.max(0, performance.now() - start - step.dueMs))
+        const appendStart = performance.now()
+        journal.appendEvents(step.events)
+        appendMs.push(performance.now() - appendStart)
+        for (const event of step.events) {
+          const stream = Number(event.turnId.slice('live-'.length)), json = canonicalJson(event) + '\n'
+          hashes[stream].update(json)
+          counts[stream]++
+          inputBytes += Buffer.byteLength(json)
+        }
+      } else {
+        // Independent fixed 8-Hz clock; never piggyback on stream cadence.
+        // Real production projection read, not UI switching latency.
+        viewportLatenessMs.push(Math.max(0, performance.now() - start - step.dueMs))
         if (load.historyTurnsTotal > 0) {
-          const index = (viewportIndex * 97) % load.historyTurnsTotal
+          const index = (step.index * 97) % load.historyTurnsTotal
           const begin = performance.now()
           const page = await hydration.hydrateConversation({
             conversationId: `conversation-${index % load.conversations}`,
@@ -102,8 +104,6 @@ export async function benchmarkJournal(load: ChatLoad) {
           assert.equal(page.turns[0]?.renderManifest?.version, 2)
           viewportMs.push(performance.now() - begin)
         }
-        viewportIndex++
-        nextViewportAt += 125
       }
     }
     const streamingMs = performance.now() - start
@@ -153,7 +153,8 @@ export async function benchmarkJournal(load: ChatLoad) {
         cpu: cpus()[0]?.model, cpuCount: cpus().length, totalMemoryBytes: totalmem(), freeMemoryBytes: freemem() },
       measurements: { seedMs, streamingMs, finalFlushMs, persistedReplayMs, inputBytes,
         persistedEvents: counts.reduce((a, b) => a + b, 0), appendCallMs: distribution(appendMs),
-        scheduleLatenessMs: distribution(latenessMs), viewportHydrationMs: distribution(viewportMs), eventLoopDelayMs,
+        scheduleLatenessMs: distribution(latenessMs), viewportHydrationMs: distribution(viewportMs),
+        viewportScheduleLatenessMs: distribution(viewportLatenessMs), eventLoopDelayMs,
         memory: { before, afterSeed, peakRssDuringStream: peakRss, afterReplay, idleWithJournalOpen }, databaseBytes },
       integrity: { persistedCanonicalEventsExact: true, traceHashes },
       excluded: ['Electron and renderer latency', 'provider normalization and live agents', 'IPC/event fan-out',
@@ -188,7 +189,11 @@ async function main() {
       console.log(`Running ${entry.id}`)
       const path = join(dir, `${entry.id}.json`)
       const child = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url),
-        '--case', entry.id, '--output', path], { stdio: 'inherit', timeout: 180_000 })
+        '--case', entry.id, '--output', path], {
+        stdio: 'inherit', timeout: 180_000,
+        // The parent can remove a killed child's database too, not just its report.
+        env: { ...process.env, TMPDIR: dir },
+      })
       if (child.error || child.status !== 0) throw child.error ?? Error(`${entry.id} failed (${child.status})`)
       results.push(JSON.parse(await readFile(path, 'utf8')))
     }

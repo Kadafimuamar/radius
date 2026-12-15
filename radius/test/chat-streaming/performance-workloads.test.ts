@@ -3,7 +3,7 @@ import test from 'node:test'
 import * as grammarModule from '@inspector/chat-core/agent/canonical-event-grammar'
 import { CHAT_BASELINE, HEAVY_CHAT, REQUIRED_PROFILES, REQUIRED_PRODUCT_CHECKS,
   chatComponentMatrix, missingProductChecks, productChecksForProfile, validateChatLoad } from './performance/workloads.ts'
-import { canonicalJson, historyEvents, replayBatches } from './performance/canonical-replay.ts'
+import { canonicalJson, historyEvents, replayBatches, replaySchedule } from './performance/canonical-replay.ts'
 import { benchmarkJournal, distribution } from './performance/journal-benchmark.ts'
 
 const { validateCanonicalEventStream } = (
@@ -68,6 +68,18 @@ test('history and stream count do not change an existing stream; cadence changes
 test('empty metric samples stay missing, not an invented zero-millisecond success', () => {
   assert.equal(distribution([]).p95, null)
   assert.deepEqual(distribution([3, 1, 2]), { samples: 3, median: 2, p95: 3, p99: 3, max: 3 })
+})
+
+test('viewport clock is independent of stream rate and all work stays ordered without dropping batches', () => {
+  for (const rate of [5, 20, 60]) {
+    const load = { ...CHAT_BASELINE, updatesPerSecondPerStream: rate }
+    const schedule = [...replaySchedule(load)]
+    assert.deepEqual(schedule.filter(step => step.kind === 'viewport').map(step => step.dueMs),
+      Array.from({ length: 80 }, (_, index) => index * 125))
+    assert.deepEqual(schedule.map(step => step.dueMs), schedule.map(step => step.dueMs).sort((a, b) => a - b))
+    assert.deepEqual(schedule.filter(step => step.kind === 'stream').map(step => ({ dueMs: step.dueMs, events: step.events })),
+      [...replayBatches(load)])
+  }
 })
 
 test('integrity hashes ignore object key order, not content or array order', () => {
