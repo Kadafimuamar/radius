@@ -11,6 +11,7 @@ import type { ProjectTabBindingEvent } from '../../src/renderer/features/tabs/ru
 import type { BrowserShellTabExtrasState } from '../../src/renderer/features/tabs/state/tab-extras-store.ts'
 import type { LiveBrowserTabIdsResponse } from '../../src/shared/tabs/live-browser-tab-ids.ts'
 import { getPersistedTabStatePrunes, resetPersistedTabStatePrunes } from '../../src/renderer/features/chat/host/persisted-tab-state-prune.ts'
+import { conversationRuntimePersistence } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state.ts'
 
 const emptyTabIds = async () => ({ ids: [], persistedIds: [], windowCount: 0 })
 
@@ -400,6 +401,34 @@ test('acknowledged runtime signature cache releases removed conversations and em
 
 const settleProductWork = () => new Promise<void>(resolve => setImmediate(resolve))
 const liveCheckpointTabs = { ids: [7], persistedIds: [], windowCount: 1 }
+
+test('partial index failures cannot accumulate historical runtime signatures across replacements', async () => {
+  const state = initialState()
+  const metadata = { id: 'metadata', label: 'Metadata', createdAt: 1, lastUsedAt: 1 }
+  const extras = {}
+  const store = new RendererChatHostStore(state, undefined, { subscribe: () => () => {} },
+    { getSnapshot: () => extras, subscribe: () => () => {}, removeExtras: () => {} },
+    { persist: () => true, publishConversationIndex: async (_entries, backfill) => {
+      if (!backfill) throw new Error('Synthetic metadata failure after the runtime batch')
+    } }, emptyTabIds)
+  try {
+    store.start()
+    await settleProductWork()
+    for (let index = 0; index < 32; index++) {
+      const id = `replacement-${index}`
+      const runtime = { provider: 'codex-bridge' as const, model: 'codex-bridge/gpt-5.4' }
+      conversationRuntimePersistence.set(runtime, 'cached')
+      store.setState(previous => ({ ...previous,
+        conversationsByScopeId: { scope: [{ id, label: id, createdAt: 1, lastUsedAt: 1 }, metadata] },
+        runtimeByConversationId: { [id]: runtime },
+      }))
+      await settleProductWork()
+      assert.equal((Reflect.get(store, 'publishedRuntimeSignatures') as Map<string, string>).size, 1,
+        'A successful first batch must not accumulate dead signatures while the second batch keeps failing')
+      assert.equal(store.tryPauseForCheckpoint(), null, 'Cache pruning must not acknowledge failed persistence')
+    }
+  } finally { store.dispose() }
+})
 
 test('chat checkpoint preparation waits for real reconciliation and index completion, then fences writers', async () => {
   const f = checkpointFixture()

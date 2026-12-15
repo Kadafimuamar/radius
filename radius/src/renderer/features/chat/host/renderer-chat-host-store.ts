@@ -285,6 +285,13 @@ export class RendererChatHostStore {
       }
     }
 
+    // These are deduplication hints, not authoritative product state. Forget
+    // unreachable signatures even if a later batch fails, otherwise repeated
+    // partial writes can accumulate every historical runtime. Dropping a hint
+    // may repeat a legitimate write on reappearance; it never acknowledges one.
+    for (const id of this.publishedRuntimeSignatures.keys()) {
+      if (!runtimeIds.has(id)) this.publishedRuntimeSignatures.delete(id)
+    }
     this.publishingIndex = true
     try {
       for (const batch of [backfills, updates]) {
@@ -301,12 +308,6 @@ export class RendererChatHostStore {
             this.publishedRuntimeSignatures.set(entry.conversationId, JSON.stringify([entry.runtime, batch === backfills]))
           }
         }
-      }
-      // This cache acknowledges the current index, not every conversation the
-      // document ever hosted. Prune only after all current batches succeed;
-      // failed or obsolete writes must not replace acknowledged ownership.
-      for (const id of this.publishedRuntimeSignatures.keys()) {
-        if (!runtimeIds.has(id)) this.publishedRuntimeSignatures.delete(id)
       }
       this.publishedConversationIndexSignature = signature
       this.indexedInputs = inputs
