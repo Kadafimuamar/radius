@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "status": "atomic-native-projection-and-packaged-command-correctness-qualified",
+  "releaseReady": false,
+  "implementationCommit": "706bf5884d1aca204b1c186b952a0bfdec2e19a4",
+  "packageSource": "cb00180505dacda779d89d37f69c06e42b5fbef1",
+  "electronSource": "2a5103c3b3c92fa59a17aca04f1e3be7578c45c6",
+  "baseline": "bac2e6ce6202c2380fe0cbd58f6af4f970dd2163",
+  "ownership": {
+    "native": "Membership, selection, tab observations and split layout remain authoritative in the fork. No additional native query, mutation, handle adoption or compatibility fallback.",
+    "radius": "Publish the cached native identity and full projection coherently; derive Radius chat/browser context from the latest native cache at atomic checkpoint installation. Conversations, surface-local seeds and attachments remain product-owned."
+  },
+  "reproducedBefore": [
+    "An identity subscriber read the new active selection with the previous native full snapshot.",
+    "Reentrant managed updates delivered full snapshots in revision order 5,7,6 instead of 5,6,7.",
+    "A stale managed snapshot replaced the full native cache even though identity acceptance rejected it.",
+    "A cold host installed checkpoint state with null browser selection instead of current native tab 52 because the mounted browser projection had not started."
+  ],
+  "implementation": [
+    "Install both native caches and enqueue both observer streams before calling application subscribers; reject regressing managed model/layout revisions.",
+    "Drain the reentrant delivery queue using an index instead of repeated Array.shift; release consumed closures as the drain advances.",
+    "After awaited durable metadata validation, derive browser order, singular selection, focused split context, current URLs and product title overrides from the session's current cached native snapshot.",
+    "Build one observation Map for cold projection and use a Set for visible-pane deduplication; do not fetch favicons during restoration.",
+    "Retain the existing host/extras compare-and-swap, atomic publication, cancellation, metadata ownership and stopped-writer guards."
+  ],
+  "localVerification": {
+    "nativeSessionBefore": { "passed": 23, "failed": 3 },
+    "nativeSessionAfter": { "passed": 28, "failed": 0 },
+    "coldInstallRegression": "Actual host/extras observer test failed null !== 52 with the old installation fields, passed with current native projection.",
+    "focused": { "passed": 88, "failed": 0 },
+    "nativeShellCommittedSource": { "passed": 1925, "failed": 0, "skipped": 1 },
+    "chatStreamingAfterContractCorrection": { "passed": 84, "failed": 0 },
+    "conversationAndPopupContracts": { "passed": 202, "failed": 0 },
+    "draftAttachmentAndSurfaceIsolation": { "passed": 72, "failed": 0 },
+    "workCounts": [
+      "500-tab cold projection visits each native observation once and never reads handles.",
+      "1,000 reentrant updates deliver all 1,002 expected ordered events at subscriber recursion depth one.",
+      "Disposal during identity publication cancels the paired full delivery and remaining queued callbacks."
+    ],
+    "eslint": "Configured lint:eslint passed before final queue-slot cleanup; CI ESLint passed on cb001805 including that cleanup.",
+    "types": {
+      "compiler": "6.0.3",
+      "nodeBaseline": 137,
+      "nodeCandidate": 137,
+      "rendererBaseline": 98,
+      "rendererCandidate": 98,
+      "introduced": 0,
+      "method": "Identical compiler/configuration/dependencies; changed-source baseline overlays, candidate-only files excluded, diagnostic multiset comparison. Not a clean whole-app typecheck."
+    }
+  },
+  "package": {
+    "path": "tmp/performance-packaged-native-projection/mac-arm64/Radius.app",
+    "fullCanonicalAppBuild": true,
+    "completePackageVerifier": "passed, including executed CLI/Sharp/native resource checks",
+    "finishedAt": "2026-12-15T07:52:53.587Z",
+    "asarSha256": "ca1b93637578a323f3353c26800ca646c31c20f19b1357aac4df610f4b541e66",
+    "frameworkSha256": "2170b71f908adf16d93846ecaa5ab5e825992bc9376337acad4b62898a0ccd91",
+    "productionSigning": false,
+    "published": false,
+    "laterSourceChanges": "451765b6 and 8722824d correct two test-only source contracts for the extracted projection; production package inputs unchanged."
+  },
+  "constrainedRuntime": {
+    "cpus": 2,
+    "memoryMiB": 4096,
+    "commandRun": {
+      "id": "packaged-space-vm-IFprpH",
+      "startingTabCounts": [1, 30, 40, 70, 200, 500],
+      "createCloseCasesPassed": 36,
+      "activeCommandsPassed": 180,
+      "fullModelReads": 0,
+      "resultSha256": "de021e20ac27ff94077ce20445fea7325b04f7fe3b292d09fedd8a735dd2e49c",
+      "finishedAt": "2026-12-15T07:55:32.150Z",
+      "guestCleanupVerifiedAt": "2026-12-15T07:55:34.278Z"
+    },
+    "metadataAndStartupRun": {
+      "id": "packaged-space-vm-dLdou9",
+      "passed": true,
+      "rows": 500,
+      "actualProductMounted": true,
+      "authorizedScope": true,
+      "productionRetirementRegistered": false,
+      "transport": "Actual packaged renderer/preload/main/storage-worker",
+      "checks": ["ordered", "previewsOmitted", "archivedRetained", "profileIsolation", "boundedRequest", "newerMetadataPreserved", "explicitRuntimeAndRename", "deletedRowNotResurrected", "batchRollback"],
+      "resultSha256": "1588e5383a5b6e99ebf92c439273e9f33322808748d2ef75a33396e44ce195cd",
+      "finishedAt": "2026-12-15T07:56:55.147Z",
+      "guestCleanupVerifiedAt": "2026-12-15T07:56:56.403Z"
+    },
+    "savedSessionRuns": [
+        {
+          "run": "packaged-space-vm-s3qRA1",
+          "resultSha256": "7b8f03a174ddb7586f671f9f83bd931098801cba0b20b1db140533b7d5f42ce2",
+          "finishedAt": "2026-12-15T07:58:14.687Z",
+          "cleanupVerifiedAt": "2026-12-15T07:58:16.276Z",
+          "restoredTabCount": 1,
+          "startingTabCounts": [
+            1
+          ],
+          "createCloseCasesPassed": 6,
+          "activeCommandsPassed": 30,
+          "fullModelReads": 0
+        },
+        {
+          "run": "packaged-space-vm-OvhIOj",
+          "resultSha256": "d76f4c3ede37fd4634aad8948422843bbc47fcb72fefe69598f88ce60d059ca1",
+          "finishedAt": "2026-12-15T07:59:24.728Z",
+          "cleanupVerifiedAt": "2026-12-15T07:59:26.555Z",
+          "restoredTabCount": 30,
+          "startingTabCounts": [
+            30
+          ],
+          "createCloseCasesPassed": 6,
+          "activeCommandsPassed": 30,
+          "fullModelReads": 0
+        },
+        {
+          "run": "packaged-space-vm-IgBJjU",
+          "resultSha256": "7bcfaa9446f5ccec78d9a548aa18dcc1bdf47123fd868c960382834538bf230c",
+          "finishedAt": "2026-12-15T08:00:33.401Z",
+          "cleanupVerifiedAt": "2026-12-15T08:00:35.026Z",
+          "restoredTabCount": 40,
+          "startingTabCounts": [
+            40
+          ],
+          "createCloseCasesPassed": 6,
+          "activeCommandsPassed": 30,
+          "fullModelReads": 0
+        },
+        {
+          "run": "packaged-space-vm-W0GxZr",
+          "resultSha256": "7ff2b2976d35df68d861e41c724eb9386328df4e9cd7908cb89592f35f23847c",
+          "finishedAt": "2026-12-15T08:01:43.386Z",
+          "cleanupVerifiedAt": "2026-12-15T08:01:44.756Z",
+          "restoredTabCount": 70,
+          "startingTabCounts": [
+            70
+          ],
+          "createCloseCasesPassed": 6,
+          "activeCommandsPassed": 30,
+          "fullModelReads": 0
+        }
+      ],
+      "savedSessionTotals": {
+        "createCloseCasesPassed": 24,
+        "activeCommandsPassed": 120,
+        "fullModelReads": 0
+      },
+    "guestCleanupAndSyncVerified": true,
+    "vmStoppedAfterFinalRun": true,
+    "scope": "Command cardinality, correctness and work counts with lazy background fixture pages. Not physical keyboard input, visible-frame latency, bounded memory or actual product cold retirement/recovery."
+  },
+  "ciCorrections": [
+    {
+      "commit": "cb00180505dacda779d89d37f69c06e42b5fbef1",
+      "failedRun": 49490062296,
+      "failedJob": 152354280037,
+      "change": "Cancellation is not lazy-import settlement. Assert checkpoint pause initially refuses, then use the existing bounded readiness wait; preserve zero model work and zero responses. No production changes or enlarged timeout."
+    },
+    {
+      "commit": "451765b615e8af9f925bdc94626a2d92e770be84",
+      "failedRun": 49491872046,
+      "failedJob": 152360263105,
+      "change": "Favicon source contract followed the old implementation file. Locally reproduced; now verify mounted-service delegation and the shared projection's cached-icon-only behavior, while retaining service warming/subscription assertions. 84 chat-streaming tests pass."
+    },
+    {
+      "commit": "8722824dda2f42020bde9c916274403d4d5b7426",
+      "change": "The broader conversation audit found a second source contract still expecting the shared favicon projection in the service file. Reproduced 199 pass/1 fail, then corrected delegation/projection references with original favicon behavior preserved. All 200 conversation and two popup mount tests pass."
+    }
+  ],
+  "remoteCI": {
+    "source": "451765b615e8af9f925bdc94626a2d92e770be84",
+    "run": 49492420390,
+    "allSevenJobs": "passed: ESLint, Chat Vitest, macOS build/unit and Linux shards 1-4",
+    "laterTestAndDocumentationCommits": "Latest rerun pending; do not attribute this run to a different commit."
+  },
+  "remaining": [
+    "Latest remote CI rerun on the later test/documentation commits.",
+    "Explicit internal-host notification policy decision; no override or production retirement registration was added.",
+    "Complete producer/catalog reconciliation and actual product cold recovery. Deleted or relocated conversation ownership currently fails closed, preserving checkpoint bytes for retry.",
+    "Constrained memory/pressure and calibrated physical input/frame/typing/visual acceptance. All original five-workstream acceptance gates remain in force."
+  ]
+}
