@@ -264,6 +264,10 @@ async function bootstrapRenderer(): Promise<void> {
 
     const appElement = document.getElementById('app')
     if (!appElement) throw new Error('Missing #app root for host renderer')
+    // Main already owns observation; its renderer projection is lazy. Start it
+    // at product attachment, before recovery reads or mounted-service waits.
+    // Scheduling React cannot guarantee an adapter has started it yet.
+    windowSession.start()
     const root = createRoot(appElement)
     const application = React.createElement(
       SentryErrorBoundary,

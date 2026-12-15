@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "implementation-tested-startup-order-fix-requires-new-package",
+  "releaseReady": false,
+  "authorization": "User approved proceeding after the UX tradeoff discussion. Internal service-host Web Notification denial is approved; website permissions and native app notifications remain unchanged.",
+  "implementation": {
+    "radius": "4e85f744dcb6b51af42abc269c6152d4a62a22fe",
+    "testFollowup": "7ca9102ea998eaa48a72786411b95792baa9a067",
+    "electron": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "changes": [
+      "Set notifications=block and clear only notification exceptions in owned browser-shell-host sessions before loading their documents; reject shared website sessions and preserve managed policy.",
+      "Register authorized, non-private Space service hosts with the fork's existing 4 MiB restorable-host checkpoint limit.",
+      "Retain fork-owned eligibility, adaptive budgets, recent-visibility grace, media/activity protections, and product checkpoint refusal. No Radius eviction loop or victim selection."
+    ],
+    "backgroundEvents": "Main-process task events already journal before renderer fan-out. Tests execute the real fan-out methods with no live UI or a destroyed subscriber. This does not add an OS notification service or qualify a live provider account."
+  },
+  "checks": {
+    "broad": { "passed": 2271, "failed": 0, "skipped": 1, "log": "radius/tmp/host-policy-registration-broad.log" },
+    "profilesAndRetirement": { "passed": 1050, "failed": 0, "skipped": 2, "log": "radius/tmp/host-policy-profile-tests.log" },
+    "lint": "pass",
+    "typeComparison": { "baseline": "57bdf7c1d1dbb812b57cef9551d06f906d8574a1", "nodeBefore": 140, "nodeAfter": 140, "added": 0, "cleanTypecheck": false },
+    "initialCI": { "run": 49598446831, "status": "failure", "cause": "Five presentation-fixture tests omitted the new dependency in their extracted function VM. Fixed by binding the actual notification policy and distinct test sessions in 7ca9102e; production source unchanged." },
+    "followupCI": { "run": 49599998476, "status": "success", "passedJobs": 7 }
+  },
+  "package": {
+    "canonicalBuildAndVerifier": "pass",
+    "radiusBundleCommit": "4e85f744dcb6b51af42abc269c6152d4a62a22fe",
+    "electronSourceCommit": "20efb6142e36073b7fcf281a71271fbe4d515cb1",
+    "asarSha256": "3bce6a17d04e0efb008f7390d470d05b53a3add94ea7b9cd7941665e3bea7525",
+    "frameworkSha256": "dbb9f8a1dc0ec4078bfcbe8f85fa2772b6e8ea29b3d7eb88a438e56388698182",
+    "receipt": "tmp/performance-package-internal-host-policy-receipt.json",
+    "productionSigned": false,
+    "published": false
+  },
+  "runtime": {
+    "environment": "Dedicated Tart VM, 2 CPUs / 4 GiB RAM, disposable identity and local content; normal native grace and protection rules.",
+    "testRequestedRetirement": { "run": "packaged-space-vm-twe6Vj", "status": "failed", "finishedAt": "2026-12-15T17:22:04.570Z", "cleanupVerifiedAt": "2026-12-15T17:22:06.476Z", "cause": "Normal native visibility protection expired, but the product never checkpointed. App logs expose startup failure: Browser window session is new, from mountProduct waiting for application services on the lazy projection before React starts it. Registration and narrow notification policy passed; restoration did not." },
+    "automaticBudgetRetirement": { "status": "pending", "scope": "Explicit test-only 32 MiB soft budget, real native memory samples; no test retirement request. Not a default-budget RSS or OS-pressure benchmark." }
+  },
+  "startupFollowup": {
+    "change": "Start the lazy renderer native projection at product attachment, after UI imports and before recovery reads or mounted-service waits. Native main observation remains independent of UI startup.",
+    "regression": "Execute the production renderer entry with the real initially-new NativeWindowSession. Ordinary and recovery cases fail 2/2 on the previous source and pass after the fix.",
+    "focusedPassed": 43,
+    "broad": { "passed": 2237, "failed": 0, "skipped": 1, "log": "radius/tmp/host-policy-startup-order-broad.log" },
+    "lint": "pass",
+    "reactDoctor": "Four existing test-only warnings; no new production finding.",
+    "newPackage": "pending"
+  },
+  "remaining": [
+    "Default-budget and long visited-Space memory bounds, real calls/recording/playback protection scenarios.",
+    "Current-package complete fresh/restored scale matrix, physical-input/first-correct-frame p95/p99, typing, long frames, bytes/events and paired reviewed videos.",
+    "Paired fork integration and release qualification; no production publication or dependency promotion is authorized by a passing local diagnostic alone."
+  ]
+}

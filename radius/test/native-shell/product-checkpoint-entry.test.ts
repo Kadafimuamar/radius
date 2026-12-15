@@ -7,6 +7,7 @@ import { installProductCheckpointStartup, type ProductCheckpointOwner } from '..
 import { createHostProductLifecyclePort } from '../../src/preload/lib/host-product-lifecycle'
 import type { HostProductLifecycleHandlers } from '../../src/shared/browser-runtime/host-product-lifecycle'
 import type { createRadiusProductCheckpointOwner } from '../../src/renderer/browser-runtime/radius-product-checkpoint-owner'
+import { NativeWindowSession, type NativeWindowSessionPort } from '../../src/renderer/browser-runtime/native-window-session'
 
 const executable = ts.transpileModule(readFileSync(new URL('../../src/renderer/main.tsx', import.meta.url), 'utf8')
   .replaceAll('import.meta.env', '({})'), {
@@ -16,20 +17,27 @@ const settled = () => new Promise<void>(resolve => setImmediate(resolve))
 
 function fixture(isRecovery: boolean) {
   const events: string[] = [], errors: unknown[][] = [], unload = new Set<() => void>()
-  let native!: HostProductLifecycleHandlers, finishRestore!: () => void, finishMount!: () => void
+  let native!: HostProductLifecycleHandlers, finishRestore!: () => void
   const port = createHostProductLifecyclePort({ isRestorableHostRecovery: isRecovery,
     setRestorableHostLifecycleHandlers: handlers => { native = handlers } })
   const app = { childElementCount: 0, innerHTML: '', append() {} }
-  const session = {
-    whenApplicationServicesRetained(key: string, signal: AbortSignal) {
-      assert.equal(key, 'radius-content')
-      events.push('await-mounted-services')
-      return new Promise<void>((resolve, reject) => {
-        finishMount = resolve
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-      })
+  // The main-owned entry returns a lazily started projection. Use the real
+  // state machine so a permissive fake cannot hide waiting on a new session.
+  const session = new NativeWindowSession({} as NativeWindowSessionPort, error => errors.push([error]), {
+    subscribe: () => () => {},
+    getSnapshot() {
+      events.push('native-projection')
+      return { membershipComplete: true, revision: 1, layoutRevision: 1, ids: [], states: [], activeTabId: null } as BrowserShellElectronWebContentsCurrentWindowSnapshot
     },
   }
+  )
+  const whenRetained = session.whenApplicationServicesRetained.bind(session)
+  session.whenApplicationServicesRetained = (key, signal) => {
+    assert.equal(key, 'radius-content')
+    events.push('await-mounted-services')
+    return whenRetained(key, signal)
+  }
+  const finishMount = () => session.retainApplicationServices('radius-content', () => {})
   const bootstrap = Object.assign(() => {}, { tryPauseForCheckpoint: () => true, resumeFromCheckpoint: () => true })
   const modules: Record<string, unknown> = {
     '@renderer/browser-runtime/window-session': {
@@ -54,7 +62,10 @@ function fixture(isRecovery: boolean) {
       createRadiusProductCheckpointOwner(options: Parameters<typeof createRadiusProductCheckpointOwner>[0]): ProductCheckpointOwner {
         events.push('install-owner')
         return { start: options.start, pause: () => false, resume: async () => {}, encode: () => null,
-          restore: () => new Promise<void>(resolve => { events.push('restore'); finishRestore = resolve }) }
+          restore: () => {
+            assert.equal(options.session.getNativeSnapshot().membershipComplete, true)
+            return new Promise<void>(resolve => { events.push('restore'); finishRestore = resolve })
+          } }
       },
     },
   }
@@ -79,11 +90,11 @@ test('the production recovery entry installs checkpoint state before bootstrap p
   let restored = false
   const restoring = Promise.resolve(f.native.restore(new Uint8Array([1]))).then(() => { restored = true })
   await settled()
-  assert.deepEqual(f.events, ['native-session', 'sentry', 'install-owner', 'restore'])
+  assert.deepEqual(f.events, ['native-session', 'sentry', 'native-projection', 'install-owner', 'restore'])
   assert.equal(restored, false)
   f.finishRestore()
   await settled()
-  assert.deepEqual(f.events.slice(4), ['bootstrap', 'auth', 'chat', 'runtime', 'appearance', 'cursor', 'native-shell', 'render', 'await-mounted-services'])
+  assert.deepEqual(f.events.slice(5), ['bootstrap', 'auth', 'chat', 'runtime', 'appearance', 'cursor', 'native-shell', 'render', 'await-mounted-services'])
   assert.equal(restored, false, 'scheduling root.render cannot acknowledge a restored product')
   f.finishMount()
   await restoring
@@ -94,7 +105,7 @@ test('the production recovery entry installs checkpoint state before bootstrap p
 test('ordinary entry preserves early native bootstrap and waits for actual product services before readiness', async () => {
   const f = fixture(false)
   await settled()
-  assert.deepEqual(f.events.slice(0, 4), ['native-session', 'bootstrap', 'sentry', 'install-owner'])
+  assert.deepEqual(f.events.slice(0, 5), ['native-session', 'bootstrap', 'sentry', 'native-projection', 'install-owner'])
   assert.equal(f.events.filter(event => event === 'bootstrap').length, 1)
   assert.equal(f.events.at(-1), 'await-mounted-services')
   assert.equal(await f.native.prepare({ signal: new AbortController().signal, maximumBytes: 256 }), null)
