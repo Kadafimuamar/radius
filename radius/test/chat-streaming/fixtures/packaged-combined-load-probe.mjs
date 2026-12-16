@@ -196,6 +196,27 @@ export async function probeDocumentWithBackgroundLease(contents, expected, timeo
   return result
 }
 
+/** Failure-only host probe. It never selects a Space or enables retirement. */
+export async function probeHostWithBackgroundLease(contents, code, timeoutMs = 2000) {
+  if (!contents || contents.isDestroyed()) return { unavailable: 'destroyed' }
+  const lease = contents._acquireBackgroundRendering()
+  const result = { released: false }, startedAt = Date.now()
+  let timer
+  try {
+    result.stateWithLease = contents.getRestorableHostState()
+    result.execution = await Promise.race([
+      contents.executeJavaScript(code, false).then(value => ({ responded: true, value })),
+      new Promise(resolve => { timer = globalThis.setTimeout(() => resolve({ timeout: true }), timeoutMs) }),
+    ])
+    result.elapsedMs = Date.now() - startedAt
+  } finally {
+    globalThis.clearTimeout(timer)
+    result.released = contents._releaseBackgroundRendering(lease)
+  }
+  if (!result.released) throw Error('Diagnostic host rendering lease was not released')
+  return result
+}
+
 export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
@@ -205,11 +226,17 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
   let current, source, mediaPage, startedAt, downloadURL
   const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
-  const documentNative = document => main(`const c=e.webContents.fromId(${document.pageId});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
+  const documentPolicyCode = document => '(()=>{const d=window.webContents.fromId(' + document.tabId + ').getBrowserSurfaceDiagnostics();return {frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()'
+  const documentMetadata = document => main(`const c=e.webContents.fromId(${document.pageId});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
     const state={pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()};
     const owner=e.BrowserWindow.fromId(${document.windowId});
-    state.policy=await owner.webContents.executeJavaScript('(()=>{const d=window.webContents.fromId(${document.tabId}).getBrowserSurfaceDiagnostics();return {frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()');
-    if(state.policy.process.osProcessId!==state.pid)throw Error('Document diagnostics target the wrong process');return state;`)
+    state.host={pageId:owner.webContents.id,pid:owner.webContents.getOSProcessId(),loading:owner.webContents.isLoading(),resource:owner.webContents.getBrowserResourceState(),lifecycle:owner.webContents.getRestorableHostState(),presentation:owner.getBrowserViewportPresentation()};return state;`)
+  const documentNative = async document => {
+    const state = await documentMetadata(document)
+    state.policy = await main(`return e.BrowserWindow.fromId(${document.windowId}).webContents.executeJavaScript(${JSON.stringify(documentPolicyCode(document))});`)
+    assert.equal(state.policy.process.osProcessId, state.pid, 'Document diagnostics target the wrong process')
+    return state
+  }
   const select = async target => {
     if (current.windowId === target.windowId) return
     const before = performance.now()
@@ -355,9 +382,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       assert(last.presentedFrames > first.presentedFrames && last.currentTime > first.currentTime)
       for (const kind of ['audio', 'video']) assert(last.inbound.find(s => s.kind === kind).bytesReceived > first.inbound.find(s => s.kind === kind).bytesReceived)
       for (const document of result.documents) {
+        result.pendingDocumentRead = { pageId: document.pageId, tabId: document.tabId, windowId: document.windowId }
         operation('verify:document-' + document.windowId + ':native-state')
-        result.pendingDocumentRead = { pageId: document.pageId, tabId: document.tabId, windowId: document.windowId,
-          native: await documentNative(document) }
+        result.pendingDocumentRead.native = await documentNative(document)
         operation('verify:document-' + document.windowId + ':value')
         assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
         operation('verify:document-' + document.windowId + ':resource')
@@ -380,16 +407,29 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     async diagnose() {
       if (result.pendingDocumentRead) {
         const document = result.documents.find(d => d.pageId === result.pendingDocumentRead.pageId)
-        result.documentFailureState = await documentNative(document).catch(error => ({ error: String(error) }))
-        if (result.documentFailureState.pid > 0 && collectNativeSample) {
-          result.documentNativeSample = await collectNativeSample(result.documentFailureState.pid, 'document').catch(error => ({ error: String(error) }))
+        if (result.operation.name.endsWith(':native-state')) {
+          // Do not retry the same stalled host renderer before recording its
+          // native identity. This branch must work even if the policy read never replied.
+          result.hostFailureMetadata = await documentMetadata(document).catch(error => ({ error: String(error) }))
+          const host = result.hostFailureMetadata.host
+          if (host?.pid > 0 && collectNativeSample) {
+            result.hostNativeSample = await collectNativeSample(host.pid, 'host').catch(error => ({ error: String(error) }))
+          }
+          result.hostBackgroundLeaseProbe = await main(`return (${probeHostWithBackgroundLease.toString()})(e.BrowserWindow.fromId(${document.windowId}).webContents,${JSON.stringify(documentPolicyCode(document))});`).catch(error => ({ error: String(error) }))
+          result.hostStateAfterLease = await documentMetadata(document).catch(error => ({ error: String(error) }))
+          save()
+        } else {
+          result.documentFailureState = await documentNative(document).catch(error => ({ error: String(error) }))
+          if (result.documentFailureState.pid > 0 && collectNativeSample) {
+            result.documentNativeSample = await collectNativeSample(result.documentFailureState.pid, 'document').catch(error => ({ error: String(error) }))
+          }
+          // Capture native scheduling before attaching: a debugger can change it.
+          result.documentRendererDiagnostic = await main(`return (${inspectDocumentExecution.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
+          result.documentStateAfterDebugger = await documentNative(document).catch(error => ({ error: String(error) }))
+          result.documentBackgroundLeaseProbe = await main(`return (${probeDocumentWithBackgroundLease.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
+          result.documentStateAfterLease = await documentNative(document).catch(error => ({ error: String(error) }))
+          save()
         }
-        // Capture native scheduling before attaching: a debugger can change it.
-        result.documentRendererDiagnostic = await main(`return (${inspectDocumentExecution.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
-        result.documentStateAfterDebugger = await documentNative(document).catch(error => ({ error: String(error) }))
-        result.documentBackgroundLeaseProbe = await main(`return (${probeDocumentWithBackgroundLease.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
-        result.documentStateAfterLease = await documentNative(document).catch(error => ({ error: String(error) }))
-        save()
       }
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
       result.download = await main(`const d=globalThis.__combinedDownload;if(d)await d.refresh();return d?{done:d.done,status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource}:null;`).catch(error => ({ error: String(error) }))

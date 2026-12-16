@@ -2,7 +2,32 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('failure-only host lease probe preserves the exact read and releases on every completion path', async () => {
+  let leases = 0
+  const code = 'fixture native diagnostic'
+  const contents = { isDestroyed: () => false,
+    _acquireBackgroundRendering() { leases++; return 43 },
+    _releaseBackgroundRendering(id: number) { assert.equal(id, 43); leases--; return true },
+    getRestorableHostState: () => ({ registered: true, phase: 'active' }),
+    async executeJavaScript(actual: string, gesture: boolean): Promise<unknown> {
+      assert.equal(actual, code); assert.equal(gesture, false); return { process: 7 }
+    },
+  }
+  const result = await probeHostWithBackgroundLease(contents, code)
+  assert.deepEqual(result.execution.value, { process: 7 })
+  assert.equal(result.released, true); assert.equal(leases, 0)
+  contents.executeJavaScript = () => new Promise<never>(() => {})
+  assert.equal((await probeHostWithBackgroundLease(contents, code, 5)).execution.timeout, true)
+  assert.equal(leases, 0)
+  contents.executeJavaScript = () => Promise.reject(Error('execution failed'))
+  await assert.rejects(probeHostWithBackgroundLease(contents, code), /execution failed/)
+  assert.equal(leases, 0)
+  contents.getRestorableHostState = () => { throw Error('state failed') }
+  await assert.rejects(probeHostWithBackgroundLease(contents, code), /state failed/)
+  assert.equal(leases, 0)
+})
 
 test('failure-only background lease probe releases on success, timeout and native snapshot failure', async () => {
   let leases = 0
@@ -71,7 +96,8 @@ test('final document timeout preserves its exact operation and native lifecycle 
   const media = { connection: 'connected', audioContext: 'running', pip: true, paused: false, errors: [],
     presentedFrames: 2, currentTime: 2, inbound: [{ kind: 'audio', bytesReceived: 2 }, { kind: 'video', bytesReceived: 2 }] }
   const documentNative = { pid: 12, resource: { lifecycleState: 'frozen' } }
-  const replies = [native, media, documentNative]
+  const policy = { process: { osProcessId: 12 } }
+  const replies = [native, media, documentNative, policy]
   let calls = 0
   const failure = Error('document read timeout')
   const probe = createCombinedBrowserLoad({ report, stun: { url: 'stun:127.0.0.1:1234' }, save() {},
@@ -82,8 +108,35 @@ test('final document timeout preserves its exact operation and native lifecycle 
   await assert.rejects(probe.verify(), error => error === failure)
   assert.equal(report.combinedBrowser.operation.name, 'verify:document-5:value')
   assert.equal(report.combinedBrowser.pendingDocumentRead.pageId, 3)
-  assert.deepEqual(report.combinedBrowser.pendingDocumentRead.native, documentNative)
+  assert.deepEqual(report.combinedBrowser.pendingDocumentRead.native, { ...documentNative, policy })
   assert.equal(report.combinedBrowser.mediaSamples.length, 2)
+})
+
+test('a stalled inactive host policy read retains the target identity before the document read', async () => {
+  const report = {} as { combinedBrowser: {
+    operation: { name: string }
+    pendingDocumentRead: { pageId: number; windowId: number }
+    documents: { pageId: number; tabId: number; windowId: number; draft: string }[]
+    mediaSamples: unknown[]
+  } }
+  const replies = [
+    { resource: { cannotDiscardReasons: ['Tab is displaying content in picture-in-picture'] } },
+    { connection: 'connected', audioContext: 'running', pip: true, paused: false, errors: [], presentedFrames: 2, currentTime: 2,
+      inbound: [{ kind: 'audio', bytesReceived: 2 }, { kind: 'video', bytesReceived: 2 }] },
+    { pid: 12, host: { pid: 13 } },
+  ]
+  const failure = Error('host policy read timeout')
+  let calls = 0
+  const probe = createCombinedBrowserLoad({ report, stun: { url: 'stun:127.0.0.1:1234' }, save() {},
+    async evaluate() { if (calls === replies.length) throw failure; return replies[calls++] } })
+  report.combinedBrowser.documents.push({ pageId: 3, tabId: 4, windowId: 5, draft: 'unchanged' })
+  report.combinedBrowser.mediaSamples.push({ presentedFrames: 1, currentTime: 1,
+    inbound: [{ kind: 'audio', bytesReceived: 1 }, { kind: 'video', bytesReceived: 1 }] })
+  await assert.rejects(probe.verify(), error => error === failure)
+  assert.equal(report.combinedBrowser.operation.name, 'verify:document-5:native-state')
+  assert.equal(report.combinedBrowser.pendingDocumentRead.pageId, 3)
+  assert.equal(report.combinedBrowser.pendingDocumentRead.windowId, 5)
+  assert.equal(calls, 3)
 })
 
 test('preparation observer retains native promise identity and does not turn cancellation into success', async () => {

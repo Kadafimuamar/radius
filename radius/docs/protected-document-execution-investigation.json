@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "native-request-lifetime-regression-passes-combined-after-running",
+  "status": "native-request-lifetime-passes-combined-reaches-inactive-host-timeout",
   "releaseReady": false,
   "parentInvestigation": "pip-priority-protection-investigation.json",
   "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
@@ -57,7 +57,23 @@
     "nativeRuntime": "candidate-tart-jjwrNM passes one request-lifetime regression, five budget configuration/toggle cases and two production consumer controls in 2-CPU/4-GiB Tart.",
     "nativeRuntimeResultSha256": "ab63162def0be0d5216cc77cab3cb57867d72044765ca12ddf3e89751cc79143",
     "nativeRuntimeLimit": "Optional dialog-cleanup addon unavailable; no dialogs used by these cases, explicit fixture and guest cleanup verified. No dialog-runtime claim.",
-    "combinedAfterFix": "running"
+    "combinedAfterFix": "failed at inactive Space host native-state query, after the first document read/protection check completed"
+  },
+  "combinedAfterFix": {
+    "run": "packaged-space-vm-CoVoVw",
+    "resultSha256": "f6c409c439f023945d67084f017d2600bda6c9e77e1cf20c61fa96b97d69f125",
+    "passed": false,
+    "matchedBaseline": "packaged-space-vm-vwR2vG",
+    "fixtureRadiusResourceAndVMLimitsMatch": true,
+    "completed": "All 16 interaction cycles, eight drafts/final chat outputs, exact journal replay, final media read, and the first document value plus protection check.",
+    "failure": "30-second inspector timeout at verify:document-1861476270:native-state. This diagnostic invokes executeJavaScript in the inactive Space's file-based host; the second document read had not started. No diagnostic recovery was used.",
+    "typingAutomationRoundTripP95Ms": 352.4133329999968,
+    "switchingAutomationRoundTripP95Ms": 5745.4185829999915,
+    "media": { "currentTimeSeconds": 114.023385, "decodedFrames": 2684, "presentedCallbacks": 2330, "maxCallbackGapMs": 266.65599999999904, "receivedAudioSamples": 5472480, "concealedSamples": 2180 },
+    "budget": "Two startup samples, one evaluation, zero measured renderer footprint. At failure the last sample is 168545.736ms old and status correctly reports waiting-for-metrics. No reclamation qualification.",
+    "failureSwapUsedMiB": 1483.06,
+    "nextCapture": "Preserve target identity before the host policy await; record host native lifecycle and exact-PID stack, then retry the same diagnostic under a failure-only native lease. Original failure remains failed.",
+    "cleanupVerified": true
   },
   "fixtureChecks": { "chatStreaming": "122/122 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
   "standaloneChatControl": {
