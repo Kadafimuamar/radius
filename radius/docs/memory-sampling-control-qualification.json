@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "light-space-control-sampling-progresses-combined-load-investigation-open",
+  "releaseReady": false,
+  "run": "packaged-space-vm-Ykeegd",
+  "resultSha256": "2d908975b268126c0a8939952de10355ef93940a7a7ea2854425b2b94fe2ca15",
+  "radiusCheckoutCommit": "755a54c161cca52fb02e9d109a65029bf710592a",
+  "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "electronSourceCommit": "228c5b41f9b5b559c45eb3d77b159708a6e2058b",
+  "electronCandidateId": "candidate_rcCP4Ju6aGaoljRYIblcJQmY",
+  "frameworkSha256": "d3351678a4184f4d72fd8d12f5c5f06e7f2d69caaa19ee89545957c3ee32c5f2",
+  "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb",
+  "guestFixtureSha256": "50b9c95ae0876916d660edb25cbf3ff633d5f0133b0adf7c94885bf624e34320",
+  "machine": { "cpus": 2, "memoryBytes": 4294967296 },
+  "workload": {
+    "spacesVisited": 7,
+    "finalNativeTabs": 13,
+    "description": "Seven local input pages plus six automatically created default chat tabs. No seeded chat histories, agent streams, media, downloads or injected physical memory pressure.",
+    "finalAppProcesses": 23,
+    "idleObservationMs": 180034,
+    "observationSnapshots": 19,
+    "intervention": "None: no forced collection/discard, budget override, shortened eligibility grace, explicit memory-dump request or background-rendering recovery lease. Existing read-only native diagnostics sampled every 30 seconds during idle."
+  },
+  "startedAt": "2026-12-16T03:20:19.128Z",
+  "finishedAt": "2026-12-16T03:23:34.723Z",
+  "functionalHarnessPassed": true,
+  "sampling": {
+    "enabled": true,
+    "automaticLimitMiB": 1024,
+    "initialSamples": 2,
+    "initialEvaluations": 1,
+    "finalSamples": 6,
+    "finalEvaluations": 5,
+    "nonzeroObservedRendererMemoryMiB": [747.21484375, 740.83984375, 734.83984375],
+    "finalSampleAgeMs": 13113.71,
+    "finalMetricsFresh": true,
+    "finalStatus": "under-budget",
+    "reclaimAttempts": 0,
+    "successfulPasses": 0,
+    "scope": "Budget's unique renderer-process private-footprint measure, not total application RAM or a sum of per-tab RSS. Observed notifications do not identify which shared query triggered each sample."
+  },
+  "interpretation": "The same binary that retained only two startup samples during combined load receives fresh nonzero measurements with a lighter seven-Space workload. This excludes a universally broken sampling subscription in this tested configuration. It does not distinguish overloaded measurement delivery, failed or empty global measurements, process mapping, or other load-dependent causes.",
+  "limitations": [
+    "Under-budget run with zero reclamation attempts: not automatic discarding or host-retirement qualification.",
+    "Different workload from the combined case; no before/after performance comparison.",
+    "Not a 900-second lifecycle run, memory settlement test or primary heavy-chat/multitasking acceptance.",
+    "The new registered-host execution extension is not part of this binary."
+  ],
+  "cleanup": {
+    "guestDirectoryVerifiedAbsent": true,
+    "synchronized": true,
+    "completedAt": "2026-12-16T03:23:36.663Z",
+    "vmStopped": true
+  },
+  "next": "Qualify the registered-host execution build, repeat the unchanged combined fixture, and inspect fresh measurement delivery under that load before changing memory policy."
+}
