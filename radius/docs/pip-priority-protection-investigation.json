@@ -51,6 +51,21 @@
     "nativeRuntimeSpec": "added, not yet executed",
     "productionPublished": false
   },
+  "transitionBaseline": {
+    "run": "packaged-space-vm-S381b3",
+    "fixtureCommit": "8b137136cd7ddea1b79c823b621b68d90ea554be",
+    "fixtureSha256": "74abb31e8a3c6a54e7f222ab3cbef0b52b335a6d753ac3d72c641cde87da07be",
+    "resultSha256": "48c74a3c7bdbc5214ed0e3cf4d2fe3922c8028e9e03d90c0c534a8e45a0e60e1",
+    "startedAt": "2026-12-16T01:46:15.456Z",
+    "finishedAt": "2026-12-16T01:46:40.321Z",
+    "scope": "Short native policy control with explicit Electron user-gesture commands. No heavy load or physical-input measurement.",
+    "protectedCasesFailed": ["hidden-muted-video-pip", "hidden-paused-video-pip", "document-pip-entered-from-hidden-owner"],
+    "failure": "All three retain an active fork hidden-priority budget and process priority override despite native PiP protection.",
+    "exitCasesPassed": ["video-pip-exited", "document-pip-exited"],
+    "mediaCleanupSucceeded": true,
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:46:41.583Z" },
+    "after": "pending exact same fixture on fixed Preview"
+  },
   "interpretation": "The fork priority violation is directly measured. Its causal contribution to the stalls still requires an after-fix comparison. Do not merge all observed stalls into one proven deadlock mechanism, or equate a freeze vote with a renderer that actually stopped running.",
   "remaining": [
     "Same-fixture chat/media and full combined workload on the rebuilt fork, with native priority and actual media progress assertions",
