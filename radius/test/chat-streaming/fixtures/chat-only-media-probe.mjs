@@ -13,7 +13,12 @@ export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, s
   let mediaPage, started, sampleController
   result.instrumented = timedMediaSample
   const page = script => main(`return e.webContents.fromId(${mediaPage}).executeJavaScript(${JSON.stringify(script)});`)
-  const native = () => main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()}:null;`)
+  const native = () => main(`const c=e.webContents.fromId(${mediaPage});if(!c)return null;
+    const result={pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()};
+    if(${timedMediaSample}){const t=w.getBrowserTabs().find(t=>t.webContents?.id===c.id);if(!t)throw Error('Missing owned media tab');
+      result.policy=await w.webContents.executeJavaScript('(()=>{const d=window.webContents.fromId('+t.id+').getBrowserSurfaceDiagnostics();return {webContentsId:d.webContentsId,frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,media:d.media,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()');
+      if(result.policy.process.osProcessId!==result.pid)throw Error('Priority diagnostics target the wrong process');}
+    return result;`)
   const read = async () => {
     result.pendingRead = { at: new Date().toISOString(), native: await native() }; save()
     const value = await page(`(${readLoopbackMedia.toString()})()`)
