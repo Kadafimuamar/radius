@@ -68,6 +68,20 @@ test('discard observer bounds evidence and reports overflow',()=>{
   observer.cleanup()
 })
 
+test('explicit causal control rejects only candidate site-search execution and restores the method',async()=>{
+  const called=[]
+  const candidate={executeJavaScriptInIsolatedWorld:async(world)=>{called.push(world);return world}}
+  const original=candidate.executeJavaScriptInIsolatedWorld
+  const observer=installHostDiscardCallObserver({fromId:()=>candidate},1,{suppressSiteSearch:true})
+  await assert.rejects(candidate.executeJavaScriptInIsolatedWorld(1001,[{code:'private'}]),/Diagnostic-only/)
+  assert.equal(await candidate.executeJavaScriptInIsolatedWorld(42,[]),42)
+  assert.deepEqual(called,[42])
+  assert.equal(observer.snapshot().calls[0].suppressed,true)
+  assert(!JSON.stringify(observer.snapshot()).includes('private'))
+  observer.cleanup();assert.equal(candidate.executeJavaScriptInIsolatedWorld,original)
+  assert.equal(await candidate.executeJavaScriptInIsolatedWorld(1001,[]),1001)
+})
+
 test('event-only control does not read native candidate state or schedule a poll after installation',()=>{
   const contents=Object.assign(new EventEmitter(),{getOSProcessId:()=>42})
   let reads=0

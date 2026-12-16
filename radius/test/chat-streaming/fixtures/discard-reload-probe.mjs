@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // Second-stage attribution. Wrap only the owned candidate's calls, retain no
 // script bodies, and restore property ownership exactly on cleanup.
-export function installHostDiscardCallObserver(namespace, tabId) {
+export function installHostDiscardCallObserver(namespace, tabId, { suppressSiteSearch = false } = {}) {
   const candidate=namespace.fromId(tabId), calls=[], restore=[]
   if(!candidate)throw Error('Missing candidate renderer handle')
   let overflow=false
@@ -11,10 +11,15 @@ export function installHostDiscardCallObserver(namespace, tabId) {
     if(typeof original!=='function')return
     const descriptor=Object.getOwnPropertyDescriptor(object,name)
     const replacement=function(...args){
+      const suppressed=suppressSiteSearch && name==='executeJavaScriptInIsolatedWorld' && args[0]===1001
       if(filter(args)) {
-        if(calls.length<256)calls.push({at:Date.now(),name,stack:new Error().stack?.split('\n').slice(1,13).join('\n')})
+        if(calls.length<256)calls.push({at:Date.now(),name,...(suppressed?{suppressed:true}:{}),stack:new Error().stack?.split('\n').slice(1,13).join('\n')})
         else overflow=true
       }
+      // Explicit causal-control mode only, for the disposable candidate page.
+      // Reject rather than inventing a successful discovery result. Default
+      // observation forwards every call untouched.
+      if(suppressed)return Promise.reject(new Error('Diagnostic-only site-search suppression'))
       return Reflect.apply(original,this,args)
     }
     Object.defineProperty(object,name,{value:replacement,writable:true,configurable:true})
@@ -56,10 +61,12 @@ export function installDiscardReloadObserver(window, tabId, now = Date.now, sche
   }
 }
 
-export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, report, save, trigger = 'manual' }) {
+export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, report, save, trigger = 'manual', suppressSiteSearch = false }) {
   assert(['manual','automatic'].includes(trigger))
+  assert.equal(typeof suppressSiteSearch,'boolean')
+  assert(!suppressSiteSearch || trigger==='manual','Suppression is a separate manual causal control')
   report.diagnosticOnly = true
-  const result = report.discardReload = { completed:false, trigger, nativeStatePolling:false, settleBeforeObservationMs:5000,
+  const result = report.discardReload = { completed:false, trigger, suppressSiteSearch, nativeStatePolling:false, settleBeforeObservationMs:5000,
     scope:'Owned background HTTP fixture in the real packaged product. Event-only main-process observations after setup, no candidate renderer execution or native state polling. Manual trigger and automatic 32MiB soft-budget control are separate attribution modes; neither is full memory/performance acceptance. Automatic mode keeps production eligibility and visibility grace.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   await until('product command subscription',()=>main('return Boolean(globalThis.__commandObserver.token(w));'))
@@ -78,7 +85,7 @@ export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, 
   result.initialBudget=await main('return e.app.getBrowserResourceBudget();')
   try {
     result.before=await main(`globalThis.__discardReloadObserver=(${installDiscardReloadObserver.toString()})(w,${candidates[0]},undefined,undefined,undefined,false);return __discardReloadObserver.snapshot();`)
-    await main(`globalThis.__discardMainCalls=(${installHostDiscardCallObserver.toString()})(e.webContents,w.getBrowserTab(${candidates[0]}).webContents.id);return true;`)
+    await main(`globalThis.__discardMainCalls=(${installHostDiscardCallObserver.toString()})(e.webContents,w.getBrowserTab(${candidates[0]}).webContents.id,{suppressSiteSearch:${suppressSiteSearch}});return true;`)
     await main(`return w.webContents.executeJavaScript(${JSON.stringify(`window.__discardCallObserver=(${installHostDiscardCallObserver.toString()})(window.webContents,${candidates[0]});true`)});`)
     assert.equal(result.before.initialState.activeTabId,candidates[1])
     result.requestedAt=new Date().toISOString();save()
