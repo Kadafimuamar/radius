@@ -10,7 +10,7 @@
     "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
     "electron": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
     "preview": "candidate_Tj8Nj-Ov4G4MDOPHyW6cPRF8",
-    "canonicalRadiusBuildAndPackageVerifier": "Radius build and package with compiled lifecycle fix passed; refreshed Electron release-tooling recipe build/repack pending"
+    "canonicalRadiusBuildAndPackageVerifier": "Radius build and package with compiled lifecycle fix passed; refreshed Electron release-tooling recipe compiled successfully; new runtime repackage pending storage reserve"
   },
   "baseline": {
     "radiusProduction": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
@@ -46,7 +46,7 @@
     "pairedCommonOperations": "pending",
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
-    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix passed three selected native runtime regressions in candidate-tart-N8Ylpn after normal visibility grace. Packaged combined-after running without intervention; old primary workload failed its deadline.",
+    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix passed three selected native runtime regressions in candidate-tart-N8Ylpn after normal visibility grace. Packaged combined-after mTkBwc was safety-aborted for host storage after 85/421 cycles; inconclusive, not an app regression or pass.",
     "repeatedCloseAndMemorySettlement": "Three distinct-history normal-close cycles implemented; packaged execution pending",
     "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
     "finalCommitCIAndPackage": "pending"
@@ -60,6 +60,15 @@
     "heavyChatFixtureTests": { "passed": 15, "failed": 0 },
     "electronProjectionTests": { "passed": 30, "failed": 0 },
     "electronLifecycleLocal": { "passed": 17, "failed": 0, "bundle": "passed after restoring exact-lockfile dependencies; supersedes the earlier missing-rolldown local limitation" }
+  },
+  "combinedAfterStorageAbort": {
+    "run": "packaged-space-vm-mTkBwc",
+    "resultSha256": "876ad965eeb6cddab9f2c4e8de1bba155a508a6604815efbd4f5172bee159f94",
+    "cleanupSha256": "002e9f4ae4c2a212ce83350f87b333583ed0958caff35483737cd02bb13dc809",
+    "freeBytesAtAbort": 8285130752,
+    "cleanupVerified": true,
+    "guardsWeakened": false,
+    "next": "Restore sufficient storage reserve, finish current-toolchain package refresh, then rerun the complete profile without intervention. Do not count the aborted trial in paired speedup statistics."
   },
   "idleRetirementControl": {
     "run": "packaged-space-vm-4xAFxr",
