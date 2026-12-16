@@ -256,8 +256,6 @@ import type {
   BrowserShellChatAuthFallbackPayload,
   BrowserShellChatConversationTitleUpdatedPayload,
   BrowserShellChatEndPayload,
-  BrowserShellChatPrewarmRequest,
-  BrowserShellChatPrewarmResponse,
   BrowserShellPermissionMode,
   BrowserShellPermissionReplyPayload,
   BrowserShellPermissionReplyResponse,
@@ -2821,7 +2819,6 @@ declare global {
       chatTurnCancel: (request: BrowserShellChatTurnCancelRequest) => void
       chatConversationCancel: (request: BrowserShellChatConversationCancelRequest) => void
       chatTurnSteer: (request: BrowserShellChatTurnSteerRequest) => Promise<BrowserShellChatTurnSteerResponse>
-      chatPrewarm: (request: BrowserShellChatPrewarmRequest) => Promise<BrowserShellChatPrewarmResponse>
       pickAgentProjectDirectory: () => Promise<BrowserShellPickProjectDirectoryResponse>
       /** Asks where a new project is: a folder on this Mac, or on one of the person's other Macs. */
       chooseProject: () => Promise<import('@shared/workspaces/add-project').BrowserShellChooseProjectResponse>

@@ -22,7 +22,6 @@ import type {
 import type { BrowserShellWorkspaceKind } from '@shared/worktrees/contracts'
 import type { HarnessFailureDetails } from './harness-failure'
 
-export const CHAT_PREWARM_CHANNEL = 'browser-shell:agent-chat:prewarm'
 export const CHAT_PICK_PROJECT_DIRECTORY_CHANNEL = 'browser-shell:agent-chat:pick-project-directory'
 export const CHAT_PICK_FILES_CHANNEL = 'browser-shell:agent-chat:pick-files'
 export const CHAT_PERMISSION_REPLY_CHANNEL = 'browser-shell:agent-chat:permission-reply'
@@ -603,20 +602,6 @@ export interface BrowserShellChatTurnSteerRequest {
 
 export interface BrowserShellChatTurnSteerResponse {
   ok: boolean
-  error?: string
-}
-
-export interface BrowserShellChatPrewarmRequest {
-  conversationId: string
-  sessionId: string
-  chatTitle?: string
-  identity: BrowserShellChatIdentity
-  runtime: BrowserShellRuntimeSelection
-}
-
-export interface BrowserShellChatPrewarmResponse {
-  success: boolean
-  alreadyWarmed: boolean
   error?: string
 }
 
