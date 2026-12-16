@@ -45,5 +45,13 @@
   },
   "reader": { "version": "Perfetto v59.1-1e9c61e98", "architecture": "mac-arm64", "binarySha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4", "localOnly": true },
   "verification": { "chatStreamingUnitTestsPassed": 129, "failed": 0, "skipped": 0, "focusedEslint": "passed", "vmStopped": true },
-  "next": "Compile a temporary disabled-category native trace extension for dispatch, per-process reply outcomes, late replies and pending clients at timeout. Repeat the combined diagnostic on that exact source before choosing a memory-collection fix. No production memory policy changed yet."
+  "nextDiagnostic": {
+    "electronSource": "6d73963955780bbc423fff9740842ff52ef310dd",
+    "candidateId": "candidate_ZKzX0zmbmnt9Xq5VdXghUKw2",
+    "jobId": "job_zHXOwuDziupWuOyvdSxLMGH-",
+    "status": "artifact-only Preview leased/building; not yet compiled or runtime-qualified",
+    "scope": "Temporary disabled-category dispatch/reply/timeout trace events with PID/outcome correlation. No collection timing, scheduling, priority or memory-policy change.",
+    "checks": "759 configured patch metadata entries and 13 patch-tool tests pass; verbose applicability check passes on the exact pinned coordinator source. Native compile still pending."
+  },
+  "next": "Repeat the combined diagnostic on the exact new source to identify missing or failed client replies before choosing a memory-collection fix. No production memory policy changed yet."
 }
