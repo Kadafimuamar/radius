@@ -1073,6 +1073,49 @@ describe('IncrementalAgentProcessor', () => {
       expect(second.items[0].kind).toBe('interleaved-explore')
     })
 
+    it('falls back to full rebuild when a generic tool is renamed to a commandless Bash tool', () => {
+      const processor = new IncrementalAgentProcessor()
+      const step1: AgentEvent[] = [
+        {
+          type: 'tool_call', subtype: 'started', runId: 'run-1', callId: 'call-1',
+          toolName: 'tool', toolLabel: 'Running tool', args: {}, timestampMs: 100,
+        } as AgentToolCallEvent,
+      ]
+      const first = processor.processEvents(step1, { interleavedToolGrouping: 'explore-and-edits', isStreaming: true })
+      expect(first.items).toHaveLength(1)
+      expect(first.items[0]).toMatchObject({ kind: 'tool', callId: 'call-1', toolName: 'tool' })
+
+      // Renaming the generic tool to a commandless Bash tool hides it in full rebuilds;
+      // the incremental fast path must detect the hidden-state transition and match.
+      const step2: AgentEvent[] = [
+        ...step1,
+        {
+          type: 'tool_call', subtype: 'started', runId: 'run-1', callId: 'call-1',
+          toolName: 'Bash', toolLabel: 'Running command', args: {}, timestampMs: 110,
+        } as AgentToolCallEvent,
+      ]
+      const second = processor.processEvents(step2, { interleavedToolGrouping: 'explore-and-edits', isStreaming: true })
+      const replay2 = new IncrementalAgentProcessor().processEvents(step2, { interleavedToolGrouping: 'explore-and-edits', isStreaming: true })
+      expect(second.items).toEqual(replay2.items)
+      expect(second.runs).toEqual(replay2.runs)
+      expect(second.items).toHaveLength(0)
+
+      // Once a non-explore command arrives, the tool becomes visible again.
+      const step3: AgentEvent[] = [
+        ...step2,
+        {
+          type: 'tool_call', subtype: 'started', runId: 'run-1', callId: 'call-1',
+          toolName: 'Bash', toolLabel: 'Running pnpm test', args: { command: 'pnpm test' }, timestampMs: 120,
+        } as AgentToolCallEvent,
+      ]
+      const third = processor.processEvents(step3, { interleavedToolGrouping: 'explore-and-edits', isStreaming: true })
+      const replay3 = new IncrementalAgentProcessor().processEvents(step3, { interleavedToolGrouping: 'explore-and-edits', isStreaming: true })
+      expect(third.items).toEqual(replay3.items)
+      expect(third.runs).toEqual(replay3.runs)
+      expect(third.items).toHaveLength(1)
+      expect(third.items[0]).toMatchObject({ kind: 'tool', callId: 'call-1', toolName: 'Bash' })
+    })
+
     it('does not prematurely finalize active batches when only grouping options change with no new events', () => {
       const processor = new IncrementalAgentProcessor()
       const events: AgentEvent[] = [

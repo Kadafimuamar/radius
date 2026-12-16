@@ -885,8 +885,14 @@ export class IncrementalAgentProcessor {
     // We do NOT complete thinking when tool calls arrive.
     // Thinking is only completed by: assistant text, result event, or explicit completion.
 
-    // Check if this is a new tool (before ensureTool creates it)
-    const isNewTool = !this.toolByCallId.has(evt.callId)
+    // Capture prior tool-item state before ensureTool can mutate an existing
+    // item in place (e.g., renaming a generic placeholder tool to 'Bash').
+    const existingItem = this.toolByCallId.get(evt.callId)
+    const isNewTool = !existingItem
+    const prevRunId = existingItem?.runId
+    const prevFloats = existingItem !== undefined && floatsAsInProgressTool(existingItem)
+    const prevInInterleaved = existingItem !== undefined && this.toolsInInterleaved.has(existingItem.key)
+    const prevHiddenBash = existingItem !== undefined && isHiddenCommandlessBash(existingItem)
 
     // When a NEW tool call is observed, mark the current assistant segment as
     // final. This ensures proper interleaving: assistant text → tool → new
@@ -907,10 +913,6 @@ export class IncrementalAgentProcessor {
     }
 
     const item = this.ensureTool(evt.callId, evt.toolLabel, evt.toolName)
-    const prevRunId = item.runId
-    const prevFloats = !isNewTool && floatsAsInProgressTool(item)
-    const prevInInterleaved = !isNewTool && this.toolsInInterleaved.has(item.key)
-    const prevHiddenBash = !isNewTool && isHiddenCommandlessBash(item)
     item.runId = runId
     if (evt.tool) {
       item.tool = evt.tool
