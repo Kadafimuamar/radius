@@ -113,6 +113,11 @@
     "chatPlusMedia": "Eight heavy chats and one hidden media tab in one Space preserve all output and drafts and pass 16 typing/scroll/switch checks, but show a 58.5-second callback gap, only six additional decoded video frames over the final approximately 65 media seconds, and 750440 concealed audio samples. Bulk browser load is not required for severe disruption.",
     "causality": "No timed stack captured during the smaller case yet; do not call it the same mutex mechanism or a proven permanent deadlock. No production media fix claimed."
   },
+  "priorityInvestigation": {
+    "qualification": "pip-priority-protection-investigation.json",
+    "finding": "Instrumented chat/media reruns time out while the fork owns a best-effort override on a Chromium-running, PiP-protected renderer. Exact-symbol timed samples show a stalled GC prologue, not the earlier media-mutex main-thread stack.",
+    "fixStatus": "Native PiP priority-protection fix c9405168ddcb8a162efca7d287d471b257d7c664 queued as artifact-only Preview candidate_mOnn0bwkvVnDN7tBVBOM2mhm. Runtime effect and full combined acceptance pending."
+  },
   "interpretation": "The measured wait is in the renderer media pipeline, not merely a JavaScript loading gate, fixture getStats await, or a reported memory-policy retirement. A sample does not establish an infinite loop, exact lock ownership cycle, corruption, or the full causal mechanism. Do not remove locking or disable protection based only on this evidence.",
   "next": [
     "Completed: the exact first-registration fix passes its 12-case native control but the combined media stall repeats in Q6ag92. Keep investigating that separate failure.",

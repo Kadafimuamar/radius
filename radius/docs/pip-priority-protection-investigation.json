@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "fork-priority-protection-violation-confirmed-fix-preview-building",
+  "releaseReady": false,
+  "parentInvestigation": "combined-media-stall-investigation.json",
+  "loadControls": "combined-load-isolation-qualification.json",
+  "baselineElectronSource": "5a237cf11324fafcf0289d6c53dbfbef494f8e38",
+  "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "frameworkUUID": "4C4C444B-5555-3144-A120-54C83E1B8FCA",
+  "machine": { "cpus": 2, "memoryBytes": 4294967296 },
+  "timedRun": {
+    "run": "packaged-space-vm-eq3T0j",
+    "fixtureCommit": "bb27f7e40529894e0c458f44427373fa50188516",
+    "resultSha256": "08e75deedb328cfa9dce7b278cb07364999b523c6d50435ba3e1ab0b6ddc40e0",
+    "typingCycles": 8,
+    "scrollCycles": 8,
+    "failure": "interleave-8 media read timeout; direct two-second CDP evaluation also times out",
+    "timedSampleSha256": "990f3d1c8106bd17e9e60cc4e84c3c32bdbc8bed0899bd45d4b18d25a46850c1",
+    "failureSampleSha256": "0355517902e6d3f3a88a9fd7c73889a66fc43c87ba02814e1d02df04660993fb",
+    "capture": "Sample owned media PID for three seconds, 35 seconds after stream start, without waiting on renderer IPC. Capture affects scheduling; do not use as a clean latency comparison.",
+    "symbolication": "Exact framework UUID and checksum-matched symbols put the main thread in V8 MemoryReducer incremental-marking/GC prologue, Blink active-script-wrappable traversal and MediaStream pending-activity checks, not the earlier combined sample's media mutex. Some folded symbols remain unresolved.",
+    "symbolsArchiveSha256": "926340d2b1abb449b7cac440e858483b6f198510d6f3688c7b8519c572c83291",
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:30:26.568Z" }
+  },
+  "policyRun": {
+    "run": "packaged-space-vm-XRWLvL",
+    "fixtureCommit": "d2b99e98ae71d73b39103883412091402c076d45",
+    "resultSha256": "1baa52fb0ff8678d9227a6d444008e0bc7de519b6f5a14224bc79ff1b19f80b5",
+    "typingCycles": 12,
+    "scrollCycles": 12,
+    "nativeProcessIdentityChecked": true,
+    "beforeHide": { "priority": "user-blocking", "hasPriorityOverride": false, "hiddenPriorityState": "off" },
+    "eightSecondsAfterHide": { "priority": "best-effort", "hasPriorityOverride": true, "hiddenPriorityState": "active", "hiddenPriorityApplyCount": 1 },
+    "simultaneousLifecycle": { "lifecycleState": "running", "discardEligibility": "protected", "reason": "Tab is displaying content in picture-in-picture" },
+    "forkLifecycleDiagnosis": "candidate-hidden-background-tab, protected=false",
+    "timedSampleSha256": "6d83b5096bbbd8f973bb9a6f07c8c363cfc2f0b6c27c03317e759629234de7e9",
+    "symbolicatedSha256": "1f1aff55aa94ba757da98d95ec0b7a4a4ea7e14c5908602e249fdcb9e4e661bd",
+    "sampleMainThread": "V8 memory reducer / Blink GC prologue and active-script-wrappable traversal, including MediaStreamTrackImpl::GetExecutionContext",
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:37:17.500Z" }
+  },
+  "fix": {
+    "repository": "sandbox-technologies/electron",
+    "pr": 284,
+    "sourceCommit": "c9405168ddcb8a162efca7d287d471b257d7c664",
+    "candidateId": "candidate_mOnn0bwkvVnDN7tBVBOM2mhm",
+    "qualification": "docs/development/pip-priority-protection-qualification.json",
+    "changes": "Native video/document PiP guards for freeze and priority policies; shared-renderer protection; native PiP entry clears fork-owned caps and releases the vote; exit restores normal eligibility.",
+    "applicationWorkaround": false,
+    "afterVerification": "pending exact-source build and same workload",
+    "nativeRuntimeSpec": "added, not yet executed",
+    "productionPublished": false
+  },
+  "interpretation": "The fork priority violation is directly measured. Its causal contribution to the stalls still requires an after-fix comparison. Do not merge all observed stalls into one proven deadlock mechanism, or equate a freeze vote with a renderer that actually stopped running.",
+  "remaining": [
+    "Same-fixture chat/media and full combined workload on the rebuilt fork, with native priority and actual media progress assertions",
+    "Muted, paused, entering/exiting PiP, document PiP, and shared-renderer runtime regression coverage",
+    "Audit other Chromium-protected running work, including WebRTC without PiP, against the same priority-cap policy",
+    "All three primary profiles, calibrated presentation/audio quality, protected work continuity and repeated memory lifecycle acceptance remain open"
+  ],
+  "storageCleanup": { "verifiedRecoverableSupersededArchivesRemoved": 13, "bytesReclaimed": 2531306446, "currentAndBaselinePackagesPreserved": true, "sourceAndEvidencePreserved": true }
+}
