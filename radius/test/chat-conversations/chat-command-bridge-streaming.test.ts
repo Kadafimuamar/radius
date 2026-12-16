@@ -101,6 +101,8 @@ test('an unavailable chat snapshot revokes its scope and cannot replay a transcr
   assert.equal(missing.composer, undefined)
   assert.deepEqual(missing.session?.messages, [])
   assert.equal(missing.session?.isStreaming, false)
+  assert.equal(missing.session?.faviconStatus, null)
+  assert.equal(f.favicon.chat, 'streaming', 'an unavailable route cannot mutate cached conversation status')
   assert.equal(f.sessionReads, reads)
   assert.equal(f.scopes.at(-1), null)
   assert.equal(f.projectBindings.at(-1), null)
@@ -140,7 +142,9 @@ for (const ending of ['completed', 'cancelled', 'failed'] as const) {
     favicon.chat = 'streaming'
     assert.equal(push().isStreaming, false, 'known idle session overrides a stale favicon')
     favicon.chat = 'streaming'
-    assert.equal(push(undefined, false).isStreaming, true, 'unresolved context retains its stored status')
+    const reconnecting = push(undefined, false)
+    assert.equal(reconnecting.isStreaming, false, 'a cached tab spinner cannot keep Stop visible')
+    assert.equal(reconnecting.faviconStatus, 'streaming', 'retain the tab status until rebind')
   })
 }
 

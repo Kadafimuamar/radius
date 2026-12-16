@@ -3125,6 +3125,10 @@ html, body, #app {
   }
 }
 
+.browser-shell-diff-copy-branch:is(:hover, :focus-visible, [data-feedback]) .browser-shell-diff-copy-label {
+  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent calc(100% - 13px));
+}
+
 .browser-shell-diff-branch-menu {
   left: 0;
   right: auto;

@@ -79,7 +79,12 @@ export function useChatHistory({ bridge, composerState }: {
     snapshot?.session?.activeTurnIndex ?? null,
   )
   const liveAgentRuns = surfaceTurns.agentRuns
-  const isStreaming = isStartingChat || surfaceTurns.isStreaming || snapshot?.session?.isStreaming === true
+  const activeTurnId = snapshot?.session?.activeTurnId
+  // A host snapshot can trail the journal. Its busy flag still covers a new
+  // send before turn assignment, but cannot reopen the turn we saw finish.
+  const hostIsStreaming = snapshot?.session?.isStreaming === true
+    && (!activeTurnId || activeTurnId !== surfaceTurns.endedTurnId)
+  const isStreaming = isStartingChat || surfaceTurns.isStreaming || hostIsStreaming
   React.useEffect(() => {
     if (!isStreaming) return
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -128,7 +133,6 @@ export function useChatHistory({ bridge, composerState }: {
     previous.current = { projection, last: confirmedMessages.at(-1), runs: masked, mapping }
   }, [confirmedMessages, masked, mapping, projection])
   const activeTurnIndex = snapshot?.session?.activeTurnIndex
-  const activeTurnId = snapshot?.session?.activeTurnId
   // Only detach the last root when it belongs at the end of the merged
   // transcript. A retry can leave later durable turns until pruning finishes.
   const streamingIndex = React.useMemo(() => (
