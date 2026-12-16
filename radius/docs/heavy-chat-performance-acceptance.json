@@ -4,6 +4,8 @@
   "releaseReady": false,
   "latestComponentQualification": "heavy-chat-journal-v2-qualification.json",
   "latestPackagedChatSubsetQualification": "packaged-heavy-chat-qualification.json",
+  "latestCombinedInvestigation": "combined-heavy-chat-investigation.json",
+  "combinedStatus": "Diagnostic runs fail; Space presentation cancellation, scroll/interleave behavior and observer correctness are under investigation. No combined acceptance pass.",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,
