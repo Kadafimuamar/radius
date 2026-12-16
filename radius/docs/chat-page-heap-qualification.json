@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "selected-page-capture-complete-whole-app-memory-unqualified",
+  "releaseReady": false,
+  "package": {
+    "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+    "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+    "asarSha256": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+    "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+    "productionChangesDuringThisInvestigation": false
+  },
+  "workload": {
+    "cpuCount": 2,
+    "memoryBytes": 4294967296,
+    "historyTurns": 5000,
+    "conversations": 8,
+    "concurrentStreams": 8,
+    "streamHz": 60,
+    "nominalReplaySeconds": 900,
+    "earlyDiagnosticCaptureSeconds": 60,
+    "additionalBrowserMultitasking": false,
+    "externalModelCalls": false
+  },
+  "initialAttempt": {
+    "run": "packaged-space-vm-vP3m37",
+    "fixtureCommit": "70c45e0ecdc78f6ba0eb3d74687113748e93d25e",
+    "resultSha256": "da6180d973f115e4d32b8e7538894870d10ec2a47836e8c74c0d11dc54667d9d",
+    "outcome": "Inspector timeout initializing capture on the first chat page, which was no longer the selected tab. No heap snapshot produced. Precise stalled debugger command was not recorded.",
+    "completedSwitchTypingScrollCycles": 31,
+    "eightStreamsStillRunningAtFailure": true,
+    "tabsReportedCrashed": 0,
+    "storageAborted": false,
+    "minimumHostFreeBytes": 14780776448,
+    "guestCleanupVerifiedAt": "2026-12-16T09:33:41.387Z",
+    "vmStoppedVerified": true,
+    "interpretation": "Diagnostic failure, not a product-crash verdict. Hidden-page scheduling is a hypothesis, not an isolated root cause. The app was terminated and guest state removed; the cleanup callback alone cannot establish attachment cleanup for an initialization that never returned its handle."
+  },
+  "probeCorrection": {
+    "fixtureCommit": "ef4bb4c87596bd05bd0aa83f5b707e15d987d01b",
+    "changes": [
+      "Capture the previously exercised owned chat page only after confirming native active-tab identity and exact synthetic conversation URL.",
+      "Attach between completed interaction cycles, never replace another debugger, wake a hidden page or change native tab selection.",
+      "Persist identity before debugger initialization and record initialization, heap-usage and snapshot stages separately.",
+      "Bound setup, usage, sampling and disposal commands individually; detach an owned attachment when setup fails.",
+      "Keep the 512-MiB snapshot cap, 120-second capture timeout, storage guard, product memory limits and lifecycle grace unchanged."
+    ],
+    "focusedTests": { "passed": 54, "failed": 0 },
+    "focusedLintPassed": true,
+    "fullTypecheckRun": false
+  },
+  "selectedPageCapture": {
+    "run": "packaged-space-vm-rIMmof",
+    "resultSha256": "509c56de51a5d094717426b7a41f81761d24b0f2c344dea0d3f7608a568a8bf9",
+    "diagnosticCompleted": true,
+    "acceptancePassed": false,
+    "startedAt": "2026-12-16T09:36:11.790Z",
+    "finishedAt": "2026-12-16T09:37:46.562Z",
+    "completedSwitchTypingScrollCycles": 30,
+    "captureElapsedMs": 60284.696875,
+    "conversationId": "heavy-fixture-5",
+    "webContentsId": 690907514,
+    "pid": 883,
+    "nativeSelectedAndVisible": true,
+    "webContentsIsFocused": false,
+    "heapBeforeSnapshot": {
+      "usedSize": 53049524,
+      "totalSize": 163250176,
+      "embedderHeapUsedSize": 17837504,
+      "backingStorageSize": 4210012
+    },
+    "snapshot": {
+      "file": "chat-page-at-60s.heapsnapshot",
+      "bytes": 51213944,
+      "sha256": "4020106ff9707e4847b698663c9d0f8072340864cebdeefa0c0bd3605d8d210c",
+      "nodes": 519005,
+      "edges": 2273450,
+      "selfBytes": 40583491,
+      "promiseObjects": 14,
+      "promiseReactionObjects": 0,
+      "stringSelfBytes": 9621476,
+      "externalStringDataSelfBytes": 7886375,
+      "instructionStreamSelfBytes": 5949824,
+      "largestIndividualNode": {
+        "index": 65232,
+        "selfBytes": 7292868,
+        "kind": "ExternalStringData backing the bundled mermaid-GHXKKRXX-C9PJ-RbT.js script source",
+        "limitation": "A generated chunk name does not establish that a diagram renderer is active or that these bytes explain long-run growth."
+      },
+      "historyStringRetainer": {
+        "index": 468221,
+        "selfBytes": 688796,
+        "path": "DOMTimer -> ScheduledAction -> closure/context -> assistantText -> concatenated/sliced strings -> historical text parent",
+        "limitation": "Reachability at one point, not a leak or dominator-retained-size proof."
+      }
+    },
+    "lastPreCaptureNativeSample": {
+      "observationElapsedMs": 48003.125625,
+      "sampleAgeMs": 1413.707,
+      "allRendererPrivateFootprintMiB": 3628.0462646484375,
+      "pendingHostMessageReplies": 0,
+      "reclaimStatus": "protected-or-unavailable",
+      "successfulReclaimPasses": 0,
+      "sameObservationAppMetricsRendererWorkingSetMiB": 1158.515625,
+      "guestSwapUsedMB": 334.88
+    },
+    "debuggerCleanupSucceeded": true,
+    "storageAborted": false,
+    "minimumHostFreeBytes": 19108859904,
+    "guestCleanupVerifiedAt": "2026-12-16T09:37:49.139Z",
+    "vmStoppedVerified": true
+  },
+  "metricSourceAudit": {
+    "forkFile": "shell/browser/performance/browser_resource_budget.cc",
+    "aggregation": "One GetPrivateFootprint value per live renderer process, converted from bytes to MiB; not JavaScript heap, RSS or summed process peaks.",
+    "macPatch": "patches/chromium/fix_collect_mac_memory_without_renderer_execution.patch",
+    "macSourceField": "proc_pid_rusage ri_phys_footprint",
+    "rssSourceField": "ri_resident_size is mapped separately",
+    "compilerIndexUnavailable": true,
+    "verification": "Focused source inspection; no native code edited or new native test run."
+  },
+  "evidenceStorage": {
+    "historicalBugEvidenceArchive": "tmp/historical-bugbash-radius-tmp.tar.gz",
+    "historicalArchiveSha256": "3c9b9f5a39328f0927b4b885ba6c24dac9a98fa0e163d04cde747bdcd5295ca5",
+    "historicalArchiveRoundtripVerified": true,
+    "priorCompletedHostSnapshots": "AHmkJ6 and Tw2z8w now use .heapsnapshot.gz with adjacent .gz.receipt.json records. Decompressed SHA256 was verified against each original before removing the uncompressed copy.",
+    "cleanupReceipts": [
+      "tmp/chat-diagnostic-storage-recovery.json",
+      "tmp/retired-bump-downloaded-agents.json",
+      "tmp/retired-unused-validation-dependencies.json"
+    ],
+    "retained": "Source checkouts, unique raw test evidence, current and baseline packaged apps, manifests/checksums, and both Tart VMs. Unused generated binaries/dependency installs and redundant downloaded Preview ZIPs retired."
+  },
+  "conclusions": [
+    "Selected-page capture is now operational. This page does not show the previous large Promise-chain backlog at the one-minute sample.",
+    "One page's JavaScript heap cannot explain or exclude a later whole-app native memory problem. Do not multiply this page's heap by tab count or compare it directly with a differently timed all-renderer footprint as a like-for-like measurement.",
+    "Next attribution should collect per-PID physical footprint and resident/compressed/native-region breakdown, correlated with host and selected-page heaps over time.",
+    "Full 900-second chat-only and combined acceptance, output/state verification, retirement and repeated memory-settlement cycles remain open. No forced GC or heap-limit increase was added to acceptance workloads."
+  ]
+}

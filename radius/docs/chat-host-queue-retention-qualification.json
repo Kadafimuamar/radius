@@ -3,6 +3,7 @@
   "date": "2026-12-16",
   "status": "packaged-queue-reduction-confirmed-overall-memory-and-ux-unqualified",
   "releaseReady": false,
+  "subsequentChatPageInvestigation": "radius/docs/chat-page-heap-qualification.json: selected-page 60-second heap captured; one page had 53,049,524 bytes used JS heap and 14 Promise objects. Whole-app memory remains unqualified.",
   "baseline": {
     "electronCommit": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
     "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
@@ -79,7 +80,7 @@
       "fifoAndCompleteDispatchAfterAckBothRevisions": true,
       "scope": "Separate Node process with WeakRef and explicit GC, simulating stalled native acknowledgements against the actual lifecycle module. Not real IPC capacity, application memory or workload acceptance; no forced collection was introduced into the app."
     },
-    "packagedMemoryResult": "Three-minute diagnostic Tw2z8w confirms dramatically fewer Promise objects, but overall renderer footprint and completed interaction count do not establish a performance win. Full unprofiled run pending.",
+    "packagedMemoryResult": "Three-minute diagnostic Tw2z8w confirms dramatically fewer Promise objects, but overall renderer footprint and completed interaction count do not establish a performance win. Full unprofiled mj9OGl attempt was storage-confounded. Subsequent selected-page capture rIMmof completed; see chat-page-heap-qualification.json. Full acceptance remains open.",
     "typecheckAndLintLimitations": "Full fork typecheck has ten missing Node internal source imports; full changed-file lint has one pre-existing unused directive. See fork qualification record."
   },
   "packagedRepeat": {
