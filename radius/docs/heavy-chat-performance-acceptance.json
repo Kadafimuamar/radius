@@ -7,6 +7,7 @@
   "latestCombinedInvestigation": "protected-document-execution-investigation.json",
   "latestStandaloneChatControl": "protected-document-execution-investigation.json#standaloneChatControl",
   "latestMemorySamplingControl": "memory-sampling-control-qualification.json",
+  "latestMemorySamplingInvestigation": "memory-sampling-trace-investigation.json",
   "combinedStatus": "Registered-host extension e439e96393 passes native request-lifetime tests and the matched short combined run FOSevV after baseline OIaGOI reproduces the inactive-host timeout. All 16 interactions, eight drafts, 29288 output events, seven edited documents, download and media checks complete without recovery. This is functional progress, not a smoothness pass: typing automation p95 385.67ms, switching p95 1179.22ms and media callback gap 1142.7ms. Combined-load memory measurements remain stale despite fresh nonzero samples in the lighter seven-Space control. Full primary profiles, playback quality, reclamation and repeated lifecycle memory settlement remain open.",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],

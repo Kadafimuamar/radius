@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "global-memory-requests-fail-client-reply-attribution-pending",
+  "releaseReady": false,
+  "parentControl": "memory-sampling-control-qualification.json",
+  "electronSource": "e439e96393308c75cfeb02b822b2e147ff8235e5",
+  "frameworkSha256": "759df5c49156d2c65e051960676bf2a3b114534f42592e4d5310dff07356c858",
+  "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "fixtureCommit": "51d60233b9950898910ef6132f87aa699ee51c22",
+  "machine": { "cpus": 2, "memoryBytes": 4294967296 },
+  "combinedTrace": {
+    "run": "packaged-space-vm-knWhfp",
+    "resultSha256": "02648def89e6697d285364634c7632a242fe3820fe43fb99b92a62a1a6f9f9eb",
+    "traceSha256": "b36ec06d5819b54ea853466d41c955f65f667a65baa986a2bd5432ac5923dac7",
+    "traceBytes": 442571,
+    "browserPid": 668,
+    "passed": true,
+    "functionalChecks": "All 16 interactions, eight chat drafts, 29288 journal events/output hashes, seven edited documents, download and media checks complete. Instrumented diagnostic, not latency acceptance.",
+    "config": "Browser process only, disabled-by-default-memory-infra and electron categories; record-until-full with 16MiB buffer. Explicit empty memory-dump triggers. No forced dump, GC, discard, priority change or policy override.",
+    "capturedGlobalRequests": [
+      { "dumpGuid": "0x2", "startTraceSeconds": 102.780432, "durationMs": 15095.575, "type": "summary_only", "level": "background", "success": false },
+      { "dumpGuid": "0x3", "startTraceSeconds": 162.795875, "durationMs": 15175.475, "type": "summary_only", "level": "background", "success": false },
+      { "dumpGuid": "0x4", "startTraceSeconds": 177.973054, "durationMs": 15109.153, "type": "summary_only", "level": "background", "success": false }
+    ],
+    "budget": { "samples": 2, "evaluations": 1, "sampleAgeMs": 169923.13, "metricsFresh": false, "status": "waiting-for-metrics", "reclaimAttempts": 0 },
+    "finalSwapUsedMiB": 1564.19,
+    "traceQuality": "Trace parsed successfully. Buffer 0 wrote 278528 bytes of 16777216; buffer 1 wrote 135168 of 262144. No positive overwrite/error counters returned by the diagnostic query, but traced_chunks_discarded=175. Preserve that limitation: this is positive evidence for these three failed requests, not proof of an exhaustive trace or absence of other events. Reader warns arm64 syscall decoding is unavailable; no syscall analysis is used.",
+    "export": "Writes locally in VM, then copies verified bytes to evidence. Export completed after the final workload snapshot; its latency is not included as user interaction latency. A concurrent native stack-capture attempt missed the process because normal cleanup/shutdown had already completed; no stack artifact was obtained.",
+    "cleanupVerified": true,
+    "finishedAt": "2026-12-16T03:53:36.588Z"
+  },
+  "interpretation": "The budget is not merely waiting for a stopped query timer: global memory requests continue and fail. Their durations match the coordinator's 15-second timeout. The exact missing client(s), response outcome and late-reply behavior are not yet attributed. Do not treat a failed global measurement as zero memory or relax eligibility protections.",
+  "sourcePath": {
+    "chromiumTag": "156.0.8078.129",
+    "coordinator": "services/resource_coordinator/memory_instrumentation/coordinator_impl.cc: 15-second request timeout; pending responses and reply outcomes are not exposed to the fork's budget observer.",
+    "dispatcher": "services/resource_coordinator/memory_instrumentation/queued_request_dispatcher.cc: macOS footprint queries request OS measurements from participating clients and report global success=false when the outcome is unsuccessful.",
+    "delegate": "components/performance_manager/resource_attribution/memory_measurement_delegate.cc: unsuccessful global outcomes become an empty result.",
+    "decorator": "components/performance_manager/decorators/process_metrics_decorator.cc: empty results do not notify OnProcessMemoryMetricsAvailable. The scoped query also observes other shared requests."
+  },
+  "traceExportControls": {
+    "initialFailed": { "run": "packaged-space-vm-FwmLRz", "resultSha256": "e061f923bc8b0d5a8111c20b550f96690931c739df6c243b7716cae43ee873f8", "reason": "Workload checks complete, but all-process trace export to shared storage misses the 30-second inspector deadline. No usable trace; original diagnostic remains failed.", "cleanupVerified": true },
+    "idleSmoke": { "run": "packaged-space-vm-cyALEv", "resultSha256": "798be507b4acd3fb3aeaee2b44573b4f8f31e58fb697029d871d37727dc80214", "traceSha256": "82c5731c299d21763abf184dad3ac97d3ba40855b902c9fd36c068e975145f83", "passed": true, "scope": "Browser-only trace and local export with no heavy workload. Parses successfully. Not memory sampling or stress acceptance.", "cleanupVerified": true },
+    "correction": "Restrict tracing to the browser-owned coordinator, export to local VM storage, and use a bounded 90-second diagnostic-only export deadline. Workload request deadlines stay 30 seconds. Multiple diagnostic changes mean export success does not identify which caused the earlier failure."
+  },
+  "reader": { "version": "Perfetto v59.1-1e9c61e98", "architecture": "mac-arm64", "binarySha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4", "localOnly": true },
+  "verification": { "chatStreamingUnitTestsPassed": 129, "failed": 0, "skipped": 0, "focusedEslint": "passed", "vmStopped": true },
+  "next": "Compile a temporary disabled-category native trace extension for dispatch, per-process reply outcomes, late replies and pending clients at timeout. Repeat the combined diagnostic on that exact source before choosing a memory-collection fix. No production memory policy changed yet."
+}
