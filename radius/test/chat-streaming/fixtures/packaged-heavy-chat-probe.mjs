@@ -27,10 +27,13 @@ export function installTranscriptWheelProbe() {
   const s = document.querySelector('[data-streaming-style-part="chat-scroll-container"]')
   if (!s) throw Error('Missing transcript scroller')
   const r = s.getBoundingClientRect(), x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2)
-  const anchor = () => {
+  let gestureAnchorKey
+  const anchor = (key = gestureAnchorKey) => {
     for (const node of s.querySelectorAll('[data-message-key]')) {
       const rect = node.getBoundingClientRect()
-      if (rect.bottom > r.top && rect.top < r.bottom) return { key: node.getAttribute('data-message-key'), top: rect.top, bottom: rect.bottom }
+      const nodeKey = node.getAttribute('data-message-key')
+      if (key !== undefined ? nodeKey === key : rect.bottom > r.top && rect.top < r.bottom)
+        return { key: nodeKey, top: rect.top, bottom: rect.bottom }
     }
     return null
   }
@@ -41,11 +44,13 @@ export function installTranscriptWheelProbe() {
     })
   }
   const wheel = event => {
+    const initialAnchor = anchor()
+    gestureAnchorKey = initialAnchor?.key
     const chain = []
     for (let node = event.target; node && node !== s && chain.length < 8; node = node.parentElement)
       chain.push({ tag: node.tagName, top: node.scrollTop, height: node.scrollHeight, client: node.clientHeight, overflowY: getComputedStyle(node).overflowY })
     window.__heavyWheel = { trusted: event.isTrusted, deltaY: event.deltaY, time: event.timeStamp,
-      top: s.scrollTop, height: s.scrollHeight, anchor: anchor(), chain }
+      top: s.scrollTop, height: s.scrollHeight, anchor: initialAnchor, chain }
   }
   s.addEventListener('wheel', wheel, { once: true, passive: true })
   s.addEventListener('scroll', observe, { passive: true })

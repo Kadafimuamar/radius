@@ -65,6 +65,29 @@ test('packaged heavy chat resolves verified named exports without guessing minif
   assert.throws(() => packagedExport('export { Service as B };', 'Service|Other'))
 })
 
+test('serialized wheel probe keeps the original message when a preceding row becomes visible', () => {
+  const handlers = new Map<string, (event: unknown) => void>()
+  let offset = 0, originalMounted = true
+  const original = { getAttribute: () => 'message-1248', getBoundingClientRect: () => ({ top: -191 + offset, bottom: 705 + offset }) }
+  const preceding = { getAttribute: () => 'message-1246', getBoundingClientRect: () => ({ top: -1087 + offset, bottom: -191 + offset }) }
+  const scroller = { scrollTop: 559320, scrollHeight: 561316, clientHeight: 779,
+    getBoundingClientRect: () => ({ x: 0, y: 0, top: 0, bottom: 779, width: 1048, height: 779 }),
+    querySelectorAll: () => originalMounted ? [preceding, original] : [preceding],
+    addEventListener: (name: string, listener: (event: unknown) => void) => handlers.set(name, listener),
+    removeEventListener: (name: string) => handlers.delete(name) }
+  const window = {} as { __heavyWheel: unknown; __heavyScrollEvents: Array<{ anchor: { key: string } | null }> }
+  runInNewContext(`(${installTranscriptWheelProbe.toString()})()`, { window,
+    document: { querySelector: () => scroller, elementFromPoint: () => null }, getComputedStyle: () => ({}) })
+  handlers.get('wheel')!({ target: scroller, isTrusted: true, deltaY: -200, timeStamp: 10 })
+  offset = 200; scroller.scrollTop -= 200
+  handlers.get('scroll')!({ timeStamp: 11 })
+  assert.equal(window.__heavyScrollEvents[0].anchor?.key, 'message-1248')
+  assert.equal(transcriptWheelResponse(window.__heavyWheel, window.__heavyScrollEvents)?.anchorDisplacement, 200)
+  originalMounted = false
+  handlers.get('scroll')!({ timeStamp: 12 })
+  assert.equal(window.__heavyScrollEvents[1].anchor, null, 'Never substitute a different row after virtualization')
+})
+
 test('packaged diagnostics never turn an absent sample into zero latency', () => {
   assert.equal(percentile([], 0.95), null)
   assert.equal(percentile([3, 1, 2], 0.95), 3)
