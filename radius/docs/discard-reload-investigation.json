@@ -561,7 +561,7 @@
   "forkCandidate": {
     "commit": "abcb84632dffde8b3336de7224b20a1077020983",
     "change": "Bounded alternating tab/host reclaim opportunities, unchanged eligibility and grace",
-    "tests": "17/18 focused checks pass: UBSan arbitration and ownership plus 15 dispatcher tests. Bundle check unavailable locally due to missing rolldown.",
+    "tests": "Local UBSan arbitration, ownership and 15 dispatcher checks passed. The bundle check was unavailable locally due to missing rolldown; exact-source CI run 49785876563 now passes all 17 host-lifecycle checks, including that bundle. See reclaim-fairness-ci-qualification.json. Full macOS runtime qualification remains open.",
     "previewCandidate": "candidate_uxoWVQ2Lu-aAmtBCxI60jmW2",
     "previewJob": "job_3VmOiqdHpCc7XpCWXFenp6Iv",
     "status": "building-job-leased-not-build-qualified",

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "ci": {
+    "runId": "49785876563",
+    "sourceCommit": "abcb84632dffde8b3336de7224b20a1077020983",
+    "status": "passed",
+    "event": "workflow_dispatch",
+    "testCount": 17,
+    "tests": [
+      "host lifecycle bundle registers and dispatches without Node or Electron globals",
+      "restorable host ownership preserves checkpoints across cancellation and wake races",
+      "a 4 MiB registration honors a reduced native grant and can later receive a larger grant",
+      "prepare and failed-discard restore quiesce and restore the same document",
+      "abort signals cancellation immediately but acknowledges only after producer and cleanup settle",
+      "failed or oversized preparation cannot skip abort and cannot overlap a retry",
+      "failed abort stays protected and supports same-token cleanup retry",
+      "cold restore failure is retryable, blocks preparation, and never accepts stale tokens",
+      "tokens retain full uint64 precision and reject malformed requests without invoking product code",
+      "overlapping and foreign abort/restore requests cannot acknowledge another operation",
+      "a failed same-document restore invalidates the previous abort token",
+      "handlers preserve their receiver and are captured once at registration",
+      "empty checkpoints are valid but restore payloads cannot exceed their operation budget",
+      "abort retries share cleanup and replay a lost acknowledgement until a newer operation",
+      "restore retries share the original attempt and replay without repeating product effects",
+      "failed restore replies replay as failures; only a newer token retries product code",
+      "a completed abort cannot acknowledge cleanup after a newer restore"
+    ],
+    "logSha256": "c0ddd2c9236cba5341c026ce0a940e4439adf944a045141bb1cc705f6a851248",
+    "scope": "Locked dependency install, host lifecycle bundle, 100000-operation native ledger under ASan/UBSan, and dispatcher tests on Ubuntu. Not the full macOS fork build or packaged runtime qualification.",
+    "completedAt": "2026-12-16T11:29:28Z"
+  }
+}
