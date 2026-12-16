@@ -11,7 +11,7 @@ import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.t
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
 import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
 
-test('wheel response uses same-row rigid displacement rather than a stale absolute scroll offset', () => {
+test('wheel response requires upward scrolling and a stable message origin, not a fixed message height', () => {
   const wheel = { trusted: true, deltaY: -200, time: 10, top: 560000, anchor: { key: 'row', top: -871, bottom: 25 } }
   const event = { time: 11, top: 559819, anchor: { key: 'row', top: -690, bottom: 206 } }
   assert.equal(transcriptWheelResponse(wheel, [event])?.anchorDisplacement, 181)
@@ -19,7 +19,13 @@ test('wheel response uses same-row rigid displacement rather than a stale absolu
   assert.equal(transcriptWheelResponse({ ...wheel, deltaY: 200 }, [event]), null)
   assert.equal(transcriptWheelResponse(wheel, [{ ...event, time: 9 }]), null)
   assert.equal(transcriptWheelResponse(wheel, [{ ...event, anchor: { ...event.anchor, key: 'other' } }]), null)
-  assert.equal(transcriptWheelResponse(wheel, [{ ...event, anchor: { ...event.anchor, bottom: 400 } }]), null)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, anchor: { ...event.anchor, bottom: 400 } }])?.anchorDisplacement, 181)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, top: wheel.top }]), null)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, top: wheel.top - 100 }]), null)
+  const growing = { trusted: true, deltaY: -200, time: 45263.5, top: 605971,
+    anchor: { key: 'streaming-turn', top: -45946, bottom: 913.75 } }
+  assert.equal(transcriptWheelResponse(growing, [{ time: 46088.9, top: 605771,
+    anchor: { key: 'streaming-turn', top: -45746, bottom: 1341.25 } }])?.anchorDisplacement, 200)
   assert.equal(transcriptWheelResponse(wheel, []), null)
 })
 

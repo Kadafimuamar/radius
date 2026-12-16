@@ -10,10 +10,12 @@ export function transcriptWheelResponse(wheel, events) {
   for (const event of events ?? []) {
     if (event.time < wheel.time || !wheel.anchor || event.anchor?.key !== wheel.anchor.key) continue
     const topDelta = event.anchor.top - wheel.anchor.top
-    const bottomDelta = event.anchor.bottom - wheel.anchor.bottom
-    // A stable row moving down means the reader moved upward. Require rigid
-    // translation, not row expansion or a stale pre-input absolute offset.
-    if (topDelta > 20 && Math.abs(topDelta - bottomDelta) < 2)
+    const scrollDelta = wheel.top - event.top
+    // Require actual upward scrolling and a stable message origin in content
+    // coordinates. Its bottom can grow independently while output streams;
+    // demanding rigid top/bottom translation would reject real user scrolling.
+    // Reflow alone (or a changing origin) cannot satisfy both measurements.
+    if (topDelta > 20 && Math.abs(topDelta - scrollDelta) < 2)
       return { top: event.top, wheel, event, anchorDisplacement: topDelta }
   }
   return null
