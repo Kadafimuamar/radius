@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "sourceCommit": "34a8c0bf35adecc0b376abbdc82fd836fb4c491e",
+  "radiusMainCommit": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+  "electronBranchCommit": "413cb96cbba97b2c7c4dd1dfe7f2eb2873e04855",
+  "electronStableCommit": "94edb8a1338472aecf323711db83bcd5d238fcd1",
+  "build": {
+    "command": "pnpm build:app",
+    "completedAt": "2026-12-16T18:07:04.890Z",
+    "exitCode": 0,
+    "mainSha256": "64d41abf4e191ca1f78dfca160411f9418b514b1bb25ba6cb3bfda6acc4bc4e6",
+    "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+    "chatResourcesTreeSha256": "12b643ac97c1a294455314ca3afe226bc4dcc716ae2feaabc5e4dec1d15542fa",
+    "rendererTreeSha256": "b0f3ca3eb6e55e912ea398f2fc6f32a86b89f98d7f926294f6547727544b533f",
+    "scope": "Canonical Radius production resources, including native addons. Not a packaged runtime using electronBranchCommit."
+  },
+  "tests": {
+    "radiusStreamingAntigravityNavigation": { "passed": 243, "failed": 0 },
+    "settings": { "passed": 27, "failed": 0 },
+    "sharedChatCoreMarkdown": { "passed": 219, "files": 6, "failed": 0 },
+    "chatUI": { "passed": 61, "files": 3, "failed": 0 },
+    "nativeDirectXCTest": {
+      "passed": 58, "skipped": 3, "failed": 0, "exitCode": 0,
+      "scope": "Header snapshots, pane drag, resize presenter, split performance, current-main tab selection highlight and scroll/hover.",
+      "note": "The initial SwiftPM runner printed the same passing assertion summary but exited 1. The separate direct XCTest rerun exited 0. Three visual tests require an owned virtual display and were not run."
+    },
+    "electronStore": { "passed": 43, "failed": 0 },
+    "electronResourceLifecycleLocal": {
+      "passed": 18, "failed": 0,
+      "excludedCheck": "The additional restorable-host bundle test could not run locally because rolldown is absent. CI validation is required."
+    },
+    "targetedConflictFileESLint": "passed"
+  },
+  "limitations": [
+    "Fresh exact-source Electron artifact and paired Radius package required before combined runtime benchmarks.",
+    "Existing receipts, videos and timings remain tied to their original source and artifact hashes.",
+    "The existing user-visible test app was not replaced by this resource build.",
+    "No live model calls, production publication or ready-for-review promotion.",
+    "Electron WFX PR audit refuses histories above its 250-commit API limit; no safeguard was weakened."
+  ]
+}

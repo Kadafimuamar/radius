@@ -16,8 +16,12 @@ Greptile callback-retention fix is therefore included in the next test source.
 
 Revalidation on the merged source: 243 Radius streaming/Antigravity/navigation
 tests, 27 settings tests, 219 shared chat-core/markdown tests, and 61 chat-UI
-tests pass. Targeted conflict-file ESLint passes. Native compilation/runtime
-and the full combined-profile acceptance remain separate gates.
+tests pass. Targeted conflict-file ESLint passes. Direct native XCTest exits 0
+with 58 passes and three display-dependent skips. The full `pnpm build:app`
+production-resource build passes at `34a8c0bf35adecc0b376abbdc82fd836fb4c491e`.
+See `current-main-build-qualification.json` for artifact identities and limits.
+Fresh exact-fork packaging/runtime and full combined-profile acceptance remain
+separate gates.
 
 All receipts and timings below remain tied to their original commits. In
 particular, the packaged Radius `9b382834` / Electron `a338f373` runs and the
