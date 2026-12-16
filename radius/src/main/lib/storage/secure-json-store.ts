@@ -419,6 +419,10 @@ export class SecureJsonStore<T> {
       if (error instanceof SecureJsonStoreTransientCryptoError) this.noteTransientReadFailure(error)
       throw error
     }
+    // A save() or clear() that finished while this read was in flight already
+    // replaced the state the read was after; the value just read from disk is
+    // older than the cache and must not overwrite it.
+    if (this.cacheLoaded) return this.cached
     this.cached = value
     this.cacheLoaded = true
     this.noteReadRecovered()

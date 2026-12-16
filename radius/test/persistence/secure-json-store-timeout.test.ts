@@ -887,3 +887,88 @@ test('secure JSON store save ends an unavailable streak without waiting for the 
     await fs.rm(userDataPath, { recursive: true, force: true })
   }
 })
+
+test('secure JSON store read finishing after clear() does not resurrect cleared state', async () => {
+  const userDataPath = await fs.mkdtemp(join(tmpdir(), 'radius-secure-json-store-clear-race-'))
+  await fs.writeFile(
+    join(userDataPath, 'workos-auth-session.json'),
+    Buffer.from([0x76, 0x31, 0x30, 0xe0]),
+  )
+
+  let releaseDecrypt!: () => void
+  const decryptGate = new Promise<void>((resolve) => { releaseDecrypt = resolve })
+  let markDecryptStarted!: () => void
+  const decryptStarted = new Promise<void>((resolve) => { markDecryptStarted = resolve })
+
+  try {
+    const store = new SecureJsonStore<TestAuthStoreSchema>(
+      {
+        fileName: 'workos-auth-session.json',
+        validate: isTestAuthStoreSchema,
+        decryptRetryDelaysMs: [],
+        transientCooldownDelaysMs: [],
+      },
+      createTestRuntime(userDataPath, {
+        decryptStringAsync: async () => {
+          markDecryptStarted()
+          await decryptGate
+          return { result: JSON.stringify({ pkce: null, session: null }) }
+        },
+      }),
+    )
+
+    const pendingLoad = store.load()
+    await decryptStarted
+    await store.clear()
+    releaseDecrypt()
+
+    assert.equal(await pendingLoad, null)
+    assert.equal(await store.load(), null)
+  } finally {
+    await fs.rm(userDataPath, { recursive: true, force: true })
+  }
+})
+
+test('secure JSON store read finishing after save() does not overwrite saved state', async () => {
+  const userDataPath = await fs.mkdtemp(join(tmpdir(), 'radius-secure-json-store-save-race-'))
+  await fs.writeFile(
+    join(userDataPath, 'workos-auth-session.json'),
+    Buffer.from([0x76, 0x31, 0x30, 0xe0]),
+  )
+
+  let releaseDecrypt!: () => void
+  const decryptGate = new Promise<void>((resolve) => { releaseDecrypt = resolve })
+  let markDecryptStarted!: () => void
+  const decryptStarted = new Promise<void>((resolve) => { markDecryptStarted = resolve })
+
+  try {
+    const store = new SecureJsonStore<TestAuthStoreSchema>(
+      {
+        fileName: 'workos-auth-session.json',
+        validate: isTestAuthStoreSchema,
+        decryptRetryDelaysMs: [],
+        transientCooldownDelaysMs: [],
+      },
+      createTestRuntime(userDataPath, {
+        decryptStringAsync: async () => {
+          markDecryptStarted()
+          await decryptGate
+          return { result: JSON.stringify({ pkce: null, session: null }) }
+        },
+      }),
+    )
+
+    const saved: TestAuthStoreSchema = { pkce: null, session: null }
+    const pendingLoad = store.load()
+    await decryptStarted
+    await store.save(saved)
+    releaseDecrypt()
+
+    // Identity, not deep equality: the stale read parses an equal-shaped but
+    // distinct object, so only the saved object itself proves it survived.
+    assert.equal(await pendingLoad, saved)
+    assert.equal(await store.load(), saved)
+  } finally {
+    await fs.rm(userDataPath, { recursive: true, force: true })
+  }
+})
