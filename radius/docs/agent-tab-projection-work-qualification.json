@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "source-and-component-tested-packaged-comparison-pending",
+  "releaseReady": false,
+  "radiusSourceCommit": "502314fede4bc99863f0d721429d87e172ac13c0",
+  "baselineEvidence": "host-delivery-attribution-qualification.json",
+  "baselineRun": "packaged-space-vm-KPDv22",
+  "baselineResultSha256": "a5080aad3f5d5e02d47ee50a32c1937dd626b0821e9cc312a5e270f26dfe55c2",
+  "baselineProjectionCalls": 1113,
+  "changes": [
+    "Ordinary native tab changes do not advance an empty agent-policy projection or notify its window subscribers. First claim and final release still publish through the ownership store.",
+    "Each trusted document skips sending a complete ownership projection when its tab records and active-control authority are unchanged, ignoring unrelated global revision changes.",
+    "Failed sends remain retryable; reentrant newer publications are preserved. Native tab topology and ownership remain authoritative."
+  ],
+  "verification": { "focusedTestsPassed": 9, "broaderOwnershipAndChatTestsPassed": 197, "focusedEslintPassed": true,
+    "coverage": "Empty state, first claim, final release, native transfer, popup adoption, window close, foreign revisions, lease changes, trusted document scope, failed-send retry and reentrant publication.",
+    "resourcesBuilt": true, "packagingLintPassed": true, "mainSha256": "53290bc3264684eb2936f45624297a48c7a2d3974411ece6a866687769e42d8f",
+    "preloadAndChatResourceHashesUnchanged": true,
+    "nativeResourceInputsUnchangedFrom": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "fullCanonicalAppBuild": false },
+  "limits": ["No measured packaged work-count reduction yet.", "Projection equality still costs O(projected agent records); this does not make nonempty ownership pruning universally constant-time.", "No latency, automatic memory reclamation or release-readiness claim."]
+}
