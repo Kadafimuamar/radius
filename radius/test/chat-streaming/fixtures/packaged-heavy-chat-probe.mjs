@@ -238,9 +238,17 @@ export async function installSyntheticRuntime(config, installBoundary) {
   return { installed: true, electron: process.versions.electron, productionJournal: Boolean(fixture.journal) }
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad }) {
-  const config = { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
-    historyTurnsPerConversation: 625, hz: 60, durationSeconds: browserLoad ? 60 : 30 }
+export function packagedHeavyChatConfig(combined, lifecycle = false) {
+  assert.equal(typeof combined, 'boolean')
+  assert.equal(typeof lifecycle, 'boolean')
+  assert(!lifecycle || combined, 'Long lifecycle requires the complete combined workload')
+  return { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
+    historyTurnsPerConversation: 625, hz: 60, durationSeconds: lifecycle ? 900 : combined ? 60 : 30,
+    interactionCount: lifecycle ? 421 : 16 }
+}
+
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false }) {
+  const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle)
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
@@ -251,6 +259,11 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
   const tabs = []
   const attachedDebuggers = new Set()
   let selectedTab
+  if (combinedLifecycle) {
+    assert.equal(typeof browserLoad.observeLifecycle, 'function')
+    assert.equal(typeof browserLoad.verifyLifecycle, 'function')
+    result.scope += ' Explicit 900-second continuous-stream combined lifecycle control; repeated turns/cycles, complete attachment/selection restoration and physical-frame acceptance remain separate gates.'
+  }
   try {
     await until('heavy chat test bridge', () => host('Boolean(window.__browserShellBenchmark?.seedChatConversation)'))
     result.runtime = await evaluate(`(${installSyntheticRuntime.toString()})(${JSON.stringify(config)},(${installScopedRuntimeHandler.toString()}))`)
@@ -289,7 +302,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
     await main('__heavyRuntime.start();return true;')
     step('eight-streams-running')
-    for (let iteration = 0; iteration < 16; iteration++) {
+    for (let iteration = 0; iteration < config.interactionCount; iteration++) {
       await browserLoad?.interleave(iteration)
       const tab = tabs[iteration % tabs.length], before = performance.now()
       selectedTab = tab
@@ -301,6 +314,11 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       await page(tab.pageId, `(()=>{const input=document.querySelector('[contenteditable="true"]');input.focus();const range=document.createRange();range.selectNodeContents(input);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);return true})()`)
       const activity = await main('return __heavyRuntime.state();')
       assert(activity.active === 8 && activity.tick > 0 && !activity.finishedAt, 'Typing must overlap all eight streams')
+      if (combinedLifecycle && iteration % 8 === 0) {
+        await browserLoad.observeLifecycle(activity)
+        await sample('combined-lifecycle-' + iteration)
+        step('lifecycle-interaction-' + iteration)
+      }
       const typingStart = performance.now()
       await main(`const c=e.webContents.fromId(${tab.pageId});c.sendInputEvent({type:'keyDown',keyCode:'X'});c.sendInputEvent({type:'char',keyCode:'x'});c.sendInputEvent({type:'keyUp',keyCode:'X'});return true;`)
       tab.draft += 'x'
@@ -328,7 +346,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       save()
     }
     step('typing-switching-and-scroll-completed-during-streams')
-    await until('replay finished', () => main('return __heavyRuntime.state().finishedAt;'), 90000)
+    await until('replay finished', () => main('return __heavyRuntime.state().finishedAt;'), combinedLifecycle ? 180000 : 90000)
     result.replay = await main('return __heavyRuntime.verify();')
     await sample('heavy-chat-streams-finished')
     await until('all real streaming sessions ended', () => host(`(()=>{const h=window.__heavyHost;return ${JSON.stringify(tabs.map(({scope,conversationId})=>({scope,conversationId})))}.every(t=>!h.service.isStreaming(t.scope,t.conversationId))})()`))
@@ -352,6 +370,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     result.metrics = { typingAutomationRoundTripP95Ms: percentile(result.typing.map(x=>x.automationRoundTripToDomAckMs),0.95),
       switchingAutomationRoundTripP95Ms: percentile(result.switching.map(x=>x.automationRoundTripMs),0.95) }
     await browserLoad?.verify()
+    if (combinedLifecycle) await browserLoad.verifyLifecycle()
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
   } catch (error) {

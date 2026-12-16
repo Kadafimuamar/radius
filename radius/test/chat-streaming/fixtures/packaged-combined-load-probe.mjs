@@ -217,7 +217,37 @@ export async function probeHostWithBackgroundLease(contents, code, timeoutMs = 2
   return result
 }
 
-export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample }) {
+export function combinedSpaceIndex(iteration, lifecycle = false) {
+  assert(Number.isSafeInteger(iteration) && iteration >= 0)
+  assert.equal(typeof lifecycle, 'boolean')
+  // Visit every Space during warm-up, then keep four genuinely inactive for
+  // longer than the production grace. Continue switching among the other
+  // three Spaces (including the chat/media source) throughout the workload.
+  return iteration % (lifecycle && iteration >= 30 ? 2 : 6) + 1
+}
+
+export function summarizeCombinedLifecycle(observations) {
+  const checkpointed = new Map(), wakes = [], discardedTabs = new Set()
+  let activeAfterGrace = false, stableCheckpoint = false
+  for (const observation of observations) {
+    if (observation.elapsedMs >= 660000 && observation.runtime.active === 8 && !observation.runtime.finishedAt)
+      activeAfterGrace = true
+    for (const host of observation.hosts) {
+      for (const tab of host.tabs) if (tab.discarded) discardedTabs.add(tab.id)
+      if (host.coldCandidate) {
+        const first = checkpointed.get(host.windowId)
+        if (host.state.phase === 'checkpointed' && host.state.checkpointBytes > 0) {
+          if (first === undefined) checkpointed.set(host.windowId, observation.elapsedMs)
+          else if (observation.elapsedMs - first >= 15000) stableCheckpoint = true
+        } else if (first !== undefined) wakes.push({ windowId: host.windowId, elapsedMs: observation.elapsedMs, phase: host.state.phase })
+      }
+    }
+  }
+  return { activeAfterGrace, stableCheckpoint, checkpointedWindowIds: [...checkpointed.keys()],
+    discardedTabIds: [...discardedTabs], unexpectedColdHostObservations: wakes }
+}
+
+export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
     stun: stun.state,
@@ -225,6 +255,8 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
   let current, source, mediaPage, startedAt, downloadURL
+  if (combinedLifecycle) result.lifecycle = { observations: [], policyModified: false,
+    scope: '900-second combined continuous-stream control; four Spaces left inactive after warm-up, native-only passive observations, normal automatic budget and visibility grace. No forced retirement or metrics requests.' }
   const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
   const documentPolicyCode = document => '(()=>{const d=window.webContents.fromId(' + document.tabId + ').getBrowserSurfaceDiagnostics();return {frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()'
   const documentMetadata = document => main(`const c=e.webContents.fromId(${document.pageId});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
@@ -367,7 +399,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       const remaining = startedAt + iteration * 2000 - performance.now()
       if (remaining > 0) await pause(remaining)
       operation('interleave-' + iteration + ':select-space')
-      await select(result.spaces[(iteration % 6) + 1])
+      await select(result.spaces[combinedSpaceIndex(iteration, combinedLifecycle)])
       const document = result.documents.find(d => d.windowId === current.windowId)
       operation('interleave-' + iteration + ':document-read')
       assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
@@ -376,12 +408,40 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       await select(source)
       operation('interleave-' + iteration + ':complete')
     },
+    async observeLifecycle(runtime) {
+      assert(combinedLifecycle && startedAt !== undefined)
+      // Native getters only: executing in a cold renderer would itself wake it.
+      const hosts = await main(`return ${JSON.stringify(result.spaces)}.map((space,index)=>{
+        const target=e.BrowserWindow.fromId(space.windowId),c=target.webContents;
+        return {windowId:target.id,coldCandidate:index>=3,pid:c.getOSProcessId(),state:c.getRestorableHostState(),resource:c.getBrowserResourceState(),
+          tabs:target.getBrowserTabs().map(t=>({id:t.id,discarded:t.discarded,crashed:t.crashed,pid:t.webContents?.getOSProcessId()??0}))};});`)
+      const budget = await main('return e.app.getBrowserResourceBudget();')
+      assert(budget.automatic && budget.enabled, 'Keep the production automatic budget')
+      result.lifecycle.observations.push({ at: new Date().toISOString(), elapsedMs: performance.now() - startedAt, runtime, budget, hosts })
+      result.lifecycle.summary = summarizeCombinedLifecycle(result.lifecycle.observations)
+      save()
+    },
+    async verifyLifecycle() {
+      assert(combinedLifecycle)
+      const summary = result.lifecycle.summary = summarizeCombinedLifecycle(result.lifecycle.observations)
+      save()
+      assert(summary.activeAfterGrace, 'Eight streams must remain active beyond the untouched-Space grace')
+      assert(summary.discardedTabIds.length > 0, 'Require an observed native discard, not merely a budget attempt')
+      assert(summary.checkpointedWindowIds.length > 0 && summary.stableCheckpoint, 'Require an actual stable cold UI checkpoint while output continues')
+      assert.deepEqual(summary.unexpectedColdHostObservations, [], 'Background output must not repeatedly revive an untouched UI')
+      result.lifecycle.passed = true
+      save()
+    },
     async verify() {
       operation('verify:media-read')
       const last = await readMedia(), first = result.mediaSamples[0]
       assert(last.presentedFrames > first.presentedFrames && last.currentTime > first.currentTime)
       for (const kind of ['audio', 'video']) assert(last.inbound.find(s => s.kind === kind).bytesReceived > first.inbound.find(s => s.kind === kind).bytesReceived)
       for (const document of result.documents) {
+        // This is an explicit user return after passive cold observations.
+        // Restore a retired host through normal Space activation before reading
+        // its renderer-owned diagnostics and retained document draft.
+        if (combinedLifecycle) await select(result.spaces.find(s => s.windowId === document.windowId))
         result.pendingDocumentRead = { pageId: document.pageId, tabId: document.tabId, windowId: document.windowId }
         operation('verify:document-' + document.windowId + ':native-state')
         result.pendingDocumentRead.native = await documentNative(document)
@@ -402,6 +462,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       result.stun = { ...stun.state, scope: 'Same-VM IPv4 binding replies; no public STUN or policy override' }
       assert(result.stun.requests > 0); assert.equal(result.stun.sendErrors, 0)
       assert.equal(await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`), result.mediaPrivacyPolicy)
+      if (combinedLifecycle) await select(source)
       result.passed = true; operation('verify:complete'); log('combined: media, download, documents and switching verified')
     },
     async diagnose() {

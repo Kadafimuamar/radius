@@ -2,7 +2,34 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease, combinedSpaceIndex, summarizeCombinedLifecycle } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('long combined schedule leaves four Spaces untouched after warm-up without stopping Space changes', () => {
+  assert.deepEqual(Array.from({ length: 30 }, (_, i) => combinedSpaceIndex(i, true)),
+    Array.from({ length: 30 }, (_, i) => i % 6 + 1))
+  assert.deepEqual(new Set(Array.from({ length: 391 }, (_, i) => combinedSpaceIndex(i + 30, true))), new Set([1, 2]))
+  assert.equal(combinedSpaceIndex(32), 3)
+  for (const value of [-1, NaN, 0.5]) assert.throws(() => combinedSpaceIndex(value, true))
+})
+
+test('lifecycle evidence requires real discarded tabs, stable checkpoint bytes and live streams after grace', () => {
+  const observation = (elapsedMs: number, phase: string, checkpointBytes: number, discarded = false, active = 8) => ({
+    elapsedMs, runtime: { active }, hosts: [{ windowId: 42, coldCandidate: true,
+      state: { phase, checkpointBytes }, tabs: [{ id: 12, discarded }] }],
+  })
+  const missing = summarizeCombinedLifecycle([observation(700000, 'ready', 0)])
+  assert.equal(missing.activeAfterGrace, true); assert.equal(missing.stableCheckpoint, false)
+  assert.deepEqual(missing.discardedTabIds, []); assert.deepEqual(missing.checkpointedWindowIds, [])
+  const ready = summarizeCombinedLifecycle([observation(660000, 'checkpointed', 100, true), observation(676000, 'checkpointed', 100, true)])
+  assert(ready.activeAfterGrace && ready.stableCheckpoint)
+  assert.deepEqual(ready.discardedTabIds, [12]); assert.deepEqual(ready.checkpointedWindowIds, [42])
+  assert.deepEqual(ready.unexpectedColdHostObservations, [])
+  assert.equal(summarizeCombinedLifecycle([observation(650000, 'checkpointed', 100)]).activeAfterGrace, false)
+  assert.equal(summarizeCombinedLifecycle([observation(700000, 'checkpointed', 100, true, 0)]).activeAfterGrace, false)
+  assert.equal(summarizeCombinedLifecycle([observation(700000, 'checkpointed', 0)]).checkpointedWindowIds.length, 0)
+  assert.equal(summarizeCombinedLifecycle([observation(700000, 'checkpointed', 100), observation(700001, 'checkpointed', 100)]).stableCheckpoint, false)
+  assert.equal(summarizeCombinedLifecycle([observation(700000, 'checkpointed', 100), observation(730000, 'ready', 0)]).unexpectedColdHostObservations.length, 1)
+})
 
 test('failure-only host lease probe preserves the exact read and releases on every completion path', async () => {
   let leases = 0

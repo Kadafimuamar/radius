@@ -9,7 +9,18 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('long combined mode streams for 900 seconds with interaction through 840 seconds', () => {
+  const short = packagedHeavyChatConfig(true), long = packagedHeavyChatConfig(true, true)
+  assert.equal(short.durationSeconds, 60); assert.equal(short.interactionCount, 16)
+  assert.equal(packagedHeavyChatConfig(false).durationSeconds, 30)
+  assert.equal(long.durationSeconds, 900); assert.equal((long.interactionCount - 1) * 2, 840)
+  assert.equal(long.hz, 60); assert.equal(long.conversationIds.length, 8)
+  assert.equal(long.historyTurnsPerConversation * long.conversationIds.length, 5000)
+  assert.throws(() => packagedHeavyChatConfig(false, true), /complete combined/)
+  assert.throws(() => packagedHeavyChatConfig(true, 'yes'))
+})
 
 test('wheel measurement survives the observed pre-scroll reflow without relaxing displacement checks', () => {
   const wheel = { trusted: true, deltaY: -200, time: 45424.5, top: 580031,
