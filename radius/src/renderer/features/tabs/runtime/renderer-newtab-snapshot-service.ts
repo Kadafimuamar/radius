@@ -206,6 +206,7 @@ export class RendererNewtabSnapshotService {
   private owner: object | null = null
   private source: NewtabSnapshotSource | null = null
   private releases: Array<() => void> = []
+  private activeTabId: number | null = null
   private records = new Map<number, NewtabSnapshotRecord>()
   private globalCache: GlobalSnapshotCache | null = null
 
@@ -254,6 +255,16 @@ export class RendererNewtabSnapshotService {
     const activeTabId = sourceSnapshot.activeTabId
       ?? sourceSnapshot.tabs.find((tab) => tab.active)?.tabId
       ?? null
+    // End the outgoing bootstrap without discarding its delivered revisions.
+    // A later ready signal from a reloaded background document is independent.
+    if (this.activeTabId !== null && this.activeTabId !== activeTabId) {
+      const outgoing = this.records.get(this.activeTabId)
+      if (outgoing) {
+        this.clearRetries(outgoing.globalRetryHandles)
+        this.clearRetries(outgoing.tabRetryHandles)
+      }
+    }
+    this.activeTabId = activeTabId
     // Catalog and workspace delivery belong to a document, not the active
     // slot. A focus change alone must not bootstrap the page again.
     if (activeTabId === null && readyTabId === undefined && !this.records.size) return
@@ -461,6 +472,7 @@ export class RendererNewtabSnapshotService {
     for (const release of this.releases.splice(0)) release()
     for (const slot of [...this.records.keys()]) this.releaseRecord(slot)
     this.owner = null
+    this.activeTabId = null
     this.source = null
     this.globalCache = null
   }

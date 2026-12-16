@@ -466,12 +466,13 @@ test('returning to the same document does not restart catalog delivery', () => {
   const fixture = targetingFixture('radius://chat/?id=stay')
   fixture.bind()
   fixture.ready()
-  fixture.flush()
+  assert.ok(fixture.timers.size > 0)
   fixture.posts.length = 0
   const original = fixture.source.getSnapshot()
   fixture.source.publish({ ...original, activeTabId: null,
     tabs: original.tabs.map(tab => ({ ...tab, active: false })),
   })
+  assert.equal(fixture.timers.size, 0, 'leaving cancels the outgoing bootstrap')
   fixture.source.publish(original)
   assert.deepEqual(fixture.posts, [])
   assert.equal(fixture.timers.size, 0)
