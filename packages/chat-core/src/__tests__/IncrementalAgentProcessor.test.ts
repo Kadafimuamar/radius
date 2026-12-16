@@ -1080,7 +1080,7 @@ describe('IncrementalAgentProcessor', () => {
       const append = (callId: string, toolName: string, args: Record<string, unknown>) => {
         events.push({
           type: 'tool_call', subtype: 'started', runId: 'run', callId, toolName,
-          args, timestampMs: 10 + events.length,
+          toolLabel: toolName === 'Bash' ? 'Running command' : 'Running tool', args, timestampMs: 10 + events.length,
         } as AgentToolCallEvent)
         const snapshot = processor.processEvents(events.slice(), opts)
         expect(snapshot.items).toEqual(new IncrementalAgentProcessor().processEvents(events, opts).items)

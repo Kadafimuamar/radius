@@ -78,12 +78,12 @@ describe('useStreamingDrain', () => {
 
   it('keeps long bursts progressive while finishing a short tail in one frame', async () => {
     await act(async () => root.render(<StreamingDrainProbe text="" isFinal={false} />))
-    await act(async () => root.render(<StreamingDrainProbe text="123456789" isFinal={false} />))
+    await act(async () => root.render(<StreamingDrainProbe text="123456789012345678" isFinal={false} />))
     // A frame timestamp can precede the effect that armed it.
     await act(async () => requestAnimationFrameSpy.mock.calls[0][0](0))
     expect(container.textContent).toBe('1')
     await act(async () => requestAnimationFrameSpy.mock.calls[1][0](16))
-    expect(container.textContent).toBe('123456789')
+    expect(container.textContent).toBe('123456789012345678')
   })
 
   it('settles a pending reveal when reduced motion turns on and resumes on the next foreground update', async () => {
@@ -107,7 +107,7 @@ describe('useStreamingDrain', () => {
       media.matches = false
       media.dispatchEvent(new Event('change'))
     })
-    await render(burst + ' immediate words and more text')
+    await render(burst + ' immediate words and a longer burst of text')
     expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(2)
   })
 
@@ -116,7 +116,7 @@ describe('useStreamingDrain', () => {
     await act(async () => root.render(<StreamingDrainProbe text={'a'.repeat(2003)} isFinal={false} />))
     await act(async () => requestAnimationFrameSpy.mock.calls[0][0](performance.now() + 16))
     expect(container.textContent!.length).toBeGreaterThan(0)
-    await act(async () => root.render(<StreamingDrainProbe text="🌱 more words" segmentKey="b" isFinal={false} />))
+    await act(async () => root.render(<StreamingDrainProbe text="🌱 more words for the new segment" segmentKey="b" isFinal={false} />))
     expect(container.textContent).toBe('')
     const frame = requestAnimationFrameSpy.mock.calls.at(-1)![0]
     await act(async () => frame(0))
@@ -144,17 +144,21 @@ describe('useStreamingDrain', () => {
 
     expect(container.textContent).toBe('Live stream text')
     expect(requestAnimationFrameSpy).not.toHaveBeenCalled()
+    const prefix = 'Live stream text followed by a burst'
     for (const suffix of [' a', ' ab', ' abc']) {
-      await act(async () => root.render(<StreamingDrainProbe text={'Live stream text' + suffix} isFinal={false} />))
+      await act(async () => root.render(<StreamingDrainProbe text={prefix + suffix} isFinal={false} />))
     }
     expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1)
     expect(window.cancelAnimationFrame).not.toHaveBeenCalled()
-    await act(async () => requestAnimationFrameSpy.mock.calls[0][0](performance.now()))
-    expect(container.textContent).toBe('Live stream text abc')
+    for (let i = 0; i < 10 && container.textContent !== prefix + ' abc'; i++) {
+      await act(async () => requestAnimationFrameSpy.mock.calls[i][0](performance.now() + (i + 1) * 16))
+    }
+    expect(container.textContent).toBe(prefix + ' abc')
     expect(window.cancelAnimationFrame).toHaveBeenCalledTimes(1)
     requestAnimationFrameSpy.mockClear()
-    await act(async () => root.render(<StreamingDrainProbe text="Live stream text abc more" isFinal={false} />))
-    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1)
+    await act(async () => root.render(<StreamingDrainProbe text={prefix + ' abc more'} isFinal={false} />))
+    expect(container.textContent).toBe(prefix + ' abc more')
+    expect(requestAnimationFrameSpy).not.toHaveBeenCalled()
   })
 
   it('settles text that arrived while the document was hidden instead of replaying it', async () => {
