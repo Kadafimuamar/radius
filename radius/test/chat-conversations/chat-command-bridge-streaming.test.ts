@@ -243,3 +243,19 @@ test('tracked publications skip history, replay gaps and reject cross-session pr
   context.identity.sessionId = 'another'
   assert.deepEqual(push().messages, messages)
 })
+
+test('bootstrap negotiates the read-only opening tail through the command parser', () => {
+  const inbox = createChatBootstrapSnapshot({ scheduleRetry: () => () => {} })
+  let requested = false
+  inbox.connect({
+    onMessage: () => () => {},
+    postMessage(channel, payload) {
+      assert.equal(channel, 'chat:command')
+      const command = toChatPageCommand(payload)
+      assert.ok(command?.type === 'ready')
+      assert.equal(command.capabilities?.openingTail, true)
+      requested = true
+    },
+  }, 'chat', null)
+  assert.ok(requested)
+})
