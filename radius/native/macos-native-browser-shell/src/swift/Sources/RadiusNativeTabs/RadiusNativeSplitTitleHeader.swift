@@ -305,7 +305,7 @@ final class RadiusNativeSplitTitleHeader: NSView {
   /// layout/drawing preserves favicon, truncation, baseline and backing scale
   /// across the live-to-compositor handoff; never rasterize on pointer ticks.
   func dragImage(in rect: CGRect, scale: CGFloat, includingActions: Bool = false) -> CGImage? {
-    guard !rect.isEmpty, scale.isFinite, scale > 0 else { return nil }
+    guard Self.snapshotPixels(in: rect, scale: scale) != nil else { return nil }
     layoutSubtreeIfNeeded()
     // Resolve the hover crossfade to its intended appearance, not two
     // partially visible icons frozen halfway through an 80 ms transition.
@@ -315,16 +315,51 @@ final class RadiusNativeSplitTitleHeader: NSView {
     // by makeDragActions(), so they remain anchored to the moving right edge.
     let capture = CGRect(x: rect.minX, y: rect.minY,
       width: includingActions ? rect.width : min(rect.width, max(1, titleDragRect.maxX - rect.minX)), height: rect.height)
-    guard !capture.isEmpty else { return nil }
+    guard let pixels = Self.snapshotPixels(in: capture, scale: scale) else { return nil }
     guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil,
-      pixelsWide: Int(ceil(capture.width * scale)), pixelsHigh: Int(ceil(capture.height * scale)),
+      pixelsWide: pixels.width, pixelsHigh: pixels.height,
       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
       colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
     bitmap.size = capture.size
+    // AppKit allocates its backing lazily on bitmapData access. A non-nil
+    // representation alone is not proof that its backing dimensions are valid.
+    guard bitmap.pixelsWide == pixels.width, bitmap.pixelsHigh == pixels.height,
+      bitmap.bytesPerRow >= pixels.width * 4,
+      bitmap.bytesPerRow <= 64 * 1024 * 1024 / pixels.height else { return nil }
     bitmap.bitmapData?.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
     cacheDisplay(in: capture, to: bitmap)
     return bitmap.cgImage
   }
+
+  static func snapshotPixels(in rect: CGRect, scale: CGFloat) -> (width: Int, height: Int)? {
+    guard rect.origin.x.isFinite, rect.origin.y.isFinite,
+      rect.size.width.isFinite, rect.size.height.isFinite,
+      rect.size.width > 0, rect.size.height > 0, scale.isFinite, scale > 0 else { return nil }
+    let width = ceil(rect.width * scale), height = ceil(rect.height * scale)
+    // These are small chrome snapshots, not page screenshots. Bound both
+    // conversion and allocation (64 MiB RGBA), including underflow/overflow.
+    guard width.isFinite, height.isFinite, width >= 1, height >= 1,
+      width <= 16_384, height <= 16_384, width * height <= 16 * 1024 * 1024 else { return nil }
+    return (Int(width), Int(height))
+  }
+
+  static func insertionImage(size: CGSize, scale: CGFloat,
+    configure: (RadiusNativeSplitTitleHeader) -> Void) -> CGImage? {
+    guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height >= 0,
+      scale.isFinite, scale > 0 else { return nil }
+    // A retained singleton has no header. Do not fabricate a one-point title
+    // view and rasterize its controls while transitioning it into a split.
+    if size.height == 0 { return emptyInsertionImage }
+    let bounds = CGRect(origin: .zero, size: size)
+    guard snapshotPixels(in: bounds, scale: scale) != nil else { return nil }
+    let header = RadiusNativeSplitTitleHeader(frame: bounds)
+    configure(header)
+    return header.dragImage(in: bounds, scale: scale, includingActions: true)
+  }
+
+  private static let emptyInsertionImage = CGContext(data: nil, width: 1, height: 1,
+    bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
 
   func makeDragActions() -> RadiusNativePaneDragActions {
     let buttons = [inspectorToggleButton, sidewaysButton, downButton, closeButton].filter { !$0.isHidden }

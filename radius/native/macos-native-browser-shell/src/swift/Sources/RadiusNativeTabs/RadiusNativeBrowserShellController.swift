@@ -6468,17 +6468,18 @@ final class RadiusNativeBrowserShellController: NSObject {
     // Nightly defers live headers until viewport receipts arrive. Render the
     // destination title offscreen; do not publish speculative hit targets.
     guard let context = pendingSplitTitleHeaders.first(where: { $0.presentation.tabId == Int(pane.tabID) }) else { return nil }
-    let header = RadiusNativeSplitTitleHeader(frame: CGRect(x: 0, y: 0,
-      width: pane.frame.width, height: max(1, pane.headerHeight)))
-    header.appearance = NSAppearance(named: state.dark ? .darkAqua : .aqua)
     let appearance = paneHeaderAppearance(tabID: Int(pane.tabID))
-    header.setPageAppearance(appearance)
-    header.update(tab: state.tabs.first(where: { $0.tabId == Int(pane.tabID) }),
-      cellId: context.presentation.cellId, dark: state.dark || context.presentation.siteActionPrivateBrowsing,
-      splitEnabled: state.nativeSplitControlEnabled && context.presentation.splitActionVisible && context.presentation.splitActionEnabled,
-      closeEnabled: context.presentation.closeSplitVisible && context.presentation.closeSplitEnabled)
     let scale = rootView.window?.backingScaleFactor ?? 2
-    guard let image = header.dragImage(in: header.bounds, scale: scale, includingActions: true) else { return nil }
+    guard let image = RadiusNativeSplitTitleHeader.insertionImage(
+      size: .init(width: pane.frame.width, height: pane.headerHeight), scale: scale,
+      configure: { header in
+        header.appearance = NSAppearance(named: state.dark ? .darkAqua : .aqua)
+        header.setPageAppearance(appearance)
+        header.update(tab: state.tabs.first(where: { $0.tabId == Int(pane.tabID) }),
+          cellId: context.presentation.cellId, dark: state.dark || context.presentation.siteActionPrivateBrowsing,
+          splitEnabled: state.nativeSplitControlEnabled && context.presentation.splitActionVisible && context.presentation.splitActionEnabled,
+          closeEnabled: context.presentation.closeSplitVisible && context.presentation.closeSplitEnabled)
+      }) else { return nil }
     return .init(titleImage: image, imageScale: scale, headerHeight: pane.headerHeight,
       cornerRadius: RadiusNativePageCorners.radius, borderWidth: 0,
       backgroundARGB: RadiusNativePaneDragChrome.argb(appearance?.background ??
