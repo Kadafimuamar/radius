@@ -3,6 +3,7 @@
   "date": "2026-12-15",
   "status": "global-os-memory-reply-timeouts-and-late-successes-attributed",
   "latestClientAttribution": "memory-client-reply-qualification.json",
+  "latestClientStageInvestigation": "memory-client-stage-investigation.json",
   "releaseReady": false,
   "parentControl": "memory-sampling-control-qualification.json",
   "electronSource": "e439e96393308c75cfeb02b822b2e147ff8235e5",

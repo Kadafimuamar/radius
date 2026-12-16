@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "client-stage-diagnostic-rebuild-running-kernel-feasibility-passed",
+  "releaseReady": false,
+  "priorEvidence": "memory-client-reply-qualification.json",
+  "question": "Separate delay before child RequestOSMemoryDump receives a request, prior Chrome-dump deferral, actual OS measurement, and return delivery. Do not infer a scheduling root cause merely from late successful replies.",
+  "sourceInspection": {
+    "chromiumTag": "156.0.8078.129",
+    "childBinding": "content/child/child_thread_impl.cc initializes ClientProcessImpl during child-thread initialization. client_process_impl.cc binds its receiver on the current sequence, then stores SingleThreadTaskRunner::GetCurrentDefault().",
+    "macDependency": "RequestOSMemoryDump can defer behind the most recent pending Chrome dump on macOS. The client-stage trace records whether this branch is actually taken.",
+    "metric": "OSMetrics::FillOSMemoryDump uses ProcessMetrics::GetMemoryInfo; process_metrics_apple.mm obtains phys_footprint from TASK_VM_INFO. RSS is a different field and must not replace private footprint."
+  },
+  "diagnostic": {
+    "sourceCommit": "71f0db36d04a57c16a684e8e46ce4c70f8293db1",
+    "candidateId": "candidate_GDzFNGzcQ8tWjuyKaaaFOyy-",
+    "jobId": "job_OWOINLpzThW47CAZywh6q_kP",
+    "status": "leased/building; native compile and combined runtime still pending",
+    "category": "disabled-by-default-electron.memory-measurement",
+    "clientEvents": ["ClientChromeReceived", "ClientChromeDone", "ClientOSReceived", "ClientOSDeferred", "ClientOSMeasure", "ClientOSReplyReady"],
+    "browserEvents": "Prior dispatch/reply/timeout/disconnection events plus Completed with explicit outcome.",
+    "correlation": "Global dump GUIDs belong to browser events. Atomic IDs allocated only when tracing is enabled correlate stages within a client process, not global GUIDs. Preserve PID/thread metadata, duplicate/missing stages, unfinished durations and lost-chunk counters.",
+    "configuration": "Explicit clientTimings mode records only the dedicated category across this app's processes, with the same 16MiB bound and no scheduled dump triggers. Does not enable memory-infra tracing. Browser PID ownership check remains mandatory. Ordinary browser-only trace configuration remains available for older builds.",
+    "policyChanges": false,
+    "removeAfterFixQualification": true,
+    "failedAttempt": {
+      "sourceCommit": "ad4556057a47dcf2beb3eaa83289308766e9cb75",
+      "candidateId": "candidate_ZxOSqS1i3cbJAComKSzzr6sh",
+      "jobId": "job_O_V-PuokzrUltHuLyxHkK0Pm",
+      "status": "ci_failed; no artifacts",
+      "cause": "Compiler log shows Perfetto category-registry constant-expression errors: the new category was not registered. Verified in the failed build's rendered log, including client_process_impl.cc:216 and :245.",
+      "correction": "Register the disabled category in builtin_categories.h within the same temporary diagnostic patch. Exact-source applicability checks touch all three modified files after earlier Electron category/Node-prefix patches. A corrected source was committed and dispatched; the failed attempt is not relabeled successful."
+    }
+  },
+  "standaloneKernelFeasibility": {
+    "recordedAt": "2026-12-16T04:25:58.617Z",
+    "resultSha256": "4d535cf04bd2636b8b9b064c2e3954c140629d55508f5c19241b59b35285c4a5",
+    "sourceSha256": "5dc19a28ec2237eab690301c4d9464d01a70ce7e7a615f1eb2b2c8492309d59d",
+    "binarySha256": "f2c38a53c13a0088c78d9cdc258d2b231a218bbe08af2edd6e13caa7ab9a33fa",
+    "source": "Electron tooling checkout .performance-test/macos-footprint-probe.c",
+    "compiled": "clang C11, -D_DARWIN_C_SOURCE, -Wall -Wextra -Werror, -O2",
+    "method": "Disposable same-user child touches 64MiB and reports its own TASK_VM_INFO. Parent stops only that child with SIGSTOP and verifies WIFSTOPPED; reads RUSAGE_INFO_V0 200 times, requiring nonzero unchanged birth stamp, no exit stamp and nonzero footprint. Resumes, terminates and reaps its own child; a subsequent query returns ESRCH rather than a fabricated zero sample.",
+    "runs": [
+      { "passed": true, "samplesWhileStopped": 200, "taskFootprintBytes": 68632960, "rusageFootprintBytes": 68632960, "taskResidentBytes": 68714496, "rusageResidentBytes": 68730880, "meanQueryMicroseconds": 0.415, "maxQueryMicroseconds": 1, "afterExitErrno": 3 },
+      { "passed": true, "samplesWhileStopped": 200, "taskFootprintBytes": 68649344, "rusageFootprintBytes": 68649344, "taskResidentBytes": 68730880, "rusageResidentBytes": 68747264, "meanQueryMicroseconds": 0.495, "maxQueryMicroseconds": 1, "afterExitErrno": 3 },
+      { "passed": true, "samplesWhileStopped": 200, "taskFootprintBytes": 68632960, "rusageFootprintBytes": 68632960, "taskResidentBytes": 68714496, "rusageResidentBytes": 68730880, "meanQueryMicroseconds": 0.455, "maxQueryMicroseconds": 1, "afterExitErrno": 3 }
+    ],
+    "interpretation": "Positive feasibility evidence for kernel physical-footprint reads without target execution. The observed physical-footprint values match exactly; resident-set readings differ by 16KiB and are not asserted equivalent. Timing is an idle standalone host probe, not constrained-app or end-user performance.",
+    "limitations": "No browser integration, signed/sandboxed app validation, VM pressure qualification, simulated PID reuse, process restart or reclamation acceptance. No production sampling policy changed.",
+    "kernelSource": { "repository": "apple-oss-distributions/xnu", "revision": "f6217f891ac0bb64f3d375211650a4c1ff8ca1ea", "paths": ["bsd/kern/proc_info.c", "bsd/kern/kern_resource.c", "osfmk/kern/bsd_kern.c", "osfmk/kern/task.c"], "finding": "proc_pid_rusage takes a proc reference and checks same-user permission. fill_task_rusage and TASK_VM_INFO both read get_task_phys_footprint. Rusage returns a process birth stamp. This code inspection supports feasibility, not a tested lifecycle-safe browser implementation." }
+  },
+  "verification": { "fixtureCommit": "55e03234dfaf605a0257d821ce1edf410f4d261b", "chatStreamingTestsPassed": 131, "failed": 0, "skipped": 0, "focusedEslint": "passed", "patchMetadataEntries": 759, "patchToolTestsPassed": 13, "correctedPatchApplicability": "passed on exact pinned source plus prerequisite category patches", "nativeRuntime": "pending" },
+  "next": "When the corrected build succeeds, package its exact framework with unchanged Radius production resources and run the combined profile with RADIUS_PACKAGE_MEMORY_TRACE=1 and RADIUS_PACKAGE_MEMORY_CLIENT_TRACE=1. Use client-stage evidence before finalizing a fork-owned collection fix. Preserve missing measurements and exact process lifetime; do not relax protected-work eligibility."
+}
