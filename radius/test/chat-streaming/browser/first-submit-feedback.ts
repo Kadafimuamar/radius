@@ -98,16 +98,6 @@ window.contentViewPage = {
     }
   },
 }
-const browserWindow = window as Window & { chrome?: { corona?: unknown } }
-Object.assign(browserWindow.chrome ?? (browserWindow.chrome = {}), {
-  corona: { agent: {
-    onTurnEvents: () => () => {},
-    onTurnEnd: (_id: string, listener: (payload: unknown) => void) => { endListener = listener; return () => { endListener = undefined } },
-    hydrateConversation: async () => ({ ok: true, turns: [], hasEarlierTurns: false }),
-    activeTurnForConversation: async () => ({ ok: true, turnId: live ? 'feedback-turn' : null }),
-    resumeTurn: async () => ({ ok: true, events: [], running: live }),
-  } },
-})
 Object.assign(window, { feedbackTest: {
   capture, samples, posts,
   get request() { return request },
@@ -126,4 +116,20 @@ Object.assign(window, { feedbackTest: {
   },
   stopSampling() { sampling = false },
 } })
-void import('../../../src/renderer/internal-pages/chat/main')
+// The page installs the Corona bridge at module evaluation. Stub the agent
+// after that installation so the turn listeners actually receive the end.
+void import('../../../src/renderer/internal-pages/chat/main').then(() => {
+  const { corona } = (window as Window & { chrome: { corona: { agent: object } } }).chrome
+  Object.assign(corona.agent, {
+    onTurnEvents: () => () => {},
+    onTurnEnd: (_id: string, listener: (payload: unknown) => void) => { endListener = listener; return () => { endListener = undefined } },
+    hydrateConversation: async () => ({ ok: true, turns: [], hasEarlierTurns: false }),
+    activeTurnForConversation: async () => ({ ok: true, turnId: live ? 'feedback-turn' : null }),
+    // A late subscriber can miss onTurnEnd. The journal keeps the same end
+    // payload available for resume even after the host clears its hint.
+    resumeTurn: async () => ({
+      ok: true, events: [],
+      end: finished ? { turnId: 'feedback-turn', ok: true } : undefined,
+    }),
+  })
+})

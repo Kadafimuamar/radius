@@ -1369,6 +1369,16 @@ async function streamAndEndLiveTurn(api: FakeChatTurnApi, runtime: SurfaceChatTu
   await flush()
 }
 
+test('without a turn subscription the page follows the host back to idle', t => {
+  const runtime = new SurfaceChatTurnRuntime(() => null)
+  t.after(() => runtime.endConversation())
+  runtime.beginConversation('conversation-1')
+  runtime.setVolatileInputs('turn-live', 'session-1', 0)
+  assert.equal(runtime.getSnapshot().isStreaming, true)
+  runtime.setVolatileInputs(null, 'session-1', null)
+  assert.equal(runtime.getSnapshot().isStreaming, false)
+})
+
 test('Stop clears the host hint before the terminal notice reaches the surface', async t => {
   const api = new FakeChatTurnApi()
   const runtime = new SurfaceChatTurnRuntime(() => api)
