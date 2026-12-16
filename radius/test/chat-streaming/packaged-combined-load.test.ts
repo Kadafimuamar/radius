@@ -2,7 +2,33 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('final document timeout preserves its exact operation and native lifecycle instead of blaming media', async () => {
+  const report = {} as { combinedBrowser: {
+    operation: { name: string }
+    pendingDocumentRead: { pageId: number; native: unknown }
+    documents: { pageId: number; tabId: number; windowId: number; draft: string }[]
+    mediaSamples: unknown[]
+  } }
+  const native = { resource: { cannotDiscardReasons: ['Tab is displaying content in picture-in-picture'] } }
+  const media = { connection: 'connected', audioContext: 'running', pip: true, paused: false, errors: [],
+    presentedFrames: 2, currentTime: 2, inbound: [{ kind: 'audio', bytesReceived: 2 }, { kind: 'video', bytesReceived: 2 }] }
+  const documentNative = { pid: 12, resource: { lifecycleState: 'frozen' } }
+  const replies = [native, media, documentNative]
+  let calls = 0
+  const failure = Error('document read timeout')
+  const probe = createCombinedBrowserLoad({ report, stun: { url: 'stun:127.0.0.1:1234' }, save() {},
+    async evaluate() { if (calls === replies.length) throw failure; return replies[calls++] } })
+  report.combinedBrowser.documents.push({ pageId: 3, tabId: 4, windowId: 5, draft: 'unchanged' })
+  report.combinedBrowser.mediaSamples.push({ presentedFrames: 1, currentTime: 1,
+    inbound: [{ kind: 'audio', bytesReceived: 1 }, { kind: 'video', bytesReceived: 1 }] })
+  await assert.rejects(probe.verify(), error => error === failure)
+  assert.equal(report.combinedBrowser.operation.name, 'verify:document-5:value')
+  assert.equal(report.combinedBrowser.pendingDocumentRead.pageId, 3)
+  assert.deepEqual(report.combinedBrowser.pendingDocumentRead.native, documentNative)
+  assert.equal(report.combinedBrowser.mediaSamples.length, 2)
+})
 
 test('preparation observer retains native promise identity and does not turn cancellation into success', async () => {
   const promise = Promise.resolve(false)

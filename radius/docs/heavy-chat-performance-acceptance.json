@@ -5,7 +5,7 @@
   "latestComponentQualification": "heavy-chat-journal-v2-qualification.json",
   "latestPackagedChatSubsetQualification": "packaged-heavy-chat-qualification.json",
   "latestCombinedInvestigation": "combined-heavy-chat-investigation.json",
-  "combinedStatus": "Native first-registration preparation regression passes 12 cases; combined run still stalls in protected media. Five small controls pass. Load subtraction shows severe disruption even with eight heavy chats and one media tab: 58.5-second callback gap, limited decode progress and high concealment, despite intact chat output/drafts. See combined-load-isolation-qualification.json and combined-media-stall-investigation.json. No combined or playback-quality acceptance pass.",
+  "combinedStatus": "Native first-registration controls pass 12 cases. Rebuilt PiP protection fix passes five transitions and the matched eight-chat/media functional control, but residual frame gaps and switching latency remain. New combined run reaches final document verification and times out while media continues to respond. See pip-priority-protection-investigation.json for current receipts; older media-stall investigations remain historical evidence. No combined or playback-quality acceptance pass.",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "fork-priority-protection-violation-confirmed-fix-preview-building",
+  "status": "pip-and-chat-media-control-pass-combined-document-verification-timeout-under-investigation",
   "releaseReady": false,
   "parentInvestigation": "combined-media-stall-investigation.json",
   "loadControls": "combined-load-isolation-qualification.json",
@@ -47,7 +47,7 @@
     "qualification": "docs/development/pip-priority-protection-qualification.json",
     "changes": "Native video/document PiP guards for freeze and priority policies; shared-renderer protection; native PiP entry clears fork-owned caps and releases the vote; exit restores normal eligibility.",
     "applicationWorkaround": false,
-    "afterVerification": "pending exact-source build and same workload",
+    "afterVerification": "Exact-source Preview built and packaged with byte-identical Radius resources; all five unchanged PiP transition cases and matched eight-chat/media functional control pass. Combined diagnostic reaches final document verification then times out, while media still responds. No overall smoothness or release acceptance.",
     "nativeRuntimeSpec": "added, not yet executed",
     "productionPublished": false
   },
@@ -64,7 +64,25 @@
     "exitCasesPassed": ["video-pip-exited", "document-pip-exited"],
     "mediaCleanupSucceeded": true,
     "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:46:41.583Z" },
-    "after": "pending exact same fixture on fixed Preview"
+    "after": "All five phases pass on exact same fixture; see transitionAfter."
+  },
+  "transitionAfter": {
+    "run": "packaged-space-vm-uYfobz",
+    "fixtureCommit": "6f032b6e9ef9d774b791b3f1618ad8a576bfeb4c",
+    "fixtureSha256": "74abb31e8a3c6a54e7f222ab3cbef0b52b335a6d753ac3d72c641cde87da07be",
+    "sourceCommit": "c9405168ddcb8a162efca7d287d471b257d7c664",
+    "frameworkSha256": "0221e76e7e74367e99e24bfec5cec2297047a27dc64c28533883ba279e7c0716",
+    "resultSha256": "c6b508888eceb5873bae93dedc8634840605f3efe0a36a779507688cb59a94f7",
+    "startedAt": "2026-12-16T01:59:09.900Z",
+    "finishedAt": "2026-12-16T01:59:49.874Z",
+    "passed": true,
+    "phasesPassed": 5,
+    "inputsByteIdenticalExceptElectronFramework": true,
+    "protectedCases": "Hidden muted video, paused video and document PiP entered from an already-hidden owner: hidden budget off, no process priority override.",
+    "exitCases": "Both video and document PiP exit restore normal hidden policy eligibility and its best-effort override.",
+    "mediaCleanupSucceeded": true,
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:59:51.899Z" },
+    "scope": "Short policy transition qualification, not media quality or full heavy-load acceptance."
   },
   "matchedLoadBaseline": {
     "run": "packaged-space-vm-vwKIad",
@@ -82,12 +100,45 @@
     "timedSampleSha256": "a6284499e058e7e799ba6a92ac3b44213487f7b394798ede730dd2f3d3da4872",
     "failureSampleSha256": "46b4da0d3dfe16c98be9dd42fdd9de810bb0b3db5dbf48e389b80a25fa26cb6e",
     "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:55:08.251Z" },
-    "after": "pending unchanged harness and Radius bundle with rebuilt Electron only"
+    "after": "Unchanged inputs verified by hash; matchedLoadAfter passes functionally, with residual frame gaps and no demonstrated switching speedup."
   },
-  "interpretation": "The fork priority violation is directly measured. Its causal contribution to the stalls still requires an after-fix comparison. Do not merge all observed stalls into one proven deadlock mechanism, or equate a freeze vote with a renderer that actually stopped running.",
+  "matchedLoadAfter": {
+    "run": "packaged-space-vm-qgSEhF",
+    "resultSha256": "4ab44862879ab902a3d0f8b69b3a614ec4c252fe757708094bc21eeefbcc6afa",
+    "startedAt": "2026-12-16T02:00:45.835Z",
+    "finishedAt": "2026-12-16T02:03:20.987Z",
+    "sourceCommit": "c9405168ddcb8a162efca7d287d471b257d7c664",
+    "inputsByteIdenticalExceptElectronFramework": true,
+    "passed": true,
+    "typingCycles": 16,
+    "scrollCycles": 16,
+    "draftsVerified": 8,
+    "allStreamOutputVerified": true,
+    "priority": "No fork override at any observed point; hidden budget off and user-blocking priority throughout.",
+    "media": { "readCount": 6, "finalTimeSeconds": 88.825887, "decodedFrames": 2108, "frameCallbacks": 1834, "maxFrameCallbackGapMs": 1267.034, "audioSamplesReceived": 4188960, "concealedSamples": 3052, "packetsLost": 0 },
+    "automationP95Ms": { "typingBefore": 175.338042, "typingAfter": 178.958125, "switchingBefore": 293.657417, "switchingAfter": 902.3925 },
+    "timedSampleSha256": "678cabbb10a8e1f57c72ce5a2fd8c42f28b465b8c215e2a763e82bf4a11553a3",
+    "frameworkUUID": "4C4C4441-5555-3144-A148-919CD0597A34",
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T02:03:23.722Z" },
+    "limitations": "Single instrumented before/after pair, not calibrated physical input latency. Baseline final media read timed out, so no invented terminal counter comparison. Residual 1.27-second frame gap and worse observed switching p95 preclude a general smoothness claim."
+  },
+  "combinedAfter": {
+    "run": "packaged-space-vm-o4WNgn",
+    "resultSha256": "396f1c9829cd148d81f4258c48c4efb3b6b875916e164137d84644e264d38dec",
+    "startedAt": "2026-12-16T02:04:24.344Z",
+    "finishedAt": "2026-12-16T02:07:34.459Z",
+    "passed": false,
+    "summary": "70 total tabs across seven Spaces complete 16 type/switch/scroll cycles and verify eight chat drafts/output plus the 4-MiB download, then time out in final document verification. Final media read succeeds at 113.9 seconds; direct media evaluation subsequently succeeds at 144.1 seconds. This is not evidence of the prior media-renderer timeout. Exact document operation instrumentation added for the next run.",
+    "typingAutomationP95Ms": 2460.151875,
+    "switchingAutomationP95Ms": 976.858541,
+    "lastSuccessfulMedia": { "timeSeconds": 113.89461, "decodedFrames": 2770, "frameCallbacks": 2410, "maxFrameCallbackGapMs": 2069.6, "audioSamplesReceived": 5413440, "concealedSamples": 63776 },
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T02:07:37.914Z" },
+    "scope": "Short diagnostic, not full combined lifecycle/pressure acceptance. No matched-baseline speedup claim."
+  },
+  "interpretation": "The native policy defect is corrected and the matched smaller workload no longer stalls in this run. This supports the fix but does not establish that all GC/audio/combined-load failures are eliminated. Preserve the residual frame-gap and switching results; do not equate a freeze vote with a renderer that actually stopped running.",
   "remaining": [
     "Same-fixture chat/media and full combined workload on the rebuilt fork, with native priority and actual media progress assertions",
-    "Muted, paused, entering/exiting PiP, document PiP, and shared-renderer runtime regression coverage",
+    "Shared-renderer runtime regression coverage and repeated loaded PiP transitions; the short muted/paused/document entry/exit control now passes",
     "Audit other Chromium-protected running work, including WebRTC without PiP, against the same priority-cap policy",
     "All three primary profiles, calibrated presentation/audio quality, protected work continuity and repeated memory lifecycle acceptance remain open"
   ],

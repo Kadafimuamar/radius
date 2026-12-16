@@ -307,23 +307,32 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       operation('interleave-' + iteration + ':complete')
     },
     async verify() {
+      operation('verify:media-read')
       const last = await readMedia(), first = result.mediaSamples[0]
       assert(last.presentedFrames > first.presentedFrames && last.currentTime > first.currentTime)
       for (const kind of ['audio', 'video']) assert(last.inbound.find(s => s.kind === kind).bytesReceived > first.inbound.find(s => s.kind === kind).bytesReceived)
       for (const document of result.documents) {
+        operation('verify:document-' + document.windowId + ':native-state')
+        result.pendingDocumentRead = { pageId: document.pageId, tabId: document.tabId, windowId: document.windowId,
+          native: await main(`const c=e.webContents.fromId(${document.pageId});return {pid:c.getOSProcessId(),resource:c.getBrowserResourceState()};`) }
+        operation('verify:document-' + document.windowId + ':value')
         assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
+        operation('verify:document-' + document.windowId + ':resource')
         document.resource = await main(`return e.webContents.fromId(${document.pageId}).getBrowserResourceState();`)
         assert(document.resource.cannotDiscardReasons.includes("The user has edited the tab's content"))
+        delete result.pendingDocumentRead
       }
+      operation('verify:download')
       result.download = await until('real native download completed', () => main(`const d=globalThis.__combinedDownload;await d.refresh();return d.done&&{status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource};`))
       assert.equal(result.download.status, 'completed'); assert.equal(result.download.error, undefined)
       assert.equal(result.download.bytes, 4 * 1024 * 1024)
       const expected = await main(`return process.mainModule.require('node:crypto').createHash('sha256').update(Buffer.alloc(4*1024*1024,37)).digest('hex');`)
       assert.equal(result.download.sha256, expected)
+      operation('verify:privacy')
       result.stun = { ...stun.state, scope: 'Same-VM IPv4 binding replies; no public STUN or policy override' }
       assert(result.stun.requests > 0); assert.equal(result.stun.sendErrors, 0)
       assert.equal(await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`), result.mediaPrivacyPolicy)
-      result.passed = true; save(); log('combined: media, download, documents and switching verified')
+      result.passed = true; operation('verify:complete'); log('combined: media, download, documents and switching verified')
     },
     async diagnose() {
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
