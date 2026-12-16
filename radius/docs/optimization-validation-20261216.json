@@ -8,8 +8,8 @@
   },
   "candidate": {
     "radiusProduction": "34a8c0bf35adecc0b376abbdc82fd836fb4c491e",
-    "electron": "1cdce22bb357a0a73a748cecd35a6f397d477427",
-    "preview": "candidate_MkwkZJW3YmHCAf85B7w979qX"
+    "electron": "2c728f28e190b06b9350e156b5acef59699682b4",
+    "preview": "candidate_rHy1xGFfvIJwtLD2D3qw_WA7"
   },
   "baseline": {
     "radiusProduction": "4bfa320b194c9bcceee356dc360f2548325e9c01",
@@ -31,7 +31,7 @@
     "pairedCommonOperations": "pending",
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
-    "checkpointAbortRecovery": "investigating prior stuck-abort observation",
+    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix implemented, exact-source validation pending; primary workload still failed its deadline.",
     "repeatedCloseAndMemorySettlement": "Three distinct-history normal-close cycles implemented; packaged execution pending",
     "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
     "finalCommitCIAndPackage": "pending"
@@ -55,7 +55,7 @@
   },
   "limitations": [
     "Previous 15-minute candidate-only results do not prove a whole-app speedup or establish whether stress failures are regressions.",
-    "An execution-protection gap in lifecycle transport is a hypothesis until causal runtime evidence is collected.",
+    "The post-failure execution control supports the lifecycle execution-protection fix; it is not a passing combined profile or a before/after speedup.",
     "No production publication, PR merge, or acceptance declaration is authorized by this receipt."
   ]
 }
