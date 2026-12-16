@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runInNewContext } from 'node:vm'
 import { createChatNativeMemoryProbe, joinNativeMemorySample, readChatMemoryTargets } from './fixtures/chat-native-memory-probe.mjs'
+import { isHeavyChatAcceptance } from './fixtures/packaged-heavy-chat-probe.mjs'
 
 const targets = { hostPid: 11, selectedPid: 12, tabs: [{ id: 21, pid: 12 }],
   processes: [{ pid: 10, type: 'Browser' }, { pid: 11, type: 'Tab' }, { pid: 12, type: 'Tab' }] }
@@ -13,8 +14,17 @@ const usage = (pid: number) => ({ pid, startAbsTime: '123456789012345678', physi
   residentBytes: pid * 20, wiredBytes: 0, lifetimePeakFootprintBytes: pid * 200 })
 const native = { schemaVersion: 1, processes: targets.processes.map(p => usage(p.pid)) }
 type DiagnosticReport = { manifest: { longChatOnly: boolean; combinedChatProbe: boolean }; chatNativeMemory?: {
-  samples: unknown[]; completed: boolean; cleanupSucceeded?: boolean
+  samples: unknown[]; completed: boolean; cleanupSucceeded?: boolean; regions: { allocatorDetailsComplete: boolean; allocatorWarnings: string | null }[]
 } }
+
+test('completed diagnostic capture cannot pass a full workload gate even if a caller sets success', () => {
+  assert(isHeavyChatAcceptance({ heavyChat: { passed: true } }))
+  assert(!isHeavyChatAcceptance({ heavyChat: { passed: false } }))
+  assert(!isHeavyChatAcceptance({ diagnosticCompleted: true, diagnosticOnly: true, heavyChat: { passed: true } }))
+  assert(!isHeavyChatAcceptance({ heavyChat: { passed: true, diagnosticOnly: true } }))
+  for (const key of ['heapAllocationDiagnostic', 'nativeMemoryDiagnostic'])
+    assert(!isHeavyChatAcceptance({ manifest: { [key]: true }, heavyChat: { passed: true } }))
+})
 
 test('native sample joins exact PIDs and counts each renderer process once, not each tab', () => {
   const result = joinNativeMemorySample({ ...targets, tabs: [...targets.tabs, { id: 22, pid: 12 }] }, native)
@@ -47,7 +57,7 @@ test('native diagnostic samples without heap commands and captures owned regions
     execute: (file: string, args: string[]) => {
       calls.push({ file, args })
       const pids = file === '/helper' ? args.slice(2).map(Number) : []
-      return { status: 0, stdout: file === '/helper' ? JSON.stringify({ schemaVersion: 1, processes: pids.map(usage) }) : 'TOTAL: native region summary', stderr: '' }
+      return { status: 0, stdout: file === '/helper' ? JSON.stringify({ schemaVersion: 1, processes: pids.map(usage) }) : 'TOTAL: native region summary', stderr: file === '/helper' ? '' : 'Cannot examine PartitionAlloc zone: incompatible architecture' }
     } })
   await probe.start()
   assert.equal(await probe.observe(0), false)
@@ -59,6 +69,7 @@ test('native diagnostic samples without heap commands and captures owned regions
   assert.equal(report.chatNativeMemory!.completed, true)
   assert.deepEqual(calls.filter(c => c.file === '/usr/bin/vmmap').map(c => c.args), [['-summary', '-wide', '12'], ['-summary', '-wide', '11']])
   assert.equal(files.length, 2)
+  assert(report.chatNativeMemory!.regions.every(r => !r.allocatorDetailsComplete && r.allocatorWarnings?.includes('PartitionAlloc')))
   await probe.cleanup(); assert.equal(report.chatNativeMemory!.cleanupSucceeded, true)
 })
 

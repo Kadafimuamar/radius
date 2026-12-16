@@ -90,6 +90,8 @@ export function createChatNativeMemoryProbe({ evaluate, report, save, directory,
         write(file, bytes, { flag: 'wx' })
         record.regions.push({ pid, roles: process.roles, file, bytes: bytes.length,
           sha256: createHash('sha256').update(bytes).digest('hex'), durationMs: now() - start, status: result.status,
+          allocatorWarnings: result.stderr?.trim() || null,
+          allocatorDetailsComplete: result.status === 0 && !result.stderr?.trim(),
           succeeded: result.status === 0 && Boolean(result.stdout?.trim()) }); save()
       }
       assert(record.regions.every(r => r.succeeded), 'Native region summary incomplete')

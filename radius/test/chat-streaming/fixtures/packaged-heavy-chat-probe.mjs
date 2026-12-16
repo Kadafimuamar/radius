@@ -260,6 +260,13 @@ export function readHeavyChatHost(electron, window) {
       pid: tab.webContents?.getOSProcessId() ?? 0 })) }
 }
 
+/** Early diagnostic exits must never be promoted into workload acceptance. */
+export function isHeavyChatAcceptance(report) {
+  return report.heavyChat?.passed === true && report.heavyChat?.diagnosticOnly !== true &&
+    report.diagnosticOnly !== true && report.manifest?.heapAllocationDiagnostic !== true &&
+    report.manifest?.nativeMemoryDiagnostic !== true
+}
+
 export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe }) {
   assert(!allocationProbe || longChatOnly, 'Memory attribution must run as an explicit chat-only diagnostic')
   const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
