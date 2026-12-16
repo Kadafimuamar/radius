@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "native-cause-isolated-request-lease-build-running",
+  "status": "native-request-lifetime-regression-passes-combined-after-running",
   "releaseReady": false,
   "parentInvestigation": "pip-priority-protection-investigation.json",
   "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
@@ -52,9 +52,12 @@
     "electronSource": "228c5b41f9b5b559c45eb3d77b159708a6e2058b",
     "candidateId": "candidate_rcCP4Ju6aGaoljRYIblcJQmY",
     "implementation": "Coalesce explicit renderer requests per document; hold native execution protection through reply delivery or document disposal. Compose with independent background-rendering protection, prevent freeze/discard/priority caps during the request, and leave one-way output unprotected. Report resource budget freshness honestly without changing its sampling or reclamation policy.",
-    "nativeCompile": "pending",
-    "nativeRuntime": "pending",
-    "combinedAfterFix": "pending"
+    "nativeCompile": "Exact-source Preview succeeded; ARM64 source/checksums and complete package verifier passed. Application resources byte-identical.",
+    "frameworkSha256": "d3351678a4184f4d72fd8d12f5c5f06e7f2d69caaa19ee89545957c3ee32c5f2",
+    "nativeRuntime": "candidate-tart-jjwrNM passes one request-lifetime regression, five budget configuration/toggle cases and two production consumer controls in 2-CPU/4-GiB Tart.",
+    "nativeRuntimeResultSha256": "ab63162def0be0d5216cc77cab3cb57867d72044765ca12ddf3e89751cc79143",
+    "nativeRuntimeLimit": "Optional dialog-cleanup addon unavailable; no dialogs used by these cases, explicit fixture and guest cleanup verified. No dialog-runtime claim.",
+    "combinedAfterFix": "running"
   },
   "fixtureChecks": { "chatStreaming": "122/122 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
   "standaloneChatControl": {
