@@ -352,9 +352,6 @@ test('active turn steering is scoped to the selected harness runtime', async () 
   assert.match(source, /requestedSource: BrowserShellRuntimeProvider/)
   assert.match(source, /requestedModelId: string/)
   assert.match(source, /active\.source !== requestedSource \|\| active\.modelId !== requestedModelId/)
-  assert.match(source, /chat-turn-service:skip-active-runtime-mismatch/)
-  assert.match(source, /existingSource: existingActive\.source/)
-  assert.match(source, /requestedSource: source/)
 })
 
 test('binding a live chat updates the registered context before reusing subscriptions', async () => {

@@ -239,6 +239,9 @@ export class AgentHarnessRegistryService extends EventEmitter<AgentHarnessRegist
         }
         extension = loadBundledAgentHarnessExtensions([definition])[0]
       }
+      if (descriptor.trustLevel === 'bundled') {
+        extension.turnHost = bundledById.get(descriptor.manifest.id)?.turnHost
+      }
       const record = { descriptor, extension, status }
       providerOwners.set(provider, record)
       records.push(record)

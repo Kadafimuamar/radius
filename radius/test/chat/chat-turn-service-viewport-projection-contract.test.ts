@@ -33,6 +33,10 @@ test('replacement-cancelled turns precompute their final viewport projection', a
   assert.ok(replacementBlock.length > 0, 'located the replacement-cancellation block')
   assert.match(
     replacementBlock,
+    /this\.completeTurn\(active, \{ ok: false, reason: 'aborted' \}, true\)/,
+  )
+  assert.match(
+    source.slice(source.indexOf('private completeTurn('), source.indexOf('private cancelPendingPermissions(')),
     /this\.hydration\.precomputeViewportProjection\(/,
     'replacement cancellation must prepare the collapsed Worked geometry instead of waiting for a later viewport request',
   )

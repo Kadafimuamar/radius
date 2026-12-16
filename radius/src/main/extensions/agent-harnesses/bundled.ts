@@ -1,3 +1,6 @@
+import { claudeTurnHost } from './claude-code/turn-host'
+import { codexTurnHost } from './codex/turn-host'
+import { CURSOR_AGENT_DEFAULT_RUNTIME_MODEL_ID } from '@shared/cursor/cursor-agent-runtime'
 import { codexAgentHarnessExtensionModule } from './codex/index.ts'
 import { cursorAgentHarnessExtensionModule } from './cursor/index.ts'
 import {
@@ -46,12 +49,14 @@ export const BUNDLED_AGENT_HARNESS_EXTENSIONS: readonly BundledAgentHarnessExten
   {
     manifestYaml: codexAgentHarnessManifestYaml,
     module: codexAgentHarnessExtensionModule,
+    turnHost: codexTurnHost,
     sourceLabel: codexAgentHarnessManifestSourceLabel,
     modelCatalog: (input = {}) => createCodexBridgeModelCatalog(input.preferences),
   },
   {
     manifestYaml: claudeCodeAgentHarnessManifestYaml,
     module: claudeCodeAgentHarnessExtensionModule,
+    turnHost: claudeTurnHost,
     sourceLabel: claudeCodeAgentHarnessManifestSourceLabel,
   },
   ...(antigravitySupported ? [{
@@ -62,6 +67,7 @@ export const BUNDLED_AGENT_HARNESS_EXTENSIONS: readonly BundledAgentHarnessExten
   {
     manifestYaml: cursorAgentHarnessManifestYaml,
     module: cursorAgentHarnessExtensionModule,
+    turnHost: { defaultModel: CURSOR_AGENT_DEFAULT_RUNTIME_MODEL_ID },
     sourceLabel: cursorAgentHarnessManifestSourceLabel,
     modelCatalog: (input = {}) => createCursorAgentModelCatalog(input.preferences),
   },

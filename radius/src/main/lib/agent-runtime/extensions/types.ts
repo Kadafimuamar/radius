@@ -201,7 +201,19 @@ export interface RuntimeAgentResumeCapability {
   summarizeCommand?: string
 }
 
+// These decisions belong to the bundled adapter even when its protocol runs
+// in a worker. They execute in the process that owns the journal.
+export interface HarnessTurnHost {
+  defaultModel: string
+  runIdPrefix?: string
+  waitForSteerReady?: boolean
+  productSkills?: boolean
+  prepare?(request: BrowserShellChatStartRequest): Promise<void> | void
+  remoteHost?(conversationId: string, cwd: string): string | undefined
+}
+
 export interface RuntimeManagedAgentExtension {
+  turnHost?: HarnessTurnHost
   id: RuntimeManagedAgentExtensionId
   provider: BrowserShellRuntimeProvider
   rawAdapter: RuntimeManagedAgentRawAdapter

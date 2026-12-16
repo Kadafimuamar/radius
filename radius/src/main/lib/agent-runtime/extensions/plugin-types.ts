@@ -124,6 +124,7 @@ export interface AgentHarnessExtensionModule {
 }
 
 export interface BundledAgentHarnessExtensionDefinition {
+  turnHost?: RuntimeManagedAgentExtension['turnHost']
   manifestYaml: string
   module: AgentHarnessExtensionModule
   sourceLabel: string
