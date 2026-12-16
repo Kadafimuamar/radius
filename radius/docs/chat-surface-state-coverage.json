@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "initial-warm-runtime-control-passed-distinct-target-followup-blocked-on-disk",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "fixture": "test/chat-streaming/fixtures/packaged-chat-surface-state-probe.mjs",
+  "observer": "test/chat-streaming/fixtures/chat-surface-state-probe.mjs",
+  "localRunner": "RADIUS_PACKAGE_CHAT_STATE_PROBE=1 node tmp/packaged-space-vm.mjs tmp/performance-package-discard-load-events-receipt.json",
+  "initialRuntimeEvidence": "chat-surface-state-packaged-space-vm-HxKI5t.json",
+  "initialRuntime": {
+    "machine": "2 CPU / 4 GiB Tart VM",
+    "surfaceCount": 3,
+    "conversationCount": 2,
+    "roundTrips": 12,
+    "streams": 2,
+    "updatesPerSecondPerStream": 20,
+    "streamSeconds": 60,
+    "verified": [
+      "Distinct 32-KiB-class surface-local drafts, including two surfaces sharing one conversation",
+      "Real file-input attachments with matching displayed names, stored IDs, lengths and SHA-256 hashes of IndexedDB blob bytes",
+      "Backward UTF-16 selection preserved without resetting it after activation",
+      "Original historical message anchor preserved within two CSS pixels without scrolling to repair it",
+      "Two exact journal output digests; all state checks overlap the running streams",
+      "Runtime handler cleanup, guest temporary-file cleanup and stopped VM"
+    ],
+    "limitation": "The initial control uses identical selection offsets and scroll fractions on all surfaces. It cannot rule out every shared-selection or scroll-state leak."
+  },
+  "strengthenedFollowup": {
+    "implemented": true,
+    "runtimeExecuted": false,
+    "selectionTargets": [{"anchor":120,"focus":60},{"anchor":160,"focus":80},{"anchor":200,"focus":100}],
+    "scrollFractions": [0.2,0.4,0.6],
+    "requiresDistinctHistoricalAnchorsForSharedConversation": true,
+    "blocker": "Launch refused before VM startup because host free space was below the unchanged 8-GiB staging reserve. No pass inferred from unit tests or the earlier fixture version."
+  },
+  "unitValidation": {
+    "surfaceObserverTests": 7,
+    "combinedFocusedSuite": 30,
+    "lint": "passed",
+    "syntaxAndDiffChecks": "passed"
+  },
+  "limitations": [
+    "Warm retained chat pages only, not UI retirement, reload, restart, repeated memory settlement or active live-agent continuity.",
+    "Synthetic agent boundary; no provider/model call was made.",
+    "This separate correctness profile does not modify or replace the hash-matched 900-second combined acceptance workload.",
+    "No physical-input/frame latency or speedup claim."
+  ]
+}

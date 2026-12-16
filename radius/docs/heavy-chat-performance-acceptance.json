@@ -14,6 +14,7 @@
   "latestMemoryCollectorQualification": "mac-memory-collector-qualification.json",
   "latestMemoryFaultQualification": "stopped-renderer-memory-qualification.json",
   "latestCombinedLifecycleQualification": "chat-message-parts-combined-lifecycle.json",
+  "newForkCombinedAttempt": "discard-load-events-combined-storage-abort.json: zcfnHo uses the same Radius bundle and chat/browser workload hashes with Electron a338f373. Host disk guard aborted at 183 completed cycles / 376 Space switches, before normal retirement grace. No full journal/draft/settlement qualification and no automatic-reclamation verdict. Cleanup and VM stop verified; not a speedup comparison with completed AIWRP1.",
   "latestCombinedLifecycleStatus": "AIWRP1 with Radius 9b382834/Electron 44c6fb2e completed 305 typing/scroll cycles and 620 Space switches, then failed overlap because the normal 900-second producer had already completed all 54,000 ticks before the planned 421 cycles finished. Not an observed crash or storage abort. Typing automation p95/max 258.77/2799.57ms; conversation switching 1221.45/6621.95ms. Final renderer-footprint counter 9559.78MiB, guest swap 2397M. No actual tab discard or cold host checkpoint observed despite nine successful budget passes. Call/PiP remained active at last observation and download hash passed; full journal/state verification was not reached. Cleanup and VM stop verified. Earlier timeout evidence remains in combined-lifecycle-qualification.json; full acceptance remains open.",
   "latestHostDeliveryQualification": "host-delivery-attribution-qualification.json",
   "latestHostWorkReductionQualification": "agent-tab-projection-work-qualification.json",
@@ -24,6 +25,7 @@
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,
+  "warmSurfaceStateFollowup": "chat-surface-state-coverage.json: initial HxKI5t packaged control passes 12 native switches, distinct drafts/files, stored blob hashes, backward selection and historical anchors during two streams. It uses common selection/scroll targets. The strengthened distinct-target scenario is implemented and unit-tested but refused staging for insufficient disk; retirement and full combined acceptance remain open.",
   "surfaceStateCoverageAudit": {
     "date": "2026-12-16",
     "fixture": "test/chat-streaming/fixtures/packaged-heavy-chat-probe.mjs",

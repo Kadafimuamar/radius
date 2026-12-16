@@ -1,0 +1,741 @@
+{
+  "schemaVersion": 1,
+  "run": "packaged-space-vm-HxKI5t",
+  "status": "warm-surface-state-functional-subset-passed",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "functionalPassed": true,
+  "error": null,
+  "invariantError": null,
+  "resultSha256": "23d17e98930f1df927ed919a86559cd0176360c275cc4a3c4e88528c25b0b5e2",
+  "startedAt": "2026-12-16T12:55:17.899Z",
+  "finishedAt": "2026-12-16T12:56:42.189Z",
+  "packageReceipt": {
+    "schemaVersion": 1,
+    "status": "discard-load-events-built-runtime-pending",
+    "checkoutCommit": "6bb93fdf44a7a51185a4e391bbd3fa6f3d5d1f52",
+    "productionImplementationCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "electronSourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+    "electronCandidateId": "candidate_7wIJ4thCr0lAxcG_ksvcvW6s",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-discard-load-events/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "expectHostRetirementRegistration": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "fullCanonicalAppBuild": false,
+    "reusedByteIdenticalRadiusBundle": true,
+    "completePackageVerifier": "passed",
+    "createdAt": "2026-12-16T12:38:34.977Z",
+    "temporaryRuntimeExtractionRemoved": true,
+    "nativeResourcesInputsUnchanged": true,
+    "previousNativeResourcesSource": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "rebuiltMainPreloadRendererAndInternalResources": false
+  },
+  "fixtureHashes": {
+    "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+    "chat-surface-state-probe.mjs": "0bd14b4ae79abfc2001044006927ae0cd5f6aeb0f99f80846e371107d8ac349e",
+    "packaged-chat-surface-state-probe.mjs": "81ee75c984a4b25c7685c6ce10bb008f3d4ac296456e6be6ab068a25c9f2d5b4",
+    "packaged-heavy-chat-probe.mjs": "5eafb6864dfb3ea8a6cddca9c21f281b8e346650528196521598d624497d560c",
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "guest.mjs": "53620220f4f014453c6784bdddba12c13c8782b72496b9cdaa0dd4914366239f",
+    "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+    "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+  },
+  "machine": {
+    "cpus": 2,
+    "memoryBytes": 4294967296
+  },
+  "config": {
+    "conversationIds": [
+      "surface-state-a",
+      "surface-state-b"
+    ],
+    "historyTurnsPerConversation": 64,
+    "hz": 20,
+    "durationSeconds": 60
+  },
+  "perSurfaceSelectionAndScrollTargetsDistinct": false,
+  "seeded": [
+    {
+      "tabId": 1752143090,
+      "pageId": 1752143090,
+      "before": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-0",
+        "origin": 1797425724477.6,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -331,
+          "top": 22777,
+          "height": 57722,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "name": "state-fixture-0.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-0.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "bytes": 88,
+            "sha256": "8bf2f5bcf9ecdd2575e03a5acf5ecd30a6dfaae038c3ccd7e84d9ad318bebe34"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92",
+        "storedDraftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92"
+      }
+    },
+    {
+      "tabId": 1752143091,
+      "pageId": 1752143091,
+      "before": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-1",
+        "origin": 1797425725534.4,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -138,
+          "top": 22416,
+          "height": 56882,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "name": "state-fixture-1.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-1.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "bytes": 88,
+            "sha256": "f512758a845e8efc4c72b889b88bb598fccc7758862959bf1f32e5801e6ba07b"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7",
+        "storedDraftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7"
+      }
+    },
+    {
+      "tabId": 1752143092,
+      "pageId": 1752143092,
+      "before": {
+        "conversationId": "surface-state-b",
+        "surfaceId": "chat-page:state-fixture-2",
+        "origin": 1797425726265.3,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-b-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57344,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "name": "state-fixture-2.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-2.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "bytes": 88,
+            "sha256": "cd41353e9be3ed4b49ba7113577d1adee4976283b395d0b6eed9117d916266c8"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907",
+        "storedDraftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907"
+      }
+    }
+  ],
+  "roundTrips": [
+    {
+      "iteration": 0,
+      "tabId": 1752143090,
+      "tick": 4,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-0",
+        "origin": 1797425724477.6,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -331,
+          "top": 22735,
+          "height": 57333,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "name": "state-fixture-0.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-0.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "bytes": 88,
+            "sha256": "8bf2f5bcf9ecdd2575e03a5acf5ecd30a6dfaae038c3ccd7e84d9ad318bebe34"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92",
+        "storedDraftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92"
+      }
+    },
+    {
+      "iteration": 1,
+      "tabId": 1752143091,
+      "tick": 9,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-1",
+        "origin": 1797425725534.4,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -138,
+          "top": 22416,
+          "height": 57184,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "name": "state-fixture-1.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-1.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "bytes": 88,
+            "sha256": "f512758a845e8efc4c72b889b88bb598fccc7758862959bf1f32e5801e6ba07b"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7",
+        "storedDraftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7"
+      }
+    },
+    {
+      "iteration": 2,
+      "tabId": 1752143092,
+      "tick": 13,
+      "after": {
+        "conversationId": "surface-state-b",
+        "surfaceId": "chat-page:state-fixture-2",
+        "origin": 1797425726265.3,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-b-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57480,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "name": "state-fixture-2.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-2.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "bytes": 88,
+            "sha256": "cd41353e9be3ed4b49ba7113577d1adee4976283b395d0b6eed9117d916266c8"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907",
+        "storedDraftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907"
+      }
+    },
+    {
+      "iteration": 3,
+      "tabId": 1752143090,
+      "tick": 17,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-0",
+        "origin": 1797425724477.6,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -331,
+          "top": 22714,
+          "height": 57249,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "name": "state-fixture-0.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-0.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "bytes": 88,
+            "sha256": "8bf2f5bcf9ecdd2575e03a5acf5ecd30a6dfaae038c3ccd7e84d9ad318bebe34"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92",
+        "storedDraftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92"
+      }
+    },
+    {
+      "iteration": 4,
+      "tabId": 1752143091,
+      "tick": 21,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-1",
+        "origin": 1797425725534.4,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -138,
+          "top": 22416,
+          "height": 57184,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "name": "state-fixture-1.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-1.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "bytes": 88,
+            "sha256": "f512758a845e8efc4c72b889b88bb598fccc7758862959bf1f32e5801e6ba07b"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7",
+        "storedDraftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7"
+      }
+    },
+    {
+      "iteration": 5,
+      "tabId": 1752143092,
+      "tick": 25,
+      "after": {
+        "conversationId": "surface-state-b",
+        "surfaceId": "chat-page:state-fixture-2",
+        "origin": 1797425726265.3,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-b-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57480,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "name": "state-fixture-2.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-2.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "bytes": 88,
+            "sha256": "cd41353e9be3ed4b49ba7113577d1adee4976283b395d0b6eed9117d916266c8"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907",
+        "storedDraftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907"
+      }
+    },
+    {
+      "iteration": 6,
+      "tabId": 1752143090,
+      "tick": 29,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-0",
+        "origin": 1797425724477.6,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57060,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "name": "state-fixture-0.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-0.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "bytes": 88,
+            "sha256": "8bf2f5bcf9ecdd2575e03a5acf5ecd30a6dfaae038c3ccd7e84d9ad318bebe34"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92",
+        "storedDraftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92"
+      }
+    },
+    {
+      "iteration": 7,
+      "tabId": 1752143091,
+      "tick": 35,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-1",
+        "origin": 1797425725534.4,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -138,
+          "top": 22416,
+          "height": 57184,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "name": "state-fixture-1.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-1.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "bytes": 88,
+            "sha256": "f512758a845e8efc4c72b889b88bb598fccc7758862959bf1f32e5801e6ba07b"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7",
+        "storedDraftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7"
+      }
+    },
+    {
+      "iteration": 8,
+      "tabId": 1752143092,
+      "tick": 39,
+      "after": {
+        "conversationId": "surface-state-b",
+        "surfaceId": "chat-page:state-fixture-2",
+        "origin": 1797425726265.3,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-b-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57480,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "name": "state-fixture-2.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-2.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "bytes": 88,
+            "sha256": "cd41353e9be3ed4b49ba7113577d1adee4976283b395d0b6eed9117d916266c8"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907",
+        "storedDraftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907"
+      }
+    },
+    {
+      "iteration": 9,
+      "tabId": 1752143090,
+      "tick": 47,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-0",
+        "origin": 1797425724477.6,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57060,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "name": "state-fixture-0.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-0.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:d82207a0-91ad-4e0e-8a7f-38ce74f064d8",
+            "bytes": 88,
+            "sha256": "8bf2f5bcf9ecdd2575e03a5acf5ecd30a6dfaae038c3ccd7e84d9ad318bebe34"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92",
+        "storedDraftSha256": "0a83f000bba73b73c9b08b12036dacdc61de5b8e5b706488046b907397dd4a92"
+      }
+    },
+    {
+      "iteration": 10,
+      "tabId": 1752143091,
+      "tick": 53,
+      "after": {
+        "conversationId": "surface-state-a",
+        "surfaceId": "chat-page:state-fixture-1",
+        "origin": 1797425725534.4,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-a-message-50",
+          "anchorOffset": -138,
+          "top": 22416,
+          "height": 57184,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "name": "state-fixture-1.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-1.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:762a3945-8dbf-477c-84e4-a1a3283bcb40",
+            "bytes": 88,
+            "sha256": "f512758a845e8efc4c72b889b88bb598fccc7758862959bf1f32e5801e6ba07b"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7",
+        "storedDraftSha256": "b75f62b34655c13b1e5f62388059636e666b74c6a468ac0b4fc5db584c4f36b7"
+      }
+    },
+    {
+      "iteration": 11,
+      "tabId": 1752143092,
+      "tick": 58,
+      "after": {
+        "conversationId": "surface-state-b",
+        "surfaceId": "chat-page:state-fixture-2",
+        "origin": 1797425726265.3,
+        "selection": {
+          "anchor": 120,
+          "focus": 60
+        },
+        "scroll": {
+          "anchorKey": "user-surface-state-b-message-50",
+          "anchorOffset": -331,
+          "top": 22609,
+          "height": 57480,
+          "client": 779
+        },
+        "attachments": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "name": "state-fixture-2.txt",
+            "mimeType": "text/plain",
+            "size": 88
+          }
+        ],
+        "attachmentTitles": [
+          "state-fixture-2.txt"
+        ],
+        "attachmentHashes": [
+          {
+            "id": "att:8c647f05-915e-4d33-8c01-bfbfedc67a05",
+            "bytes": 88,
+            "sha256": "cd41353e9be3ed4b49ba7113577d1adee4976283b395d0b6eed9117d916266c8"
+          }
+        ],
+        "draftChars": 33042,
+        "draftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907",
+        "storedDraftSha256": "3ad377d83fea131ea49a5a4301ab792318b2dbf4cb2181590824f478afd3e907"
+      }
+    }
+  ],
+  "replay": {
+    "tick": 1200,
+    "turns": [
+      {
+        "conversationId": "surface-state-a",
+        "events": 1223,
+        "sha256": "e6b2c58a071bd049a422da6cf26168fc5247d6e3f2f0ced93a5b3ef9461c36b6"
+      },
+      {
+        "conversationId": "surface-state-b",
+        "events": 1223,
+        "sha256": "a872c5cdc1df24fd26b11c562b5436d17872dd965b6e4af8524a27ad6a16f7d0"
+      }
+    ]
+  },
+  "cleanup": {
+    "guest": {
+      "removed": "/Users/admin/radius-package-test-7GfS6d",
+      "verifiedAbsent": true,
+      "synchronized": true,
+      "completedAt": "2026-12-16T12:56:43.683Z"
+    },
+    "vmStopped": true,
+    "runtimeCleanupSucceeded": true
+  },
+  "limitations": [
+    "Warm native tab switching, not UI retirement, restart or memory-pressure restoration.",
+    "Synthetic agent boundary with real journal, chat service, UI, file input, IndexedDB and native tab activation; not live-provider validation.",
+    "Not the primary heavy-chat/multitasking or calibrated latency test.",
+    "Initial control uses the same selection offsets and scroll fraction on every surface; distinct-target follow-up is still required."
+  ]
+}

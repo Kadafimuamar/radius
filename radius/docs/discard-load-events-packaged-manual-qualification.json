@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16T12:42:22.599Z",
+  "run": "packaged-space-vm-CqFYvy",
+  "status": "packaged-discard-restoration-functional-subset-passed",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "functionalPassed": true,
+  "startedAt": "2026-12-16T12:41:11.762Z",
+  "finishedAt": "2026-12-16T12:42:09.903Z",
+  "resultSha256": "4467584dfe91c0a730ca9edd00b691fd0cc40d6df913dcafb79a4d77448103b9",
+  "rawPassed": false,
+  "diagnosticCompleted": true,
+  "error": null,
+  "invariantError": null,
+  "rawPassInterpretation": "This is a narrowly scoped diagnostic; raw passed remains false intentionally. Functional qualification requires explicit cold/restoration assertions and cleanup, not a blanket workload pass.",
+  "packageReceipt": {
+    "schemaVersion": 1,
+    "status": "discard-load-events-built-runtime-pending",
+    "checkoutCommit": "6bb93fdf44a7a51185a4e391bbd3fa6f3d5d1f52",
+    "productionImplementationCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "electronSourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+    "electronCandidateId": "candidate_7wIJ4thCr0lAxcG_ksvcvW6s",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-discard-load-events/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "expectHostRetirementRegistration": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "fullCanonicalAppBuild": false,
+    "reusedByteIdenticalRadiusBundle": true,
+    "completePackageVerifier": "passed",
+    "createdAt": "2026-12-16T12:38:34.977Z",
+    "temporaryRuntimeExtractionRemoved": true,
+    "nativeResourcesInputsUnchanged": true,
+    "previousNativeResourcesSource": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "rebuiltMainPreloadRendererAndInternalResources": false
+  },
+  "fixtureHashes": {
+    "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+    "discard-reload-probe.mjs": "d410ccbf0a5484e0bc0400e0bdaa3237e9badf0cd63e080afef5c5fcdb502b31",
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "guest.mjs": "74e3c7bec276d38dcb6a9385bc61ce2c2104ff473d5e5442c62bfb11eea1bbbd",
+    "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+    "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+  },
+  "cpus": 2,
+  "memoryBytes": 4294967296,
+  "probe": {
+    "completed": true,
+    "trigger": "manual",
+    "suppressSiteSearch": false,
+    "expectCold": true,
+    "nativeStatePolling": false,
+    "settleBeforeObservationMs": 5000,
+    "scope": "Owned background HTTP fixture in the real packaged product. Event-only main-process observations after setup, no candidate renderer execution or native state polling. Manual trigger and automatic 32MiB soft-budget control are separate attribution modes; neither is full memory/performance acceptance. Automatic mode keeps production eligibility and visibility grace.",
+    "candidateTabId": 1083242430,
+    "anchorTabId": 1083242431,
+    "initialBudget": {
+      "automatic": true,
+      "enabled": true,
+      "evaluations": 0,
+      "lastReclaimTargetMB": 0,
+      "measuredRendererMemoryMB": 0,
+      "memoryLimitMB": 1024,
+      "metricsFresh": false,
+      "reclaimAttempts": 0,
+      "sampleAgeMs": null,
+      "samples": 0,
+      "status": "waiting-for-metrics",
+      "successfulPasses": 0
+    },
+    "before": {
+      "events": [],
+      "transitions": [
+        {
+          "at": 1797424884081,
+          "state": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 767,
+            "activeTabId": 1083242431
+          }
+        }
+      ],
+      "overflow": false,
+      "initialState": {
+        "discarded": false,
+        "loading": false,
+        "crashed": false,
+        "pid": 767,
+        "activeTabId": 1083242431
+      },
+      "current": null
+    },
+    "requestedAt": "2026-12-16T12:41:24.124Z",
+    "requestReturn": true,
+    "observation": {
+      "events": [
+        {
+          "at": 1797424884833,
+          "event": "render-process-gone"
+        }
+      ],
+      "transitions": [
+        {
+          "at": 1797424884081,
+          "state": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 767,
+            "activeTabId": 1083242431
+          }
+        }
+      ],
+      "overflow": false,
+      "initialState": {
+        "discarded": false,
+        "loading": false,
+        "crashed": false,
+        "pid": 767,
+        "activeTabId": 1083242431
+      },
+      "current": null
+    },
+    "hostCalls": {
+      "calls": [
+        {
+          "at": 1797424884134,
+          "name": "fromId",
+          "stack": "    at Object.replacement [as fromId] (<anonymous>:12:103)\n    at <anonymous>:1:20"
+        }
+      ],
+      "overflow": false
+    },
+    "mainCalls": {
+      "calls": [],
+      "overflow": false
+    },
+    "finalNative": {
+      "discarded": true,
+      "loading": false,
+      "crashed": false
+    },
+    "hostObserverCleanupSucceeded": true,
+    "cleanupSucceeded": true,
+    "restoration": {
+      "passed": true,
+      "events": [
+        {
+          "name": "dom-ready",
+          "at": 1797424914782
+        },
+        {
+          "name": "did-frame-finish-load",
+          "at": 1797424914791
+        },
+        {
+          "name": "did-finish-load",
+          "at": 1797424914791
+        }
+      ],
+      "activation": true,
+      "native": {
+        "discarded": false,
+        "loading": false,
+        "activeTabId": 1083242430
+      },
+      "document": {
+        "title": "Isolated memory fixture",
+        "hasDraft": true
+      },
+      "afterNavigation": {
+        "url": "http://127.0.0.1:49152/?explicit-after-discard",
+        "events": [
+          {
+            "name": "dom-ready",
+            "at": 1797424914782
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424914791
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424914791
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424914852
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424914852
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424914852
+          }
+        ]
+      },
+      "cleanupSucceeded": true
+    },
+    "coldLifecycleQualified": true
+  },
+  "safety": {
+    "cleanup": {
+      "removed": "/Users/admin/radius-package-test-8I1EbZ",
+      "verifiedAbsent": true,
+      "synchronized": true,
+      "completedAt": "2026-12-16T12:42:11.539Z"
+    },
+    "vmStopped": true,
+    "storageAbort": false,
+    "minimumHostFreeBytes": 15301480448
+  },
+  "limitations": [
+    "One actual packaged Radius/HTTP/VM control, not a repeated performance comparison.",
+    "Manual and automatic triggers are separate. Automatic uses a 32 MiB test soft budget with normal 600-second grace; neither establishes physical-pressure memory savings.",
+    "Combined heavy chat/multitasking, complete surface state, memory settlement, protected media and calibrated UX remain separate gates."
+  ]
+}

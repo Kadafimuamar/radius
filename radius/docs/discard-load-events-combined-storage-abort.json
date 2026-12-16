@@ -1,0 +1,1199 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "run": "packaged-space-vm-zcfnHo",
+  "status": "combined-lifecycle-environment-aborted-before-retirement-grace",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "lifecycleFunctionalPassed": false,
+  "rawPassed": false,
+  "error": "Error: Owned workload aborted for safety: {\"reason\":\"Host storage reserve threatened\",\"freeBytes\":8314380288,\"at\":\"2026-12-16T12:52:06.539Z\"}\n    at assertHostReserve (file:///Users/admin/radius-package-test-PtlV1f/guest.mjs:88:156)\n    at evaluate (file:///Users/admin/radius-package-test-PtlV1f/guest.mjs:97:3)\n    at main (file:///Users/admin/radius-package-test-PtlV1f/packaged-heavy-chat-probe.mjs:316:24)\n    at page (file:///Users/admin/radius-package-test-PtlV1f/packaged-heavy-chat-probe.mjs:318:32)\n    at exercisePackagedHeavyChat (file:///Users/admin/radius-package-test-PtlV1f/packaged-heavy-chat-probe.mjs:403:13)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/admin/radius-package-test-PtlV1f/guest.mjs:268:5",
+  "startedAt": "2026-12-16T12:43:27.471Z",
+  "finishedAt": "2026-12-16T12:52:20.213Z",
+  "resultSha256": "b241281856900ae36725d1d14ac544ec41ac5b2ea621982ffd03734c73d59c7a",
+  "packageReceipt": {
+    "schemaVersion": 1,
+    "status": "discard-load-events-built-runtime-pending",
+    "checkoutCommit": "6bb93fdf44a7a51185a4e391bbd3fa6f3d5d1f52",
+    "productionImplementationCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "electronSourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+    "electronCandidateId": "candidate_7wIJ4thCr0lAxcG_ksvcvW6s",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-discard-load-events/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "expectHostRetirementRegistration": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "fullCanonicalAppBuild": false,
+    "reusedByteIdenticalRadiusBundle": true,
+    "completePackageVerifier": "passed",
+    "createdAt": "2026-12-16T12:38:34.977Z",
+    "temporaryRuntimeExtractionRemoved": true,
+    "nativeResourcesInputsUnchanged": true,
+    "previousNativeResourcesSource": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "rebuiltMainPreloadRendererAndInternalResources": false
+  },
+  "fixtureHashes": {
+    "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+    "packaged-heavy-chat-probe.mjs": "5eafb6864dfb3ea8a6cddca9c21f281b8e346650528196521598d624497d560c",
+    "packaged-combined-load-probe.mjs": "f55b30e2ccf2677e5da5c979d07e6d75d8ce486d074b09097d994b10d5e41896",
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "guest.mjs": "74e3c7bec276d38dcb6a9385bc61ce2c2104ff473d5e5442c62bfb11eea1bbbd",
+    "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+    "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+  },
+  "workload": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "conversationIds": [
+      "heavy-fixture-0",
+      "heavy-fixture-1",
+      "heavy-fixture-2",
+      "heavy-fixture-3",
+      "heavy-fixture-4",
+      "heavy-fixture-5",
+      "heavy-fixture-6",
+      "heavy-fixture-7"
+    ],
+    "historyTurnsPerConversation": 625,
+    "hz": 60,
+    "durationSeconds": 900,
+    "interactionCount": 421,
+    "materializedBrowserTabs": 70,
+    "spaces": 7
+  },
+  "completion": {
+    "typing": 183,
+    "switching": 184,
+    "scrolling": 183,
+    "spaceSwitches": 376,
+    "journalTurns": null,
+    "restoredDrafts": null,
+    "chatPassed": false,
+    "browserPassed": false,
+    "pendingInteraction": null,
+    "lastBrowserOperation": {
+      "name": "interleave-183:complete",
+      "at": "2026-12-16T12:52:02.639Z"
+    }
+  },
+  "lifecycle": {
+    "policyModified": false,
+    "summary": {
+      "activeAfterGrace": false,
+      "stableCheckpoint": false,
+      "checkpointedWindowIds": [],
+      "discardedTabIds": [],
+      "unexpectedColdHostObservations": []
+    },
+    "observationCount": 23,
+    "lastObservation": {
+      "at": "2026-12-16T12:51:41.905Z",
+      "elapsedMs": 453885.72170799994,
+      "runtime": {
+        "count": 8,
+        "continued": 8,
+        "tick": 27215,
+        "startedAt": 40439.461083,
+        "active": 8
+      },
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 12,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 5802.921203613281,
+        "memoryLimitMB": 1024,
+        "metricsFresh": true,
+        "reclaimAttempts": 12,
+        "sampleAgeMs": 12589.673,
+        "samples": 12,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 7836812,
+          "coldCandidate": false,
+          "pid": 691,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": true,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 397,
+                "pending": 0,
+                "source": "other",
+                "started": 397
+              },
+              {
+                "completed": 221766,
+                "pending": 56,
+                "source": "message-delivery",
+                "started": 221822
+              },
+              {
+                "completed": 179,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 179
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": [
+              "renderer-request"
+            ]
+          },
+          "tabs": [
+            {
+              "id": 7836814,
+              "discarded": false,
+              "crashed": false,
+              "pid": 690
+            },
+            {
+              "id": 7836817,
+              "discarded": false,
+              "crashed": false,
+              "pid": 896
+            },
+            {
+              "id": 7836818,
+              "discarded": false,
+              "crashed": false,
+              "pid": 898
+            },
+            {
+              "id": 7836819,
+              "discarded": false,
+              "crashed": false,
+              "pid": 899
+            },
+            {
+              "id": 7836820,
+              "discarded": false,
+              "crashed": false,
+              "pid": 900
+            },
+            {
+              "id": 7836821,
+              "discarded": false,
+              "crashed": false,
+              "pid": 901
+            },
+            {
+              "id": 7836822,
+              "discarded": false,
+              "crashed": false,
+              "pid": 902
+            },
+            {
+              "id": 7836823,
+              "discarded": false,
+              "crashed": false,
+              "pid": 903
+            },
+            {
+              "id": 7836824,
+              "discarded": false,
+              "crashed": false,
+              "pid": 904
+            },
+            {
+              "id": 7836843,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1404
+            }
+          ]
+        },
+        {
+          "windowId": 7836825,
+          "coldCandidate": false,
+          "pid": 905,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 11,
+                "pending": 0,
+                "source": "other",
+                "started": 11
+              },
+              {
+                "completed": 116,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 116
+              },
+              {
+                "completed": 81,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 81
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836827,
+              "discarded": false,
+              "crashed": false,
+              "pid": 906
+            },
+            {
+              "id": 7836844,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1412
+            },
+            {
+              "id": 7836845,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1413
+            },
+            {
+              "id": 7836846,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1414
+            },
+            {
+              "id": 7836847,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1415
+            },
+            {
+              "id": 7836848,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1416
+            },
+            {
+              "id": 7836849,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1417
+            },
+            {
+              "id": 7836850,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1418
+            },
+            {
+              "id": 7836851,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1419
+            },
+            {
+              "id": 7836852,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1420
+            }
+          ]
+        },
+        {
+          "windowId": 7836828,
+          "coldCandidate": false,
+          "pid": 988,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 10,
+                "pending": 0,
+                "source": "other",
+                "started": 10
+              },
+              {
+                "completed": 113,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 113
+              },
+              {
+                "completed": 80,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 80
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836830,
+              "discarded": false,
+              "crashed": false,
+              "pid": 989
+            },
+            {
+              "id": 7836853,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1421
+            },
+            {
+              "id": 7836854,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1422
+            },
+            {
+              "id": 7836855,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1423
+            },
+            {
+              "id": 7836856,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1424
+            },
+            {
+              "id": 7836857,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1425
+            },
+            {
+              "id": 7836858,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1426
+            },
+            {
+              "id": 7836859,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1427
+            },
+            {
+              "id": 7836860,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1428
+            },
+            {
+              "id": 7836861,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1429
+            }
+          ]
+        },
+        {
+          "windowId": 7836831,
+          "coldCandidate": true,
+          "pid": 1071,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 10,
+                "pending": 0,
+                "source": "other",
+                "started": 10
+              },
+              {
+                "completed": 103,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 103
+              },
+              {
+                "completed": 7,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 7
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836833,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1072
+            },
+            {
+              "id": 7836862,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1430
+            },
+            {
+              "id": 7836863,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1431
+            },
+            {
+              "id": 7836864,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1432
+            },
+            {
+              "id": 7836865,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1433
+            },
+            {
+              "id": 7836866,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1434
+            },
+            {
+              "id": 7836867,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1435
+            },
+            {
+              "id": 7836868,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1436
+            },
+            {
+              "id": 7836869,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1437
+            },
+            {
+              "id": 7836870,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1438
+            }
+          ]
+        },
+        {
+          "windowId": 7836834,
+          "coldCandidate": true,
+          "pid": 1154,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 10,
+                "pending": 0,
+                "source": "other",
+                "started": 10
+              },
+              {
+                "completed": 103,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 103
+              },
+              {
+                "completed": 7,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 7
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836836,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1155
+            },
+            {
+              "id": 7836871,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1439
+            },
+            {
+              "id": 7836872,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1440
+            },
+            {
+              "id": 7836873,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1441
+            },
+            {
+              "id": 7836874,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1442
+            },
+            {
+              "id": 7836875,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1443
+            },
+            {
+              "id": 7836876,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1444
+            },
+            {
+              "id": 7836877,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1445
+            },
+            {
+              "id": 7836878,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1446
+            },
+            {
+              "id": 7836879,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1447
+            }
+          ]
+        },
+        {
+          "windowId": 7836837,
+          "coldCandidate": true,
+          "pid": 1237,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 9,
+                "pending": 0,
+                "source": "other",
+                "started": 9
+              },
+              {
+                "completed": 102,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 102
+              },
+              {
+                "completed": 7,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 7
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836839,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1238
+            },
+            {
+              "id": 7836880,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1448
+            },
+            {
+              "id": 7836881,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1449
+            },
+            {
+              "id": 7836882,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1450
+            },
+            {
+              "id": 7836883,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1451
+            },
+            {
+              "id": 7836884,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1452
+            },
+            {
+              "id": 7836885,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1453
+            },
+            {
+              "id": 7836886,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1454
+            },
+            {
+              "id": 7836887,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1455
+            },
+            {
+              "id": 7836888,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1456
+            }
+          ]
+        },
+        {
+          "windowId": 7836840,
+          "coldCandidate": true,
+          "pid": 1321,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "resource": {
+            "cannotDiscardReasons": [
+              "The Page is not a tab"
+            ],
+            "discardEligibility": "disallowed",
+            "hasLifecycleUnit": false,
+            "hasPendingHostActivity": false,
+            "hasPendingHostIpcReplies": false,
+            "hasPendingRendererRequests": false,
+            "hostRendererActivity": [
+              {
+                "completed": 9,
+                "pending": 0,
+                "source": "other",
+                "started": 9
+              },
+              {
+                "completed": 100,
+                "pending": 0,
+                "source": "message-delivery",
+                "started": 100
+              },
+              {
+                "completed": 7,
+                "pending": 0,
+                "source": "viewport-preparation",
+                "started": 7
+              }
+            ],
+            "lifecycleState": "running",
+            "pageType": "unknown",
+            "pendingHostActivities": []
+          },
+          "tabs": [
+            {
+              "id": 7836842,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1322
+            },
+            {
+              "id": 7836889,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1457
+            },
+            {
+              "id": 7836890,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1458
+            },
+            {
+              "id": 7836891,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1459
+            },
+            {
+              "id": 7836892,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1460
+            },
+            {
+              "id": 7836893,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1461
+            },
+            {
+              "id": 7836894,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1462
+            },
+            {
+              "id": 7836895,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1463
+            },
+            {
+              "id": 7836896,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1464
+            },
+            {
+              "id": 7836897,
+              "discarded": false,
+              "crashed": false,
+              "pid": 1465
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "timing": {
+    "scope": "Automation round trips, not physical input-to-presented-frame latency. Censored if the run fails.",
+    "typingMs": {
+      "count": 183,
+      "p50": 71.54929200000333,
+      "p95": 208.15325000000303,
+      "p99": 377.4830409999995,
+      "max": 411.88916599999357
+    },
+    "switchingMs": {
+      "count": 184,
+      "p50": 751.0634999999893,
+      "p95": 1235.0628750000033,
+      "p99": 2454.972124999971,
+      "max": 4468.231917000012
+    }
+  },
+  "memory": {
+    "scope": "Renderer private-footprint budget counters and guest swap, not whole-process resident RAM or repeated settlement qualification.",
+    "peakFreshRendererCounterMiB": 5802.921203613281,
+    "finalBudget": {
+      "automatic": true,
+      "enabled": true,
+      "evaluations": 12,
+      "lastReclaimTargetMB": 256,
+      "measuredRendererMemoryMB": 5802.921203613281,
+      "memoryLimitMB": 1024,
+      "metricsFresh": true,
+      "reclaimAttempts": 12,
+      "sampleAgeMs": 12663.082,
+      "samples": 12,
+      "status": "protected-or-unavailable",
+      "successfulPasses": 0
+    },
+    "swap": [
+      {
+        "at": "2026-12-16T12:43:32.404Z",
+        "label": "initial",
+        "raw": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:07.404Z",
+        "label": "combined-prepared",
+        "raw": "vm.swapusage: total = 1024.00M  used = 321.69M  free = 702.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:07.444Z",
+        "label": "heavy-chat-seeded",
+        "raw": "vm.swapusage: total = 1024.00M  used = 321.69M  free = 702.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:09.186Z",
+        "label": "combined-lifecycle-0",
+        "raw": "vm.swapusage: total = 1024.00M  used = 321.69M  free = 702.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:24.776Z",
+        "label": "heavy-chat-streaming",
+        "raw": "vm.swapusage: total = 1024.00M  used = 552.56M  free = 471.44M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:26.074Z",
+        "label": "combined-lifecycle-8",
+        "raw": "vm.swapusage: total = 1024.00M  used = 580.31M  free = 443.69M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:44:41.955Z",
+        "label": "combined-lifecycle-16",
+        "raw": "vm.swapusage: total = 1024.00M  used = 702.75M  free = 321.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:45:07.310Z",
+        "label": "combined-lifecycle-24",
+        "raw": "vm.swapusage: total = 1024.00M  used = 725.38M  free = 298.62M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:45:29.675Z",
+        "label": "combined-lifecycle-32",
+        "raw": "vm.swapusage: total = 2048.00M  used = 760.31M  free = 1287.69M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:45:47.576Z",
+        "label": "combined-lifecycle-40",
+        "raw": "vm.swapusage: total = 2048.00M  used = 794.69M  free = 1253.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:46:05.441Z",
+        "label": "combined-lifecycle-48",
+        "raw": "vm.swapusage: total = 2048.00M  used = 895.50M  free = 1152.50M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:46:23.848Z",
+        "label": "combined-lifecycle-56",
+        "raw": "vm.swapusage: total = 2048.00M  used = 916.81M  free = 1131.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:46:43.988Z",
+        "label": "combined-lifecycle-64",
+        "raw": "vm.swapusage: total = 2048.00M  used = 980.50M  free = 1067.50M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:47:02.028Z",
+        "label": "combined-lifecycle-72",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1053.69M  free = 994.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:47:23.234Z",
+        "label": "combined-lifecycle-80",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1098.50M  free = 949.50M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:47:45.868Z",
+        "label": "combined-lifecycle-88",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1157.38M  free = 890.62M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:48:07.212Z",
+        "label": "combined-lifecycle-96",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1221.06M  free = 826.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:48:26.716Z",
+        "label": "combined-lifecycle-104",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1299.00M  free = 749.00M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:48:46.353Z",
+        "label": "combined-lifecycle-112",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1275.00M  free = 773.00M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:49:08.523Z",
+        "label": "combined-lifecycle-120",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1325.31M  free = 722.69M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:49:29.271Z",
+        "label": "combined-lifecycle-128",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1321.06M  free = 726.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:49:50.321Z",
+        "label": "combined-lifecycle-136",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1365.69M  free = 682.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:50:10.689Z",
+        "label": "combined-lifecycle-144",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1379.88M  free = 668.12M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:50:33.471Z",
+        "label": "combined-lifecycle-152",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1408.62M  free = 639.38M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:50:55.634Z",
+        "label": "combined-lifecycle-160",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1426.12M  free = 621.88M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:51:19.391Z",
+        "label": "combined-lifecycle-168",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1460.12M  free = 587.88M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T12:51:42.401Z",
+        "label": "combined-lifecycle-176",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1527.31M  free = 520.69M  (encrypted)\n"
+      }
+    ]
+  },
+  "media": {
+    "first": {
+      "at": "2026-12-16T12:43:52.977Z",
+      "connection": "connected",
+      "audioContext": "running",
+      "pip": true,
+      "paused": false,
+      "currentTime": 0.214293,
+      "presentedFrames": 2,
+      "maxFrameCallbackGapMs": 51.0659999999998,
+      "errors": [],
+      "inbound": [
+        {
+          "kind": "audio",
+          "bytesReceived": 930,
+          "packetsLost": 0,
+          "totalSamplesReceived": 12480,
+          "concealedSamples": 1085
+        },
+        {
+          "kind": "video",
+          "bytesReceived": 18033,
+          "packetsLost": 0,
+          "framesDecoded": 5
+        }
+      ],
+      "nativeResource": {
+        "cannotDiscardReasons": [
+          "Tab is currently visible",
+          "Tab is displaying content in picture-in-picture",
+          "Tab is currently active"
+        ],
+        "discardEligibility": "protected",
+        "hasLifecycleUnit": true,
+        "hasPendingHostActivity": false,
+        "hasPendingHostIpcReplies": false,
+        "hasPendingRendererRequests": false,
+        "hostRendererActivity": [],
+        "lifecycleState": "running",
+        "pageType": "tab",
+        "pendingHostActivities": []
+      }
+    },
+    "last": {
+      "at": "2026-12-16T12:51:51.953Z",
+      "connection": "connected",
+      "audioContext": "running",
+      "pip": true,
+      "paused": false,
+      "currentTime": 479.194708,
+      "presentedFrames": 9772,
+      "maxFrameCallbackGapMs": 965.3999999999942,
+      "errors": [],
+      "inbound": [
+        {
+          "kind": "audio",
+          "bytesReceived": 1939076,
+          "packetsLost": 0,
+          "totalSamplesReceived": 22982400,
+          "concealedSamples": 9587
+        },
+        {
+          "kind": "video",
+          "bytesReceived": 96438620,
+          "packetsLost": 0,
+          "framesDecoded": 11245
+        }
+      ],
+      "nativeResource": {
+        "cannotDiscardReasons": [
+          "Tab is recently visible",
+          "Tab is displaying content in picture-in-picture"
+        ],
+        "discardEligibility": "protected",
+        "hasLifecycleUnit": true,
+        "hasPendingHostActivity": false,
+        "hasPendingHostIpcReplies": false,
+        "hasPendingRendererRequests": false,
+        "hostRendererActivity": [],
+        "lifecycleState": "running",
+        "pageType": "tab",
+        "pendingHostActivities": []
+      }
+    },
+    "sampleCount": 48,
+    "scope": "Synthetic loopback WebRTC/PiP; neither real microphone/camera quality nor calibrated playback smoothness."
+  },
+  "download": {
+    "error": "Error: Owned workload aborted for safety: {\"reason\":\"Host storage reserve threatened\",\"freeBytes\":8314380288,\"at\":\"2026-12-16T12:52:06.539Z\"}"
+  },
+  "safety": {
+    "guestCleanupVerified": true,
+    "guestCleanupAt": "2026-12-16T12:52:23.845Z",
+    "storageAbort": true,
+    "minimumHostFreeBytes": 8245010432,
+    "vmStopped": true
+  },
+  "limitations": [
+    "Single run; no repeated interleaved comparison.",
+    "No physical-pressure injection or repeated load/close/settle cycles.",
+    "Attachment and text-selection restoration, rich recorded traces and live agents remain separate gates.",
+    "Cold checkpoint candidates are background Space hosts; the frequently visited chat host remains active. This does not prove retirement/restoration of a streaming chat surface.",
+    "Output/draft correctness or lifecycle progress alone does not establish responsive UX or memory stability."
+  ],
+  "interpretation": "Host storage guard terminated the run before normal 600-second eligibility. This neither qualifies automatic reclamation nor reproduces the prior completed 900-second interaction deadline failure. Do not compare its censored timing distribution as a before/after speedup."
+}

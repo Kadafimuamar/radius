@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "status": "preview-built-native-manual-before-after-qualified-packaged-runtime-pending",
+  "status": "native-and-packaged-manual-qualified-combined-storage-aborted-automatic-pending",
   "releaseReady": false,
   "electronSourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
   "candidateId": "candidate_7wIJ4thCr0lAxcG_ksvcvW6s",
@@ -15,13 +15,13 @@
     "nativeRuntimeSpec": "Standalone hidden API regression passes three interleaved after controls; three unchanged-fixture before controls reproduce the bug. Full api-contentview spec runner remains unexecuted.",
     "nativeBuild": "Exact-source Preview succeeded and arm64 archive hash verified",
     "nativeQualification": "discard-load-events-native-qualification.json",
-    "manualDiscardAndRestoration": "Native hidden-window scope passed; real packaged Radius/HTTP/VM control still pending",
+    "manualDiscardAndRestoration": "CqFYvy: actual packaged Radius/HTTP in 2-CPU/4-GiB Tart VM passed cold lifetime, explicit restoration, ordinary loadURL and cleanup with application callbacks enabled. See discard-load-events-packaged-manual-qualification.json.",
     "automaticDiscardAndRestoration": "pending",
-    "combinedHeavyChatMultitasking": "pending"
+    "combinedHeavyChatMultitasking": "zcfnHo stopped by the host disk guard at 183 completed cycles / 376 Space switches, before normal retirement grace. Cleanup and VM stop verified; automatic reclamation and full workload correctness remain unqualified. See discard-load-events-combined-storage-abort.json. Primary chat/browser fixture hashes unchanged from AIWRP1."
   },
   "plannedRadiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
   "limitations": [
-    "Packaged testing remains gated on 14 GiB free space; the native-only hidden-window check does not replace that gate or lower its reserve.",
+    "Packaged testing resumed only after meeting the unchanged 14-GiB reserve. An unused historical Rust toolchain extraction was removed after complete archive verification; its original archive and restore receipt remain. The older Slack VM was not deleted.",
     "The first native run found a non-cloneable activation result in the test. Both native and packaged test restoration/cleanup now return only the native success flag; the preliminary failed harness run is retained and excluded from qualification.",
     "Previous automatic host-retirement qualification is for abcb84632d, not this candidate.",
     "The controlled site-search attribution used manual discard; automatic correction still needs runtime verification.",
