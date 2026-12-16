@@ -247,6 +247,17 @@ export function summarizeCombinedLifecycle(observations) {
     discardedTabIds: [...discardedTabs], unexpectedColdHostObservations: wakes }
 }
 
+/** Serialized into main; reads native state without waking any renderer. */
+export function readCombinedLifecycleHosts(electron, spaces) {
+  return spaces.map((space, index) => {
+    const target = electron.BrowserWindow.fromId(space.windowId), contents = target.webContents
+    return { windowId: target.id, coldCandidate: index >= 3, pid: contents.getOSProcessId(),
+      state: contents.getRestorableHostState(), resource: contents.getBrowserResourceState(),
+      tabs: target.getBrowserTabs().map(tab => ({ id: tab.id, discarded: tab.discarded,
+        crashed: tab.crashed, pid: tab.webContents?.getOSProcessId() ?? 0 })) }
+  })
+}
+
 export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false, hostDeliveryDiagnostic = false, installDeliveryProbe }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   if (hostDeliveryDiagnostic) assert.equal(typeof installDeliveryProbe, 'function')
@@ -433,10 +444,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     async observeLifecycle(runtime) {
       assert(combinedLifecycle && startedAt !== undefined)
       // Native getters only: executing in a cold renderer would itself wake it.
-      const hosts = await main(`return ${JSON.stringify(result.spaces)}.map((space,index)=>{
-        const target=e.BrowserWindow.fromId(space.windowId),c=target.webContents;
-        return {windowId:target.id,coldCandidate:index>=3,pid:c.getOSProcessId(),state:c.getRestorableHostState(),resource:c.getBrowserResourceState(),
-          tabs:target.getBrowserTabs().map(t=>({id:t.id,discarded:t.discarded,crashed:t.crashed,pid:t.webContents?.getOSProcessId()??0}))};});`)
+      const hosts = await main(`return (${readCombinedLifecycleHosts.toString()})(e,${JSON.stringify(result.spaces)});`)
       const budget = await main('return e.app.getBrowserResourceBudget();')
       assert(budget.automatic && budget.enabled, 'Keep the production automatic budget')
       result.lifecycle.observations.push({ at: new Date().toISOString(), elapsedMs: performance.now() - startedAt, runtime, budget, hosts })
@@ -489,6 +497,19 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       result.passed = true; operation('verify:complete'); log('combined: media, download, documents and switching verified')
     },
     async diagnose() {
+      // Preserve actual discard/checkpoint state before any renderer-side
+      // failure probe, debugger attachment, background lease or cleanup.
+      // A UI timeout must not leave the last native snapshot minutes old.
+      if (combinedLifecycle) {
+        try {
+          const snapshot = await main(`return {runtime:globalThis.__heavyRuntime?.state?.(),
+            budget:e.app.getBrowserResourceBudget(),
+            hosts:(${readCombinedLifecycleHosts.toString()})(e,${JSON.stringify(result.spaces)})};`)
+          result.lifecycle.failureObservation = { at: new Date().toISOString(),
+            elapsedMs: startedAt === undefined ? null : performance.now() - startedAt, ...snapshot }
+        } catch (error) { result.lifecycle.failureSnapshotError = String(error) }
+        save()
+      }
       if (result.pendingDocumentRead) {
         const document = result.documents.find(d => d.pageId === result.pendingDocumentRead.pageId)
         if (result.operation.name.endsWith(':native-state')) {

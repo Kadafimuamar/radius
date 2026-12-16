@@ -2,7 +2,69 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease, combinedSpaceIndex, summarizeCombinedLifecycle } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease, combinedSpaceIndex, summarizeCombinedLifecycle, readCombinedLifecycleHosts } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('serialized lifecycle snapshot preserves discarded tabs and cold checkpoints using only native getters', () => {
+  const spaces = Array.from({ length: 7 }, (_, index) => ({ windowId: index + 1 }))
+  const electron = { BrowserWindow: { fromId: (id: number) => ({ id,
+    webContents: {
+      getOSProcessId: () => id < 4 ? 100 + id : 0,
+      getRestorableHostState: () => ({ phase: id < 4 ? 'ready' : 'checkpointed', checkpointBytes: id < 4 ? 0 : 123 }),
+      getBrowserResourceState: () => ({ pendingHostActivities: [] }),
+      executeJavaScript: () => { throw Error('Native-only observation must not execute in a renderer') },
+    },
+    getBrowserTabs: () => [{ id: id * 10, discarded: id >= 4, crashed: false,
+      ...(id < 4 ? { webContents: { getOSProcessId: () => 200 + id } } : {}) }],
+  }) } }
+  const snapshot = runInNewContext(`(${readCombinedLifecycleHosts.toString()})(electron,spaces)`, { electron, spaces })
+  assert.equal(snapshot.length, 7)
+  assert.equal(snapshot[2].coldCandidate, false)
+  assert.equal(snapshot[3].coldCandidate, true)
+  assert.equal(snapshot[3].state.checkpointBytes, 123)
+  assert.equal(snapshot[3].tabs[0].discarded, true)
+  assert.equal(snapshot[3].tabs[0].pid, 0)
+  assert.equal(snapshot[0].tabs[0].pid, 201)
+})
+
+test('long-run failure saves passive lifecycle state before other diagnostic probes', async () => {
+  const report = {} as { combinedBrowser: { lifecycle: {
+    failureObservation?: { elapsedMs: number | null; hosts: unknown[] }; failureSnapshotError?: string
+  } } }
+  const calls: string[] = []
+  const hosts = [{ windowId: 1, state: { phase: 'checkpointed', checkpointBytes: 123 }, tabs: [{ id: 10, discarded: true }] }]
+  let saves = 0
+  const fixture = createCombinedBrowserLoad({ report, save() { saves++ }, stun: { url: 'isolated-test' }, combinedLifecycle: true,
+    async evaluate(code: string) {
+      calls.push(code)
+      if (code.includes('readCombinedLifecycleHosts')) {
+        assert.equal(calls.length, 1)
+        assert(!/executeJavaScript|\.attach\(|BackgroundRendering|\.discard\(/.test(code))
+        return { runtime: { active: 8 }, budget: { successfulPasses: 1 }, hosts }
+      }
+      assert(saves > 0, 'Native failure observation must already be persisted')
+      return undefined
+    },
+  })
+  await fixture.diagnose()
+  assert.deepEqual(report.combinedBrowser.lifecycle.failureObservation?.hosts, hosts)
+  assert.equal(report.combinedBrowser.lifecycle.failureObservation?.elapsedMs, null)
+  assert.equal(report.combinedBrowser.lifecycle.failureSnapshotError, undefined)
+})
+
+test('failed passive snapshot is explicit and does not prevent the remaining diagnostics', async () => {
+  const report = {} as { combinedBrowser: { lifecycle: { failureSnapshotError?: string } } }
+  const calls: string[] = []
+  const fixture = createCombinedBrowserLoad({ report, save() {}, stun: { url: 'isolated-test' }, combinedLifecycle: true,
+    async evaluate(code: string) {
+      calls.push(code)
+      if (code.includes('readCombinedLifecycleHosts')) throw Error('Native snapshot unavailable')
+      return undefined
+    },
+  })
+  await fixture.diagnose()
+  assert.match(report.combinedBrowser.lifecycle.failureSnapshotError!, /Native snapshot unavailable/)
+  assert(calls.some(code => code.includes('__combinedPreparationObserver')))
+})
 
 test('host-delivery diagnostic rejects absent or inconsistent native labels and still restores observation', async () => {
   for (const resource of [{}, { pendingHostActivities: [], hasPendingHostActivity: true }]) {

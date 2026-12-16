@@ -8,6 +8,7 @@ import { rendererPwaToolbarService } from '@renderer/features/pwa/renderer-pwa-t
 import { isProjectFolderTabGroup } from '@renderer/features/tabs/groups/tab-groups'
 import type { BrowserTabRuntime } from '@renderer/features/tabs/hooks/use-browser-tab-runtime'
 import { applyBenchmarkPermissionPolicy } from '@renderer/features/tabs/lib/benchmark-permission-policy'
+import { benchmarkSleep } from '@renderer/features/tabs/lib/benchmark-sleep'
 import {
   beginBenchmarkInteractionTrace,
   clearBenchmarkDiagnostics,
@@ -42,10 +43,6 @@ interface UseBrowserShellBenchmarkBridgeOptions {
 
 function benchmarkRuntimeSnapshot(runtime: ContentViewRuntime) {
   return runtime.nativeBrowserShellTabsSource.getSnapshot()
-}
-
-function benchmarkSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
 function benchmarkRuntimeTabs(runtime: ContentViewRuntime): BrowserTab[] {

@@ -306,8 +306,13 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       await browserLoad?.interleave(iteration)
       const tab = tabs[iteration % tabs.length], before = performance.now()
       selectedTab = tab
+      result.pendingInteraction = { iteration, tabId: tab.tabId, phase: 'focus-command', at: new Date().toISOString() }
+      save()
       await host(`window.__browserShellBenchmark.focusTab(${tab.tabId},{settleMs:0,forceFocus:true})`)
+      result.pendingInteraction.phase = 'native-selection-confirmation'
+      save()
       await until('native chat selected', () => host(`window.webContents.tabStripStore.getSnapshot().activeTabId===${tab.tabId}`))
+      delete result.pendingInteraction
       result.switching.push({ iteration, automationRoundTripMs: performance.now() - before })
       assert.equal(await page(tab.pageId, `document.querySelector('[contenteditable="true"]')?.textContent`), tab.draft,
         'Surface-local draft must survive native tab switching')
