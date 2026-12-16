@@ -238,17 +238,30 @@ export async function installSyntheticRuntime(config, installBoundary) {
   return { installed: true, electron: process.versions.electron, productionJournal: Boolean(fixture.journal) }
 }
 
-export function packagedHeavyChatConfig(combined, lifecycle = false) {
+export function packagedHeavyChatConfig(combined, lifecycle = false, longChatOnly = false) {
   assert.equal(typeof combined, 'boolean')
   assert.equal(typeof lifecycle, 'boolean')
+  assert.equal(typeof longChatOnly, 'boolean')
   assert(!lifecycle || combined, 'Long lifecycle requires the complete combined workload')
+  assert(!longChatOnly || (!combined && !lifecycle), 'Long chat-only control must exclude the combined workload')
   return { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
-    historyTurnsPerConversation: 625, hz: 60, durationSeconds: lifecycle ? 900 : combined ? 60 : 30,
-    interactionCount: lifecycle ? 421 : 16 }
+    historyTurnsPerConversation: 625, hz: 60, durationSeconds: lifecycle || longChatOnly ? 900 : combined ? 60 : 30,
+    interactionCount: lifecycle || longChatOnly ? 421 : 16 }
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false }) {
-  const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle)
+/** Passive main-process getters: no renderer execution, focus, leases or policy changes. */
+export function readHeavyChatHost(electron, window) {
+  return { windowId: window.id, pid: window.webContents.getOSProcessId(),
+    activeTabId: window.getActiveBrowserTabId(),
+    state: window.webContents.getRestorableHostState(),
+    resource: window.webContents.getBrowserResourceState(),
+    budget: electron.app.getBrowserResourceBudget(),
+    tabs: window.getBrowserTabs().map(tab => ({ id: tab.id, discarded: tab.discarded, crashed: tab.crashed,
+      pid: tab.webContents?.getOSProcessId() ?? 0 })) }
+}
+
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false }) {
+  const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
@@ -259,6 +272,11 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
   const tabs = []
   const attachedDebuggers = new Set()
   let selectedTab
+  let replayStarted
+  if (longChatOnly) {
+    result.hostObservations = []
+    result.scope += ' Explicit 900-second chat-only control, with the combined profile\'s history, stream rate and interaction count but without extra browser Spaces, documents or media.'
+  }
   if (combinedLifecycle) {
     assert.equal(typeof browserLoad.observeLifecycle, 'function')
     assert.equal(typeof browserLoad.verifyLifecycle, 'function')
@@ -301,8 +319,20 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
     await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
     await main('__heavyRuntime.start();return true;')
+    replayStarted = performance.now()
     step('eight-streams-running')
     for (let iteration = 0; iteration < config.interactionCount; iteration++) {
+      if (longChatOnly) {
+        // Match the combined profile's absolute two-second schedule. A slow
+        // interaction must not shift every subsequent deadline later.
+        await pause(Math.max(0, replayStarted + iteration * 2000 - performance.now()))
+        if (iteration % 8 === 0) {
+          const snapshot = await main(`return (${readHeavyChatHost.toString()})(e,w);`)
+          result.hostObservations.push({ iteration, at: new Date().toISOString(), elapsedMs: performance.now() - replayStarted, ...snapshot })
+          await sample('chat-only-long-' + iteration)
+          step('chat-only-long-interaction-' + iteration)
+        }
+      }
       await browserLoad?.interleave(iteration)
       const tab = tabs[iteration % tabs.length], before = performance.now()
       selectedTab = tab
@@ -351,7 +381,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       save()
     }
     step('typing-switching-and-scroll-completed-during-streams')
-    await until('replay finished', () => main('return __heavyRuntime.state().finishedAt;'), combinedLifecycle ? 180000 : 90000)
+    await until('replay finished', () => main('return __heavyRuntime.state().finishedAt;'), combinedLifecycle || longChatOnly ? 180000 : 90000)
     result.replay = await main('return __heavyRuntime.verify();')
     await sample('heavy-chat-streams-finished')
     await until('all real streaming sessions ended', () => host(`(()=>{const h=window.__heavyHost;return ${JSON.stringify(tabs.map(({scope,conversationId})=>({scope,conversationId})))}.every(t=>!h.service.isStreaming(t.scope,t.conversationId))})()`))
@@ -379,6 +409,10 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
   } catch (error) {
+    result.failureHostObservation = await main(`return (${readHeavyChatHost.toString()})(e,w);`)
+      .then(snapshot => ({ at: new Date().toISOString(), elapsedMs: replayStarted === undefined ? null : performance.now() - replayStarted, ...snapshot }))
+      .catch(failure => ({ error: String(failure) }))
+    save()
     await browserLoad?.diagnose()
     result.failureDiagnostic = await main(`const c=e.webContents.fromId(${selectedTab?.pageId ?? 0});return {runtime:globalThis.__heavyRuntime?.state?.(),
       page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scrollEvents:window.__heavyScrollEvents,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)

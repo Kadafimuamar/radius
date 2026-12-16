@@ -9,7 +9,31 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('long chat-only control matches the combined replay without silently adding browser load', () => {
+  assert.deepEqual(packagedHeavyChatConfig(false, false, true), packagedHeavyChatConfig(true, true))
+  assert.throws(() => packagedHeavyChatConfig(true, false, true), /must exclude/)
+  assert.throws(() => packagedHeavyChatConfig(true, true, true), /must exclude/)
+  assert.throws(() => packagedHeavyChatConfig(false, false, 'yes'))
+})
+
+test('serialized chat host observation preserves native selection and backlog without renderer execution', () => {
+  const electron = { app: { getBrowserResourceBudget: () => ({ successfulPasses: 3 }) } }
+  const window = { id: 9, getActiveBrowserTabId: () => 42,
+    getBrowserTabs: () => [{ id: 42, discarded: false, crashed: false, webContents: { getOSProcessId: () => 101 } },
+      { id: 43, discarded: true, crashed: false }],
+    webContents: { getOSProcessId: () => 100, getRestorableHostState: () => ({ phase: 'ready' }),
+      getBrowserResourceState: () => ({ hostRendererActivity: [{ source: 'message-delivery', pending: 100 }] }),
+      executeJavaScript: () => { throw Error('Observation must not run renderer JavaScript') } } }
+  const actual = runInNewContext(`(${readHeavyChatHost.toString()})(electron, window)`, { electron, window })
+  assert.equal(actual.activeTabId, 42)
+  assert.equal(actual.resource.hostRendererActivity[0].pending, 100)
+  assert.equal(actual.tabs[0].pid, 101)
+  assert.equal(actual.tabs[1].pid, 0)
+  assert.equal(actual.tabs[1].discarded, true)
+  assert.equal(actual.budget.successfulPasses, 3)
+})
 
 test('long combined mode streams for 900 seconds with interaction through 840 seconds', () => {
   const short = packagedHeavyChatConfig(true), long = packagedHeavyChatConfig(true, true)
