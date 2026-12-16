@@ -18,6 +18,29 @@ test('memory trace requires an explicit owned process identity', () => {
   for (const pid of [undefined, 0, -1, NaN, 1.5]) assert.throws(() => memorySamplingTraceConfig(pid))
 })
 
+test('client-stage tracing records only the dedicated category across app processes', () => {
+  const config = memorySamplingTraceConfig(42, { clientTimings: true })
+  assert.deepEqual(config.included_categories, ['disabled-by-default-electron.memory-measurement'])
+  assert.deepEqual(config.excluded_categories, ['*'])
+  assert.equal('included_process_ids' in config, false)
+  assert.deepEqual(config.memory_dump_config, { triggers: [] })
+  assert.equal(config.trace_buffer_size_in_kb, 16384)
+  assert.equal(config.recording_mode, 'record-until-full')
+  assert.throws(() => memorySamplingTraceConfig(0, { clientTimings: true }))
+  assert.throws(() => memorySamplingTraceConfig(42, { clientTimings: 'true' }))
+})
+
+test('client-stage mode is explicit in configuration and receipt', async () => {
+  const trace = await startMemorySamplingTrace({
+    processId: 42, clientTimings: true,
+    start: async (config: unknown) => assert.deepEqual(config, memorySamplingTraceConfig(42, { clientTimings: true })),
+    stop: async () => 'fixture.pftrace', publish: () => {},
+  })
+  assert.equal(trace.record.clientTimings, true)
+  await trace.stop()
+  assert.equal(trace.record.status, 'recorded')
+})
+
 test('memory trace records its scope and stops exactly once', async () => {
   const states: string[] = []
   let starts = 0, stops = 0
