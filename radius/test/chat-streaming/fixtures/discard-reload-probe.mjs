@@ -21,7 +21,7 @@ export function installHostDiscardCallObserver(namespace, tabId) {
     restore.push(()=>{if(object[name]!==replacement)throw Error('Diagnostic wrapper replaced unexpectedly');
       if(descriptor)Object.defineProperty(object,name,descriptor);else delete object[name]})
   }
-  for(const name of ['loadURL','reload','reloadIgnoringCache','executeJavaScript','setFrozen','setBackgroundRenderingActive','capturePage','captureLastFramePreview','getNavigationHistory'])wrap(candidate,name)
+  for(const name of ['loadURL','reload','reloadIgnoringCache','executeJavaScript','executeJavaScriptInIsolatedWorld','_executeJavaScript','setFrozen','setBackgroundRenderingActive','capturePage','captureLastFramePreview','getNavigationHistory'])wrap(candidate,name)
   for(const name of ['fromId','materializeTab','activateTab'])wrap(namespace,name,args=>args[0]===tabId||args[0]?.id===tabId)
   return {snapshot:()=>({calls:[...calls],overflow}),cleanup:()=>{for(const undo of restore.reverse())undo()}}
 }

@@ -35,6 +35,30 @@ test('discard observer records transient discard/reload without executing a rend
   observer.cleanup();assert(cancelled);assert.equal(contents.eventNames().length,0)
 })
 
+test('isolated-world attribution forwards asynchronous calls and native execution without retaining scripts',async()=>{
+  const scripts=[{code:'sensitive isolated script'}]
+  const result={sentinel:true}
+  const prototype={
+    async executeJavaScriptInIsolatedWorld(worldId,code,gesture){
+      assert.equal(this,candidate)
+      await Promise.resolve()
+      return this._executeJavaScript(worldId,code,gesture)
+    },
+    _executeJavaScript(worldId,code,gesture){
+      assert.equal(this,candidate);assert.equal(worldId,1001);assert.equal(code,scripts);assert.equal(gesture,false)
+      return result
+    },
+  }
+  const candidate=Object.create(prototype)
+  const observer=installHostDiscardCallObserver({fromId:()=>candidate},1)
+  assert.equal(await candidate.executeJavaScriptInIsolatedWorld(1001,scripts,false),result)
+  assert.deepEqual(observer.snapshot().calls.map(call=>call.name),['executeJavaScriptInIsolatedWorld','_executeJavaScript'])
+  assert(!JSON.stringify(observer.snapshot()).includes(scripts[0].code))
+  observer.cleanup()
+  assert(!Object.hasOwn(candidate,'executeJavaScriptInIsolatedWorld'))
+  assert(!Object.hasOwn(candidate,'_executeJavaScript'))
+})
+
 test('discard observer bounds evidence and reports overflow',()=>{
   const contents=Object.assign(new EventEmitter(),{getOSProcessId:()=>42})
   const observer=installDiscardReloadObserver({getBrowserTab:()=>({webContents:contents}),getActiveBrowserTabId:()=>2},1,
