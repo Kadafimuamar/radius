@@ -4,21 +4,34 @@
   "status": "in-progress-not-merge-qualification",
   "bases": {
     "radiusMain": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
-    "electronStable": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df"
+    "electronStable": "bf9d34804733211fced0767528cfcff0948894f4"
   },
   "candidate": {
     "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
-    "electron": "2c728f28e190b06b9350e156b5acef59699682b4",
-    "preview": "candidate_rHy1xGFfvIJwtLD2D3qw_WA7",
-    "canonicalRadiusBuildAndPackageVerifier": "passed; preview native compile passed; exact-source native lifecycle qualification running"
+    "electron": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
+    "preview": "candidate_Tj8Nj-Ov4G4MDOPHyW6cPRF8",
+    "canonicalRadiusBuildAndPackageVerifier": "Radius build and package with compiled lifecycle fix passed; refreshed Electron release-tooling recipe build/repack pending"
   },
   "baseline": {
     "radiusProduction": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
-    "electron": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df",
-    "preview": "candidate_468AQWS3AEOGmeEIlDmGzg7v",
+    "electron": "bf9d34804733211fced0767528cfcff0948894f4",
+    "preview": "candidate_7oNkd3hOskuLkNLDQj3-L1PS",
     "validationBranch": "codex/validate-performance-baseline-20261216",
-    "canonicalRadiusBuild": "passed with matching hosted public configuration; complete package verifier passed",
-    "shortChatFunctionalSmoke": "passed: packaged-space-vm-4KC2zK; exact output and all eight drafts verified; guest cleanup verified. Not an alternating comparison trial."
+    "canonicalRadiusBuild": "passed with matching hosted public configuration; package verifier passed with a7723fe7; new bf9d3480 toolchain-recipe package pending",
+    "shortChatFunctionalSmoke": "passed: packaged-space-vm-4KC2zK on Radius 5bf0c8f3/Electron a7723fe7; exact output and all eight drafts verified; guest cleanup verified. Not an alternating comparison trial."
+  },
+  "lastBuiltPair": {
+    "baseline": {
+      "radius": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
+      "electron": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df",
+      "packageReceiptSha256": "a8aa37db89ad6f4a887e0e0d5df7363c09c127e36c8ae285d94015aeab26eb2b"
+    },
+    "candidate": {
+      "radius": "70923e1310051b561b976e02466797ea6dd57460",
+      "electron": "2c728f28e190b06b9350e156b5acef59699682b4",
+      "packageReceiptSha256": "c528e0da9c733d9472060b933bee0827d2fe3258113fb19c30680e2f2cdd15f1"
+    },
+    "scope": "Native production code is unchanged by the latest stable merge; release-tooling changed. Preserve exact artifact provenance and validate the new build recipe separately."
   },
   "comparisonContract": {
     "environment": "Same dedicated 2-vCPU/4-GiB macOS Tart VM; fresh disposable profiles; serial measured workloads",
@@ -33,7 +46,7 @@
     "pairedCommonOperations": "pending",
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
-    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix implemented, exact-source validation pending; primary workload still failed its deadline.",
+    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix passed three selected native runtime regressions in candidate-tart-N8Ylpn after normal visibility grace. Packaged combined-after running without intervention; old primary workload failed its deadline.",
     "repeatedCloseAndMemorySettlement": "Three distinct-history normal-close cycles implemented; packaged execution pending",
     "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
     "finalCommitCIAndPackage": "pending"
