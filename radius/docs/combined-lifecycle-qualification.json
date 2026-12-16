@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "long-combined-harness-implemented-first-attempt-safety-aborted",
+  "status": "two-long-attempts-safety-aborted-before-grace-protection-attribution-pending",
   "releaseReady": false,
   "sourceIdentity": {
     "electronCommit": "295d8cb8b9b48902f11c36df1a886c844aa22f7d",
@@ -53,6 +53,26 @@
       "dedicatedVmVerifiedStopped": true
     }
   },
+  "secondAttempt": {
+    "run": "packaged-space-vm-oguq4z",
+    "resultSha256": "5bf058a34681bbbcaf7b0fbfcdbddda505810bffbe22fb305cbfb2a6348ccdaa",
+    "startedAt": "2026-12-16T06:00:42.005Z",
+    "finishedAt": "2026-12-16T06:08:11.215Z",
+    "status": "aborted-for-host-storage-safety",
+    "typingInteractions": 157,
+    "scrollInteractions": 157,
+    "spaceSwitches": 323,
+    "lastObservationElapsedMs": 395533.009,
+    "activeStreamsAtLastObservation": 8,
+    "lastObservedReplayTick": 23635,
+    "memory": { "samples": 10, "evaluations": 7, "metricsFresh": true, "sampleAgeMs": 14688.311, "measuredRendererMemoryMB": 5589.8236083984375, "reclaimAttempts": 7, "successfulPasses": 0, "status": "protected-or-unavailable" },
+    "lastObservedGuestSwapMiB": 1758.19,
+    "inactiveHostObservation": "All six inactive hosts report pending-native-activity; IPC-reply and renderer-execution diagnostics are false. The aggregate native activity mask also covers other kinds, including one-way delivery acknowledgements. Attribution requires more specific evidence; do not bypass the protection.",
+    "partialResponsiveness": { "typingAutomationRoundTripP95Ms": 231.84212499999558, "conversationSwitchAutomationRoundTripP95Ms": 1632.7974580000155, "mediaMaxFrameCallbackGapMs": 679.5, "syntheticAudioSamplesReceived": 20042400, "syntheticAudioConcealedSamples": 26160, "interpretation": "Partial, safety-censored run, not matched performance comparison or UX acceptance. Callback timing is not a physical-frame measurement." },
+    "hostFreeBytesAtAbort": 8714117120,
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T06:08:14.761Z", "dedicatedVmVerifiedStopped": true },
+    "interpretation": "Fresh sampling progresses under sustained load, but this attempt again stops before normal eligibility grace. No normal-policy reclamation or full output/restore/settlement claim. Do not repeatedly retry the long profile on similar disk headroom."
+  },
   "safetyAndCleanup": {
     "transport": "For long runs, gzip the immutable snapshot and remove its redundant staging extraction before boot. Retain the archive during the run and verify the same payload hashes in the guest.",
     "guard": "Read host free storage every five seconds. Below 8GiB plus 128MiB, record an abort file; the guest aborts only its owned workload and normal app/group cleanup runs. Production memory limits/grace/timeouts remain unchanged.",
@@ -68,7 +88,7 @@
     "diffCheck": "passed"
   },
   "limits": [
-    "No long runtime acceptance yet; first attempt did not reach the normal grace.",
+    "No long runtime acceptance yet; neither attempt reached the normal grace. Substantially more host disk headroom is needed for another full attempt.",
     "This initial long control uses continuous turns. Repeated uniquely identified turns and three complete load/close/settle cycles remain required.",
     "Full attachment ownership, same-conversation multiple-surface drafts, selection/scroll restoration and active-agent UI retirement remain separate uncompleted gates.",
     "Physical-frame/typing/media-quality acceptance, normal-host controls, bounded live-agent validation and release qualification remain open."

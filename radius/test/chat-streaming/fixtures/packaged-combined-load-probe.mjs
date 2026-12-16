@@ -247,14 +247,26 @@ export function summarizeCombinedLifecycle(observations) {
     discardedTabIds: [...discardedTabs], unexpectedColdHostObservations: wakes }
 }
 
-export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false }) {
+export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false, hostDeliveryDiagnostic = false, installDeliveryProbe }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
+  if (hostDeliveryDiagnostic) assert.equal(typeof installDeliveryProbe, 'function')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
     stun: stun.state,
     scope: 'Short combined functional load. Real Spaces, materialized native tabs, unsaved edits, native download and synthetic localhost WebRTC audio/video/PiP alongside chat replay. Not microphone/camera quality, physical pressure, retirement, frame-latency or full combined acceptance.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
   let current, source, mediaPage, startedAt, downloadURL
+  if (hostDeliveryDiagnostic) result.hostDeliveries = { observations: [],
+    scope: 'Diagnostic JS delivery call counts and native protection snapshots; no payload retention, execution-policy override, acknowledgement timing or performance comparison.' }
+  const snapshotDeliveries = async label => {
+    if (!hostDeliveryDiagnostic) return
+    const value = await main(`const probe=globalThis.__combinedHostDeliveries;if(!probe)return null;
+      return {delivery:probe.snapshot(),hosts:${JSON.stringify(result.spaces)}.map(space=>{
+        const c=e.BrowserWindow.fromId(space.windowId).webContents;
+        return {windowId:space.windowId,state:c.getRestorableHostState(),resource:c.getBrowserResourceState()};})};`)
+    if (value) result.hostDeliveries.observations.push({ at: new Date().toISOString(), label, ...value })
+    save()
+  }
   if (combinedLifecycle) result.lifecycle = { observations: [], policyModified: false,
     scope: '900-second combined continuous-stream control; four Spaces left inactive after warm-up, native-only passive observations, normal automatic budget and visibility grace. No forced retirement or metrics requests.' }
   const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
@@ -375,6 +387,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       }
       result.materializedTabs = await main(`return ${JSON.stringify(result.spaces.map(s => s.windowId))}.reduce((n,id)=>n+e.BrowserWindow.fromId(id).getBrowserTabs().filter(t=>t.materialized).length,0);`)
       assert.equal(result.materializedTabs, 70)
+      if (hostDeliveryDiagnostic) await main(`globalThis.__combinedHostDeliveries=(${installDeliveryProbe.toString()})(${JSON.stringify(result.spaces)}.map(space=>{
+        const contents=e.BrowserWindow.fromId(space.windowId).webContents;return {windowId:space.windowId,contents,frame:contents.mainFrame};}));return true;`)
+      await snapshotDeliveries('prepared')
       await readMedia()
       downloadURL = url + 'combined-download'
       await main(`const fs=process.mainModule.require('node:fs'),p=process.mainModule.require('node:path');
@@ -406,6 +421,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       if (iteration % 4 === 0) { operation('interleave-' + iteration + ':media-read'); await readMedia() }
       operation('interleave-' + iteration + ':return-to-chat-space')
       await select(source)
+      if (iteration % 4 === 0) await snapshotDeliveries('interleave-' + iteration)
       operation('interleave-' + iteration + ':complete')
     },
     async observeLifecycle(runtime) {
@@ -433,6 +449,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       save()
     },
     async verify() {
+      await snapshotDeliveries('verify')
       operation('verify:media-read')
       const last = await readMedia(), first = result.mediaSamples[0]
       assert(last.presentedFrames > first.presentedFrames && last.currentTime > first.currentTime)
@@ -509,6 +526,10 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       save()
     },
     async cleanup() {
+      if (hostDeliveryDiagnostic) {
+        await snapshotDeliveries('cleanup').catch(error => { result.hostDeliveries.error = String(error) })
+        await main('globalThis.__combinedHostDeliveries?.cleanup();delete globalThis.__combinedHostDeliveries;return true;').catch(error => { result.hostDeliveries.cleanupError = String(error) })
+      }
       await main('globalThis.__combinedPreparationObserver?.dispose();return true;').catch(error => { result.cleanupError = String(error) })
       if (mediaPage) await page(mediaPage, `(${stopLoopbackMedia.toString()})()`).catch(error => { result.cleanupError = String(error) })
       await main(`const d=globalThis.__combinedDownload;if(d){d.session.removeListener('download-snapshot-updated',d.listener);
