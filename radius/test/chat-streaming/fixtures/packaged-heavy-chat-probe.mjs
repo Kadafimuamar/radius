@@ -113,6 +113,9 @@ export async function installSyntheticRuntime(config, installBoundary) {
   const journal = module.chatTurnService?.journal
   if (!journal?.appendEvents || !journal?.readEventsAfter) throw Error('Production journal unavailable')
   const turns = new Map(), restores = [], ids = new Set(config.conversationIds)
+  const activeIds = new Set(config.activeConversationIds ?? config.conversationIds)
+  if (!activeIds.size || [...activeIds].some(id => !ids.has(id))) throw Error('Invalid active conversation subset')
+  const historyCount = id => config.historyTurnsByConversation?.[id] ?? config.historyTurnsPerConversation
   let subscription = 0, timer, tick = 0, startedAt, finishedAt
   const lag = []
   const cleanup = () => { clearTimeout(timer); journal.flushAll(); for (const restore of restores.splice(0).reverse()) restore() }
@@ -135,14 +138,15 @@ export async function installSyntheticRuntime(config, installBoundary) {
       request => ids.has(request?.conversationId) || turns.has(request?.turnId)))
   }
   install('start', (event, request) => {
+    if (!activeIds.has(request.conversationId)) throw Error('Conversation is not in the active stream profile')
     if ([...turns.values()].some(turn => turn.conversationId === request.conversationId)) throw Error('Duplicate synthetic start')
     const id = request.conversationId + '-live', turn = { id, conversationId: request.conversationId,
       requestId: request.requestId, sender: event.sender, subscribers: new Map(), seq: 0,
       digest: createHash('sha256'), continued: false, ended: false, segmentText: '' }
     turns.set(id, turn)
     journal.createTurn({ id, conversationId: turn.conversationId, requestId: turn.requestId,
-      model: 'synthetic-replay', status: 'running', activeTurnIndex: config.historyTurnsPerConversation, createdAt: 1800000010000 })
-    return { ok: true, turnId: id, requestId: request.requestId, activeTurnIndex: config.historyTurnsPerConversation, events: [] }
+      model: 'synthetic-replay', status: 'running', activeTurnIndex: historyCount(turn.conversationId), createdAt: 1800000010000 })
+    return { ok: true, turnId: id, requestId: request.requestId, activeTurnIndex: historyCount(turn.conversationId), events: [] }
   })
   install('continue', (_event, request) => { turns.get(request.turnId).continued = true; return { ok: true } })
   install('subscribe', (event, request) => {
@@ -157,13 +161,13 @@ export async function installSyntheticRuntime(config, installBoundary) {
   install('active-for-conversation', (_event, request) => {
     const turn = [...turns.values()].find(turn => turn.conversationId === request.conversationId && !turn.ended)
     return { ok: true, turnId: turn?.id ?? null, requestId: turn?.requestId ?? null,
-      activeTurnIndex: turn ? config.historyTurnsPerConversation : null }
+      activeTurnIndex: turn ? historyCount(turn.conversationId) : null }
   })
   const fixture = globalThis.__heavyRuntime = {
     journal,
     async seed(conversationId) {
       if (!ids.has(conversationId)) throw Error('Foreign conversation')
-      for (let index = 0; index < config.historyTurnsPerConversation; index++) {
+      for (let index = 0; index < historyCount(conversationId); index++) {
         const turn = { id: `${conversationId}-history-${index}`, conversationId, requestId: `${conversationId}-history-${index}`, seq: 0 }
         journal.createTurn({ id: turn.id, conversationId, requestId: turn.requestId,
           model: 'synthetic-replay', status: 'running', activeTurnIndex: index, createdAt: 1800000000000 + index })
@@ -176,7 +180,7 @@ export async function installSyntheticRuntime(config, installBoundary) {
       return journal.countConversationTurns(conversationId)
     },
     start() {
-      if (startedAt || turns.size !== ids.size || [...turns.values()].some(turn => !turn.continued))
+      if (startedAt || turns.size !== activeIds.size || [...turns.values()].some(turn => !turn.continued))
         throw Error('All production transports must be attached before replay')
       startedAt = performance.now()
       for (const turn of turns.values()) { emit(turn, 'turn.started', {}); emit(turn, 'tool.started', { toolId: 'read', toolName: 'Read' }) }
@@ -249,6 +253,32 @@ export function packagedHeavyChatConfig(combined, lifecycle = false, longChatOnl
     interactionCount: lifecycle || longChatOnly ? 421 : 16 }
 }
 
+/** Independent packaged comparisons, not replacements for the long primary
+ * profiles. Conversation count, payload text, drafts, actions and duration stay
+ * fixed; only the named axis changes relative to baseline. */
+export function packagedChatAxisConfig(name) {
+  const profiles = {
+    baseline: [1000, 4, 20], 'history-100': [100, 4, 20], 'history-5000': [5000, 4, 20],
+    'streams-1': [1000, 1, 20], 'streams-8': [1000, 8, 20],
+    'rate-5': [1000, 4, 5], 'rate-60': [1000, 4, 60], 'all-high': [5000, 8, 60],
+  }
+  assert(typeof name === 'string' && Object.hasOwn(profiles, name), 'Unknown packaged chat axis profile')
+  const [historyTurnsTotal, concurrentStreams, hz] = profiles[name]
+  const conversationIds = Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`)
+  return { axisProfile: name, conversationIds, historyTurnsTotal, concurrentStreams,
+    historyTurnsByConversation: Object.fromEntries(conversationIds.map((id, i) =>
+      [id, Math.floor(historyTurnsTotal / 8) + (i < historyTurnsTotal % 8 ? 1 : 0)])),
+    activeConversationIds: conversationIds.slice(0, concurrentStreams), hz,
+    durationSeconds: 60, interactionCount: 16 }
+}
+
+export function packagedHistoryTurns(config, id) {
+  assert(config.conversationIds.includes(id), 'Foreign history conversation')
+  const count = config.historyTurnsByConversation?.[id] ?? config.historyTurnsPerConversation
+  assert(Number.isSafeInteger(count) && count >= 0, 'Invalid history count')
+  return count
+}
+
 /** Passive main-process getters: no renderer execution, focus, leases or policy changes. */
 export function readHeavyChatHost(electron, window) {
   return { windowId: window.id, pid: window.webContents.getOSProcessId(),
@@ -265,15 +295,23 @@ export function isHeavyChatAcceptance(report) {
   return report.heavyChat?.passed === true && report.heavyChat?.diagnosticOnly !== true &&
     report.diagnosticOnly !== true && report.manifest?.heapAllocationDiagnostic !== true &&
     report.manifest?.nativeMemoryDiagnostic !== true && report.manifest?.nativeHeapProfile !== true &&
-    report.manifest?.chatTransportVolume !== true
+    report.manifest?.chatTransportVolume !== true && !report.manifest?.chatAxisProfile &&
+    report.comparisonOnly !== true && !report.heavyChat?.config?.axisProfile
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe }) {
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe, axisProfile }) {
   assert(!allocationProbe || longChatOnly, 'Memory attribution must run as an explicit chat-only diagnostic')
-  const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
+  assert(!axisProfile || (!browserLoad && !combinedLifecycle && !longChatOnly && !allocationProbe), 'Axis comparisons must be separate from primary lifecycle and memory diagnostics')
+  const config = axisProfile ? packagedChatAxisConfig(axisProfile) : packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
+  const activeConversationIds = config.activeConversationIds ?? config.conversationIds
+  const streamCount = activeConversationIds.length
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
+  if (axisProfile) {
+    report.comparisonOnly = true
+    result.scope += ' Explicit 60-second independent-axis comparison; cannot satisfy the long primary profiles.'
+  }
   const step = name => { result.steps.push({ name, at: new Date().toISOString() }); save(); log('heavy-chat:', name) }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const host = script => main(`return w.webContents.executeJavaScript(${JSON.stringify(script)});`)
@@ -304,33 +342,34 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
         context:select('renderer-window-context-store','getBrowserShellChatContext'),store:select('renderer-chat-host-store','rendererChatHostStore')};`)
     await host(`(async()=>{const m=${JSON.stringify(modules)};window.__heavyHost={};for(const [key,v]of Object.entries(m))window.__heavyHost[key]=(await import('./assets/'+v.file))[v.exportName];window.__heavyHost.failures=[];return true})()`)
     for (const [index, conversationId] of config.conversationIds.entries()) {
+      const historyTurns = packagedHistoryTurns(config, conversationId)
       const count = await main(`return __heavyRuntime.seed(${JSON.stringify(conversationId)});`)
-      assert.equal(count, 625)
+      assert.equal(count, historyTurns)
       const tabId = await host(`(()=>{const tab=window.webContents.createTab({url:'about:blank',active:true,reusePrewarmed:false});window.__browserShellBenchmark.seedChatConversation({browserTabId:tab.id,conversationId:${JSON.stringify(conversationId)},label:'Heavy chat ${index}'});window.webContents.fromId(tab.id).loadURL(${JSON.stringify('radius://chat/?id=' + conversationId)});return tab.id})()`)
       const pageId = await until('chat page ' + index, () => main(`return e.webContents.getAllWebContents().find(c=>c.getURL()===${JSON.stringify('radius://chat/?id=' + conversationId)})?.id;`))
       await until('composer ' + index, () => page(pageId, `Boolean(document.querySelector('[contenteditable="true"]'))`))
       const scope = await until('conversation context ' + index, () => host(`(()=>{const h=window.__heavyHost;const entry=Object.entries(h.store.getSnapshot().conversationsByScopeId).find(([,cs])=>cs.some(c=>c.id===${JSON.stringify(conversationId)}));return entry&&h.context(entry[0],${JSON.stringify(conversationId)})&&entry[0]})()`))
       const seeded = await host(`(()=>{const h=window.__heavyHost,scope=${JSON.stringify(scope)},id=${JSON.stringify(conversationId)};
-        h.service.getOrCreateSession(scope,id);h.service.setMessages(scope,id,Array.from({length:1250},(_,i)=>({id:id+'-message-'+i,role:i%2?'assistant':'user',
+        h.service.getOrCreateSession(scope,id);h.service.setMessages(scope,id,Array.from({length:${historyTurns * 2}},(_,i)=>({id:id+'-message-'+i,role:i%2?'assistant':'user',
           metadata:{activeTurnIndex:i>>1,turnId:id+'-history-'+(i>>1)},parts:[{type:'text',text:i%2?'History '+(i>>1)+': '+'historical text '.repeat(260):'Question '+(i>>1)}]})));
         return h.service.getSession(scope,id).state.messages.length})()`)
-      assert.equal(seeded, 1250)
+      assert.equal(seeded, historyTurns * 2)
       const draft = `Surface ${index} draft ` + 'draft '.repeat(5500)
       await page(pageId, `(()=>{const input=document.querySelector('[contenteditable="true"]');input.focus();document.execCommand('selectAll');document.execCommand('insertText',false,${JSON.stringify(draft)});return input.textContent})()`)
       await until('long draft ' + index, async () => await page(pageId, `document.querySelector('[contenteditable="true"]')?.textContent`) === draft)
       tabs.push({ tabId, pageId, conversationId, scope, draft })
       step('seeded-chat-' + index)
     }
-    result.history = { totalTurns: 5000, conversations: tabs.length, rendererHistorySeed: 'real service setMessages API, not a startup persistence test' }
+    result.history = { totalTurns: config.conversationIds.reduce((n, id) => n + packagedHistoryTurns(config, id), 0), conversations: tabs.length, rendererHistorySeed: 'real service setMessages API, not a startup persistence test' }
     await browserLoad?.prepare()
     await sample('heavy-chat-seeded')
-    for (const tab of tabs) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
+    for (const tab of tabs.filter(tab => activeConversationIds.includes(tab.conversationId))) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
-    await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
+    await until('attached streams', () => main(`const s=__heavyRuntime.state();return s.count===${streamCount}&&s.continued===${streamCount}&&s;`))
     await allocationProbe?.start({ chatPages: tabs.map(({ pageId, tabId, conversationId }) => ({ pageId, tabId, conversationId })) })
     await main('__heavyRuntime.start();return true;')
     replayStarted = performance.now()
-    step('eight-streams-running')
+    step(streamCount === 8 ? 'eight-streams-running' : `${streamCount}-streams-running`)
     for (let iteration = 0; iteration < config.interactionCount; iteration++) {
       if (allocationProbe && await allocationProbe.observe(performance.now() - replayStarted, { chatPageId: selectedTab?.pageId })) {
         result.diagnosticOnly = true
@@ -363,7 +402,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
         'Surface-local draft must survive native tab switching')
       await page(tab.pageId, `(()=>{const input=document.querySelector('[contenteditable="true"]');input.focus();const range=document.createRange();range.selectNodeContents(input);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);return true})()`)
       const activity = await main('return __heavyRuntime.state();')
-      assert(activity.active === 8 && activity.tick > 0 && !activity.finishedAt, 'Typing must overlap all eight streams')
+      assert(activity.active === streamCount && activity.tick > 0 && !activity.finishedAt, 'Typing must overlap every configured stream')
       if (combinedLifecycle && iteration % 8 === 0) {
         await browserLoad.observeLifecycle(activity)
         await sample('combined-lifecycle-' + iteration)
@@ -398,6 +437,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     step('typing-switching-and-scroll-completed-during-streams')
     await until('replay finished', () => main('return __heavyRuntime.state().finishedAt;'), combinedLifecycle || longChatOnly ? 180000 : 90000)
     result.replay = await main('return __heavyRuntime.verify();')
+    assert.deepEqual(result.replay.turns.map(turn => turn.conversationId).sort(), [...activeConversationIds].sort(), 'Replay must contain exactly the configured active conversations')
     await sample('heavy-chat-streams-finished')
     await until('all real streaming sessions ended', () => host(`(()=>{const h=window.__heavyHost;return ${JSON.stringify(tabs.map(({scope,conversationId})=>({scope,conversationId})))}.every(t=>!h.service.isStreaming(t.scope,t.conversationId))})()`))
     result.failures = await host('window.__heavyHost.failures')
@@ -413,8 +453,13 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       await page(tab.pageId, `(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');s.scrollTop=s.scrollHeight;return true})()`)
       const finalTick = config.hz * config.durationSeconds
       const lastAssistantTick = finalTick % 4 === 0 ? finalTick - 1 : finalTick
-      await until('final assistant output reaches chat UI', () => page(tab.pageId,
-        `document.body.textContent.includes('H${tabs.indexOf(tab)}Tick${lastAssistantTick}End')`))
+      if (activeConversationIds.includes(tab.conversationId)) {
+        await until('final assistant output reaches chat UI', () => page(tab.pageId,
+          `document.body.textContent.includes('H${tabs.indexOf(tab)}Tick${lastAssistantTick}End')`))
+      } else {
+        await until('inactive conversation retains its historical response', () => page(tab.pageId,
+          `document.body.textContent.includes(${JSON.stringify('History ' + (packagedHistoryTurns(config, tab.conversationId) - 1) + ':')})`))
+      }
       result.restoredDrafts.push({ conversationId: tab.conversationId, chars: text.length })
     }
     result.metrics = { typingAutomationRoundTripP95Ms: percentile(result.typing.map(x=>x.automationRoundTripToDomAckMs),0.95),

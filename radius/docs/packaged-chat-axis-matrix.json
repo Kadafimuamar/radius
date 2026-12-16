@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "fixture-implemented-unit-verified-packaged-runs-pending",
+  "runtimeVerified": false,
+  "releaseReady": false,
+  "fixture": "radius/test/chat-streaming/fixtures/packaged-heavy-chat-probe.mjs",
+  "entryPoint": "packagedChatAxisConfig",
+  "controls": {
+    "conversations": 8,
+    "durationSeconds": 60,
+    "interactionCount": 16,
+    "historyText": "Same deterministic history text per turn as the existing heavy replay",
+    "streamPayload": "Same deterministic 240-character body plus conversation/tick marker, tool cadence and complete-message segmentation as the existing heavy replay",
+    "drafts": "Same long surface-local draft on all eight pages, including inactive conversations",
+    "inputPaths": "Unchanged native tab focus, sendInputEvent typing and trusted three-packet upward wheel gesture",
+    "historyDistribution": "Evenly distribute the exact total over eight conversations, putting one extra turn in each of the first remainder conversations",
+    "executionBoundary": "Synthetic agent-output lifecycle only; real packaged journal, host streaming service, internal chat pages and native tab selection"
+  },
+  "profiles": [
+    { "id": "baseline", "historyTurnsTotal": 1000, "concurrentStreams": 4, "updatesPerSecondPerStream": 20 },
+    { "id": "history-100", "historyTurnsTotal": 100, "concurrentStreams": 4, "updatesPerSecondPerStream": 20 },
+    { "id": "history-5000", "historyTurnsTotal": 5000, "concurrentStreams": 4, "updatesPerSecondPerStream": 20 },
+    { "id": "streams-1", "historyTurnsTotal": 1000, "concurrentStreams": 1, "updatesPerSecondPerStream": 20 },
+    { "id": "streams-8", "historyTurnsTotal": 1000, "concurrentStreams": 8, "updatesPerSecondPerStream": 20 },
+    { "id": "rate-5", "historyTurnsTotal": 1000, "concurrentStreams": 4, "updatesPerSecondPerStream": 5 },
+    { "id": "rate-60", "historyTurnsTotal": 1000, "concurrentStreams": 4, "updatesPerSecondPerStream": 60 },
+    { "id": "all-high", "historyTurnsTotal": 5000, "concurrentStreams": 8, "updatesPerSecondPerStream": 60 }
+  ],
+  "coverage": {
+    "activeSubset": "Only configured conversations may start a synthetic turn. Typing and switching still visit all eight pages while every configured stream is live.",
+    "inactiveConversations": "Keep their exact history and draft; no synthetic live turn is created. Final UI check requires the last historical response.",
+    "integrity": "Journal digest and sequence checks for exactly the active conversation IDs, final output visible on active pages and exact drafts on every page.",
+    "acceptanceIsolation": "Set comparisonOnly=true and comparisonCompleted separately. The heavy primary acceptance gate rejects the profile flag, comparison marker or axis configuration even if the functional subset succeeds.",
+    "primaryDefaults": "Existing 5,000-turn/eight-60-Hz-stream primary profiles, including 900-second lifecycle timing and production grace, are unchanged. The running 1YG0XM test uses its older immutable staged fixture."
+  },
+  "localVerification": {
+    "focusedHarnessTestsPassed": 72,
+    "focusedHarnessTestsFailed": 0,
+    "changedFixtureLintPassed": true,
+    "serializedRuntimeChecks": "Actual SQLite journal replay with all streams and with unequal histories plus an inactive conversation; preserves exact output counts and rejects an unconfigured start.",
+    "scope": "Unit and component validation only. No claim that the packaged axis matrix has run yet."
+  },
+  "localRunner": {
+    "implementation": "tmp/packaged-space-vm.mjs and tmp/packaged-space-guest.mjs in the active Radius worktree",
+    "profileEnvironmentVariable": "RADIUS_PACKAGE_CHAT_AXIS_PROFILE",
+    "requires": "RADIUS_PACKAGE_HEAVY_CHAT_PROBE=1 and an exact package receipt; dedicated VM must be stopped",
+    "rejects": "Combination with long-chat, combined lifecycle, media, allocation profiling or custom idle duration",
+    "example": "RADIUS_PACKAGE_HEAVY_CHAT_PROBE=1 RADIUS_PACKAGE_CHAT_AXIS_PROFILE=streams-1 node tmp/packaged-space-vm.mjs tmp/performance-package-chat-part-delta-receipt.json"
+  },
+  "remaining": [
+    "Execute and retain immutable evidence for every profile on the constrained VM and normal host.",
+    "Compare matched repeat distributions and actual event/byte counts; rate changes intentionally change delivered work.",
+    "Calibrated frame/input, CPU/wake/IPC, full surface restoration and lifecycle/memory-settlement acceptance remain separate required gates.",
+    "The primary combined workload is still required; these shorter comparison profiles cannot replace it."
+  ]
+}

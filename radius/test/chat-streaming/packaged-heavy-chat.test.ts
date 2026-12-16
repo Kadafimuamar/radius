@@ -9,7 +9,34 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, packagedChatAxisConfig, packagedHistoryTurns, isHeavyChatAcceptance, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('packaged axis profiles change one axis while preserving conversations, payloads, actions and duration', () => {
+  const baseline = packagedChatAxisConfig('baseline')
+  for (const name of ['history-100', 'history-5000', 'streams-1', 'streams-8', 'rate-5', 'rate-60']) {
+    const profile = packagedChatAxisConfig(name)
+    assert.deepEqual(profile.conversationIds, baseline.conversationIds)
+    assert.equal(profile.durationSeconds, 60)
+    assert.equal(profile.interactionCount, baseline.interactionCount)
+    const changed = ['historyTurnsTotal', 'concurrentStreams', 'hz'].filter(key => profile[key] !== baseline[key])
+    assert.equal(changed.length, 1, name)
+    const counts = profile.conversationIds.map(id => packagedHistoryTurns(profile, id))
+    assert.equal(counts.reduce((a, b) => a + b, 0), profile.historyTurnsTotal)
+    assert(Math.max(...counts) - Math.min(...counts) <= 1)
+    assert.equal(profile.activeConversationIds.length, profile.concurrentStreams)
+    assert(profile.activeConversationIds.every(id => profile.conversationIds.includes(id)))
+  }
+  const heavy = packagedChatAxisConfig('all-high')
+  assert.equal(heavy.historyTurnsTotal, 5000); assert.equal(heavy.concurrentStreams, 8); assert.equal(heavy.hz, 60)
+  assert.deepEqual(packagedChatAxisConfig('history-100').conversationIds.map(id => packagedHistoryTurns(packagedChatAxisConfig('history-100'), id)), [13, 13, 13, 13, 12, 12, 12, 12])
+  for (const name of ['', 'typo', '__proto__', null]) assert.throws(() => packagedChatAxisConfig(name))
+  assert.throws(() => packagedHistoryTurns(baseline, 'foreign'))
+  assert(!isHeavyChatAcceptance({ comparisonOnly: true, heavyChat: { passed: true } }))
+  assert(!isHeavyChatAcceptance({ manifest: { chatAxisProfile: 'baseline' }, heavyChat: { passed: true } }))
+  assert(!isHeavyChatAcceptance({ heavyChat: { passed: true, config: baseline } }))
+  assert.equal(packagedHeavyChatConfig(false, false, true).historyTurnsPerConversation, 625)
+  assert.equal(packagedHeavyChatConfig(false, false, true).durationSeconds, 900)
+})
 
 test('long chat-only control matches the combined replay without silently adding browser load', () => {
   assert.deepEqual(packagedHeavyChatConfig(false, false, true), packagedHeavyChatConfig(true, true))
@@ -167,7 +194,7 @@ test('runtime adapter preserves request/reply and one-way production IPC and res
   assert.throws(() => installScopedRuntimeHandler(ipc, 'missing', () => {}, belongs))
 })
 
-test('serialized runtime seeds distinct conversations and journals the complete interleaved replay', async () => {
+for (const sparse of [false, true]) test(`serialized runtime seeds distinct histories and journals ${sparse ? 'only the active stream subset' : 'the complete interleaved replay'}`, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'radius-heavy-runtime-'))
   const journal = openChatTurnJournal({ dbPath: join(directory, 'chat.sqlite') })
   const ipc = Object.assign(new EventEmitter(), {
@@ -185,26 +212,34 @@ test('serialized runtime seeds distinct conversations and journals the complete 
         ? { app: { isPackaged: true, getAppPath: () => directory }, ipcMain: ipc }
         : name === 'node:fs' ? { readdirSync: () => ['chat-turn-service-fixture.js'] }
           : name.endsWith('chat-turn-service-fixture.js') ? { chatTurnService: { journal } } : require(name) } } }
-  const runtime = runInNewContext(`(async()=>{await (${installSyntheticRuntime.toString()})({conversationIds:['one','two'],historyTurnsPerConversation:2,hz:68,durationSeconds:1},(${installScopedRuntimeHandler.toString()}));return globalThis.__heavyRuntime})()`, context)
+  const config = { conversationIds: ['one', 'two'], historyTurnsPerConversation: 2, hz: 68, durationSeconds: 1,
+    ...(sparse ? { activeConversationIds: ['one'], historyTurnsByConversation: { one: 3, two: 1 } } : {}) }
+  const runtime = runInNewContext(`(async()=>{await (${installSyntheticRuntime.toString()})(${JSON.stringify(config)},(${installScopedRuntimeHandler.toString()}));return globalThis.__heavyRuntime})()`, context)
   const fixture = await runtime
   try {
     for (const id of ['one', 'two']) {
-      assert.equal(await fixture.seed(id), 2)
+      const count = sparse ? id === 'one' ? 3 : 1 : 2
+      assert.equal(await fixture.seed(id), count)
+      if (sparse && id === 'two') {
+        assert.throws(() => ipc._invokeHandlers.get('browser-shell:chat.turn.start')!({}, { conversationId: id }), /active stream/)
+        continue
+      }
       const response = ipc._invokeHandlers.get('browser-shell:chat.turn.start')!({ sender: {
         isDestroyed: () => false, send: (...args: unknown[]) => messages.push(args),
-      } }, { conversationId: id, requestId: id + '-live' }) as { turnId: string }
+      } }, { conversationId: id, requestId: id + '-live' }) as { turnId: string; activeTurnIndex: number }
+      assert.equal(response.activeTurnIndex, count)
       ipc._invokeHandlers.get('browser-shell:chat.turn.continue')!({}, { turnId: response.turnId })
     }
     fixture.start()
     const deadline = Date.now() + 5000
     while (!fixture.state().finishedAt && Date.now() < deadline) await pause(20)
     const result = fixture.verify()
-    assert.equal(result.turns.length, 2)
-    assert.equal(result.turns.reduce((sum: number, turn: { events: number }) => sum + turn.events, 0), 148)
-    assert.equal(messages.length, 150)
-    assert.equal(journal.countConversationTurns('one'), 3)
-    assert.equal(journal.countConversationTurns('two'), 3)
-    const projection = projectChatTurnForViewport(2, journal.getEventsAfter('one-live', 0))
+    assert.equal(result.turns.length, sparse ? 1 : 2)
+    assert.equal(result.turns.reduce((sum: number, turn: { events: number }) => sum + turn.events, 0), sparse ? 74 : 148)
+    assert.equal(messages.length, sparse ? 75 : 150)
+    assert.equal(journal.countConversationTurns('one'), sparse ? 4 : 3)
+    assert.equal(journal.countConversationTurns('two'), sparse ? 1 : 3)
+    const projection = projectChatTurnForViewport(sparse ? 3 : 2, journal.getEventsAfter('one-live', 0))
     for (const marker of ['H0Tick63End', 'H0Tick67End'])
       assert.ok(projection.agentRuns.some(run => run.items.some(item => item.kind === 'assistant' && item.text.includes(marker))))
   } finally { fixture.cleanup(); await rm(directory, { recursive: true, force: true }) }

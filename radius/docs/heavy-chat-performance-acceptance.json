@@ -30,6 +30,8 @@
     "liveAgent": "Still required: a small separately reported real-agent run, explicitly bounded in duration and spend. Replay coverage cannot establish live harness continuity."
   },
   "independentAxes": {
+    "packagedFixtureStatus": "Implemented and unit-verified; packaged matrix executions remain pending. See packaged-chat-axis-matrix.json. Existing component results do not satisfy this runtime coverage.",
+    "packagedFixtureDefinition": "packaged-chat-axis-matrix.json",
     "historyTurnsTotalAcrossEightConversations": [100, 1000, 5000],
     "concurrentStreams": [1, 4, 8],
     "updatesPerSecondPerStream": [5, 20, 60],
