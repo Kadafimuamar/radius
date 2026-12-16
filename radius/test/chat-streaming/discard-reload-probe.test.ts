@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
-import { installDiscardReloadObserver, installHostDiscardCallObserver } from './fixtures/discard-reload-probe.mjs'
+import { assertColdDiscard, installDiscardReloadObserver, installHostDiscardCallObserver } from './fixtures/discard-reload-probe.mjs'
+
+test('cold-discard qualification rejects callback suppression, transient reload and hidden load notifications',()=>{
+  const valid={completed:true,cleanupSucceeded:true,hostObserverCleanupSucceeded:true,suppressSiteSearch:false,
+    finalNative:{discarded:true,loading:false,crashed:false},observation:{events:[],overflow:false},
+    mainCalls:{calls:[],overflow:false},hostCalls:{calls:[],overflow:false}}
+  assert.doesNotThrow(()=>assertColdDiscard(valid))
+  assert.throws(()=>assertColdDiscard({...valid,suppressSiteSearch:true}),/suppressed/)
+  assert.throws(()=>assertColdDiscard({...valid,finalNative:{...valid.finalNative,discarded:false}}),/remain discarded/)
+  for(const event of ['dom-ready','did-frame-finish-load','did-finish-load','did-start-navigation'])
+    assert.throws(()=>assertColdDiscard({...valid,observation:{events:[{event}],overflow:false}}),/readiness event/)
+  assert.throws(()=>assertColdDiscard({...valid,mainCalls:{calls:[{name:'executeJavaScriptInIsolatedWorld'}],overflow:false}}),/Incidental/)
+})
 
 test('host attribution forwards receiver/results without retaining payloads and restores prototype ownership',()=>{
   const prototype={executeJavaScript(code){assert.equal(this,candidate);return code.length}}

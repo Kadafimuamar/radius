@@ -49,7 +49,7 @@ export function installDiscardReloadObserver(window, tabId, now = Date.now, sche
     if (key !== previous) { previous = key; append(transitions,{ at:now(), state }) }
     return state
   }
-  for (const event of ['did-start-navigation','did-start-loading','did-stop-loading','did-finish-load','render-process-gone','destroyed']) {
+  for (const event of ['did-start-navigation','did-start-loading','did-stop-loading','dom-ready','did-frame-finish-load','did-finish-load','render-process-gone','destroyed']) {
     const listener = () => { append(events,{ at:now(), event, ...(observeState?{state:read()}:{}) }); if(observeState)sample() }
     contents.on(event,listener); listeners.push([event,listener])
   }
@@ -61,12 +61,26 @@ export function installDiscardReloadObserver(window, tabId, now = Date.now, sche
   }
 }
 
-export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, report, save, trigger = 'manual', suppressSiteSearch = false }) {
+export function assertColdDiscard(result) {
+  assert(result.completed && result.cleanupSucceeded && result.hostObserverCleanupSucceeded)
+  assert(!result.suppressSiteSearch,'A suppressed application callback cannot qualify production behavior')
+  assert.equal(result.finalNative.discarded,true,'Candidate must remain discarded')
+  assert.equal(result.finalNative.loading,false)
+  assert.equal(result.finalNative.crashed,false)
+  assert(!result.observation.overflow && !result.mainCalls.overflow && !result.hostCalls.overflow)
+  const forbidden=['did-start-navigation','did-start-loading','dom-ready','did-frame-finish-load','did-finish-load']
+  assert(!result.observation.events.some(entry=>forbidden.includes(entry.event)), 'Discard emitted a page load/readiness event')
+  assert(!result.mainCalls.calls.some(call=>['executeJavaScript','executeJavaScriptInIsolatedWorld','_executeJavaScript'].includes(call.name)),
+    'Incidental application script execution must not run during discard')
+}
+
+export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, report, save, trigger = 'manual', suppressSiteSearch = false, expectCold = false }) {
   assert(['manual','automatic'].includes(trigger))
   assert.equal(typeof suppressSiteSearch,'boolean')
   assert(!suppressSiteSearch || trigger==='manual','Suppression is a separate manual causal control')
+  assert(!expectCold || !suppressSiteSearch,'Cold qualification must leave application behavior enabled')
   report.diagnosticOnly = true
-  const result = report.discardReload = { completed:false, trigger, suppressSiteSearch, nativeStatePolling:false, settleBeforeObservationMs:5000,
+  const result = report.discardReload = { completed:false, trigger, suppressSiteSearch, expectCold, nativeStatePolling:false, settleBeforeObservationMs:5000,
     scope:'Owned background HTTP fixture in the real packaged product. Event-only main-process observations after setup, no candidate renderer execution or native state polling. Manual trigger and automatic 32MiB soft-budget control are separate attribution modes; neither is full memory/performance acceptance. Automatic mode keeps production eligibility and visibility grace.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   await until('product command subscription',()=>main('return Boolean(globalThis.__commandObserver.token(w));'))
@@ -113,5 +127,39 @@ export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, 
     result.hostObserverCleanupSucceeded=await main(`return w.webContents.executeJavaScript('window.__discardCallObserver?.cleanup();delete window.__discardCallObserver;true');`)
     result.cleanupSucceeded=await main('__discardReloadObserver?.cleanup();delete globalThis.__discardReloadObserver;return true;')
     save()
+  }
+  if(expectCold) {
+    assertColdDiscard(result)
+    result.restoration={passed:false,events:[]}
+    try {
+      await main(`const page=w.getBrowserTab(${candidates[0]}).webContents;
+        const events=[],listeners=[];
+        for(const name of ['dom-ready','did-frame-finish-load','did-finish-load']) {
+          const fn=()=>events.push({name,at:Date.now()});page.on(name,fn);listeners.push([name,fn]);
+        }
+        globalThis.__discardRestoreObserver={page,events,cleanup:()=>{for(const [name,fn] of listeners)page.removeListener(name,fn)}};
+        return true;`)
+      result.restoration.activation=await main(`return w.webContents.executeJavaScript('window.webContents.activateTab(${candidates[0]})');`)
+      assert.equal(result.restoration.activation.success,true)
+      result.restoration.native=await until('discarded tab returns to a normally loaded document',()=>main(`const t=w.getBrowserTab(${candidates[0]});
+        return t&&!t.discarded&&!t.loading&&w.getActiveBrowserTabId()===${candidates[0]}&&__discardRestoreObserver.events.some(e=>e.name==='did-finish-load')
+          ?{discarded:t.discarded,loading:t.loading,activeTabId:w.getActiveBrowserTabId()}:false;`),30000)
+      result.restoration.document=await main(`return __discardRestoreObserver.page.executeJavaScript('({title:document.title,hasDraft:Boolean(document.querySelector("#draft"))})');`)
+      assert.equal(result.restoration.document.title,'Isolated memory fixture');assert(result.restoration.document.hasDraft)
+      result.restoration.events=await main('return __discardRestoreObserver.events.slice();')
+      for(const name of ['dom-ready','did-frame-finish-load','did-finish-load'])assert(result.restoration.events.some(e=>e.name===name),name)
+      // loadURL's real-navigation promise must still resolve after recovery.
+      await main(`await __discardRestoreObserver.page.loadURL(${JSON.stringify(url+'?explicit-after-discard')});return true;`)
+      result.restoration.afterNavigation=await main('return {url:__discardRestoreObserver.page.getURL(),events:__discardRestoreObserver.events.slice()};')
+      assert.equal(result.restoration.afterNavigation.url,url+'?explicit-after-discard')
+      assert(result.restoration.afterNavigation.events.filter(e=>e.name==='did-finish-load').length>=2)
+      result.restoration.passed=true
+    } finally {
+      result.restoration.cleanupSucceeded=await main(`__discardRestoreObserver?.cleanup();delete globalThis.__discardRestoreObserver;
+        const activation=await w.webContents.executeJavaScript('window.webContents.activateTab(${candidates[1]})');return activation.success;`)
+      save()
+    }
+    assert(result.restoration.cleanupSucceeded)
+    result.coldLifecycleQualified=true;save()
   }
 }
