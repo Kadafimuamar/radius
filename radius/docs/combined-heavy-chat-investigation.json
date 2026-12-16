@@ -189,8 +189,8 @@
     },
     {
       "item": "Browser interleave timeout",
-      "status": "unresolved",
-      "detail": "Latest completed run times out after four complete chat interactions, during the next browser interleave. Exact awaited operation is not proven from the older generic stack. New operation brackets and pre-read native media resource snapshots will attribute the next failure."
+      "status": "media-renderer-stall-symbolicated-unresolved",
+      "detail": "hCYqxK passes four corrected switch/type/scroll cycles and the canonical download, then times out at interleave-4:media-read. Native media state is running/PiP-protected and both loading flags are false. Direct CDP evaluation also times out. Exact UUID-matched symbols show the renderer main thread waiting in WebRtcAudioRenderer::GetCurrentRenderTime while the audio output thread is in NetEq expansion/AnalyzeSignal. See combined-media-stall-investigation.json. No root-cause fix or memory-policy failure is inferred from the stack alone."
     },
     {
       "item": "Download observer",
