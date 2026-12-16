@@ -137,6 +137,16 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
           return tab?.webContents&&!tab.webContents.isLoading()?{tabId:tab.id,pageId:tab.webContents.id}:false;`))
         target.tabId=identity.tabId;target.pageId=identity.pageId
         await until('cold undo composer hydrated',()=>page(target.pageId,'Boolean(document.querySelector(\'[contenteditable="true"]\'))'))
+        // A newly mounted composer precedes asynchronous history and file-card
+        // hydration. Wait for real product content, never repair selection or
+        // scrolling in the fixture or mistake an initial empty shell for the
+        // restored user state. Missing persisted data still times out/fails.
+        await until('cold undo draft, file card and transcript hydrated',()=>page(target.pageId,`(()=>{
+          const editor=document.querySelector('[contenteditable="true"]');
+          return editor?.textContent===${JSON.stringify(target.before.draft)}&&
+            Boolean(document.querySelector('[data-message-key]'))&&
+            [...document.querySelectorAll('[data-chat-input-shell] [data-attachment-card-title]')]
+              .some(node=>node.textContent===${JSON.stringify(target.before.attachmentTitles[0])});})()`))
         const after=await capture(target)
         result.coldUndo.roundTrips.push({originalPageId,originalTabId,...identity,after});save()
         assertChatSurfaceColdUndo(target.before,after)

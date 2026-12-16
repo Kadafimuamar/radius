@@ -47,7 +47,7 @@
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
     "checkpointAbortRecovery": "Three native regressions passed. Current-toolchain combined run Z569pi reached natural retirement: three checkpointed hosts, two observed stably checkpointed, 24 discarded tabs, no sampled aborting hosts or unexpected cold-host wakes. Overall run failed the interaction deadline; retirement observations do not qualify the complete workload.",
-    "repeatedCloseAndMemorySettlement": "Three corrected normal-close observation cycles completed in bc8xJC; 48 interactions and exact output/drafts passed. All 24 closed chat pages remained alive; their process footprints totaled 3204.06 MiB after the final 60-second idle. Native cache retention is intentional and pre-existing, but not memory-efficiency qualification. Prior invalid destruction-assumption failure remains preserved.",
+    "repeatedCloseAndMemorySettlement": "Matched repeat yvuGFu versus native-cache candidate fjQVLS completed three normal-close cycles each. All 48 interactions and exact output/drafts passed on both. Before retained all 24 closed pages; after retained none. Final app physical footprint 3922.36 versus 533.86 MiB (86.39% lower). One sequential memory comparison, not a hard-cap, long-soak or latency qualification. Cold chat state remains pending; historical failures preserved.",
     "draftAttachmentSelectionScrollAndExactOutput": "Passed warm switching in packaged-space-vm-qTn1Rn on the refreshed candidate: three distinct surfaces, 12 switches, drafts/attachment hashes/backward selections/historical scroll anchors preserved, two exact replay streams. Not retirement or combined-load state preservation.",
     "finalCommitCIAndPackage": "pending"
   },
@@ -237,6 +237,68 @@
     "cleanupSha256": "fa4e1372bc5f5820c6a425a2175c35f301c60dc21d230fa725e537604a7d7854",
     "executionInterventionPerformed": false,
     "cleanupVerified": true
+  },
+  "liveUndoCacheQualification": {
+    "status": "packaged-automatic-reclamation-passed-native-retest-and-cold-chat-state-pending",
+    "electronImplementation": "770725586ae32bd02a7a9002c58b27286959623b",
+    "preview": "candidate_LW1OfxQ0ImoaMSWZIWmMjPn5",
+    "packageReceiptSha256": "3472e329d67bd0c2afceefea2672511c1b5d3a1334c191736ac9da1a29d201f7",
+    "frameworkSha256": "02e3030ab12c75960423690239a1ffc0a47ed2db3c2fc47a2523789aa17e2126",
+    "completePackageVerifier": "passed",
+    "unchangedRadiusArtifacts": ["ASAR", "main", "preload", "renderer tree", "chat resources", "native UI library"],
+    "currentHarnessBeforeRepeat": {
+      "run": "packaged-space-vm-yvuGFu",
+      "resultSha256": "ef688967d4064cfa6f568f6c025751a9831158f18206aec49fef4518bdc959c9",
+      "cleanupSha256": "fb731ead88e57532933b4873bec38b0786911f731a0b6038bae9e80c7fb2b458",
+      "cleanupVerified": true,
+      "cycles": 3,
+      "interactionCyclesCompleted": 48,
+      "exactOutputAndDraftsVerifiedEveryCycle": true,
+      "closedChatPagesStillPresent": 24,
+      "closeSettlementFunctionalPass": false,
+      "forcedGcOrLiveCacheEviction": false,
+      "samplesAt60SecondsAfterEachClose": [
+        { "cumulativeClosedChats": 8, "appPhysicalFootprintMiB": 1707.409912, "closedChatProcessFootprintMiB": 1112.891846, "vmSwapUsedM": 26.12 },
+        { "cumulativeClosedChats": 16, "appPhysicalFootprintMiB": 2806.035767, "closedChatProcessFootprintMiB": 2158.610840, "vmSwapUsedM": 785.25 },
+        { "cumulativeClosedChats": 24, "appPhysicalFootprintMiB": 3922.364502, "closedChatProcessFootprintMiB": 3196.548584, "vmSwapUsedM": 1122.12 }
+      ],
+      "scope": "Repetition of the before workload with the current immutable fixture hashes. Complete unique-owned-process physical-footprint samples, not RSS; swap is VM-wide. Artifact packaging overlapped part of this run on the host; this is memory/correctness evidence, not a controlled latency trial."
+    },
+    "nativeRuntimeFirstAttempt": {
+      "run": "candidate-tart-dHLAyy",
+      "selectedPassed": 13,
+      "selectedFailed": 1,
+      "resultSha256": "677ff07c1d572df8ce638fe3c7fee851a17895e2c1d710bf013a59098fc9f772",
+      "cleanupVerified": true,
+      "failure": "Automatic budget sample wait timed out after 120 seconds. Test did not establish that its two small pages exceeded the byte budget; a real-allocation retest is pending, not an automatic-pressure pass."
+    },
+    "packagedAfter": {
+      "run": "packaged-space-vm-fjQVLS",
+      "resultSha256": "7990b62d96a33579d12edbe4b1b965afbdf8e48464d66a891593527a98b902a5",
+      "cleanupSha256": "47ac9e802f327c3961351e115420236eed8b0335c30369e671e7179299c25947",
+      "cleanupVerified": true,
+      "sameRadiusArtifactsAndWorkloadHashesAsBeforeRepeat": true,
+      "interactionCyclesCompleted": 48,
+      "exactOutputAndDraftsVerifiedEveryCycle": true,
+      "closedChatPagesStillPresent": 0,
+      "closeSettlementFunctionalPass": true,
+      "forcedGcOrLiveCacheEviction": false,
+      "samplesAt60SecondsAfterEachClose": [
+        { "cumulativeClosedChats": 8, "appPhysicalFootprintMiB": 500.455688, "closedChatProcessFootprintMiB": 0, "vmSwapUsedM": 0 },
+        { "cumulativeClosedChats": 16, "appPhysicalFootprintMiB": 553.362305, "closedChatProcessFootprintMiB": 0, "vmSwapUsedM": 33.62 },
+        { "cumulativeClosedChats": 24, "appPhysicalFootprintMiB": 533.862671, "closedChatProcessFootprintMiB": 0, "vmSwapUsedM": 33.62 }
+      ],
+      "finalAppFootprintReductionPercent": 86.389264,
+      "finalNativeBudget": { "status": "under-budget", "cacheEntries": 0, "cacheEntryLimit": 64, "evictedEntries": 24 },
+      "scope": "Single sequential before/after memory comparison. Default automatic renderer budget, no forced GC/eviction/test pressure; cache admission resumes after a fresh under-budget sample. Top-level diagnostic passed stays false; explicit close-settlement functional pass is true. Does not qualify latency, cold chat UI state, a hard memory cap, or the full combined profile."
+    },
+    "remaining": ["Automatic native budget retest", "Cold Undo drafts, file bytes, selection and historical scroll"],
+    "upstreamRefreshObserved": {
+      "radiusMain": "b5818004",
+      "electronStable": "4170c7f8a0",
+      "integrated": false,
+      "scope": "Remote heads advanced after the pinned comparison was built. Finish isolated comparison, then merge and revalidate; these artifacts are not a latest-main qualification."
+    }
   },
   "limitations": [
     "Previous 15-minute candidate-only results do not prove a whole-app speedup or establish whether stress failures are regressions.",
