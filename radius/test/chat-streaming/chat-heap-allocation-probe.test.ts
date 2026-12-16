@@ -5,8 +5,8 @@ import * as fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runInNewContext } from 'node:vm'
-import { installChatHeapProbe, createChatHeapAllocationProbe } from './fixtures/chat-heap-allocation-probe.mjs'
+import { createContext, runInContext, runInNewContext } from 'node:vm'
+import { installChatHeapProbe, createChatHeapAllocationProbe, createChatPageHeapSnapshotProbe } from './fixtures/chat-heap-allocation-probe.mjs'
 
 class Client extends EventEmitter {
   attached = false
@@ -137,4 +137,63 @@ test('capture abort marker and invalid file labels cannot produce completed evid
     assert.equal(client.attached, false)
     assert.deepEqual(fs.readdirSync(directory), ['abort.json'])
   } finally { fs.rmSync(directory, { recursive: true }) }
+})
+
+test('chat-page snapshot attaches only at the capture boundary and records the actual guest PID', async () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'chat-page-heap-probe-')), client = new Client()
+  const page = { debugger: client, getOSProcessId: () => 99, isDestroyed: () => false,
+    getURL: () => 'radius://chat/?id=heavy-fixture-0', isFocused: () => false, getBrowserResourceState: () => ({ lifecycleState: 'running' }) }
+  const context = createContext({ Buffer, URL, setTimeout, clearTimeout,
+    process: { mainModule: { require: (name: string) => {
+      if (name === 'electron') return { webContents: { fromId: (id: number) => { assert.equal(id, 42); return page } } }
+      if (name === 'node:fs') return fs
+      if (name === 'node:crypto') return { createHash }
+      throw Error('Unexpected dependency')
+    } } } })
+  const report: { manifest: { longChatOnly: boolean; combinedChatProbe: boolean }; chatHeapAllocation?: {
+    targetRole: string; pid: number; completed: boolean; cleanupSucceeded?: boolean; snapshot: { file: string }; heapBeforeSnapshot: { usedSize: number }
+  } } = { manifest: { longChatOnly: true, combinedChatProbe: false } }
+  const probe = createChatPageHeapSnapshotProbe({ report, directory, save() {}, evaluate: (code: string) => runInContext(code, context) })
+  try {
+    await assert.rejects(probe.start({ chatPageId: -1 }), /owned chat page/)
+    await probe.start({ chatPageId: 42 })
+    assert.equal(client.isAttached(), false, 'Wheel interactions retain exclusive debugger ownership')
+    assert.equal(await probe.observe(59999), false)
+    assert.equal(client.calls.length, 0)
+    assert.equal(await probe.observe(60000), true)
+    assert.equal(report.chatHeapAllocation!.targetRole, 'chat-page')
+    assert.equal(report.chatHeapAllocation!.pid, 99)
+    assert.equal(report.chatHeapAllocation!.heapBeforeSnapshot.usedSize, 42)
+    assert.equal(report.chatHeapAllocation!.snapshot.file, join(directory, 'chat-page-at-60s.heapsnapshot'))
+    assert(!client.calls.includes('HeapProfiler.getSamplingProfile'), 'No interval allocation profile is claimed')
+    assert(!client.calls.includes('HeapProfiler.collectGarbage'))
+    await probe.cleanup()
+    assert.equal(report.chatHeapAllocation!.cleanupSucceeded, true)
+    assert.equal(client.isAttached(), false)
+  } finally { await probe.cleanup(); fs.rmSync(directory, { recursive: true }) }
+})
+
+test('guest heap diagnostics refuse foreign pages and leave an existing debugger untouched', async () => {
+  for (const foreign of [true, false]) {
+    const client = new Client(); client.attached = !foreign
+    const page = { debugger: client, isDestroyed: () => false,
+      getURL: () => foreign ? 'https://example.test/private' : 'radius://chat/?id=heavy-fixture-0' }
+    const context = createContext({ Buffer, URL, setTimeout, clearTimeout,
+      process: { mainModule: { require: (name: string) => name === 'electron'
+        ? { webContents: { fromId: () => page } } : name === 'node:fs' ? fs : { createHash } } } })
+    const report: { manifest: { longChatOnly: boolean; combinedChatProbe: boolean }; chatHeapAllocation?: { completed: boolean; status: string } } = {
+      manifest: { longChatOnly: true, combinedChatProbe: false },
+    }
+    const probe = createChatPageHeapSnapshotProbe({ report, directory: '/unused', save() {}, evaluate: (code: string) => runInContext(code, context) })
+    await probe.start({ chatPageId: 42 })
+    await assert.rejects(probe.observe(60000), foreign ? /foreign page/ : /existing debugger/)
+    assert.equal(report.chatHeapAllocation!.completed, false)
+    assert.equal(report.chatHeapAllocation!.status, 'failed')
+    await probe.cleanup()
+    assert.equal(client.attached, !foreign)
+    assert.equal(client.calls.length, 0)
+  }
+  const client = new Client()
+  await assert.rejects(installChatHeapProbe({ debugger: client }, '/unused', fs, createHash, { filePrefix: '../escape' }), /capture prefix/)
+  assert.equal(client.attached, false)
 })

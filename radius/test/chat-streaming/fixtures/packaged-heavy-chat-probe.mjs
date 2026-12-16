@@ -319,7 +319,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     for (const tab of tabs) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
     await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
-    await allocationProbe?.start()
+    await allocationProbe?.start({ chatPageId: tabs[0].pageId })
     await main('__heavyRuntime.start();return true;')
     replayStarted = performance.now()
     step('eight-streams-running')

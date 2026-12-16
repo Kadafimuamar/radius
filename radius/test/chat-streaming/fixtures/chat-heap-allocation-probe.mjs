@@ -5,7 +5,9 @@ import { setTimeout, clearTimeout } from 'node:timers'
 /** Serialized into the owned app main process; never exports heap objects to its inspector. */
 export async function installChatHeapProbe(contents, directory, fs, createHash, limits = {}) {
   const client = contents.debugger
-  if (client.isAttached()) throw Error('Refusing to replace an existing host debugger')
+  if (client.isAttached()) throw Error('Refusing to replace an existing debugger')
+  const filePrefix = limits.filePrefix ?? 'chat-host'
+  if (!['chat-host', 'chat-page'].includes(filePrefix)) throw Error('Invalid owned capture prefix')
   const maxSnapshotBytes = limits.maxSnapshotBytes ?? 512 * 1024 ** 2
   const timeoutMs = limits.timeoutMs ?? 120000
   let attached = false, sampling = false, disposed = false
@@ -15,7 +17,7 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
   }
   const path = (label, suffix) => {
     if (!/^[a-z0-9-]+$/.test(label)) throw Error('Invalid owned capture label')
-    return directory + '/chat-host-' + label + suffix
+    return directory + '/' + filePrefix + '-' + label + suffix
   }
   const dispose = async () => {
     if (disposed) return
@@ -95,6 +97,53 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
       return { file, bytes, sha256: hash.digest('hex') }
     },
     dispose,
+  }
+}
+
+/** Attach only between interaction cycles: the wheel probe owns the page
+ * debugger during each gesture. This is a point-in-time snapshot, not a live
+ * allocation profile, and never interferes with another debugger owner. */
+export function createChatPageHeapSnapshotProbe({ evaluate, report, save, directory }) {
+  assert.equal(report.manifest.longChatOnly, true)
+  assert.equal(report.manifest.combinedChatProbe, false)
+  const record = report.chatHeapAllocation = { status: 'created', targetRole: 'chat-page', completed: false,
+    snapshotAfterMs: 60000, maximumSnapshotBytes: 512 * 1024 ** 2,
+    scope: 'Intrusive point-in-time snapshot of the first synthetic chat page after 60 seconds of the unchanged long replay. No interval allocation profile, latency, memory-settlement or workload acceptance.' }
+  const main = (body, timeout) => evaluate(`(async()=>{const e=process.mainModule.require('electron');${body}})()`, timeout)
+  let targetId
+  return {
+    async start({ chatPageId } = {}) {
+      assert(Number.isSafeInteger(chatPageId) && chatPageId > 0, 'An explicit owned chat page is required')
+      targetId = chatPageId
+      record.webContentsId = targetId
+      record.status = 'waiting-for-capture'; save()
+    },
+    async observe(elapsedMs) {
+      assert(targetId, 'Pin the chat page before observing')
+      if (record.completed) return true
+      if (elapsedMs < record.snapshotAfterMs) return false
+      record.status = 'snapshotting'; record.elapsedMs = elapsedMs; save()
+      try {
+        const value = await main(`const c=e.webContents.fromId(${targetId});
+          if(!c||c.isDestroyed())throw Error('Owned chat page disappeared');
+          const url=new URL(c.getURL());if(url.protocol!=='radius:'||url.hostname!=='chat'||url.searchParams.get('id')!=='heavy-fixture-0')throw Error('Refusing to profile a foreign page');
+          globalThis.__chatHeapProbe=await (${installChatHeapProbe.toString()})(c,${JSON.stringify(directory)},process.mainModule.require('node:fs'),process.mainModule.require('node:crypto').createHash,{filePrefix:'chat-page'});
+          return {pid:__chatHeapProbe.pid,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),heapBeforeSnapshot:await c.debugger.sendCommand('Runtime.getHeapUsage')};`)
+        Object.assign(record, value); save()
+        record.snapshot = await main("return __chatHeapProbe.snapshot('at-60s');", 150000)
+        record.completed = true; record.status = 'captured'; save()
+        return true
+      } catch (error) {
+        record.status = 'failed'; record.error = String(error); save(); throw error
+      }
+    },
+    async cleanup() {
+      try {
+        await main('try{await globalThis.__chatHeapProbe?.dispose()}finally{delete globalThis.__chatHeapProbe}return true;')
+        record.cleanupSucceeded = true
+      } catch (error) { record.cleanupSucceeded = false; record.cleanupError = String(error) }
+      save()
+    },
   }
 }
 
