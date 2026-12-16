@@ -173,6 +173,29 @@ export async function inspectDocumentExecution(contents, expected, timeoutMs = 2
   } finally { globalThis.clearTimeout(timer); if (debuggerAPI.isAttached()) debuggerAPI.detach() }
 }
 
+/** Failure-only causal probe, never an acceptance fallback or app workaround. */
+export async function probeDocumentWithBackgroundLease(contents, expected, timeoutMs = 5000) {
+  if (!contents || contents.isDestroyed()) return { unavailable: 'destroyed' }
+  const lease = contents._acquireBackgroundRendering()
+  let timer
+  const startedAt = Date.now()
+  const result = { released: false }
+  try {
+    result.nativeStateWithLease = contents.getBrowserResourceState()
+    result.execution = await Promise.race([
+      contents.executeJavaScript('document.querySelector("#document")?.value', false).then(value =>
+        ({ responded: true, valueMatchesExpected: value === expected, valueLength: value?.length })),
+      new Promise(resolve => { timer = globalThis.setTimeout(() => resolve({ timeout: true }), timeoutMs) }),
+    ])
+    result.elapsedMs = Date.now() - startedAt
+  } finally {
+    globalThis.clearTimeout(timer)
+    result.released = contents._releaseBackgroundRendering(lease)
+  }
+  if (!result.released) throw Error('Diagnostic background rendering lease was not released')
+  return result
+}
+
 export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
@@ -364,6 +387,8 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         // Capture native scheduling before attaching: a debugger can change it.
         result.documentRendererDiagnostic = await main(`return (${inspectDocumentExecution.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
         result.documentStateAfterDebugger = await documentNative(document).catch(error => ({ error: String(error) }))
+        result.documentBackgroundLeaseProbe = await main(`return (${probeDocumentWithBackgroundLease.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
+        result.documentStateAfterLease = await documentNative(document).catch(error => ({ error: String(error) }))
         save()
       }
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))

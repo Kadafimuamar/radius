@@ -2,7 +2,27 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('failure-only background lease probe releases on success, timeout and native snapshot failure', async () => {
+  let leases = 0
+  const contents = { isDestroyed: () => false,
+    _acquireBackgroundRendering() { leases++; return 42 },
+    _releaseBackgroundRendering(id: number) { assert.equal(id, 42); leases--; return true },
+    getBrowserResourceState: () => ({ lifecycleState: 'running' }),
+    async executeJavaScript(_code: string, gesture: boolean): Promise<string> { assert.equal(gesture, false); return 'draft' },
+  }
+  const result = await probeDocumentWithBackgroundLease(contents, 'draft')
+  assert.equal(result.execution.valueMatchesExpected, true)
+  assert.equal(result.released, true)
+  assert.equal(leases, 0)
+  contents.executeJavaScript = () => new Promise<string>(() => {})
+  assert.equal((await probeDocumentWithBackgroundLease(contents, 'draft', 5)).execution.timeout, true)
+  assert.equal(leases, 0)
+  contents.getBrowserResourceState = () => { throw Error('snapshot failed') }
+  await assert.rejects(probeDocumentWithBackgroundLease(contents, 'draft'), /snapshot failed/)
+  assert.equal(leases, 0)
+})
 
 test('document execution diagnostic preserves an existing debugger and detects destroyed contents', async () => {
   assert.deepEqual(await inspectDocumentExecution({ isDestroyed: () => true }, ''), { unavailable: 'destroyed' })
