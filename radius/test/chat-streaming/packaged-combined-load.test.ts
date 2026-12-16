@@ -86,7 +86,7 @@ test('combined browser page is deterministic, substantial and has no external re
 
 test('serialized media observation uses actual inbound stats and preserves missing counters', async () => {
   const video = { paused: false, currentTime: 12 }
-  const media = { receiver: { connectionState: 'connected', getStats: async () => new Map([
+  const media = { lastStatsPhase: '', receiver: { connectionState: 'connected', getStats: async () => new Map([
     ['audio', { type: 'inbound-rtp', kind: 'audio', bytesReceived: 800, totalSamplesReceived: 48000 }],
     ['video', { type: 'inbound-rtp', kind: 'video', bytesReceived: 1000, framesDecoded: 24 }],
     ['outbound', { type: 'outbound-rtp', kind: 'video', bytesSent: 2000 }],
@@ -99,7 +99,14 @@ test('serialized media observation uses actual inbound stats and preserves missi
   assert.equal(value.inbound[1].framesDecoded, 24)
   assert.equal(value.inbound[0].framesDecoded, undefined)
   assert.equal(value.pip, true)
+  assert.equal(media.lastStatsPhase, 'received')
   await assert.rejects(runInNewContext(`(${readLoopbackMedia.toString()})()`, { window: {} }), /not running/)
+})
+
+test('pending media stats can be distinguished from a script that never entered the renderer', async () => {
+  const media = { lastStatsPhase: '', receiver: { getStats: () => new Promise(() => {}) } }
+  void runInNewContext(`(${readLoopbackMedia.toString()})()`, { window: { __combinedMedia: media } })
+  assert.equal(media.lastStatsPhase, 'requested')
 })
 
 test('serialized media cleanup releases PiP, clocks, tracks and both local peers', async () => {

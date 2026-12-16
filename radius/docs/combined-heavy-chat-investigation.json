@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "status": "combined-diagnostic-failing-investigation-open",
   "releaseReady": false,
-  "latestFixtureSource": "d9705f83dc1fdd96070c70972ed5af26c5f305b2",
-  "latestFixtureRuntimeStatus": "Native-session download snapshots and finer operation/media-state brackets added after the latest VM run; runtime verification pending.",
+  "latestFixtureSource": "c17f317c416ee4cd77e89c38e7d7c78f7836fcb3",
+  "latestFixtureRuntimeStatus": "Native-session download snapshot now passes with exact bytes/hash. Combined remains failing. Isolated cold/warm native registration controls reproduce a Space preparation/commit race; fork fix 5a237cf113 is building, runtime verification pending. Wheel response now measures same-row displacement at trusted event time; no combined runtime pass yet.",
   "package": {
     "radiusBundle": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
     "electronSource": "c14514cb81a19b4c9563272875ce8541d5b34e3c",
@@ -179,13 +179,13 @@
   "findings": [
     {
       "item": "Space cancellation",
-      "status": "unresolved",
-      "detail": "Packaged performSwitch rejects at preparePresentation ready/generation validation. Need distinguish native preparation returning false from an obsolete generation; do not add blind retries."
+      "status": "native-race-reproduced-fix-building",
+      "detail": "UyA2MA logs native preparation false with frame-or-ownership-invalidated as the same new host finishes loading. biUydu isolates first host registration during preparation: before/none controls pass, during fails. Expanded nuEB6B reproduces four cold/warm timing failures; all four before/none controls and four navigation/detach invalidation controls pass. Fork 5a237cf113 adopts the first same-document registration while retaining subsequent invalidation fences. Preview candidate_zPW8iH2JmNZhkfE_Ku6JhDBo is building; no app retry introduced."
     },
     {
       "item": "Scrolling",
       "status": "unresolved",
-      "detail": "Trusted wheel delivery alone is insufficient. One run failed the absolute offset check; four cycles passed later without changing product code. Added target ancestry, scroll events and visible message-anchor diagnostics; no input delay or scroll setter added."
+      "detail": "CwsRjG has a trusted wheel with the same visible row moving rigidly down 181 px, but the old assertion compares against a stale pre-input absolute offset and fails. Source 06a3f2ad uses event-time same-row displacement, rejecting untrusted events, wrong direction, earlier events, different rows and row expansion. The next combined run fails earlier at native preparation, so corrected scroll runtime acceptance remains pending. Transient input response is not stable anchor restoration or frame smoothness."
     },
     {
       "item": "Browser interleave timeout",
@@ -194,8 +194,46 @@
     },
     {
       "item": "Download observer",
-      "status": "fixture-updated-runtime-pending",
-      "detail": "Radius consumes native Session download snapshots, not legacy DownloadItem path callbacks. The fixture now configures native session download preferences and observes the same canonical snapshot API. File reads refuse unexpected paths; observer failures stay test failures, not uncaught main-process exceptions. Do not infer that native preference changes failed merely from the legacy getter discrepancy."
+      "status": "canonical-observer-runtime-passed",
+      "detail": "CwsRjG completes the 4194304-byte download through Radius's canonical native Session snapshot API, with SHA256 bce1be3c908a66e4ef845efaf81763bb1549f635ca4e9f212ab3026562c3c810. The combined run still fails on the separate scroll assertion. File reads refuse unexpected paths and observer failures remain contained."
+    }
+  ],
+  "followupRuns": [
+    {
+      "run": "packaged-space-vm-CwsRjG",
+      "sourceCommit": "a6444a82e85a694c2596176526629e80da284073",
+      "resultSha256": "f2c592f7466f3b5959d1c004835d6d9f49259cc12f1f89fd77ebad0bb9b952a7",
+      "passed": false,
+      "finding": "Native download bytes/hash pass; stale absolute scroll assertion fails despite event-time rigid row displacement.",
+      "cleanupVerifiedAbsent": true,
+      "cleanupSynchronized": true
+    },
+    {
+      "run": "packaged-space-vm-UyA2MA",
+      "sourceCommit": "06a3f2ad56fade6a3d443d4c654d4ecc4370e074",
+      "resultSha256": "d96782bcb7e893dd450e8c286903cd4f0a2678df8d0ea4f5741cf1bf293c9044",
+      "passed": false,
+      "finding": "Native preparation resolves false, frame-or-ownership-invalidated, during new Space startup. Corrected scrolling check is not reached.",
+      "cleanupVerifiedAbsent": true,
+      "cleanupSynchronized": true
+    },
+    {
+      "run": "packaged-space-vm-biUydu",
+      "sourceCommit": "b484a601207a89f36c174522c7c34d192abd4d87",
+      "resultSha256": "f5fe9ff1b6a9f531c5d454d28f6ef595541894cad6000b83b1b05aa35fff587d",
+      "passed": false,
+      "finding": "Isolated registration before/none pass; registration during preparation fails.",
+      "cleanupVerifiedAbsent": true,
+      "cleanupSynchronized": true
+    },
+    {
+      "run": "packaged-space-vm-nuEB6B",
+      "sourceCommit": "c17f317c416ee4cd77e89c38e7d7c78f7836fcb3",
+      "resultSha256": "b08b89ce51aee36aa8f731803dfd34feb19851176a9f7a7bf372fff933347bd2",
+      "passed": false,
+      "finding": "Expanded 12-case native matrix: four successful cold/warm before/none controls, four reproduced registration timing failures, four correct navigation/detach invalidations.",
+      "cleanupVerifiedAbsent": true,
+      "cleanupSynchronized": true
     }
   ],
   "sourceChecks": {
@@ -205,7 +243,7 @@
     "testTypecheck": "1446 diagnostics, none in changed packaged-heavy-chat/packaged-combined-load files; repository typecheck is not clean"
   },
   "cleanup": {
-    "guestRoots": "All eight runs have removal and fs-sync receipts.",
+    "guestRoots": "All eight original runs and four follow-up runs have removal and fs-sync receipts.",
     "harnessCleanup": "Some failed runs timed out stopping media through the inspector; final process/profile cleanup is distinct from a successful media shutdown.",
     "outsideProfileDownload": "FmNDsw's confirmed escaped file had 4194304 bytes and SHA256 bce1be3c908a66e4ef845efaf81763bb1549f635ca4e9f212ab3026562c3c810, creation timestamp matched that run, and it was removed. A subsequent fresh VM boot found no remaining matching combined-download*.bin files in the VM Downloads directory.",
     "vm": "Stopped after the cleanup recheck. Unrelated VM untouched."
@@ -215,11 +253,11 @@
     "The available local Electron dSYM UUID did not match this package; it was not used to attribute stripped Electron frames. The native modal was established by AppKit NSAlert.runModal and the captured screen."
   ],
   "next": [
-    "Rerun latest fixture to attribute the browser interleave timeout and verify the canonical download snapshot path.",
-    "Isolate Space preparation cancellation and scroll/anchor behavior without counting a retry as a pass.",
+    "Finish exact-source native Preview and rerun the 12-case registration/preparation control; then rerun combined stress with byte-identical Radius resources.",
+    "Attribute the media/browser interleave timeout and validate event-time wheel response plus stable scroll/anchor behavior without counting a retry as a pass.",
     "Separate website and chat cardinalities before final combined acceptance; this diagnostic used 70 total tabs, not 70 website tabs plus chat.",
     "Complete all three primary profiles, calibrated frame clocks, protected-work continuity, attachments/selection/scroll restoration, normal-grace retirement, repeated whole-process memory settlement, controlled physical pressure and bounded live-agent checks."
   ],
   "acceptanceContract": "heavy-chat-performance-acceptance.json",
-  "interpretation": "Diagnostic harness changes only; no new production optimization or completed combined acceptance is claimed. Chat-only qualification remains valid in its separate pinned scope. No production release or dependency promotion."
+  "interpretation": "Fork correctness fix 5a237cf113 is pushed but runtime validation is pending. No completed combined acceptance or new measured performance improvement is claimed. Chat-only qualification remains valid in its separate pinned scope. No production release or dependency promotion."
 }

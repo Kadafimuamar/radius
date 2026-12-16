@@ -129,7 +129,9 @@ export function installNativePreparationObserver(electron) {
 export async function readLoopbackMedia() {
   const m = window.__combinedMedia
   if (!m) throw Error('Media fixture is not running')
+  m.lastStatsPhase = 'requested'
   const inbound = [...(await m.receiver.getStats()).values()].filter(s => s.type === 'inbound-rtp')
+  m.lastStatsPhase = 'received'
   return { connection: m.receiver.connectionState, audioContext: m.audio.state,
     pip: document.pictureInPictureElement === m.video, paused: m.video.paused, currentTime: m.video.currentTime,
     presentedFrames: m.presentedFrames, maxFrameCallbackGapMs: m.maxFrameCallbackGapMs, errors: m.errors,
@@ -175,8 +177,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     result.switches.push({ spaceId: target.spaceId, automationRoundTripMs: performance.now() - before })
   }
   const readMedia = async () => {
-    const resource = await main(`return e.webContents.fromId(${mediaPage}).getBrowserResourceState();`)
-    result.pendingMediaRead = { at: new Date().toISOString(), pageId: mediaPage, resource }; save()
+    const native = await main(`const c=e.webContents.fromId(${mediaPage});return {resource:c.getBrowserResourceState(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),pid:c.getOSProcessId()};`)
+    const { resource } = native
+    result.pendingMediaRead = { at: new Date().toISOString(), pageId: mediaPage, ...native }; save()
     const value = await page(mediaPage, `(${readLoopbackMedia.toString()})()`)
     assert.equal(value.connection, 'connected'); assert.equal(value.audioContext, 'running')
     assert.equal(value.pip, true); assert.equal(value.paused, false); assert.deepEqual(value.errors, [])
@@ -325,7 +328,18 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     async diagnose() {
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
       result.download = await main(`const d=globalThis.__combinedDownload;if(d)await d.refresh();return d?{done:d.done,status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource}:null;`).catch(error => ({ error: String(error) }))
-      if (mediaPage) result.mediaFailureState = await main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),resource:c.getBrowserResourceState()}:null;`).catch(error => ({ error: String(error) }))
+      if (mediaPage) {
+        result.mediaFailureState = await main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),resource:c.getBrowserResourceState()}:null;`).catch(error => ({ error: String(error) }))
+        // Only after failure: bypass executeJavaScript's loading gate to tell
+        // an unresponsive renderer from a pending page getStats() or load wait.
+        // Never displace an existing debugger, and bound/detach our own probe.
+        result.mediaRendererDiagnostic = await main(`const c=e.webContents.fromId(${mediaPage});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
+          const d=c.debugger;if(d.isAttached())return {unavailable:'debugger-already-attached'};
+          let timer;d.attach('1.3');try{return await Promise.race([
+            d.sendCommand('Runtime.evaluate',{returnByValue:true,expression:'(()=>{const m=window.__combinedMedia;return {readyState:document.readyState,visibility:document.visibilityState,phase:m?.phase,statsPhase:m?.lastStatsPhase,connection:m?.receiver?.connectionState,presentedFrames:m?.presentedFrames,currentTime:m?.video?.currentTime,paused:m?.video?.paused}})()'}),
+            new Promise(resolve=>{timer=setTimeout(()=>resolve({timeout:true}),2000)})]);
+          }finally{clearTimeout(timer);if(d.isAttached())d.detach();}`).catch(error => ({ error: String(error) }))
+      }
       save()
     },
     async cleanup() {
