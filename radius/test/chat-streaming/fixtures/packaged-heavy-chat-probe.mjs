@@ -283,9 +283,11 @@ export function packagedHistoryTurns(config, id) {
 export function readHeavyChatHost(electron, window) {
   return { windowId: window.id, pid: window.webContents.getOSProcessId(),
     activeTabId: window.getActiveBrowserTabId(),
-    state: window.webContents.getRestorableHostState(),
-    resource: window.webContents.getBrowserResourceState(),
-    budget: electron.app.getBrowserResourceBudget(),
+    // The same external replay also runs against the unmodified stable fork.
+    // Absence is unavailable, not a zero measurement or a ready lifecycle.
+    state: window.webContents.getRestorableHostState?.() ?? null,
+    resource: window.webContents.getBrowserResourceState?.() ?? null,
+    budget: electron.app.getBrowserResourceBudget?.() ?? null,
     tabs: window.getBrowserTabs().map(tab => ({ id: tab.id, discarded: tab.discarded, crashed: tab.crashed,
       pid: tab.webContents?.getOSProcessId() ?? 0 })) }
 }

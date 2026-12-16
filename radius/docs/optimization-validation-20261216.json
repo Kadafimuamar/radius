@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "in-progress-not-merge-qualification",
+  "bases": {
+    "radiusMain": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+    "electronStable": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df"
+  },
+  "candidate": {
+    "radiusProduction": "34a8c0bf35adecc0b376abbdc82fd836fb4c491e",
+    "electron": "1cdce22bb357a0a73a748cecd35a6f397d477427",
+    "preview": "candidate_MkwkZJW3YmHCAf85B7w979qX"
+  },
+  "baseline": {
+    "radiusProduction": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+    "electron": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df",
+    "preview": "candidate_468AQWS3AEOGmeEIlDmGzg7v",
+    "validationBranch": "codex/validate-performance-baseline-20261216",
+    "canonicalRadiusBuild": "passed; runtime packaging pending"
+  },
+  "comparisonContract": {
+    "environment": "Same dedicated 2-vCPU/4-GiB macOS Tart VM; fresh disposable profiles; serial measured workloads",
+    "replays": "Same deterministic agent replay, input schedule, payloads and history; no model calls",
+    "repetitions": "At least three completed runs per variant per comparison; alternate execution order",
+    "identity": "Exact source and app/resource/framework hashes; version labels alone are insufficient",
+    "baselineDiagnostics": "Unavailable pending-fork APIs must be null, not zero or fake successful states; candidate still requires all APIs",
+    "limits": "Automation timings are not input-to-visible-frame latency; VM results do not establish physical-machine performance"
+  },
+  "gates": {
+    "pairedChat": "pending",
+    "pairedCommonOperations": "pending",
+    "pairedCombinedStress": "pending",
+    "physicalFrameLatencyAndBlankFrames": "pending",
+    "checkpointAbortRecovery": "investigating prior stuck-abort observation",
+    "repeatedCloseAndMemorySettlement": "pending",
+    "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
+    "finalCommitCIAndPackage": "pending"
+  },
+  "focusedChecks": {
+    "checkpointAndNativeWindowSessionTests": { "passed": 81, "failed": 0 },
+    "heavyChatFixtureTests": { "passed": 14, "failed": 0 },
+    "electronProjectionTests": { "passed": 30, "failed": 0 },
+    "electronLifecycleLocal": { "passed": 16, "bundleUnavailableLocally": "rolldown missing; refreshed branch checkpoint-ownership CI passed" }
+  },
+  "limitations": [
+    "Previous 15-minute candidate-only results do not prove a whole-app speedup or establish whether stress failures are regressions.",
+    "An execution-protection gap in lifecycle transport is a hypothesis until causal runtime evidence is collected.",
+    "No production publication, PR merge, or acceptance declaration is authorized by this receipt."
+  ]
+}

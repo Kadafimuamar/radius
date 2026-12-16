@@ -62,6 +62,19 @@ test('serialized chat host observation preserves native selection and backlog wi
   assert.equal(actual.budget.successfulPasses, 3)
 })
 
+test('stable baseline observation marks absent fork diagnostics unavailable, without hiding real API errors', () => {
+  const electron = { app: {} }
+  const window = { id: 9, getActiveBrowserTabId: () => 42, getBrowserTabs: () => [],
+    webContents: { getOSProcessId: () => 100 } }
+  const actual = runInNewContext(`(${readHeavyChatHost.toString()})(electron, window)`, { electron, window })
+  assert.equal(actual.state, null)
+  assert.equal(actual.resource, null)
+  assert.equal(actual.budget, null)
+  assert.equal(actual.pid, 100)
+  Object.assign(electron.app, { getBrowserResourceBudget() { throw Error('native diagnostic failed') } })
+  assert.throws(() => readHeavyChatHost(electron, window), /native diagnostic failed/)
+})
+
 test('long combined mode streams for 900 seconds with interaction through 840 seconds', () => {
   const short = packagedHeavyChatConfig(true), long = packagedHeavyChatConfig(true, true)
   assert.equal(short.durationSeconds, 60); assert.equal(short.interactionCount, 16)
