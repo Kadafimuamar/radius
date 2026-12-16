@@ -91,7 +91,7 @@ export async function claimTab(
     if (isChatSurfaceUrl(resolved.getURL())) {
       throw new Error('browser_claim_tab cannot claim the chat page target.')
     }
-    const page = browserSessions.for(context).bindWebContents(resolved, { context })
+    const page = browserSessions.for(context).bindWebContents(resolved, { context, claimControl: true })
     const target = normalizeBrowserHarnessTab(context, page.wc)
     return {
       ok: true,
@@ -138,7 +138,7 @@ export async function claimTab(
     currentBrowserTab: requested,
     browserUrl: requested.url ?? context.browserUrl,
   }
-  const page = browserSessions.for(context).bindWebContents(resolved, { context })
+  const page = browserSessions.for(context).bindWebContents(resolved, { context, claimControl: true })
   const target = normalizeBrowserHarnessTab(claimContext, page.wc)
   return {
     ok: true,

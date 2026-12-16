@@ -20,7 +20,7 @@ export async function wait(
   input: unknown,
 ): Promise<Record<string, unknown>> {
   const { kind, urlPattern, loadState, timeoutMs } = parseBrowserWaitInput(input)
-  const wc = (await browserSessions.for(context).ensureActivePage(context)).wc
+  const wc = (await browserSessions.for(context).ensureActivePage(context, { readOnly: true })).wc
   const startedAt = Date.now()
 
   if (kind === 'timeout') {

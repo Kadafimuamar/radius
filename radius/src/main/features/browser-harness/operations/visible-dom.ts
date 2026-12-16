@@ -13,7 +13,7 @@ export async function visibleDom(
   input: unknown,
 ): Promise<Record<string, unknown>> {
   const { maxChars } = parseBrowserVisibleDomInput(input)
-  const wc = (await browserSessions.for(context).ensureActivePage(context)).wc
+  const wc = (await browserSessions.for(context).ensureActivePage(context, { readOnly: true })).wc
   const observation = await withTimeout(
     observe(wc, context, maxChars),
     BROWSER_STATE_TIMEOUT_MS,

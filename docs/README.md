@@ -26,8 +26,8 @@ nothing else:
 - **Radius CLI** contains installation, command, automation, and cookbook pages.
 - **Project settings** contains environment, Git, worktree, lifecycle-script,
   and TOML reference pages.
-- Transport, credential-storage implementation, protocol, IPC, and
-  browser-engine details belong in `../specs/`, not the public Mintlify site.
+- Keep transport, credential-storage implementation, protocol, IPC, and
+  browser-engine internals out of the public Mintlify site.
 
 ## Preview locally
 
@@ -53,7 +53,5 @@ Connect this monorepo in Mintlify and set the documentation directory to
 directory.
 
 The public documentation URL is `https://radiusbrowser.com/docs`. Mintlify is
-configured to host at the `/docs` subpath, while the Radius website proxies that
-path to the generated Mintlify site through `../website/vercel.json`. Keep the
-Mintlify custom domain and those Vercel rewrites in sync when changing either
-the public domain or the Mintlify site identifier.
+configured to host at the `/docs` subpath. Keep the Mintlify custom domain and
+site identifier in sync when changing the public documentation URL.

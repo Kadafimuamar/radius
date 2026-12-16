@@ -18,7 +18,6 @@ import {
 } from '../runtime/browser-shell-runtime-provider-data'
 import {
   normalizeBrowserShellRuntimeProvider,
-  resolveBrowserShellRuntimeSelection,
 } from '../runtime/browser-shell-runtime-selection'
 import {
   loadInitialChatConversationsState,
@@ -34,6 +33,11 @@ export interface BrowserShellHostBrowserTab {
   favicon?: string
   active: boolean
 }
+
+// Runtime objects are immutable in host state. A local composer change creates
+// a new object, while one loaded from storage can be refreshed on the next open
+// and may only backfill an absent database value.
+export const conversationRuntimePersistence = new WeakMap<Partial<BrowserShellRuntimeSelection>, 'cached' | 'saved'>()
 
 export type RuntimeSelectionByConversationId = Record<
   string,
@@ -80,16 +84,6 @@ export const CHAT_HOST_REDUCER_DEPS: ChatHostReducerDeps = {
 
 export function createInitialBrowserShellChatHostState(): BrowserShellChatHostState {
   const persisted = loadInitialChatConversationsState()
-  const runtimeByConversationId = { ...persisted.runtimeByConversationId }
-  for (const [conversationId, status] of Object.entries(persisted.runtimeStatusByConversationId)) {
-    if (status !== 'conversation-scoped') continue
-    // Legacy storage could contain only a partial patch. Materialize it once
-    // without consulting the user's current defaults so restored chats cannot
-    // drift when those defaults change later.
-    runtimeByConversationId[conversationId] = resolveBrowserShellRuntimeSelection({
-      patch: runtimeByConversationId[conversationId],
-    })
-  }
   return {
     ...persisted,
     activeBrowserTabId: null,
@@ -99,7 +93,6 @@ export function createInitialBrowserShellChatHostState(): BrowserShellChatHostSt
     pendingSeedHtmlContentByBrowserTabId: {},
     pendingSeedImageAttachmentsByBrowserTabId: {},
     browserTabs: [],
-    runtimeByConversationId,
     runtimeSelectionRevision: 0,
     dismissedCurrentTabByConversationId: persisted.dismissedCurrentTabByConversationId ?? {},
     displayedCurrentTabByConversationId: persisted.displayedCurrentTabByConversationId ?? {},

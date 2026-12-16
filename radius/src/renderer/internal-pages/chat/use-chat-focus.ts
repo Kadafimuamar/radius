@@ -2,6 +2,7 @@ import React from 'react'
 import { NativeOmnibarPageFocusLease } from '@renderer/features/navigation/lib/native-omnibar-page-focus'
 import { usePageInputFocus } from '../shared/use-page-input-focus'
 import { blurPageEditor, focusPageEditor, mountedPageEditorView } from '../shared/page-editor-focus'
+import { useComposerFocusShortcut } from './chat-composer-focus'
 import { pageFocus } from '../shared/page-focus'
 import type { BrowserShellChatEditorHandle } from '@renderer/features/chat/host/types'
 import type { ProjectTerminalDockHandle } from '@renderer/features/terminal/project-terminal-dock'
@@ -82,35 +83,7 @@ export function useChatFocus() {
   }, [closeMenuRef])
   const focusComposerFromShortcutRef = useLatestValue(focusComposerFromShortcut)
 
-  React.useEffect(() => {
-    // Fallback for the in-page case when the `chat.focus-composer`
-    // globalShortcut registration is unavailable (another app owns Cmd+E):
-    // with page focus the raw keydown still reaches this document. The
-    // primary delivery is the host's `newtab:focus-intent` message, which
-    // works even when key focus is in the address bar or native omnibar —
-    // states this page's own key listeners can never observe.
-    const handleFocusShortcut = (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() !== 'e' ||
-        !event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey ||
-        event.isComposing
-      ) {
-        return
-      }
-
-      event.preventDefault()
-      event.stopPropagation()
-      focusComposerFromShortcut()
-    }
-
-    document.addEventListener('keydown', handleFocusShortcut, true)
-    return () => {
-      document.removeEventListener('keydown', handleFocusShortcut, true)
-    }
-  }, [focusComposerFromShortcut])
+  useComposerFocusShortcut(focusComposerFromShortcut)
 
   const closeTerminalAndFocusChatInput = React.useCallback(() => {
     terminalFocusedRef.current = false

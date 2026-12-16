@@ -1,4 +1,6 @@
 import type { ReadSubagents, SendSubagentMessage } from '@inspector/chat-core'
+import type { ChatInspectorApi } from '@shared/chat/inspector'
+import type { ChatInspectorOpenTarget } from '@renderer/features/chat/inspector/inspector-navigation'
 import { type ChatPageCommand, type ChatPageSnapshot } from '@shared/internal-pages/contracts/chat'
 import {
   type BrowserShellChatResumeAdviceRequest, type BrowserShellChatResumeAdviceResponse,
@@ -24,6 +26,8 @@ type RadiusCoreChatApi = {
     request: BrowserShellAgentHarnessConnectRequest,
   ): Promise<BrowserShellAgentHarnessConnectResponse>
   getSubagents?: ReadSubagents
+  inspector?: ChatInspectorApi
+  onInspectorOpen?: (listener: (payload: { conversationId: string; target?: ChatInspectorOpenTarget }) => void) => () => void
   sendSubagentMessage?: SendSubagentMessage
   getBackgroundTasks?(
     request: BrowserShellChatBackgroundTasksGetRequest,
@@ -40,6 +44,12 @@ export const readInternalPageSubagents: ReadSubagents = async request => {
   const api = getRadiusCoreChatApi()
   if (!api?.getSubagents) return { ok: false, agents: [], error: 'Subagent history is unavailable.' }
   return api.getSubagents(request)
+}
+
+export const readInternalPageInspector: ChatInspectorApi = request => {
+  const api = getRadiusCoreChatApi()
+  if (!api?.inspector) return Promise.reject(new Error('Chat inspector is unavailable.'))
+  return api.inspector(request)
 }
 
 export const sendInternalPageSubagentMessage: SendSubagentMessage = async request => {

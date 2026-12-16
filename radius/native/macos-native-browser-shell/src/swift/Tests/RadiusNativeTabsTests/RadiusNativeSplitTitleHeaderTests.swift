@@ -256,6 +256,30 @@ final class RadiusNativeSplitTitleHeaderTests: XCTestCase {
     }
   }
 
+  func testChatDetailsToggleSharesTheNativeSplitControlsRow() {
+    let bounds = CGRect(x: 0, y: 0, width: 480, height: 31)
+    let layout = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds, showsInspectorToggle: true)
+    let standard = RadiusNativeSplitTitleHeaderGeometry.layout(in: bounds)
+    XCTAssertTrue(standard.inspectorToggle.isEmpty)
+    XCTAssertEqual(layout.inspectorToggle.midY, layout.sideways.midY)
+    XCTAssertEqual(layout.inspectorToggle.maxX + 4, layout.sideways.minX)
+    XCTAssertLessThan(layout.title.maxX, layout.inspectorToggle.minX)
+    XCTAssertEqual(layout.close, standard.close)
+
+    _ = NSApplication.shared
+    let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+    let header = RadiusNativeSplitTitleHeader(frame: bounds)
+    window.contentView?.addSubview(header)
+    var toggleCount = 0
+    header.onInspectorToggle = { toggleCount += 1 }
+    header.update(tab: .init(tabId: 7, title: "Chat", url: "radius://chat/"),
+      cellId: "pane-7", dark: false, splitEnabled: true, closeEnabled: true, showsInspectorToggle: true)
+    XCTAssertFalse(header.inspectorToggleButton.isHidden)
+    XCTAssertNotNil(header.inspectorToggleButton.image)
+    header.inspectorToggleButton.performClick(nil)
+    XCTAssertEqual(toggleCount, 1)
+  }
+
   func testNativeButtonsHaveIndependentActionsAndNoAddressInput() throws {
     _ = NSApplication.shared
     let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 420, height: 44),

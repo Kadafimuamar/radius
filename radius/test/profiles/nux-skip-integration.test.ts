@@ -23,11 +23,12 @@ test('real native Skip input cancels optional modal before entering the async au
   }).outputText
   const events: string[] = [], exports = {} as { input: () => Promise<void> }
   runInNewContext(js, { exports,
+    nativeNuxAnalytics: { interaction: (action: string) => events.push(action) },
     nativeNuxImportDrain: { cancel: () => events.push('cancel-owned-modal') },
     nativeNuxSkip: { request: async () => { events.push('check-account-and-await-drain') } },
   })
   const pending = exports.input()
-  assert.deepEqual(events, ['cancel-owned-modal', 'check-account-and-await-drain'])
+  assert.deepEqual(events, ['skip_onboarding_selected', 'cancel-owned-modal', 'check-account-and-await-drain'])
   await pending
 })
 
@@ -56,14 +57,19 @@ test('real Skip wiring drains import and cancels optional agent connection befor
     nativeNuxImportSettled: new Promise<void>(resolve => { release = resolve }),
     nativeNuxImportDrain: { skip: async () => { events.push('cancel-owned-import'); await context.nativeNuxImportSettled } },
     createMacNativeSettingsBridge: () => ({ closeBrowserImportDialog: () => events.push('dismiss-chooser') }),
-    handleNativeNuxAction: async (action: { type: string }) => { assert.equal(action.type, 'close'); events.push('handoff') },
+    nativeNuxAnalytics: { markSkipped: () => events.push('marked-skip') },
+    handleNativeNuxAction: async (action: { type: string }, options: { skipped: boolean }) => {
+      assert.equal(action.type, 'close')
+      assert.equal(options.skipped, true)
+      events.push('handoff')
+    },
   }
   runInNewContext(code, context)
   const pending = exports.skip.request()
   await Promise.resolve(); await Promise.resolve()
   assert.deepEqual(events, ['abort-agent', 'cancel-owned-import'])
   release(); await pending
-  assert.deepEqual(events, ['abort-agent', 'cancel-owned-import', 'handoff'])
+  assert.deepEqual(events, ['abort-agent', 'cancel-owned-import', 'marked-skip', 'handoff'])
   assert.equal(context.nativeNuxPendingHarnessConnection, null)
 })
 
@@ -154,7 +160,7 @@ for (const result of ['cancelled', 'cleanup-failed', 'published-before-skip'] as
       nativeNuxBootstrapStore: () => ({ imported: (profiles: typeof profile[]) => { if (profiles.length) events.push('retain-published') } }),
       bridge: { focusNuxWindow: () => true },
       nativeNuxBrowserImportDiscovery: { consume: async () => ({ profiles: [], warnings: [] }) },
-      nativeNuxAnalytics: { interaction() {}, stepFailed() {} }, devForceChromeImportAccess: false,
+      nativeNuxAnalytics: { interaction() {}, stepFailed() {}, markSkipped() {} }, devForceChromeImportAccess: false,
       profileRegistry: { getProfile: () => profile }, spaceRegistry: { list: () => [{ profileId: profile.id }] },
       runBrowserImportLaunch: async () => {}, openProfileWindow: () => {}, refreshApplicationMenu: () => {},
       require: (name: string) => {

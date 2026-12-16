@@ -37,6 +37,9 @@ export function ProjectGitCreateBranchModal({
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // An input method owns Esc while text is being composed (Esc cancels
+      // the composition), so it must not close the dialog.
+      if (event.isComposing) return
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKeyDown)
@@ -62,6 +65,8 @@ export function ProjectGitCreateBranchModal({
           value={value}
           onChange={(event) => onChange(sanitizeProjectGitBranchInput(event.target.value))}
           onKeyDown={(event) => {
+            // Return commits the input method's composition, not the branch name.
+            if (event.nativeEvent.isComposing) return
             if (event.key === 'Enter' && canSubmit) {
               event.preventDefault()
               onSubmit()

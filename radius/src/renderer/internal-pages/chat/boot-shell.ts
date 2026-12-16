@@ -37,7 +37,6 @@ import {
   registerPrelaunchComposerTextarea,
   setPrelaunchComposerComposing,
 } from './prelaunch-composer'
-import radiusLogoMarkUrl from '@inspector/brand/assets/logos/logomark-outline.svg'
 import { syncChatInputFrameGeometry } from '@renderer/features/chat/components/chat-input-backing-geometry'
 import type { NewtabPresentationSeed } from '@shared/internal-pages/newtab-presentation-seed'
 import type { ChatPageContextSeed } from '@shared/chat/chat-page-context'
@@ -144,9 +143,6 @@ const BRANCH_ICON = lucideSvg(
 const CHEVRON_DOWN_ICON = lucideSvg('<path d="m6 9 6 6 6-6"/>', 14, 1.8)
 const ZAP_ICON_PATH = '<path d="M4 14a1 1 0 0 1-.78-1.63l9-11a.5.5 0 0 1 .87.48l-1.69 6.2A1 1 0 0 0 12.37 9H20a1 1 0 0 1 .78 1.63l-9 11a.5.5 0 0 1-.87-.48l1.69-6.2A1 1 0 0 0 11.63 14z"/>'
 const SHIELD_ICON_PATH = '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
-
-// The Radius logo mark is masked from the canonical Figma export.
-const RADIUS_LOGO_MARK_SVG = `<span aria-hidden="true" class="internal-chat-start-logo" style="background-color:currentColor;-webkit-mask-image:url(&quot;${radiusLogoMarkUrl}&quot;);mask-image:url(&quot;${radiusLogoMarkUrl}&quot;);-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:contain;mask-size:contain"></span>`
 
 function escapeHtml(value: string): string {
   return value
@@ -326,12 +322,9 @@ function startScreenMarkup(projectAttachment?: NewtabTabSnapshot['projectAttachm
   const greeting = projectLabel
     ? `What should we build in <button type="button" aria-haspopup="menu" aria-expanded="false"${projectAttachment?.worktreeStatus === 'creating' ? ' disabled' : ''}>${escapeHtml(projectLabel)}</button>?`
     : 'What can I help you with?'
-  // `--settled` renders the logo in its resting state (no float-in): the boot
-  // shell is a still of the settled first frame, and the app suppresses the
-  // enter animation on the boot-shell hydration path the same way.
   return (
     `<div class="internal-chat-start-screen internal-chat-start-screen--settled">`
-    + `<div class="internal-chat-start-greeting">${projectLabel ? '' : RADIUS_LOGO_MARK_SVG}<h1>${greeting}</h1></div>`
+    + `<div class="internal-chat-start-greeting"><h1>${greeting}</h1></div>`
     + `</div>`
   )
 }
@@ -426,7 +419,13 @@ function wireComposerTextarea(container: HTMLElement, initialComposerFocus: bool
     if (document.activeElement !== textarea) textarea.focus({ preventScroll: true })
     return document.activeElement === textarea
   })
-  onPrelaunchBootShellDismiss(unbindFocus)
+  onPrelaunchBootShellDismiss(() => {
+    // These listeners retain the boot textarea after its container is removed.
+    // Only retire this shell's handlers; pageFocus may already own the editor.
+    window.removeEventListener('focus', syncFocusHint)
+    window.removeEventListener('blur', syncFocusHint)
+    unbindFocus()
+  })
   if (initialComposerFocus) pageFocus.requestInitialComposerFocus()
   syncFocusHint()
 }

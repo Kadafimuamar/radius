@@ -137,6 +137,14 @@ final class RadiusNativeTabChromeAppearanceTests: XCTestCase {
       CGRect(x: 6, y: 9, width: 12, height: 6))
   }
 
+  func testChatTabBadgeUsesPullRequestLifecycleForItsGlyph() {
+    XCTAssertEqual(RadiusNativeChatIndicatorsView.pullRequestGlyph(state: "open", status: "failed"), .gitPullRequest)
+    XCTAssertEqual(RadiusNativeChatIndicatorsView.pullRequestGlyph(state: "draft", status: "unknown"), .gitPullRequestDraft)
+    XCTAssertEqual(RadiusNativeChatIndicatorsView.pullRequestGlyph(state: "merged", status: "unknown"), .gitMerge)
+    XCTAssertEqual(RadiusNativeChatIndicatorsView.pullRequestGlyph(state: nil, status: "closed"), .gitPullRequestClosed)
+    XCTAssertEqual(RadiusNativeChatIndicatorsView.pullRequestGlyph(state: nil, status: "ready"), .gitPullRequest)
+  }
+
   func testLayerColorsExplicitlyUseSRGBRatherThanDeviceGray() {
     let value = RadiusNativeRGBA.rgb255(23, 23, 23).withAlpha(0.08).chromeCGColor
     XCTAssertEqual(value.colorSpace?.name, CGColorSpace.sRGB)

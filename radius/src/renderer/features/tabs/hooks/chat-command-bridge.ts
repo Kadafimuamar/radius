@@ -1104,7 +1104,8 @@ export function installChatCommandBridge(
     const lookupGeneration = historyBindingGeneration
     const request = { ...getRequest(activeTab), conversationId: effectiveChatId }
     const lookupKey = JSON.stringify([lookupGeneration, request.profileId, activeTab.tabId, effectiveChatId])
-    if (!selected && !completedConversationLookups.has(lookupKey)) {
+    const needsRecovery = !selected || rendererChatConversationService.shouldRestoreRuntime(effectiveChatId)
+    if (needsRecovery && !completedConversationLookups.has(lookupKey)) {
       if (!pendingConversationLookups.has(lookupKey)) {
         const isCurrent = () => {
           const currentTab = getTab()
@@ -1120,9 +1121,15 @@ export function installChatCommandBridge(
             completedConversationLookups.add(lookupKey)
             handleReady(effectiveChatId, refreshHistory, source)
           })
-          .catch(error => warnChatSendDebug('chat-bridge:conversation-recovery-failed', {
-            chatId: effectiveChatId, message: error instanceof Error ? error.message : String(error),
-          }))
+          .catch(error => {
+            warnChatSendDebug('chat-bridge:conversation-recovery-failed', {
+              chatId: effectiveChatId, message: error instanceof Error ? error.message : String(error),
+            })
+            if (selected && isCurrent()) {
+              completedConversationLookups.add(lookupKey)
+              handleReady(effectiveChatId, refreshHistory, source)
+            }
+          })
           .finally(() => pendingConversationLookups.delete(lookupKey))
         pendingConversationLookups.set(lookupKey, pending)
       }

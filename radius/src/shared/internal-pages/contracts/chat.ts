@@ -233,6 +233,7 @@ export interface ChatPageReviewDiffFile {
 
 export interface ChatPageVisibilityStatePayload {
   browserTabId: number
+  inSplitPane?: boolean
   active: boolean
   pageVisible: boolean
   viewportVisible?: boolean

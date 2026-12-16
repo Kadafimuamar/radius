@@ -94,7 +94,7 @@ export class AgentBrowserSessionRegistry {
   }
 
   /** Restore only this owner's pages without closing tabs or creating a session. */
-  async clearDesktopViewportsForOwner(lease: RadiusAgentHostBrowserHarnessControlLease): Promise<void> {
+  async restorePagePresentationForOwner(lease: RadiusAgentHostBrowserHarnessControlLease): Promise<void> {
     const ownerId = agentTabOwnerId(lease)
     if (!ownerId) return
     const pages = [...this.entries.values()].flatMap(({ session }) => session.listPages()).filter(page => (
@@ -102,7 +102,10 @@ export class AgentBrowserSessionRegistry {
     ))
     // Start every clear before awaiting: each synchronously disarms its resize
     // listener, then waits for any in-flight viewport operation to finish.
-    await Promise.all(pages.map(page => page.clearDesktopViewport()))
+    await Promise.all(pages.map(async page => {
+      await page.clearDesktopViewport()
+      await page.releaseBackgroundControl()
+    }))
   }
 
   async disposeByConversation(

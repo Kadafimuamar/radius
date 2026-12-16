@@ -119,6 +119,8 @@ export type BrowserShortcutId =
   | 'tabs.split-down'
   | 'tabs.focus-previous-pane'
   | 'tabs.focus-next-pane'
+  | 'tabs.focus-pane-above'
+  | 'tabs.focus-pane-below'
   | 'tabs.search'
   // Worktrees
   | 'worktrees.new'
@@ -198,6 +200,9 @@ export interface BrowserShortcutSnapshotEntry {
   defaultDisplay: string | null
   normalizedAccelerator: string | null
   normalizedAlternateAccelerators: string[]
+  // Physical Electron bindings must not be reconstructed from comparison keys:
+  // comparison deliberately treats unshifted Equals and shifted Plus as aliases.
+  registrationAccelerators?: string[]
   remappable: boolean
   conflictPolicy: BrowserShortcutConflictPolicy
   defaultConflictPolicy: BrowserShortcutConflictPolicy
@@ -220,6 +225,8 @@ export interface BrowserKeybindingsSnapshot {
 }
 
 export interface BrowserShortcutTriggerEvent {
+  /** Receipt for page-key deduplication when main executed the command itself. */
+  handledByMain?: true
   id: BrowserShortcutId
   targetTabId?: number | null
   dispatchedAtEpochMs?: number
@@ -466,6 +473,28 @@ export const BROWSER_SHORTCUTS: readonly BrowserShortcutDefinition[] = [
     menu: { menuId: 'view', order: 34 },
   },
   {
+    id: 'tabs.focus-pane-above',
+    scope: 'split-pane',
+    accelerator: null,
+    defaultAccelerators: { darwin: 'Command+Alt+Up' },
+    label: 'Focus Split Pane Above',
+    description: 'Focus the pane directly above the active pane.',
+    category: 'tabs',
+    target: 'renderer',
+    menu: { menuId: 'view', order: 34.1 },
+  },
+  {
+    id: 'tabs.focus-pane-below',
+    scope: 'split-pane',
+    accelerator: null,
+    defaultAccelerators: { darwin: 'Command+Alt+Down' },
+    label: 'Focus Split Pane Below',
+    description: 'Focus the pane directly below the active pane.',
+    category: 'tabs',
+    target: 'renderer',
+    menu: { menuId: 'view', order: 34.2 },
+  },
+  {
     id: 'tabs.search',
     accelerator: 'CommandOrControl+Shift+A',
     label: 'Search Tabs',
@@ -661,8 +690,8 @@ export const BROWSER_SHORTCUTS: readonly BrowserShortcutDefinition[] = [
     id: 'spaces.previous',
     accelerator: null,
     defaultAccelerators: { darwin: 'Command+Alt+Left' },
-    label: 'Previous Space',
-    description: 'Switch to the previous Space in sidebar order, wrapping at the beginning.',
+    label: 'Previous Pane or Space',
+    description: 'Focus the previous split pane. At the edge, switch to the previous Space in sidebar order, wrapping at the beginning.',
     category: 'profiles',
     target: 'main',
     menu: { menuId: 'window', order: 10 },
@@ -671,8 +700,8 @@ export const BROWSER_SHORTCUTS: readonly BrowserShortcutDefinition[] = [
     id: 'spaces.next',
     accelerator: null,
     defaultAccelerators: { darwin: 'Command+Alt+Right' },
-    label: 'Next Space',
-    description: 'Switch to the next Space in sidebar order, wrapping at the end.',
+    label: 'Next Pane or Space',
+    description: 'Focus the next split pane. At the edge, switch to the next Space in sidebar order, wrapping at the end.',
     category: 'profiles',
     target: 'main',
     menu: { menuId: 'window', order: 11 },
@@ -963,7 +992,9 @@ export function normalizeAcceleratorForElectron(
 ): string | null {
   const parsed = parseAccelerator(accelerator, platform)
   if (!parsed) return null
-  const canonical = canonicalizeParsedAccelerator(parsed)
+  const canonical = accelerator?.split('+').some(token => token.trim() === '=')
+    ? { ...parsed, key: '=' }
+    : canonicalizeParsedAccelerator(parsed)
   const modifierMap: Record<NormalizedModifier, (typeof ELECTRON_MODIFIER_ORDER)[number]> = {
     control: 'Control',
     alt: 'Alt',

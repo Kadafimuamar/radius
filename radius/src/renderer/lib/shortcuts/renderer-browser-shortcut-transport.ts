@@ -47,7 +47,7 @@ export interface RendererBrowserShortcutTransportHost {
 
 export interface RendererBrowserShortcutKeybindings {
   ensureSubscription: () => void
-  findWebsiteEntry: (accelerator: string) => BrowserShortcutSnapshotEntry | null
+  findWebsiteEntry: (accelerator: string, defaultPrevented: boolean) => BrowserShortcutSnapshotEntry | null
 }
 
 /**
@@ -86,6 +86,10 @@ export class RendererBrowserShortcutTransport {
   private readonly handleBrowserShortcut = (
     event: BrowserShortcutTriggerEvent,
   ): void => {
+    if (event.handledByMain) {
+      this.recentMainShortcutAt[event.id] = this.host.now()
+      return
+    }
     if (event.targetTabId !== undefined && this.host.isTargetCurrent?.(event.targetTabId) === false) return
     const resolution = this.registry.resolve(event.id)
     if (shouldLogShortcutDebug(event.id)) {
@@ -107,7 +111,7 @@ export class RendererBrowserShortcutTransport {
     detail: WebsiteKeybindingEventDetail,
   ): void => {
     if (!detail?.accelerator) return
-    const entry = this.keybindings.findWebsiteEntry(detail.accelerator)
+    const entry = this.keybindings.findWebsiteEntry(detail.accelerator, detail.defaultPrevented)
     const resolution = entry?.target === 'main'
       ? null
       : entry

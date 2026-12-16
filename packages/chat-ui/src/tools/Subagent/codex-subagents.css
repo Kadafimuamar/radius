@@ -1,5 +1,6 @@
 .codex-subagent-workspace{display:flex;position:relative;container-type:inline-size;flex:1;min-width:0;min-height:0;height:100%;color:var(--theme-fg-primary,inherit)}
 .codex-subagent-parent{position:relative;flex:1;min-width:0;height:100%}
+.codex-subagent-parent-content{height:100%;min-height:0;min-width:0}
 .codex-subagent-parent[data-has-subagent-summary]{padding-top:48px}
 .codex-subagent-pane{display:flex;flex-direction:column;width:60%;min-width:320px;min-height:0;flex-shrink:0;border-right:1px solid var(--theme-border-default);background:var(--chat-canvas,Canvas)}
 .codex-subagent-pane-header,.codex-subagent-detail-header{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:14px 20px;border-bottom:1px solid var(--theme-border-default);font-size:13px;line-height:20px}

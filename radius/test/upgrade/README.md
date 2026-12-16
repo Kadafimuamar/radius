@@ -56,11 +56,7 @@ Source gates from `radius/`:
 ```sh
 INSPECTOR_ELECTRON_SRC_ROOT=/absolute/path/to/electron-lane/src pnpm exec tsx --tsconfig tsconfig.test.json --test test/tabs/profile-browser-collection-contract.test.ts test/tabs/source-contract.test.ts
 node --test test/tabs/profile-contract-coverage.test.cjs
-INSPECTOR_ELECTRON_SRC_ROOT=/absolute/path/to/electron-lane/src node scripts/check-profile-contract-mutations.cjs
 ```
 
-The mutation runner changes only the test child's in-memory source reads. It
-requires a passing single-test control and the intended assertion failure for
-each mutation. It does not mutate or rebuild Electron, and its results are not
-native branch coverage. The assertion inventory similarly counts expressions,
-not execution paths. Keep native failures and human gates separate.
+The profile-contract coverage test counts assertions, not execution paths.
+Keep native failures and human gates separate.

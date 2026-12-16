@@ -22,6 +22,7 @@ test('tab display metadata store normalizes values and suppresses equivalent upd
       diffStats: { additions: -4, deletions: 3 },
     }), true)
     assert.deepEqual(rendererTabDisplayMetadataStore.get(tabId), {
+      chatIndicators: null,
       displayTitle: 'Working tree',
       displayTitleSource: 'diff',
       faviconOverride: 'data:image/png;base64,abc',

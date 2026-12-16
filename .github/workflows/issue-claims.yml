@@ -1,0 +1,112 @@
+name: Issue Claims
+
+# `/assign` and `/unassign` comment commands on issues, plus a daily sweep that
+# warns on and then releases claims with no linked pull request.
+# Logic and tests live in .github/scripts/issue-claims.mjs.
+# The `contains` filter below is only a cheap prefilter; parseCommand decides.
+
+on:
+  pull_request:
+    paths:
+      - '.github/scripts/issue-claims*.mjs'
+      - '.github/workflows/issue-claims.yml'
+      - '.github/trusted-contributors.json'
+  issues:
+    types: [opened, assigned, labeled]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Log sweep decisions without commenting or unassigning
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test claim logic
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Run claim logic tests
+        run: node --test .github/scripts/issue-claims.test.mjs
+
+  command:
+    name: Handle claims and enforce core team assignments
+    if: >-
+      (github.event_name == 'issues' &&
+       contains(github.event.issue.labels.*.name, 'maintainer-only') &&
+       github.event.issue.assignees[0] != null) ||
+      (github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      (contains(github.event.comment.body, '/assign') || contains(github.event.comment.body, '/unassign')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    # No concurrency group: GitHub keeps only one pending run per group and cancels the rest,
+    # which would drop commands. Races are resolved after assigning (resolveClaimRace).
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Apply command
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/issue-claims.mjs command
+
+  sweep:
+    name: Release stale claims
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: issue-claims-sweep
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Run claim logic tests
+        run: node --test .github/scripts/issue-claims.test.mjs
+
+      - name: Sweep stale claims
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: node .github/scripts/issue-claims.mjs sweep

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 import type { ProjectGitChangedFile } from '@shared/project-git/contracts'
@@ -45,7 +46,7 @@ export function ProjectGitBlockedCheckoutModal({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [isPending, onClose])
 
-  return (
+  return createPortal(
     <div className={`${classPrefix}-modal-backdrop`} role="presentation">
       <div
         className={`${classPrefix}-modal ${classPrefix}-blocked-modal`}
@@ -119,6 +120,7 @@ export function ProjectGitBlockedCheckoutModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

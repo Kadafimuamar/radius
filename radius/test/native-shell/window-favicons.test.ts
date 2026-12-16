@@ -50,12 +50,52 @@ for (const scenario of ['navigation', 'close', 'dispose', 'newer-image', 'wrong-
   })
 }
 
-test('lazy and internal pages do not trigger image queries; materialization retries', async () => {
+test('lazy pages query native cached pixels without materializing; internal pages do not', async () => {
   const f = fixture()
   f.change([{ id: 1, url: 'https://one.test/', materialized: false }, { id: 2, url: 'radius://chat/' }])
   f.service.start(); await tick()
-  assert.equal(f.requests.length, 0)
+  assert.deepEqual(f.requests.map(request => request.id), [1])
+  f.requests[0].resolve({ pageUrl: 'https://one.test/', dataUrl: png }); await tick()
+  assert.equal(f.service.images.get(1), png)
   f.change([{ id: 1, url: 'https://one.test/', materialized: true }]); await tick()
-  assert.equal(f.requests.length, 1)
+  assert.equal(f.requests.length, 2, 'materialization still retries a potentially missing cached image')
   f.service.dispose()
 })
+
+test('moving a lazy group member to a warm window resolves its icon in the destination', async () => {
+  const source = fixture(), destination = fixture()
+  const lazy = { id: 1, url: 'https://one.test/', materialized: false }
+  destination.change([])
+  source.service.start(); destination.service.start(); await tick()
+  source.requests[0].resolve({ pageUrl: lazy.url, dataUrl: png }); await tick()
+  assert.equal(source.service.images.get(1), png)
+  source.change([lazy]); await tick()
+  source.image(1); await tick()
+  const pendingSourceImage = source.requests.at(-1)!
+  source.change([]); destination.change([lazy]); await tick()
+  assert.equal(source.service.images.has(1), false)
+  assert.deepEqual(destination.requests.map(request => request.id), [1])
+  pendingSourceImage.resolve({ pageUrl: lazy.url, dataUrl: png }); await tick()
+  assert.equal(source.service.images.has(1), false, 'late source response cannot resurrect a transferred tab')
+  destination.requests[0].resolve({ pageUrl: lazy.url, dataUrl: png }); await tick()
+  assert.equal(destination.service.images.get(1), png)
+  assert.equal(lazy.materialized, false)
+  source.service.dispose(); destination.service.dispose()
+})
+
+for (const retry of ['materialization', 'image-ready']) {
+  test(`a lazy favicon cache miss recovers on ${retry}`, async () => {
+    const f = fixture()
+    f.change([{ id: 1, url: 'https://one.test/', materialized: false }])
+    f.service.start(); await tick()
+    f.requests[0].resolve({ pageUrl: 'https://one.test/', dataUrl: '' }); await tick()
+    assert.equal(f.service.images.has(1), false)
+    if (retry === 'materialization') f.change([{ id: 1, url: 'https://one.test/', materialized: true }])
+    else f.image(1)
+    await tick()
+    assert.equal(f.requests.length, 2)
+    f.requests[1].resolve({ pageUrl: 'https://one.test/', dataUrl: png }); await tick()
+    assert.equal(f.service.images.get(1), png)
+    f.service.dispose()
+  })
+}

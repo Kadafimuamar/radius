@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { childTurnDiffDataSource } from '../src/main/lib/chat/subagent-turn-diff.ts'
+import { ClaudeCodeSessionStore } from '../src/main/lib/claude-code/session-map.ts'
+import { remoteProjectPath } from '../src/main/lib/remote-macs/remote-project.ts'
+import { readInspectorChanges } from '../src/main/lib/chat/inspector-changes.ts'
+import { projectSubagentTurns } from '../src/main/lib/codex/subagent-tracker.ts'
 import { ChatTurnHydration } from '../src/main/lib/chat/chat-turn-hydration.ts'
 import { CodexSubagentStore } from '../src/main/lib/codex/subagent-store.ts'
 
@@ -830,6 +836,7 @@ test('chat turn journal backfills full-content new-file events without a patch',
       }),
     ])
 
+    db.prepare('UPDATE turns SET file_index_current = 0 WHERE id = ?').run('turn-1')
     db.prepare(`
       INSERT INTO turn_file_changes (
         turn_id, seq, event_id, run_id, project_path, tool_id, path, status,
@@ -1751,5 +1758,90 @@ test('a pending write hides only the incomplete turn and leaves its rich history
     assert.equal(recovered.ok, true)
     assert.equal(recovered.hydratedEventCount, 2)
     assert.deepEqual((await reader.hydrateConversation(exact)).turns[0].events.map(e => e.seq), [1, 2])
+  })
+})
+
+test('overview follows parent and child edits outside a dirty starting checkout', async () => {
+  await withJournal(async (journal, _db, dir) => {
+    const home = join(dir, 'starting-checkout')
+    const worktree = join(dir, 'feature')
+    const output = join(dir, 'logos')
+    await mkdir(output)
+    execFileSync('git', ['init', '-q', home])
+    execFileSync('git', ['-C', home, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'initial'])
+    execFileSync('git', ['-C', home, 'worktree', 'add', '-q', '-b', 'feature', worktree])
+    await writeFile(join(home, 'unrelated.txt'), 'unrelated\n'.repeat(1000))
+    const logo = join(output, 'logo.svg')
+    const childOnly = join(output, 'child.svg')
+    journal.createTurn({ id: 'turn-1', conversationId: 'conversation-1', requestId: 'parent',
+      status: 'running', model: 'codex', activeTurnIndex: 0, createdAt: 1 })
+    journal.appendEvents([
+      event(1, 'tool.completed', { projectPath: home, toolName: 'CodexApplyPatch', toolId: 'patch',
+        result: { success: { files: [logo, '../feature/logo.svg'].map(path => ({ path, kind: 'add', linesAdded: 5, afterFullFileContent: '<svg/>' })) } } }),
+      event(2, 'file.patch.updated', { projectPath: home, toolId: 'turn-worktree:turn-1',
+        snapshotScope: 'turn', snapshotComplete: true, snapshotSource: 'worktree-final', snapshotPaths: [] }),
+    ])
+    const children = new CodexSubagentStore(join(dir, 'codex-subagents'))
+    children.write('conversation-1', 'parent', { threadId: 'child', name: 'Fold', agentPath: '/root/fold', status: 'completed',
+      updatedAt: 1, runs: projectSubagentTurns('child', [{ id: 'child-turn', status: 'completed', cwd: output,
+        items: [{ id: 'edit', type: 'fileChange', status: 'completed',
+          changes: [logo, 'child.svg'].map(path => ({ path, kind: { type: 'add', content: '<svg/>' } })) }] }], 1) })
+    const changes = await readInspectorChanges('conversation-1', journal, [], children, {
+      folders: [worktree, output], files: [join(worktree, 'logo.svg'), childOnly],
+    })
+    const folders = changes.changedFolders!
+    assert.deepEqual(folders.map(folder => folder.path).sort(), [output, worktree].sort())
+    const git = folders.find(folder => folder.isGit)!
+    assert.equal(git.path, worktree)
+    assert.deepEqual(git.files[0].reviews, [{ turnId: 'turn-1', projectPath: worktree, path: 'logo.svg', label: 'Turn 1', additions: 5, deletions: 0 }])
+    assert.deepEqual(folders.find(folder => !folder.isGit)?.files.map(file => [file.path, file.additions]),
+      [[childOnly, 1], [logo, 5]])
+    const childReview = folders.find(folder => !folder.isGit)!.files.find(file => file.path === childOnly)!.reviews[0]
+    const sourceForChild = childTurnDiffDataSource('conversation-1', childReview.turnId, children)!
+    assert.equal(sourceForChild.getConversationIdForTurn(childReview.turnId), 'conversation-1')
+    assert.match(sourceForChild.getFileChangesForTurn(childReview.turnId, output).find(file => file.path === 'child.svg')?.patch ?? '', /<svg\/>/)
+    assert.equal(childTurnDiffDataSource('unrelated-chat', childReview.turnId, children)?.getConversationIdForTurn(childReview.turnId), null)
+    assert.deepEqual(journal.getFileChangesForTurn('turn-1', home), [])
+    const child = children.read('conversation-1', 'child').detail!
+    children.write('conversation-1', 'parent', { ...child, runs: [...child.runs, {
+      key: 'later-edit', turnId: 'later-edit', runId: 'later-edit', turnIndex: 1, items: [],
+      changedFiles: [{ path: logo, additions: 2, deletions: 1, kind: 'modify' }],
+    }] }, false, { clientMessageId: 'later-input', baseRunCount: 1 })
+    const followup = await readInspectorChanges('conversation-1', journal, [], children, { folders: [], files: [], reviewPath: logo })
+    assert.deepEqual(followup.fileReviews?.map(review => review.additions), [5, 2])
+    journal.createTurn({ id: 'replacement', conversationId: 'conversation-1', requestId: 'restart',
+      status: 'running', model: 'codex', activeTurnIndex: 0, replaceFromTurnIndex: 0, createdAt: 3 })
+    assert.deepEqual((await readInspectorChanges('conversation-1', journal, [], children)).changedFolders, [])
+    assert.deepEqual((await readInspectorChanges('unrelated-chat', journal, [], children)).changedFolders, [])
+  })
+})
+
+test('Claude edits on another Mac stay out of local file reviews after the session returns home', async () => {
+  await withJournal(async (journal, db, dir) => {
+    const id = 'conversation-1'
+    const sessions = new ClaudeCodeSessionStore(db)
+    const target = join(dir, 'shared.txt')
+    const project = remoteProjectPath({ host: 'studio', cwd: dir })
+    function recordEdit(index: number, cwd: string) {
+      const turnId = 'turn-' + index
+      const remoteHost = sessions.getTurnRemoteHost(id, cwd)
+      journal.createTurn({ id: turnId, conversationId: id, requestId: 'request-' + index, model: 'claude-code',
+        activeTurnIndex: index, createdAt: index, status: 'completed', remoteHost })
+      journal.appendEvents([{ ...event(1, 'file.patch.updated', { projectPath: dir, toolId: 'write',
+        file: { path: target, kind: 'add', linesAdded: 1, patch: '@@ -0,0 +1 @@\n+edit' } }),
+        turnId, source: 'claude-code' }])
+      return remoteHost
+    }
+    assert.equal(recordEdit(0, project), 'studio')
+    sessions.setClaudeSessionId(id, 'session')
+    sessions.setLocation(id, { host: 'mini', cwd: dir })
+    assert.equal(recordEdit(1, dir), 'mini')
+    sessions.setLocation(id, null)
+    assert.equal(recordEdit(2, project), undefined)
+    const changes = await readInspectorChanges(id, journal, [], new CodexSubagentStore(join(dir, 'children')), {
+      folders: [], files: [], reviewPath: target,
+    })
+    assert.deepEqual(changes.fileReviews?.map(review => review.turnId), ['turn-2'])
   })
 })

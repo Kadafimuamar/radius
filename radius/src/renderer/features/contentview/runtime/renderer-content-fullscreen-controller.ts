@@ -12,7 +12,6 @@ import {
   type NativeBrowserShellTabsBridgeStore,
 } from '@renderer/features/native-shell/native-browser-shell-tabs-bridge'
 import type { NativeBrowserShellTabsSource } from '@renderer/features/native-shell/native-browser-shell-tabs-source'
-import { permissionSiteTrace } from '@renderer/shared/permission-site-trace'
 
 export interface RendererContentFullscreenHost {
   applyCompatibilityPresentation: (webContentsId: number | null) => void
@@ -89,7 +88,7 @@ export class RendererContentFullscreenController {
     this.unsubscribeSource = null
     this.source = null
     this.unsubscribeHost()
-    this.setWebContentsId(null, 'dispose')
+    this.setWebContentsId(null)
     this.semanticStore.release(this.semanticOwner)
     this.listeners.clear()
   }
@@ -99,18 +98,14 @@ export class RendererContentFullscreenController {
     if (detail.fullscreen) {
       const visibleIds = visibleWebContentsIds(this.source)
       if (visibleIds && !visibleIds.has(detail.webContentsId)) {
-        permissionSiteTrace('radius.renderer.fullscreen', 'ignored hidden html fullscreen owner', {
-          ...detail,
-          visibleWebContentsIds: Array.from(visibleIds),
-        })
         return
       }
-      this.setWebContentsId(detail.webContentsId, detail.source ?? 'webcontents-event')
+      this.setWebContentsId(detail.webContentsId)
       return
     }
 
     if (this.webContentsId !== detail.webContentsId) return
-    this.setWebContentsId(null, detail.source ?? 'webcontents-event')
+    this.setWebContentsId(null)
   }
 
   private readonly reconcileSource = (): void => {
@@ -128,43 +123,16 @@ export class RendererContentFullscreenController {
     if (this.webContentsId === null) return
     const visibleIds = visibleWebContentsIds(this.source)
     if (!visibleIds || visibleIds.has(this.webContentsId)) return
-    permissionSiteTrace('radius.renderer.fullscreen', 'clear stale html fullscreen owner', {
-      webContentsId: this.webContentsId,
-      visibleWebContentsIds: Array.from(visibleIds),
-    })
-    this.setWebContentsId(null, 'visible-tab-reconciliation')
+    this.setWebContentsId(null)
   }
 
-  private setWebContentsId(webContentsId: number | null, source: string): boolean {
+  private setWebContentsId(webContentsId: number | null): boolean {
     if (this.webContentsId === webContentsId) return false
-    const previousWebContentsId = this.webContentsId
     this.webContentsId = webContentsId
-    permissionSiteTrace('radius.renderer.fullscreen', 'html fullscreen presentation changed', {
-      previousWebContentsId,
-      webContentsId,
-      fullscreen: webContentsId !== null,
-      source,
-    })
     this.host.applyCompatibilityPresentation(webContentsId)
     this.semanticStore.update(this.semanticOwner, webContentsId !== null)
     for (const listener of this.listeners) listener()
     return true
-  }
-}
-
-function rendererViewportForTrace(): Record<string, unknown> {
-  const root = document.documentElement
-  return {
-    innerWidth: window.innerWidth,
-    innerHeight: window.innerHeight,
-    outerWidth: window.outerWidth,
-    outerHeight: window.outerHeight,
-    devicePixelRatio: window.devicePixelRatio,
-    rootClientWidth: root.clientWidth,
-    rootClientHeight: root.clientHeight,
-    rootDatasetFullscreen: root.dataset.contentviewHtmlFullscreen ?? null,
-    rootDatasetFullscreenWebContentsId:
-      root.dataset.contentviewHtmlFullscreenWebcontentsId ?? null,
   }
 }
 
@@ -179,11 +147,6 @@ function createWindowRendererContentFullscreenHost(): RendererContentFullscreenH
         root.dataset.contentviewHtmlFullscreen = 'true'
         root.dataset.contentviewHtmlFullscreenWebcontentsId = String(webContentsId)
       }
-      permissionSiteTrace('radius.renderer.fullscreen', 'applied html fullscreen compatibility presentation', {
-        webContentsId,
-        fullscreen: webContentsId !== null,
-        metrics: rendererViewportForTrace(),
-      })
     },
     onChange: (listener) => {
       const handleChange = (event: Event) => {

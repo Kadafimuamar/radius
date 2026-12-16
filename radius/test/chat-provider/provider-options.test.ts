@@ -1037,7 +1037,7 @@ test('browser-shell chat host no longer reads a default inference provider prefe
   // settings defaults, not the hardcoded bundled default.
   assert.match(
     runtimeServiceSource,
-    /resolveRuntimeSelectionForConversation\([\s\S]*?this\.settings\.getSnapshot\(\)\.declaredChatDefaults,[\s\S]*?agentAuthStatuses: this\.auth\.getSnapshot\(\)\.statuses/,
+    /const settings = this\.settings\.getSnapshot\(\)\s+const resolved = resolveRuntimeSelectionForConversation\([\s\S]*?settings\.declaredChatDefaults,[\s\S]*?agentAuthStatuses: this\.auth\.getSnapshot\(\)\.statuses/,
   )
   assert.match(runtimeServiceSource, /settingsPreferencesStore/)
   assert.match(runtimeServiceSource, /rendererAgentAuthStatusStore/)

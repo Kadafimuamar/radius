@@ -2,12 +2,15 @@ import type { SessionUpdate } from '@agentclientprotocol/sdk'
 
 export class AntigravityBackgroundWork {
   private readonly running = new Set<string>()
+  // Set when the last background command settles and cleared by the usage
+  // update that ends the CLI's turn: its follow-up reply comes in between.
+  private awaitingUsage = false
   private tail?: { activity(): void; finish(): void }
 
   update(update: SessionUpdate): void {
     if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
       if (update.status === 'completed' || update.status === 'failed') {
-        this.running.delete(update.toolCallId)
+        if (this.running.delete(update.toolCallId) && !this.running.size) this.awaitingUsage = true
       } else if (update.kind === 'execute' || update.title === 'Run schedule' || update.title === 'Running schedule') {
         const raw = update.rawInput
         if (raw && typeof raw === 'object' && 'IsDaemon' in raw && raw.IsDaemon === true) {
@@ -17,12 +20,13 @@ export class AntigravityBackgroundWork {
         }
       }
     }
+    if (update.sessionUpdate === 'usage_update') this.awaitingUsage = false
     this.tail?.activity()
     if (update.sessionUpdate === 'usage_update' && !this.running.size) this.tail?.finish()
   }
 
   wait(): Promise<void> | undefined {
-    if (!this.running.size) return undefined
+    if (!this.running.size && !this.awaitingUsage) return undefined
     return new Promise(resolve => {
       let quiet: NodeJS.Timeout | undefined
       const finish = () => {
@@ -40,6 +44,8 @@ export class AntigravityBackgroundWork {
         },
         finish,
       }
+      // The command already settled: wait for its follow-up as activity would.
+      if (!this.running.size) this.tail.activity()
     })
   }
 

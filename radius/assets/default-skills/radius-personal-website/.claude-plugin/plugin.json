@@ -1,0 +1,12 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "radius-personal-website",
+  "version": "0.1.0",
+  "description": "Build a personal website using suitable local imagery.",
+  "author": {
+    "name": "Radius Browser"
+  },
+  "skills": [
+    "./"
+  ]
+}

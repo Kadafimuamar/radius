@@ -5,6 +5,24 @@ public enum RadiusNativeTabFaviconStatus: String, Codable, Sendable {
   case streaming, done
 }
 
+public struct RadiusNativeChatIndicators: Codable, Equatable, Sendable {
+  public let worktree: Bool
+  public let pullRequest: String?
+  public let pullRequestState: String?
+  public let pullRequestCount: Int
+  public let tooltip: String
+  public init(
+    worktree: Bool, pullRequest: String? = nil, pullRequestState: String? = nil,
+    pullRequestCount: Int = 0, tooltip: String = ""
+  ) {
+    self.worktree = worktree
+    self.pullRequest = pullRequest
+    self.pullRequestState = pullRequestState
+    self.pullRequestCount = pullRequestCount
+    self.tooltip = tooltip
+  }
+}
+
 public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
   public var id: Int { tabId }
 
@@ -21,6 +39,8 @@ public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
   public let favicons: [String]
   public let agentControlId: String?
   public let faviconStatus: RadiusNativeTabFaviconStatus?
+  public let chatInspectorAvailable: Bool?
+  public let chatIndicators: RadiusNativeChatIndicators?
 
   public init(
     tabId: Int,
@@ -35,7 +55,9 @@ public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
     muted: Bool = false,
     favicons: [String] = [],
     faviconStatus: RadiusNativeTabFaviconStatus? = nil,
-    agentControlId: String? = nil
+    agentControlId: String? = nil,
+    chatInspectorAvailable: Bool? = nil,
+    chatIndicators: RadiusNativeChatIndicators? = nil
   ) {
     self.tabId = tabId
     self.title = title
@@ -50,6 +72,8 @@ public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
     self.favicons = favicons
     self.faviconStatus = faviconStatus
     self.agentControlId = agentControlId
+    self.chatInspectorAvailable = chatInspectorAvailable
+    self.chatIndicators = chatIndicators
   }
 
   private enum CodingKeys: String, CodingKey {
@@ -66,6 +90,8 @@ public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
     case favicons
     case faviconStatus
     case agentControlId
+    case chatInspectorAvailable
+    case chatIndicators
   }
 
   public init(from decoder: Decoder) throws {
@@ -83,6 +109,8 @@ public struct RadiusNativeTab: Codable, Equatable, Identifiable, Sendable {
     favicons = try values.decodeIfPresent([String].self, forKey: .favicons) ?? []
     agentControlId = try values.decodeIfPresent(String.self, forKey: .agentControlId)
     faviconStatus = try values.decodeIfPresent(RadiusNativeTabFaviconStatus.self, forKey: .faviconStatus)
+    chatInspectorAvailable = try values.decodeIfPresent(Bool.self, forKey: .chatInspectorAvailable)
+    chatIndicators = try values.decodeIfPresent(RadiusNativeChatIndicators.self, forKey: .chatIndicators)
   }
 }
 
@@ -493,7 +521,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
   public let profileName: String
   public let spaces: [RadiusNativeSpace]
   public let spaceSwipeHaptics: Bool
-  public let animatePaneInsertion: Bool
   public let stackSplitTabFavicons: Bool
   public let spaceLook: RadiusNativeSpaceLook?
   public let spaceCreation: RadiusNativeSpaceCreationOptions
@@ -536,7 +563,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
     case profileName
     case spaces
     case spaceSwipeHaptics
-    case animatePaneInsertion
     case stackSplitTabFavicons
     case spaceCreation
     case spaceLook
@@ -575,7 +601,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
     profileName: String = "Profile",
     spaces: [RadiusNativeSpace] = [],
     spaceSwipeHaptics: Bool = true,
-    animatePaneInsertion: Bool = true,
     stackSplitTabFavicons: Bool = false,
     spaceCreation: RadiusNativeSpaceCreationOptions = .init(),
     spaceLook: RadiusNativeSpaceLook? = nil,
@@ -613,7 +638,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
     self.profileName = profileName
     self.spaces = spaces
     self.spaceSwipeHaptics = spaceSwipeHaptics
-    self.animatePaneInsertion = animatePaneInsertion
     self.stackSplitTabFavicons = stackSplitTabFavicons
     self.spaceCreation = spaceCreation
     self.spaceLook = spaceLook?.valid == true ? spaceLook : nil
@@ -666,7 +690,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
     profileName = try values.decodeIfPresent(String.self, forKey: .profileName) ?? "Profile"
     spaces = RadiusNativeSpace.normalized(try values.decodeIfPresent([RadiusNativeSpace].self, forKey: .spaces) ?? [])
     spaceSwipeHaptics = try values.decodeIfPresent(Bool.self, forKey: .spaceSwipeHaptics) ?? true
-    animatePaneInsertion = try values.decodeIfPresent(Bool.self, forKey: .animatePaneInsertion) ?? true
     stackSplitTabFavicons = try values.decodeIfPresent(Bool.self, forKey: .stackSplitTabFavicons) ?? false
     spaceCreation = try values.decodeIfPresent(RadiusNativeSpaceCreationOptions.self, forKey: .spaceCreation) ?? .init()
     let decodedLook = try? values.decodeIfPresent(RadiusNativeSpaceLook.self, forKey: .spaceLook)
@@ -746,7 +769,6 @@ public struct RadiusNativeBrowserShellState: Codable, Equatable, Sendable {
     try values.encode(profileName, forKey: .profileName)
     try values.encode(spaces, forKey: .spaces)
     try values.encode(spaceSwipeHaptics, forKey: .spaceSwipeHaptics)
-    try values.encode(animatePaneInsertion, forKey: .animatePaneInsertion)
     try values.encode(stackSplitTabFavicons, forKey: .stackSplitTabFavicons)
     try values.encode(spaceCreation, forKey: .spaceCreation)
     try values.encodeIfPresent(spaceLook, forKey: .spaceLook)

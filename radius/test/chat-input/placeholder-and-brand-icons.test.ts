@@ -96,6 +96,16 @@ test('shared TipTap placeholder CSS renders data-placeholder ghost text', async 
   assert.match(source, /color:\s*var\(--theme-fg-disabled\)/)
 })
 
+test('narrow composers release focus-hint space in the same CSS layout pass', async () => {
+  const source = await readFile(join(import.meta.dirname, '../../../packages/chat-ui/src/composer/ChatInput.tsx'), 'utf8')
+  const css = await readFile(join(import.meta.dirname, '../../../packages/chat-ui/src/styles/composer.css'), 'utf8')
+  assert.match(source, /data-chat-composer-focus-hint-visible=\{showFocusHint \|\| undefined\}/)
+  assert.doesNotMatch(source, /\[&_\.chat-input-scroll\]:pr-24/)
+  assert.match(css, /container-name:\s*chat-composer/)
+  assert.match(css, /@container chat-composer \(max-width: 330px\)\s*\{\s*\[data-chat-composer-focus-hint\]\s*\{\s*display: none;\s*\}\s*\[data-chat-composer-focus-hint-visible\] \.chat-input-scroll\s*\{\s*padding-inline-end: 0\.25rem;/)
+  assert.match(css, /\.ProseMirror p\.is-editor-empty:first-child::before\s*\{[^}]*position: absolute;[^}]*height: auto;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/)
+})
+
 test('browser-shell imports the shared Seti file icon CSS', async () => {
   const [browserShellCss, fileIconsCss, fontStats] = await Promise.all([
     readFile(browserShellCssPath, 'utf8'),

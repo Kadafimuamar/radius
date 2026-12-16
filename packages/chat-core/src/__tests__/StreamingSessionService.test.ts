@@ -506,3 +506,19 @@ describe('StreamingSessionServiceImpl', () => {
     ])
   })
 })
+
+it('forwards the same main-process failure ID to both telemetry callbacks', async () => {
+  const ids: Array<string | undefined> = []
+  const service = new StreamingSessionServiceImpl<ChatMessage, ChatMessageMetadata>({
+    transport: { async send() { throw Object.assign(new Error('Turn failed'), { reportedRunId: 'run-id' }) } },
+    hostCapabilities: {},
+    messageBuilder: createMessageBuilder(),
+    telemetry: {
+      onStreamingFailed: payload => { ids.push(payload.reportedRunId) },
+      errorRun: payload => { ids.push(payload.reportedRunId) },
+    },
+  })
+  service.getOrCreateSession('scope', 'failure')
+  await service.sendMessage('scope', 'failure', { text: 'test' }, { body: { provider: 'claude-code' } })
+  expect(ids).toEqual(['run-id', 'run-id'])
+})

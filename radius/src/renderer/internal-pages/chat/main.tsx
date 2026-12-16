@@ -16,7 +16,7 @@ import { ChatSurfaceCore } from '@renderer/features/chat/components/chat-surface
 import { BrowserShellChatErrorBanner } from '@renderer/features/chat/components/chat-error-banner'
 import { buildChatSurfaceAccentStyle } from '@renderer/features/chat/components/chat-surface.helpers'
 import { installRadiusCoreSurfaceBrowserShellShim } from '@renderer/features/radius-core-surfaces/browser-shell-shim'
-import { readInternalPageSubagents } from './chat-host-api'
+import { readInternalPageSubagents, readInternalPageInspector } from './chat-host-api'
 import { useChatFocus } from './use-chat-focus'
 import { useChatPageBridge } from './use-chat-page-bridge'
 import { useChatComposerState } from './use-chat-composer-state'
@@ -123,10 +123,9 @@ function ChatInternalPage({ chatId, surfaceId }: { chatId: string | null; surfac
     controls, gates, recovery, transcript,
   })
 
-
   const {
     browserTabId, conversationId, scopeId, profileColorHex, state, showMissingChat, post,
-    handleTerminalFocusChange, startSubmitError, resolvedChatId,
+    handleTerminalFocusChange, startSubmitError, snapshot, hostVisibilityState, resolvedChatId,
     context, handleOpenLink,
   } = bridge
   const {
@@ -135,7 +134,7 @@ function ChatInternalPage({ chatId, surfaceId }: { chatId: string | null; surfac
     setIsTerminalResizing, inputShellRef,
   } = focus
   const {
-    isStartSurface, visibleError, transcriptAgentRuns,
+    isStartSurface, visibleError, transcriptAgentRuns, planProgressState, citationSources,
     isStreaming,
   } = history
   const { projectPath, projectLabel } = project
@@ -251,6 +250,9 @@ function ChatInternalPage({ chatId, surfaceId }: { chatId: string | null; surfac
         fadeOutContent: false,
         inputContent: composerInputContent,
         subagents: { runs: transcriptAgentRuns, read: readInternalPageSubagents },
+        inspector: { api: readInternalPageInspector, chatTitle: snapshot?.conversation?.label ?? snapshot?.route.label,
+          inSplitPane: hostVisibilityState?.inSplitPane === true, plan: planProgressState.activePlan, sources: citationSources },
+        // Wrecking ball shows background tasks in the composer's activity row, not in the inspector.
         toolHost: {
           conversationId: resolvedChatId ?? undefined,
           onVisualizationFollowUp: async prompt => {

@@ -183,6 +183,7 @@
       RadiusSettingsRowView* rowView = [[RadiusSettingsRowView alloc]
         initWithFrame:NSMakeRect(0, rowY, contentWidth, thisRowHeight)];
       [card addSubview:rowView];
+      if ([row[@"id"] isEqual:@"general-update"]) self.updateRow = rowView;
       // Each row owns its label, description and controls in reading order.
       CGFloat centerY = floor((thisRowHeight - 18.0) / 2.0);
       CGFloat labelY = caption.length > 0 ? 9.0 : centerY;

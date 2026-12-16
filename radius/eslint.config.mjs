@@ -179,7 +179,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.{js,mjs,cjs}', 'test/packaging/*.mjs'],
+    files: ['scripts/**/*.{js,mjs,cjs}', 'test/dev/*.cjs', 'test/packaging/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

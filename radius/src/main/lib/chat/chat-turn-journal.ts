@@ -1,19 +1,16 @@
+import { InspectorJournalQueries } from './inspector-journal-queries'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { ChatVisualizationStore } from './chat-visualization-store.ts'
 
 import type { CanonicalRadiusAgentEvent, NormalizedFilePatch } from '@inspector/chat-core'
+import { unwrapModuleNamespace } from '../module-interop.ts'
 // Namespace import + unwrap (mirrors pi-event-normalizer): chat-core value
 // imports only link reliably via subpath + CJS default-interop unwrapping
 // under the node:test tsx loader.
 import * as canonicalRadiusEventsModule from '@inspector/chat-core/agent/canonical-radius-events'
 
 type CanonicalRadiusEventsModule = typeof import('@inspector/chat-core/agent/canonical-radius-events')
-
-function unwrapModuleNamespace<T extends object>(module: T): T {
-  const defaultExport = Reflect.get(module, 'default')
-  return defaultExport && typeof defaultExport === 'object' ? defaultExport as T : module
-}
 
 const { filePatchFromPayload, filePatchesFromToolCompletion } =
   unwrapModuleNamespace(canonicalRadiusEventsModule) as CanonicalRadiusEventsModule
@@ -35,6 +32,7 @@ import { restorationSourceJsonFromProjection } from './chat-turn-restoration-lay
 export type ChatTurnStatus = 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface ChatTurnRecord {
+  remoteHost?: string
   id: string
   conversationId: string
   requestId: string
@@ -206,6 +204,9 @@ export interface ChatTurnJournal {
   countUserTurnIndexes(conversationId: string): number
   getTurnConversationId(turnId: string): string | null
   getEndPayload(turnId: string): BrowserShellChatEndPayload | undefined
+  getInspectorQueries(): InspectorJournalQueries
+  inspectorVersion(id: string): number
+  prepareInspectorIndex(id: string): Promise<void>
   getFileChangesForTurn(turnId: string, projectPath?: string | null): ChatTurnFileChangeRecord[]
   getFileChangeSummariesForTurn(turnId: string, projectPath?: string | null): ChatTurnFileChangeSummary[]
   /** Resolve an image blob reference (extracted at storage time) to bytes. */
@@ -407,6 +408,7 @@ function normalizeFileChangeStatus(
 }
 
 interface JournalFileChangePayload {
+  projectPath: string | null
   path: string
   status: ChatTurnFileChangeRecord['status']
   additions: number
@@ -444,15 +446,23 @@ function journalFileChangeFromNormalizedPatch(
   file: NormalizedFilePatch,
   projectPath?: unknown,
 ): JournalFileChangePayload | null {
-  const path = normalizeFileChangePath(file.path, projectPath)
-  if (!path) return null
+  const origin = normalizeProjectPathForFileChange(projectPath)
+  const rawPath = file.sourcePath ?? file.path
+  const source = rawPath.startsWith('../') && origin && path.isAbsolute(origin) ? path.resolve(origin, rawPath) : rawPath
+  const absolute = path.isAbsolute(source) ? path.normalize(source) : null
+  // Keep external keys absolute in SQLite: two outputs from one tool event
+  // can have the same basename. Readers return paths relative to their owner.
+  const external = absolute && origin && normalizeFileChangePath(absolute, origin) === null
+  const storedPath = external ? absolute : normalizeFileChangePath(source, origin)
+  if (!storedPath || storedPath.includes('\0') || storedPath.split('/').includes('..')) return null
   return {
-    path,
+    projectPath: external ? path.dirname(absolute) : origin,
+    path: storedPath,
     status: file.kind === 'add' ? 'added' : file.kind === 'delete' ? 'deleted' : 'modified',
     additions: file.linesAdded ?? 0,
     deletions: file.linesRemoved ?? 0,
-    patch: normalizeFileChangePatchPath(file.patch, file.path, path) ?? null,
-    displayDiff: normalizeFileChangePatchPath(file.displayDiff, file.path, path) ?? null,
+    patch: normalizeFileChangePatchPath(file.patch, source, storedPath) ?? null,
+    displayDiff: normalizeFileChangePatchPath(file.displayDiff, source, storedPath) ?? null,
     firstChangedLine: file.firstChangedLine ?? null,
     isBinary: file.isBinary === true,
   }
@@ -495,12 +505,13 @@ function extractJournalFileChanges(event: CanonicalRadiusAgentEvent): JournalFil
     ? success.files.map(recordValue).filter((file): file is Record<string, unknown> => Boolean(file))
     : []
 
+  const rawByPath = new Map(rawFiles.map(file => [filePatchFromPayload(file)?.path, file]))
   return normalizedFiles
     .map((file, index) => {
       // Apply-patch completions can carry several absolute paths. The shared
       // normalizer makes those paths display-relative, so recover the matching
       // raw file entry before enforcing the conversation project boundary.
-      const matchingRawFile = rawFiles.find((rawFile) => filePatchFromPayload(rawFile)?.path === file.path)
+      const matchingRawFile = rawByPath.get(file.path)
         ?? rawFiles[index]
       const sourcePath = fileChangeSourcePath(matchingRawFile, success, args) ?? file.path
       return journalFileChangeFromNormalizedPatch(
@@ -634,6 +645,7 @@ interface TurnEndRow {
 }
 
 interface TurnRow extends TurnEndRow {
+  remote_host?: string | null
   id: string
   conversation_id: string
   request_id: string
@@ -662,6 +674,7 @@ function turnEnd(row?: TurnEndRow): BrowserShellChatEndPayload | undefined {
 
 function turnRecord(row: TurnRow): ChatTurnRecord {
   return {
+    ...(row.remote_host ? { remoteHost: row.remote_host } : {}),
     id: row.id, conversationId: row.conversation_id, requestId: row.request_id,
     status: row.status, model: row.model, activeTurnIndex: row.active_turn_index ?? 0,
     createdAt: row.created_at,
@@ -725,8 +738,12 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
   private readonly deleteSubagentThreadsForTurn: StatementLike
   private readonly subagentThreadIndexWatermark: number
   private readonly appendTransaction: (events: CanonicalRadiusAgentEvent[]) => void
-  private readonly rebuildFileChangesTransaction: (turnId: string, events: CanonicalRadiusAgentEvent[]) => void
-  private readonly backfilledFileChangesTurnIds = new Set<string>()
+  private readonly rebuildFileChangesTransaction: (turnId: string) => void
+  private readonly inspectorQueries: InspectorJournalQueries
+  getInspectorQueries() { return this.inspectorQueries }
+  private readonly indexCurrent: StatementLike
+  private readonly setIndexCurrent: StatementLike
+  private readonly bumpChangeVersion: StatementLike
   private readonly pendingEvents: CanonicalRadiusAgentEvent[] = []
   private readonly pendingEnds = new Map<string, Omit<TurnEndRow, 'created_at'>>()
   private writeFailed = false
@@ -743,9 +760,14 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     ensureAgentChatSchema(this.db)
     this.visualizations = new ChatVisualizationStore(this.db)
 
+    this.inspectorQueries = new InspectorJournalQueries(this.db)
+    this.indexCurrent = this.db.prepare('SELECT file_index_current FROM turns WHERE id = ?')
+    this.setIndexCurrent = this.db.prepare('UPDATE turns SET file_index_current = ? WHERE id = ?')
+    this.bumpChangeVersion = this.db.prepare(`INSERT INTO chat_change_versions VALUES (?, 1)
+      ON CONFLICT(conversation_id) DO UPDATE SET version = version + 1`)
     this.insertTurn = this.db.prepare(`
-      INSERT INTO turns (id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO turns (id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error, remote_host, file_index_current)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
       ON CONFLICT(id) DO NOTHING
     `)
     this.completeTurnStmt = this.db.prepare(`
@@ -780,11 +802,11 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     this.selectSnapshotFileChanges = this.db.prepare(`
-      SELECT path
+      SELECT path, project_path
       FROM turn_file_changes
       WHERE turn_id = ?
         AND snapshot_scope = ?
-        AND project_path IS ?
+        AND (project_path IS ? OR (? AND substr(path, 1, 1) = '/'))
         AND (snapshot_scope = 'turn' OR tool_id IS ?)
     `)
     this.deleteSnapshotFileChange = this.db.prepare(`
@@ -820,7 +842,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       ORDER BY seq ASC
       LIMIT ?
     `)
-    const turns = `SELECT id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error, reported_run_id
+    const turns = `SELECT remote_host, id, conversation_id, request_id, status, model, active_turn_index, created_at, completed_at, error, reported_run_id
       FROM turns WHERE conversation_id = ?`
     const newest = 'ORDER BY created_at DESC, id DESC LIMIT ?'
     this.selectTurnPage = this.db.prepare(`${turns} ${newest}`)
@@ -955,14 +977,32 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     this.deleteSubagentThreadsForTurn = this.db.prepare('DELETE FROM turn_subagent_threads WHERE turn_id = ?')
     this.subagentThreadIndexWatermark = readSubagentThreadIndexWatermark(this.db) ?? Number.MAX_SAFE_INTEGER
     const appendEvents = (events: CanonicalRadiusAgentEvent[]) => {
-      for (const event of events) this.insertOneEvent(event)
+      const changed = new Set<string>()
+      const dirtyTurns = new Set<string>()
+      for (const event of events) {
+        if (!this.insertOneEvent(event)) continue
+        changed.add(event.conversationId)
+        dirtyTurns.add(event.turnId)
+      }
+      for (const id of dirtyTurns) this.inspectorQueries.dirty.run(id)
+      for (const id of changed) this.bumpChangeVersion.run(id)
     }
     this.appendTransaction = this.db.transaction(
       appendEvents as (...args: unknown[]) => void,
     ) as typeof appendEvents
-    const rebuildFileChanges = (turnId: string, events: CanonicalRadiusAgentEvent[]) => {
+    const rebuildFileChanges = (turnId: string) => {
+      // Recheck under the writer lock. Another process may already have repaired this turn.
+      if ((this.indexCurrent.get(turnId) as { file_index_current?: number } | undefined)?.file_index_current !== 0) return
+      const events = this.selectFileChangeEventsForTurn
+        .all(turnId)
+        .map((eventRow) =>
+          JSON.parse(String((eventRow as { payload_json: string }).payload_json)) as CanonicalRadiusAgentEvent,
+        )
       this.deleteFileChangesForTurn.run(turnId)
       for (const event of events) this.insertFileChangeEvent(event)
+      this.inspectorQueries.dirty.run(turnId)
+      this.setIndexCurrent.run(1, turnId)
+      if (events.length) this.bumpChangeVersion.run(events[0].conversationId)
     }
     this.rebuildFileChangesTransaction = this.db.transaction(
       rebuildFileChanges as (...args: unknown[]) => void,
@@ -983,6 +1023,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       record.createdAt,
       record.completedAt ?? null,
       record.error ?? null,
+      record.remoteHost ?? null,
     )
   }
 
@@ -1469,7 +1510,7 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     }
   }
 
-  private insertOneEvent(event: CanonicalRadiusAgentEvent): void {
+  private insertOneEvent(event: CanonicalRadiusAgentEvent): boolean {
     // File-back large image bytes to the blob store BEFORE journal sanitization,
     // so screenshots (a) stop bloating the sqlite payload, (b) survive reload
     // instead of being corrupted by the 200KB string truncation, and (c) come
@@ -1485,27 +1526,31 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     const payloadJson = stringifyEventForJournal(journalEvent, event)
     // A canonical write failure must roll the transaction back. The
     // derived file-change index can be rebuilt from a committed event.
-    this.insertEvent.run(
+    const inserted = this.insertEvent.run(
       journalEvent.turnId,
       journalEvent.seq,
       journalEvent.eventId,
       journalEvent.kind,
       journalEvent.createdAt,
       payloadJson,
-    )
+    ) as { changes?: number } | undefined
+    if (inserted?.changes === 0) return false
     try {
-      this.insertFileChangeEvent(event)
+      return this.insertFileChangeEvent(event)
     } catch (error) {
+      this.setIndexCurrent.run(0, event.turnId)
       console.warn('[chat-turn-journal] failed to index file changes:', error instanceof Error ? error.message : String(error), {
         turnId: journalEvent.turnId,
         seq: journalEvent.seq,
         eventId: journalEvent.eventId,
         kind: journalEvent.kind,
       })
+      return true
     }
   }
 
-  private insertFileChangeEvent(event: CanonicalRadiusAgentEvent): void {
+  private insertFileChangeEvent(event: CanonicalRadiusAgentEvent): boolean {
+    if (event.kind !== 'file.patch.updated' && event.kind !== 'tool.completed') return false
     const projectPath = normalizeProjectPathForFileChange(event.payload.projectPath)
     const toolId = normalizeProjectPathForFileChange(event.payload.toolId ?? event.parentId)
     const snapshotScope = fileChangeSnapshotScope(event)
@@ -1515,8 +1560,9 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     const snapshotPaths = rawSnapshotPaths
       ? new Set(rawSnapshotPaths.flatMap((rawPath) => {
           if (typeof rawPath !== 'string') return []
-          const path = normalizeFileChangePath(rawPath, projectPath)
-          return path ? [path] : []
+          const source = rawPath.startsWith('../') && projectPath && path.isAbsolute(projectPath) ? path.resolve(projectPath, rawPath) : rawPath
+          const key = normalizeFileChangePath(source, projectPath) ?? (path.isAbsolute(source) ? path.normalize(source) : null)
+          return key ? [key] : []
         }))
       : null
 
@@ -1527,30 +1573,30 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
       this.deleteNonTurnFileChangesForCompleteSnapshot.run(event.turnId, projectPath)
     }
 
-    if (snapshotScope && (snapshotScope === 'turn' || toolId)) {
+    if (snapshotPaths && snapshotScope && (snapshotScope === 'turn' || toolId)) {
       const existingRows = this.selectSnapshotFileChanges.all(
         event.turnId,
         snapshotScope,
         projectPath,
+        event.payload.snapshotSource === 'worktree-final' ? 0 : 1,
         toolId,
-      ) as Array<{ path?: unknown }>
+      ) as Array<{ path: string; project_path: string | null }>
       for (const row of existingRows) {
         if (typeof row.path !== 'string') continue
-        if (snapshotPaths && snapshotPaths.has(row.path)) continue
-        if (!snapshotPaths) continue
+        if (snapshotPaths.has(row.path)) continue
         this.deleteSnapshotFileChange.run(
           event.turnId,
           snapshotScope,
-          projectPath,
+          row.project_path,
           toolId,
           row.path,
         )
       }
     }
 
-    for (const file of extractJournalFileChanges(event)) {
-      const path = normalizeFileChangePath(file.path, projectPath)
-      if (!path) continue
+    const changes = extractJournalFileChanges(event)
+    for (const file of changes) {
+      const { path, projectPath } = file
 
       if (snapshotScope && (snapshotScope === 'turn' || toolId)) {
         this.deleteSnapshotFileChange.run(
@@ -1595,17 +1641,25 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
         fileChangeContentHash(patch, displayDiff),
       )
     }
+    return changes.length > 0 || !!snapshotPaths || event.payload.snapshotComplete === true
+  }
+
+  inspectorVersion(id: string): number {
+    // Include buffered edits for this chat without flushing unrelated activity.
+    for (const turn of new Set(this.pendingEvents.filter(event => event.conversationId === id).map(event => event.turnId))) this.tryFlush(turn)
+    return (this.inspectorQueries.version.get(id) as { version: number } | undefined)?.version ?? 0
+  }
+
+  async prepareInspectorIndex(id: string): Promise<void> {
+    for (const row of this.inspectorQueries.pending.all(id) as { id: string }[]) {
+      await new Promise<void>(resolve => setImmediate(resolve))
+      this.backfillFileChangesForTurn(row.id)
+    }
   }
 
   private backfillFileChangesForTurn(turnId: string): void {
-    if (this.backfilledFileChangesTurnIds.has(turnId)) return
-    const events = this.selectFileChangeEventsForTurn
-      .all(turnId)
-      .map((eventRow) =>
-        JSON.parse(String((eventRow as { payload_json: string }).payload_json)) as CanonicalRadiusAgentEvent,
-      )
-    this.rebuildFileChangesTransaction(turnId, events)
-    this.backfilledFileChangesTurnIds.add(turnId)
+    if ((this.indexCurrent.get(turnId) as { file_index_current?: number } | undefined)?.file_index_current !== 0) return
+    this.rebuildFileChangesTransaction(turnId)
   }
 
   private noteFailure(cause: unknown): void {
@@ -1671,7 +1725,6 @@ export class SqliteChatTurnJournal implements ChatTurnJournal {
     // the removed child, while earlier unrelated children remain readable.
     this.subagentStore.deleteRun(conversationId, new Set(removed.map(row => row.request_id)), deletedChildren)
     for (const row of removed) {
-      this.backfilledFileChangesTurnIds.delete(row.id)
       this.deleteViewportProjectionForTurn.run(row.id)
       this.deleteEventsForTurn.run(row.id)
       this.deleteFileChangesForTurn.run(row.id)

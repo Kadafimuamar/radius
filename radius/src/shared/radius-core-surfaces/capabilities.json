@@ -224,6 +224,7 @@
         "agent.dismissResumeWarning",
         "agent.connectAuth",
         "agent.getSubagents",
+        "agent.inspector",
         "agent.sendSubagentMessage",
         "agent.getBackgroundTasks",
         "agent.stopBackgroundTask",
@@ -338,6 +339,7 @@
         "agent.turnEnd",
         "agent.turnStarted",
         "agent.backgroundTasksChanged",
+        "agent.inspectorOpen",
         "agent.browserPreview",
         "agent.cloudVm",
         "agent.onChanged"

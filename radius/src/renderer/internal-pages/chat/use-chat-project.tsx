@@ -559,6 +559,7 @@ export function useChatProject({ bridge, focus, composerState, selection, histor
         {showBranchControl ? (
           <div className="newtab-menu-anchor">
             <Tooltip
+              fullWidth
               title={branchTriggerLabel}
               anchorRef={branchTriggerRef}
               placement="above"

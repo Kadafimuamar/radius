@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -16,6 +17,7 @@ import test from 'node:test'
 
 import {
   _getProjectSettingsWatcherCountForTests,
+  _setProjectSettingsGitExecForTests,
   _setProjectSettingsWatchFactoryForTests,
   getProjectSettingsSnapshot,
   openProjectSettingsFile,
@@ -393,6 +395,57 @@ test('project settings reports synchronous watcher creation failures without exp
   } finally {
     _setProjectSettingsWatchFactoryForTests(null)
     _setSettingsWatcherFailureCaptureForTests(null)
+    rmSync(projectPath, { recursive: true, force: true })
+  }
+})
+
+test('git exclude lookup enforces a timeout and ignores stdin/stderr when git hangs', () => {
+  const projectPath = makeProject()
+  const canonicalProjectPath = realpathSync(projectPath)
+  const calls: Array<{
+    file: string
+    args: readonly string[]
+    options: { encoding: string; stdio?: unknown; timeout?: number }
+  }> = []
+
+  _setProjectSettingsGitExecForTests((file, args, options) => {
+    calls.push({ file, args, options })
+    throw Object.assign(new Error('spawnSync git ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+      errno: -60,
+      syscall: 'spawnSync git',
+    })
+  })
+
+  try {
+    const opened = openProjectSettingsFile({ layer: 'local', projectPath })
+    assert.equal(opened.success, true)
+    const localPath = path.join(projectPath, '.radius/settings.local.toml')
+    assert.equal(existsSync(localPath), true)
+    assert.equal(statSync(localPath).mode & 0o777, 0o600)
+
+    const snapshot = getProjectSettingsSnapshot(projectPath)
+    const settings = structuredClone(snapshot.effective)
+    settings.git.remote = 'upstream'
+    const updated = updateLocalProjectSettings({
+      expectedRevision: snapshot.revision,
+      projectPath,
+      settings,
+    })
+    assert.equal(updated.success, true)
+    assert.match(readFileSync(localPath, 'utf8'), /remote = "upstream"/)
+
+    assert.equal(calls.length, 2)
+    for (const call of calls) {
+      assert.equal(call.file, 'git')
+      assert.deepEqual(call.args, ['-C', canonicalProjectPath, 'rev-parse', '--git-path', 'info/exclude'])
+      assert.equal(call.options.encoding, 'utf8')
+      assert.equal(call.options.timeout, 5_000)
+      assert.deepEqual(call.options.stdio, ['ignore', 'pipe', 'ignore'])
+    }
+  } finally {
+    _setProjectSettingsGitExecForTests(null)
+    shutdownProjectSettingsWatchers()
     rmSync(projectPath, { recursive: true, force: true })
   }
 })

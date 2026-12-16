@@ -45,13 +45,6 @@ function certificateLabel(certificate: BrowserShellChooserCertificate): string {
   return certificate.subject || certificate.issuer || `Certificate ${certificate.certIndex + 1}`
 }
 
-function tracePermissionSiteChooser(
-  message: string,
-  data: Record<string, unknown> = {},
-): void {
-  console.info('[permission-site-trace][radius.main.choosers]', message, data)
-}
-
 export async function showChooserFallbackDialog(
   sourceWindow: BrowserWindow,
   request: BrowserShellChooserDialogRequest,
@@ -88,14 +81,6 @@ export async function showChooserFallbackDialog(
     })
     if (controller.signal.aborted || sourceWindow.isDestroyed() || presentationWindow.isDestroyed()
       || activeProfileSpaceWindow(sourceWindow) !== sourceWindow) return { action: 'cancel' }
-
-    tracePermissionSiteChooser('fallback chooser dialog closed', {
-      windowId: sourceWindow.id,
-      promptId: request.promptId,
-      kind: request.kind,
-      responseIndex: result.response,
-      cancelled: result.response < 0 || result.response >= itemLabels.length,
-    })
 
     if (result.response < 0 || result.response >= itemLabels.length) {
       return { action: 'cancel' }
@@ -140,11 +125,6 @@ export function registerChooserHandlers(): void {
     ): Promise<BrowserShellChooserDialogResponse> => {
       const sourceWindow = BrowserWindow.fromWebContents(event.sender)
       if (!sourceWindow || sourceWindow.isDestroyed() || activeProfileSpaceWindow(sourceWindow) !== sourceWindow) {
-        tracePermissionSiteChooser('chooser IPC cancelled: missing source window', {
-          senderId: event.sender.id,
-          kind: request?.kind,
-          origin: request?.origin,
-        })
         return { action: 'cancel' }
       }
       const presentationWindow = profileSpaceHost(sourceWindow)
@@ -163,19 +143,6 @@ export function registerChooserHandlers(): void {
         && nativeShellId
         && nativeShellBridge.isChooserDialogAvailable(),
       )
-      tracePermissionSiteChooser('chooser IPC received', {
-        senderId,
-        windowId: sourceWindow.id,
-        promptId,
-        kind: normalizedRequest.kind,
-        origin: normalizedRequest.origin,
-        itemCount: normalizedRequest.kind === 'client-certificate'
-          ? normalizedRequest.certificates?.length ?? 0
-          : normalizedRequest.devices?.length ?? 0,
-        isCertificate: normalizedRequest.kind === 'client-certificate',
-        swiftAvailable: nativeShellBridge.isChooserDialogAvailable(),
-        legacyAvailable: legacyBridge.isAvailable(),
-      })
 
       dismissSenderDialog(senderId)
 
@@ -255,13 +222,6 @@ export function registerChooserHandlers(): void {
           if (settled) return
           settled = true
           cleanup()
-          tracePermissionSiteChooser('chooser returning native response', {
-            senderId,
-            windowId: sourceWindow.id,
-            promptId,
-            kind: normalizedRequest.kind,
-            action: response.action,
-          })
           resolve(response)
         }
         const dismiss = (): boolean => {

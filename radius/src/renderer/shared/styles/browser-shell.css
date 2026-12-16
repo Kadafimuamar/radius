@@ -1678,11 +1678,11 @@ html, body, #app {
 .browser-frame[data-split-active='true'] {
   --browser-pane-corner-radius: var(--browser-pane-radius-normal);
   box-sizing: border-box;
-  padding: 6px;
+  padding: 0 6px;
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .browser-split-node {
@@ -1712,8 +1712,16 @@ html, body, #app {
 /* Match native pane geometry: branches partition space without adding an
  * inset at every nesting level. Leaf margins also keep flex weights based on
  * the whole allocated slot, equally for a leaf and a nested split branch. */
+.browser-split-node[data-axis='vertical'] > .browser-split-child:not(:first-child) {
+  --split-pane-margin-top: 3px;
+}
+
+.browser-split-node[data-axis='vertical'] > .browser-split-child:not(:last-child) {
+  --split-pane-margin-bottom: 3px;
+}
+
 .browser-split-child > .browser-split-cell {
-  margin: 3px;
+  margin: var(--split-pane-margin-top, 0px) 3px var(--split-pane-margin-bottom, 0px);
 }
 
 .browser-split-cell {
@@ -2231,6 +2239,27 @@ html, body, #app {
   transition: bottom var(--chat-composer-bottom-motion-duration) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Keep the transcript viewport clear of the command tray and composer. The
+   tray reserves its expanded height for as long as there are tasks. */
+[data-browser-shell-chat-presentation='fullscreen'] > :has(> [data-chat-input-frame] [data-background-tasks-strip]) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--chat-bottom-dock-height, 0px);
+
+  > [data-chat-transcript-frame] {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    min-height: 0;
+    --chat-transcript-bottom-inset: 0px;
+  }
+
+  > [data-chat-input-frame] {
+    position: static;
+    flex: none;
+  }
+}
+
 [data-browser-shell-chat-presentation='fullscreen'] [data-chat-input-backing] {
   position: absolute;
   z-index: 0;
@@ -2527,14 +2556,14 @@ html, body, #app {
   /* Centered above the composer, not above the default-browser suggestion:
      the greeting must not move when that row appears or is dismissed. */
   inset: 0 24px var(--chat-start-greeting-bottom-inset, var(--chat-input-frame-height, 140px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
+  display: grid;
+  /* Keep the boot and live greeting aligned as setup prompts load or disappear. */
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
 }
 
 .internal-chat-start-greeting h1 {
+  grid-row: 2;
   margin: 0;
   color: var(--theme-fg-primary, #202020);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -3417,49 +3446,65 @@ html, body, #app {
 }
 
 .browser-shell-chat-branch-blocked-modal {
-  width: min(430px, calc(100vw - 48px));
+  --blocked-checkout-fg: var(--theme-fg-primary);
+  --blocked-checkout-muted: var(--theme-fg-muted);
+  --blocked-checkout-border: var(--chat-surface-border);
 }
 
-.browser-shell-chat-branch-blocked-body {
+.newtab-branch-blocked-modal {
+  --blocked-checkout-fg: var(--newtab-fg);
+  --blocked-checkout-muted: var(--newtab-fg-muted);
+  --blocked-checkout-border: var(--newtab-card-border);
+}
+
+.browser-shell-chat-branch-modal.browser-shell-chat-branch-blocked-modal,
+.newtab-branch-modal.newtab-branch-blocked-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+:is(.browser-shell-chat-branch-blocked-body, .newtab-branch-blocked-body) {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 14px;
-  color: var(--theme-fg-muted);
+  color: var(--blocked-checkout-muted);
   font-size: 14px;
   line-height: 1.35;
 }
 
-.browser-shell-chat-branch-blocked-body p {
+:is(.browser-shell-chat-branch-blocked-body, .newtab-branch-blocked-body) p {
   margin: 0;
 }
 
-.browser-shell-chat-branch-blocked-file-list {
-  display: grid;
-  max-height: 210px;
+:is(.browser-shell-chat-branch-blocked-file-list, .newtab-branch-blocked-file-list) {
+  max-height: min(340px, 42dvh);
   overflow: auto;
-  gap: 5px;
-  color: var(--theme-fg-primary);
+  border: 1px solid var(--blocked-checkout-border);
+  border-radius: 10px;
+  color: var(--blocked-checkout-fg);
 }
 
-.browser-shell-chat-branch-blocked-file {
+:is(.browser-shell-chat-branch-blocked-file, .newtab-branch-blocked-file) {
   display: grid;
-  min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
+  padding: 8px 10px;
   font-family: var(--radius-font-mono);
   font-size: 12px;
+  line-height: 1.5;
 }
 
-.browser-shell-chat-branch-blocked-file span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:is(.browser-shell-chat-branch-blocked-file-list, .newtab-branch-blocked-file-list) > :not(:first-child) {
+  border-top: 1px solid var(--blocked-checkout-border);
 }
 
-.browser-shell-chat-branch-blocked-file-stats {
-  font-family: inherit;
+:is(.browser-shell-chat-branch-blocked-file, .newtab-branch-blocked-file) > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+:is(.browser-shell-chat-branch-blocked-file-stats, .newtab-branch-blocked-file-stats) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -10800,54 +10845,6 @@ diffs-container {
   min-width: 150px;
 }
 
-.newtab-branch-blocked-modal {
-  width: min(430px, calc(100vw - 48px));
-}
-
-.newtab-branch-blocked-body {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 14px;
-  color: var(--newtab-fg-muted);
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.newtab-branch-blocked-body p {
-  margin: 0;
-}
-
-.newtab-branch-blocked-file-list {
-  display: grid;
-  max-height: 210px;
-  overflow: auto;
-  gap: 5px;
-  color: var(--newtab-fg);
-}
-
-.newtab-branch-blocked-file {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--radius-font-mono);
-  font-size: 12px;
-}
-
-.newtab-branch-blocked-file span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.newtab-branch-blocked-file-stats {
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .newtab-branch-blocked-file-added {
   color: #12823b;
 }
@@ -11554,6 +11551,12 @@ diffs-container {
   border-radius: 9999px;
   font-size: 13px;
   font-weight: 400;
+}
+
+/* Reserve room for both icons when the branch and its neighbor share a narrow strip. */
+.newtab-controls > .newtab-menu-anchor,
+.newtab-controls > .browser-shell-chat-branch {
+  min-width: 64px;
 }
 
 .newtab-branch-control {

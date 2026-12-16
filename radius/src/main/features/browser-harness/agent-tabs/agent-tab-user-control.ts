@@ -24,10 +24,10 @@ export function registerAgentTabUserControl(
     // arrival must fail its final lease check. Chat reconnection cannot revive it.
     if (!takeOverBrowserHarnessControlLease(lease)) return { ok: false }
     unregisterBrowserHarnessCursorTurn(lease)
-    const restoringViewports = browserSessions.clearDesktopViewportsForOwner(lease)
+    const restoringPresentation = browserSessions.restorePagePresentationForOwner(lease)
     if (request.action === 'stop') cancelTurn(lease)
     try {
-      await restoringViewports
+      await restoringPresentation
     } finally {
       await agentTabsController.releaseOwner({ controlLease: lease })
     }

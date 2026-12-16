@@ -4,8 +4,10 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Editor } from '@tiptap/react'
+import { Editor as CoreEditor, type AnyExtension } from '@tiptap/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createChatInputExtensions } from '../createChatInputExtensions'
 import {
   composerFileLinkFromHref,
   getEditorTextWithMarkdownLinks,
@@ -41,6 +43,7 @@ const mockUseEditor = vi.hoisted(() => vi.fn<(options: unknown) => typeof mockEd
 
 vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
+  ReactNodeViewRenderer: vi.fn(),
   useEditor: mockUseEditor,
 }))
 
@@ -99,6 +102,70 @@ describe('TipTapEditor', () => {
       { from: 4, to: 12, href: 'https://example.com/docs' },
       { from: 16, to: 34, href: 'https://radius.dev/' },
     ])
+  })
+
+  it('keeps balanced closing parens in pasted raw URLs', () => {
+    const url = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
+
+    expect(parsePastedLinkContent(url).ranges).toEqual([
+      { from: 0, to: url.length, href: url },
+    ])
+    expect(parsePastedLinkContent(`Read ${url}.`).ranges).toEqual([
+      { from: 5, to: 5 + url.length, href: url },
+    ])
+  })
+
+  it('drops unbalanced trailing parens and punctuation from pasted raw URLs', () => {
+    const wrapped = parsePastedLinkContent('(see https://radius.dev/docs).')
+    expect(wrapped.ranges).toEqual([
+      { from: 5, to: 28, href: 'https://radius.dev/docs' },
+    ])
+
+    const nested = parsePastedLinkContent('(https://en.wikipedia.org/wiki/Rust_(programming_language))')
+    expect(nested.ranges).toEqual([
+      {
+        from: 1,
+        to: 58,
+        href: 'https://en.wikipedia.org/wiki/Rust_(programming_language)',
+      },
+    ])
+  })
+
+  it('drops a trailing backtick, bracket or brace that wraps a pasted raw URL', () => {
+    expect(parsePastedLinkContent('Check `https://radius.dev/docs` for the steps').ranges).toEqual([
+      { from: 7, to: 30, href: 'https://radius.dev/docs' },
+    ])
+    expect(parsePastedLinkContent('[https://radius.dev/docs]').ranges).toEqual([
+      { from: 1, to: 24, href: 'https://radius.dev/docs' },
+    ])
+    expect(parsePastedLinkContent('{https://radius.dev/docs}').ranges).toEqual([
+      { from: 1, to: 24, href: 'https://radius.dev/docs' },
+    ])
+  })
+
+  it('keeps balanced closing brackets and braces in pasted raw URLs', () => {
+    for (const url of ['https://radius.dev/docs?ids[]=1', 'https://radius.dev/docs?q={id}']) {
+      expect(parsePastedLinkContent(url).ranges).toEqual([
+        { from: 0, to: url.length, href: new URL(url).href },
+      ])
+    }
+  })
+
+  it('keeps a URL\'s own final closing bracket and drops only the wrapping brackets', () => {
+    const url = 'https://radius.dev/docs?ids[]'
+    expect(parsePastedLinkContent(url).ranges).toEqual([
+      { from: 0, to: url.length, href: new URL(url).href },
+    ])
+    expect(parsePastedLinkContent(`[${url}]`).ranges).toEqual([
+      { from: 1, to: 1 + url.length, href: new URL(url).href },
+    ])
+  })
+
+  it('trims a long run of trailing parens from a pasted URL in linear time', () => {
+    const url = 'https://radius.dev/docs'
+    const content = parsePastedLinkContent(`${url}${')'.repeat(100_000)}`)
+
+    expect(content.ranges).toEqual([{ from: 0, to: url.length, href: url }])
   })
 
   it('does not create links for unsafe Markdown destinations', () => {
@@ -236,6 +303,70 @@ describe('TipTapEditor', () => {
     editorRoot.remove()
   })
 
+  it('lets Esc cancel an input method composition instead of closing the link editor', async () => {
+    const editorRoot = document.createElement('div')
+    const link = document.createElement('a')
+    link.href = 'https://example.com'
+    link.setAttribute('data-chat-composer-link', '')
+    link.textContent = '示例'
+    editorRoot.append(link)
+    document.body.append(editorRoot)
+
+    const linkEditor = {
+      state: {
+        doc: {
+          textBetween: () => '示例',
+          nodesBetween: (_from: number, _to: number, visit: (node: unknown) => void) => visit({
+            isText: true,
+            marks: [{ type: { name: 'link' }, attrs: { href: 'https://example.com' } }],
+          }),
+        },
+      },
+      view: {
+        dom: editorRoot,
+        posAtDOM: (_node: Node, offset: number) => offset === 0 ? 1 : 5,
+      },
+    } as unknown as Editor
+
+    await act(async () => {
+      root.render(<ComposerLinkMenu editor={linkEditor} />)
+    })
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, cancelable: true }))
+    })
+    const editTextButton = Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Edit text'))
+    expect(editTextButton).toBeDefined()
+    await act(async () => {
+      editTextButton!.click()
+    })
+
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Link text"]')!
+    expect(input).not.toBeNull()
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: true,
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
+      }))
+    })
+    expect(document.querySelector('input[aria-label="Link text"]')).not.toBeNull()
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: false,
+        bubbles: true,
+        cancelable: true,
+      }))
+    })
+    expect(document.querySelector('input[aria-label="Link text"]')).toBeNull()
+    editorRoot.remove()
+  })
+
   it('centers the link menu before it becomes visible', () => {
     expect(positionComposerLinkMenu(
       { left: 100, right: 200, top: 100, bottom: 120 },
@@ -349,5 +480,59 @@ describe('TipTapEditor', () => {
     options.onUpdate({ editor: mockEditor })
     expect(onChange).toHaveBeenCalledWith('')
     expect(onContentChange).toHaveBeenCalledWith({ text: '', html: '<p></p>' })
+  })
+
+  it('does not autolink typed filenames while still autolinking explicit web URLs', async () => {
+    await act(async () => {
+      root.render(<TipTapEditor value="" onChange={() => {}} />)
+    })
+    const defaultOptions = mockUseEditor.mock.calls.at(-1)?.[0] as {
+      extensions: AnyExtension[]
+    }
+
+    const extensionConfigs = [
+      { label: 'TipTapEditor default extensions', extensions: defaultOptions.extensions },
+      { label: 'createChatInputExtensions', extensions: createChatInputExtensions() },
+    ]
+
+    for (const { label, extensions } of extensionConfigs) {
+      const element = document.createElement('div')
+      document.body.append(element)
+      const coreEditor = new CoreEditor({ element, extensions })
+      try {
+        const typeOneCharacterAtATime = (text: string) => {
+          for (const character of text) {
+            coreEditor.view.dispatch(coreEditor.state.tr.insertText(character))
+          }
+        }
+        const collectLinks = () => {
+          const links: Array<{ text: string; href: string }> = []
+          coreEditor.state.doc.descendants((node) => {
+            if (!node.isText || !node.text) return
+            const linkMark = node.marks.find((mark) => mark.type.name === 'link')
+            if (linkMark && typeof linkMark.attrs.href === 'string') {
+              links.push({ text: node.text, href: linkMark.attrs.href })
+            }
+          })
+          return links
+        }
+
+        const typedPlainText = 'fix README.md setup.py main.rs open example.com '
+        typeOneCharacterAtATime(typedPlainText)
+        expect(collectLinks(), label).toEqual([])
+        expect(getEditorTextWithMarkdownLinks(coreEditor as unknown as Editor), label).toBe(typedPlainText)
+
+        coreEditor.commands.clearContent()
+        const typedUrls = 'visit https://example.com/x and www.example.com '
+        typeOneCharacterAtATime(typedUrls)
+        expect(collectLinks(), label).toEqual([
+          { text: 'https://example.com/x', href: 'https://example.com/x' },
+          { text: 'www.example.com', href: 'http://www.example.com' },
+        ])
+      } finally {
+        coreEditor.destroy()
+        element.remove()
+      }
+    }
   })
 })

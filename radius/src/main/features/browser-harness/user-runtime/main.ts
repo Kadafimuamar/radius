@@ -160,7 +160,7 @@ function createBrowserRuntimeApi(
       if (typeof method !== 'string' || !method.includes('.')) {
         throw new Error('cdp.send requires a CDP method name such as Runtime.evaluate.')
       }
-      return getBrowserPageSession(wc).send(method, params ?? {})
+      return getBrowserPageSession(wc).send(method, params ?? {}, undefined, 'cdp.send')
     },
   }
   const playwright = createPlaywrightFacade({

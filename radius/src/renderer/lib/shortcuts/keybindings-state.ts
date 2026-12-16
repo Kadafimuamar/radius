@@ -97,12 +97,25 @@ export function getShortcutEntry(id: BrowserShortcutId): BrowserShortcutSnapshot
 
 export function findWebsiteShortcutEntry(
   accelerator: string,
+  defaultPrevented = false,
 ): BrowserShortcutSnapshotEntry | null {
   ensureKeybindingsSubscription()
-  const normalized = normalizeAcceleratorForCompare(accelerator)
+  const normalized = normalizeAcceleratorForCompare(accelerator, snapshot?.platform)
   if (!normalized) return null
-  return snapshot?.commands.find((command) =>
+  const entry = snapshot?.commands.find((command) =>
     command.normalizedAccelerator === normalized ||
     command.normalizedAlternateAccelerators.includes(normalized)
   ) ?? null
+  // macOS dispatches unhandled guest Command keys to the application menu,
+  // including keys from child frames. Find's Edit-menu fallback is therefore
+  // authoritative for website-first shortcuts. Running this preload fallback
+  // too would advance Find Next twice. Preserve DOM arbitration for remapped
+  // non-Command keys, alternate bindings and explicit conflict overrides.
+  if (snapshot?.platform === 'darwin'
+    && entry?.menu?.menuId === 'edit'
+    && (entry.conflictPolicy === 'website-first'
+      || (entry.conflictPolicy === 'prompt-after-website' && !defaultPrevented))
+    && entry.normalizedAccelerator === normalized
+    && normalized.split('+').includes('command')) return null
+  return entry
 }

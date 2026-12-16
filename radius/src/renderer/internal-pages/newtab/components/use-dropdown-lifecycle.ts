@@ -150,6 +150,9 @@ export function useDropdownLifecycle({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Esc cancels an input method's composition in the search field; it
+      // must not also dismiss the dropdown.
+      if (event.isComposing) return
       if (event.key === 'Escape') onDismiss()
     }
 

@@ -4,6 +4,13 @@ import QuartzCore
 /// Shared by live card paint, controls and retained drag chrome. Page color
 /// never changes window appearance, focus accents or private-mode indicators.
 struct RadiusNativePaneHeaderAppearance: Equatable {
+  /// Internal UI owns its chrome appearance. Sampling a chat's scrolling message
+  /// bubbles makes its header change color even though the page has not changed.
+  static func supportsPageColor(url: String) -> Bool {
+    guard let scheme = URL(string: url)?.scheme?.lowercased() else { return false }
+    return ["http", "https", "file"].contains(scheme)
+  }
+
   let argb: UInt32
   var background: NSColor {
     NSColor(srgbRed: Double((argb >> 16) & 255) / 255,

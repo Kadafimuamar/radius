@@ -1,6 +1,5 @@
 // Duration-balanced CI shards. test/ci-timings.json holds the seconds each
-// suite (Linux, macOS) or end-to-end file took in CI; refresh it from a run
-// with `node scripts/update-ci-timings.mjs <run id>`.
+// suite or end-to-end file took in CI.
 import { readFileSync } from 'node:fs'
 
 const timingsUrl = new URL('../../test/ci-timings.json', import.meta.url)

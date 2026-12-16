@@ -72,6 +72,7 @@ struct RadiusNativePaneInsertionLayout: Equatable {
   var makeChrome: ((String, RadiusNativePaneInsertionLayout.Pane) -> NativeBrowserPaneChrome?)?
   var makeCanvas: ((RadiusNativePaneInsertionLayout.Pane) -> CGImage?)?
   var active: Bool { lease != nil }
+  static let enabled = false
   static var supported: Bool {
     if #available(macOS 14, *) { return NativeBrowserClient.supportsPaneTransition }
     return false

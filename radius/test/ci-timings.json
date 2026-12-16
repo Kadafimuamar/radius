@@ -1,5 +1,5 @@
 {
-  "_comment": "Seconds each Radius suite (linux, macos) or end-to-end file (e2e) took in CI, for duration-balanced shards (scripts/lib/ci-timings.mjs). Refresh with: node scripts/update-ci-timings.mjs <run id>",
+  "_comment": "Seconds each Radius suite (linux, macos) or end-to-end file (e2e) took in CI, for duration-balanced shards (scripts/lib/ci-timings.mjs).",
   "linux": {
     "automation": 4,
     "bookmarks": 1,

@@ -1,3 +1,8 @@
+import { activeSlotPanes } from '../tabs/adjacent-split-pane'
+import { runtimeModelIconName } from '../chat/runtime-model-icon'
+import { isChatCreationUrl } from '../chat/chat-creation-seed'
+import { readNewtabPresentationSeedFromUrl } from '../internal-pages/newtab-presentation-seed'
+import { getChatAppFavicon, isChatAppFavicon } from '../tabs/chat-app-favicon'
 import type { BrowserWindowModel } from './window-session'
 import { nativeProductGroups } from '../tabs/native-product-groups'
 import { tabTitleOverrideFromMetadata } from '../tabs/tab-title-override-metadata'
@@ -5,16 +10,11 @@ import { browserShellTabExtrasFromMetadata } from '../tabs/tab-extras'
 import { tabGroupProjectContext } from '../tabs/tab-project-context'
 import { buildSidebarGroupSectionMap } from '../tabs/sidebar-sections'
 import {
-  CHAT_PAGE_CONVERSATION_DARK_FAVICON_DATA_URI,
-  CHAT_PAGE_CONVERSATION_FAVICON_DATA_URI,
   getBrowserTabFaviconsForUrl,
-  getChatPageConversationFaviconDataUri,
-  getRadiusInternalPageFaviconDataUri,
   getTerminalPageFaviconDataUri,
 } from '../tabs/page-favicon'
 import { toUserFacingInternalPageUrl } from '../internal-pages/urls'
 import { isChatPageUrl } from '../chat/chat-url'
-import { getAgentBrandFaviconDataUri } from '../tabs/agent-favicon'
 import { parseRadiusCoreSurfaceUrl } from '../radius-core-surfaces'
 import {
   NATIVE_BROWSER_SHELL_PROTOCOL_VERSION,
@@ -22,7 +22,6 @@ import {
   NATIVE_BROWSER_SHELL_SIDEBAR_WIDTH,
   type NativeBrowserShellState,
   type NativeBrowserShellPaneToolbarLayout,
-  type NativeBrowserShellTabSlotNode,
   type NativeBrowserShellTabGroup,
 } from '../native-shell/contracts'
 
@@ -47,15 +46,78 @@ const emptyToolbar: NativeBrowserShellPaneToolbarLayout = {
   permissionPromptHost: null, permissionPromptId: null, permissionPromptKind: null,
   siteMenuVisible: false, siteActionEnabled: false, siteActionMenuOpen: false, siteActionPrivateBrowsing: false,
 }
-function leaves(node: NativeBrowserShellTabSlotNode): Array<{ id: string; tabId: number }> {
-  return node.kind === 'leaf' ? [node] : node.children.flatMap(leaves)
+
+/** Only call with owned data or already immutable native snapshots. */
+export function freezeAppKitProjection<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezeAppKitProjection(child)
+    Object.freeze(value)
+  }
+  return value
+}
+
+type TabState = BrowserWindowModel['states'][number]
+type TabRow = NativeBrowserShellState['tabs'][number]
+
+/** Window-scoped, disposable presentation cache; never predicts native state. */
+export class AppKitProjectionCache {
+  private rows = new Map<number, { state: TabState; extra: TabRow | undefined; dark: boolean;
+    image: string | undefined; active: boolean; row: TabRow }>()
+  private inputs = new WeakMap<TabState, string>()
+  private groupInputs: string[] = []
+  private ids: BrowserWindowModel['ids'] | undefined
+  private nativeGroups: BrowserWindowModel['groups'] | undefined
+  private groups: ReturnType<typeof nativeProductGroups> = []
+  private sections: NativeBrowserShellState['tabSections'] = []
+
+  structure(model: BrowserWindowModel) {
+    const keys = model.states.map(state => {
+      const previous = Object.isFrozen(state) ? this.inputs.get(state) : undefined
+      if (previous !== undefined) return previous
+      const extras = browserShellTabExtrasFromMetadata(state.metadata)
+      const key = JSON.stringify([state.id, state.groupId, extras?.projectPath, extras?.projectLabel,
+        extras?.profileId, extras?.persistenceRootPath, extras?.workspaceKind, extras?.workspaceId, extras?.sourceProjectPath])
+      if (Object.isFrozen(state)) this.inputs.set(state, key)
+      return key
+    })
+    if (!Object.isFrozen(model) || this.ids !== model.ids || this.nativeGroups !== model.groups
+      || keys.length !== this.groupInputs.length || keys.some((key, index) => key !== this.groupInputs[index])) {
+      this.groups = freezeAppKitProjection(nativeProductGroups(model))
+      this.sections = freezeAppKitProjection(projectNativeSections(model, null, this.groups))
+      this.ids = model.ids; this.nativeGroups = model.groups; this.groupInputs = keys
+    }
+    return { groups: this.groups, sections: this.sections }
+  }
+
+  row(id: number, state: TabState | undefined, extra: TabRow | undefined, dark: boolean,
+    image: string | undefined, active: boolean, project: () => TabRow): TabRow {
+    // Identity reuse is valid only for deeply immutable session/presentation
+    // inputs. Pure callers with mutable fixtures retain uncached semantics.
+    if (!state || !Object.isFrozen(state) || (extra && !Object.isFrozen(extra))) return project()
+    const previous = this.rows.get(id)
+    if (previous?.state === state && previous.extra === extra && previous.dark === dark
+      && previous.image === image && previous.active === active) return previous.row
+    const row = freezeAppKitProjection(project())
+    this.rows.set(id, { state, extra, dark, image, active, row })
+    return row
+  }
+
+  retain(ids: readonly number[]) {
+    const live = new Set(ids)
+    for (const id of this.rows.keys()) if (!live.has(id)) this.rows.delete(id)
+  }
+
+  clear() {
+    this.rows.clear(); this.inputs = new WeakMap(); this.groupInputs = []
+    this.ids = undefined; this.nativeGroups = undefined; this.groups = []; this.sections = []
+  }
 }
 
 /** Resolve UI aliases and empty product groups against native-owned identities. */
 export function projectNativeGroups(model: BrowserWindowModel, supplemental: NativeBrowserShellState | null,
-  progress?: WindowPresentation['groupNameProgress']) {
+  progress?: WindowPresentation['groupNameProgress'], groups = nativeProductGroups(model)) {
   const extraGroups = supplemental ? new Map(supplemental.tabGroups.map(value => [value.id, value])) : null
-  return nativeProductGroups(model).map(group => {
+  return groups.map(group => {
     const extra = extraGroups?.get(`native-${group.nativeGroupId}`) ?? extraGroups?.get(group.id)
     const presentation: NativeBrowserShellTabGroup = {
       id: group.id, managed: group.managed === true, pinned: group.pinned === true,
@@ -71,12 +133,20 @@ export function projectNativeGroups(model: BrowserWindowModel, supplemental: Nat
 
 /** Workspace ancestry comes from native metadata. Adapters may supply only
  * collapsed presentation, never foreign group membership or folder paths. */
-export function projectNativeSections(model: BrowserWindowModel, supplemental: NativeBrowserShellState | null) {
-  const groups = nativeProductGroups(model)
+export function projectNativeSections(model: BrowserWindowModel, supplemental: NativeBrowserShellState | null,
+  groups = nativeProductGroups(model)) {
+  // Preserve the first eligible record in native state order. Iterating group
+  // members instead would change precedence when state order differs from ids.
+  const groupByTab = new Map(groups.flatMap(group => group.tabIds.map(id => [id, group.nativeGroupId] as const)))
+  const extrasByGroup = new Map<number, NonNullable<ReturnType<typeof browserShellTabExtrasFromMetadata>>>()
+  for (const tab of model.states) {
+    const groupId = groupByTab.get(tab.id)
+    if (groupId === undefined || extrasByGroup.has(groupId)) continue
+    const extras = browserShellTabExtrasFromMetadata(tab.metadata)
+    if (extras?.projectPath) extrasByGroup.set(groupId, extras)
+  }
   const projectsById = Object.fromEntries(groups.flatMap(group => {
-    const extras = model.states.filter(tab => group.tabIds.includes(tab.id))
-      .map(tab => browserShellTabExtrasFromMetadata(tab.metadata))
-      .find(extras => extras?.projectPath)
+    const extras = group.nativeGroupId === undefined ? undefined : extrasByGroup.get(group.nativeGroupId)
     const project = tabGroupProjectContext(group, extras).groupProject
     return group.projectId && project ? [[group.projectId, { id: group.projectId, rootPath: project.projectPath,
       label: project.projectLabel ?? group.name, kind: project.workspaceKind, sourceProjectPath: project.sourceProjectPath }]] : []
@@ -99,11 +169,10 @@ function isPlaceholderChatTitle(title: string | undefined | null): boolean {
   return value === '' || value === 'New Tab' || value.includes('://')
 }
 
-/** The agent mark most recently resolved by a chat renderer, per theme. */
-const lastAgentFavicon: { dark?: string; light?: string } = {}
 
 export function projectAppKitWindow(model: BrowserWindowModel, presentation: WindowPresentation,
-  revision: number, supplemental: NativeBrowserShellState | null = null): NativeBrowserShellState {
+  revision: number, supplemental: NativeBrowserShellState | null = null,
+  cache?: AppKitProjectionCache): NativeBrowserShellState {
   const states = new Map(model.states.map(tab => [tab.id, tab]))
   const extraTabs = supplemental ? new Map(supplemental.tabs.map(tab => [tab.tabId, tab])) : null
   const extraToolbars = supplemental
@@ -129,11 +198,15 @@ export function projectAppKitWindow(model: BrowserWindowModel, presentation: Win
       loadProgress: isChatPageUrl(tab?.url) ? 0 : tab?.loadProgress ?? 0,
     }
   }
-  const slot = model.layout.slots.find(slot => slot.id === model.layout.activeSlotId)
-  const visible = slot ? leaves(slot.root) : []
+  const visible = activeSlotPanes(model.layout)
   const single = visible.length === 1 ? visible[0].tabId : null
   const { groupNameProgress, favicons, ...chromePresentation } = presentation
-  const nativeGroups = projectNativeGroups(model, supplemental, groupNameProgress)
+  const structure = cache?.structure(model)
+  const groups = structure?.groups ?? nativeProductGroups(model)
+  const nativeGroups = projectNativeGroups(model, supplemental, groupNameProgress, groups)
+  const nativeGroupIds = new Set(nativeGroups.map(group => group.presentation.id))
+  const extraSections = new Map(supplemental?.tabSections.map(section => [section.id, section]) ?? [])
+  cache?.retain(model.ids)
   return {
     sidebarCollapsed: false, sidebarWidth: NATIVE_BROWSER_SHELL_SIDEBAR_WIDTH,
     sidebarMinimumWidth: NATIVE_BROWSER_SHELL_SIDEBAR_MINIMUM_WIDTH,
@@ -166,64 +239,56 @@ export function projectAppKitWindow(model: BrowserWindowModel, presentation: Win
     tabs: model.ids.map(tabId => {
       const tab = states.get(tabId)
       const extra = extraTabs?.get(tabId)
-      // TODO: Resolve titles from saved conversation labels and terminal session state in main
-      // so restored Spaces can display them before their renderer attaches.
-      const surfaceExtra = extra && extra.url === toUserFacingInternalPageUrl(tab?.url) ? extra : undefined
-      const surface = surfaceExtra ? parseRadiusCoreSurfaceUrl(tab?.url)?.surfaceName : null
-      const surfaceTitle = (surface === 'chat' || surface === 'terminal') ? surfaceExtra?.title.trim() : null
-      const rawTitle = tabTitleOverrideFromMetadata(tab?.metadata) ?? (surfaceTitle || tab?.title || tab?.url || 'New Tab')
-      // A chat row never shows its internal address: before the page has a
-      // title of its own, Chromium reports the address as the title.
-      const rendererTitle = extra?.title?.trim()
-      const title = isChatPageUrl(tab?.url) && isPlaceholderChatTitle(rawTitle)
-        ? (rendererTitle && !isPlaceholderChatTitle(rendererTitle) ? rendererTitle : 'New Chat')
-        : rawTitle
-      const theme = presentation.dark ? 'dark' : 'light'
-      // The renderer knows whether an idle chat has messages. Keep its bubble
-      // in the native window's theme when the unread status clears.
-      const chatFaviconOverride = surface === 'chat' && !surfaceExtra?.faviconStatus &&
-        surfaceExtra?.favicons.some(icon => icon === CHAT_PAGE_CONVERSATION_FAVICON_DATA_URI ||
-          icon === CHAT_PAGE_CONVERSATION_DARK_FAVICON_DATA_URI)
-        ? getChatPageConversationFaviconDataUri(theme)
-        : undefined
-      const image = favicons?.get(tabId)
-      const candidates = image ? [image] : extra?.url === tab?.url ? extra?.favicons : tab?.favicons
-      // Wrecking ball: an idle chat tab wears the agent mark its renderer
-      // resolved for it; main alone only knows the product icon.
-      const rendererIcon = extra && !extra.faviconStatus && isChatPageUrl(tab?.url)
-        && (extra.url === tab?.url || extra.url === toUserFacingInternalPageUrl(tab?.url)) ? extra.favicons?.[0] : undefined
-      const chatTab = isChatPageUrl(tab?.url)
-      // A chat page that does not know its agent yet reports the product icon;
-      // that is a placeholder, not an agent mark.
-      // The conversation bubble is the renderer's icon for a chat with no
-      // agent mark; it is themed above and is not an agent mark either.
-      const resolvedAgentFavicon = typeof rendererIcon === 'string' && rendererIcon.startsWith('data:image/')
-        && rendererIcon !== getRadiusInternalPageFaviconDataUri('dark')
-        && rendererIcon !== getRadiusInternalPageFaviconDataUri('light')
-        && rendererIcon !== CHAT_PAGE_CONVERSATION_FAVICON_DATA_URI
-        && rendererIcon !== CHAT_PAGE_CONVERSATION_DARK_FAVICON_DATA_URI ? rendererIcon : undefined
-      if (resolvedAgentFavicon) lastAgentFavicon[theme] = resolvedAgentFavicon
-      // A new chat wears its agent mark from its first frame: the last mark a
-      // renderer resolved, else Claude's. It never starts as a small loading icon.
-      const agentFavicon = resolvedAgentFavicon
-        ?? (chatTab && !extra?.faviconStatus ? lastAgentFavicon[theme] ?? getAgentBrandFaviconDataUri('claude', theme) ?? undefined : undefined)
-      const icons = tab?.url?.startsWith('radius://terminal/')
-        ? [getTerminalPageFaviconDataUri(theme)]
-        : getBrowserTabFaviconsForUrl(tab?.url, candidates, undefined, extra?.faviconStatus, undefined,
-          chatFaviconOverride ?? agentFavicon, theme)
-      return {
-        ...extra,
-        tabId, title, url: tab?.url ?? '',
-        // A chat is our own page; its row never shows web-page loading.
-        active: model.activeTabId === tabId, pinned: Boolean(tab?.pinned), loading: chatTab ? false : Boolean(tab?.loading),
-        canGoBack: Boolean(tab?.canGoBack), canGoForward: Boolean(tab?.canGoForward),
-        audible: Boolean(tab?.audible), muted: Boolean(tab?.muted),
-        favicons: icons.filter(icon => icon.startsWith('data:image/')),
+      const project = (): TabRow => {
+        // TODO: Resolve titles from saved conversation labels and terminal session state in main
+        // so restored Spaces can display them before their renderer attaches.
+        const surfaceExtra = extra && extra.url === toUserFacingInternalPageUrl(tab?.url) ? extra : undefined
+        const surface = surfaceExtra ? parseRadiusCoreSurfaceUrl(tab?.url)?.surfaceName : null
+        const surfaceTitle = (surface === 'chat' || surface === 'terminal') ? surfaceExtra?.title.trim() : null
+        const rawTitle = tabTitleOverrideFromMetadata(tab?.metadata) ?? (surfaceTitle || tab?.title || tab?.url || 'New Tab')
+        // A chat row never shows its internal address: before the page has a
+        // title of its own, Chromium reports the address as the title.
+        const rendererTitle = extra?.title?.trim()
+        const chatTab = isChatPageUrl(tab?.url)
+        const title = chatTab && isPlaceholderChatTitle(rawTitle)
+          ? (rendererTitle && !isPlaceholderChatTitle(rendererTitle) ? rendererTitle : 'New Chat')
+          : rawTitle
+        const theme = presentation.dark ? 'dark' : 'light'
+        const faviconStatus = surfaceExtra?.faviconStatus
+        const appFavicon = surface === 'chat' ? surfaceExtra?.favicons.find(isChatAppFavicon) : undefined
+        // A new tab can reach AppKit before renderer metadata. Its own creation
+        // seed describes the selected runtime even on that first projection.
+        const draftRuntime = !appFavicon && tab?.url && isChatCreationUrl(tab.url)
+          ? browserShellTabExtrasFromMetadata(tab.metadata)?.startChatRuntime
+            ?? readNewtabPresentationSeedFromUrl(tab.url)?.runtime.selection
+          : undefined
+        const chatFaviconOverride = appFavicon ?? (draftRuntime
+          ? getChatAppFavicon(runtimeModelIconName(draftRuntime), faviconStatus === 'done')
+          : undefined)
+        const image = favicons?.get(tabId)
+        const candidates = image ? [image] : extra?.url === tab?.url ? extra?.favicons : tab?.favicons
+        const icons = tab?.url?.startsWith('radius://terminal/')
+          ? [getTerminalPageFaviconDataUri(theme)]
+          : getBrowserTabFaviconsForUrl(tab?.url, candidates, undefined, faviconStatus, undefined, chatFaviconOverride, theme)
+        return {
+          ...extra,
+          faviconStatus,
+          tabId, title, url: tab?.url ?? '',
+          // A chat is our own page; its row never shows web-page loading.
+          active: model.activeTabId === tabId, pinned: Boolean(tab?.pinned), loading: chatTab ? false : Boolean(tab?.loading),
+          canGoBack: Boolean(tab?.canGoBack), canGoForward: Boolean(tab?.canGoForward),
+          audible: Boolean(tab?.audible), muted: Boolean(tab?.muted),
+          favicons: icons.filter(icon => icon.startsWith('data:image/')),
+        }
       }
+      return cache ? cache.row(tabId, tab, extra, presentation.dark, favicons?.get(tabId),
+        model.activeTabId === tabId, project) : project()
     }),
     tabGroups: [...nativeGroups.map(group => group.presentation),
       ...(supplemental?.tabGroups.filter(group => group.tabIds.length === 0 && group.managed
-        && !group.id.startsWith('native-') && !nativeGroups.some(native => native.presentation.id === group.id)) ?? [])],
-    tabSections: projectNativeSections(model, supplemental),
+        && !group.id.startsWith('native-') && !nativeGroupIds.has(group.id)) ?? [])],
+    tabSections: structure ? structure.sections.map(section => ({ ...section,
+      collapsed: extraSections.get(section.id)?.collapsed ?? false,
+    })) : projectNativeSections(model, supplemental, groups),
   }
 }

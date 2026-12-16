@@ -489,14 +489,10 @@ function readWorktreesMetadata(): BrowserShellWorkspaceRecord[] {
     ?? []
 }
 
-function atomicWriteFile(filePath: string, contents: string): void {
-  writeUtf8Atomic(filePath, contents)
-}
-
 function writeWorktreesMetadata(records: readonly BrowserShellWorkspaceRecord[]): void {
   const contents = `${JSON.stringify(records, null, 2)}\n`
-  atomicWriteFile(metadataPath(), contents)
-  atomicWriteFile(metadataBackupPath(), contents)
+  writeUtf8Atomic(metadataPath(), contents)
+  writeUtf8Atomic(metadataBackupPath(), contents)
   indexWorktreeTabAdmission(records)
 }
 
@@ -1891,7 +1887,7 @@ export async function archiveRadiusWorktreeForHistory(
       baseCommit,
     ])
     archiveRefCreated = true
-    atomicWriteFile(worktreeArchivePath(snapshotId), `${JSON.stringify(snapshot)}\n`)
+    writeUtf8Atomic(worktreeArchivePath(snapshotId), `${JSON.stringify(snapshot)}\n`)
 
     if (options.removeWorktree === false) {
       return {

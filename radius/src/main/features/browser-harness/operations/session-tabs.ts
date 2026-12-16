@@ -198,30 +198,17 @@ export function agentTabSnapshotForPage(page: AgentPage, agentSelected: boolean)
   }
 }
 
-/**
- * Releases a session page locally after the renderer tab UI has already been
- * released through the controller — flips rendererManaged off so the session
- * does not send a second renderer release.
- */
-export async function unbindReleasedPages(
-  context: RadiusAgentHostBrowserHarnessContext | undefined,
-  input: { tabId?: string; browserTabId?: string; targetId?: string },
-): Promise<void> {
-  const session = browserSessions.peek(context)
-  if (!session) return
-  const ids = [input.tabId, input.browserTabId, input.targetId].filter(Boolean) as string[]
-  for (const page of session.listPages()) {
-    const matches = ids.some((id) => (
-      page.rendererTab?.tabId === id ||
-      page.rendererTab?.browserTabId === id ||
-      page.targetId === id ||
-      String(page.wc.id) === id
-    ))
-    if (!matches) continue
-    hideBrowserHarnessCursorForLease(context?.controlLease)
-    page.rendererManaged = false
-    await session.releasePage(page, {}, context)
-  }
+type TabReleaseIdentity = { tabId?: string; browserTabId?: string; targetId?: string }
+
+function releaseTargetPages(session: AgentBrowserSession, input: TabReleaseIdentity): AgentPage[] {
+  const ids = [input.tabId, input.browserTabId, input.targetId]
+    .filter((id): id is string => Boolean(id))
+    .map(id => id.replace(/^(?:wc:|tab_)/, ''))
+  if (ids.length === 0) return []
+  return session.listPages().filter(page => {
+    const pageIds = [page.rendererTab?.tabId, page.rendererTab?.browserTabId, String(page.wc.id)]
+    return ids.every(id => pageIds.includes(id))
+  })
 }
 
 /** Session-powered `browser.tabs.*` bridge for browser_run user code. */
@@ -269,9 +256,23 @@ export function createSessionAgentTabsBridge(context: RadiusAgentHostBrowserHarn
       return response
     },
     release: async (input: { tabId?: string; browserTabId?: string; targetId?: string; closeOwned?: boolean }) => {
+      const session = browserSessions.peek(context)
+      const pages = session ? releaseTargetPages(session, input) : []
+      const ownerId = agentTabOwnerId(context?.controlLease)
+      // Restore presentation while this turn still owns the tab. A new agent
+      // can take control immediately after the native release.
+      for (const page of pages) {
+        if (page.rendererOwnerId !== ownerId) continue
+        await page.clearDesktopViewport()
+        await page.releaseBackgroundControl()
+      }
       const response = await agentTabsController.release(context, input)
-      if (response.ok) {
-        await unbindReleasedPages(context, input)
+      if (response.ok && session) {
+        for (const page of pages) {
+          hideBrowserHarnessCursorForLease(context?.controlLease)
+          page.rendererManaged = false
+          await session.releasePage(page, {}, context)
+        }
       }
       return response
     },

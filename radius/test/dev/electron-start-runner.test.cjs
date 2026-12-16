@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict')
-const { execFileSync, spawn } = require('node:child_process')
+const { execFileSync, spawn, spawnSync } = require('node:child_process')
 const { once } = require('node:events')
 const { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -113,13 +113,14 @@ const { spawn } = require('node:child_process')
 fs.writeFileSync(process.env.CHILD_PID_PATH, String(process.pid))
 spawn(process.execPath, ['-e', \`
   const fs = require('node:fs')
-  fs.writeFileSync(process.env.GRANDCHILD_PID_PATH, String(process.pid))
   const stop = (signal) => {
     fs.writeFileSync(process.env.GRANDCHILD_SIGNAL_PATH, signal)
     process.exit(0)
   }
   process.once('SIGINT', () => stop('SIGINT'))
   process.once('SIGTERM', () => stop('SIGTERM'))
+  // The test sends SIGTERM as soon as this file appears.
+  fs.writeFileSync(process.env.GRANDCHILD_PID_PATH, String(process.pid))
   setInterval(() => {}, 1_000)
 \`], { env: process.env, stdio: 'ignore' })
 const stop = (signal) => {
@@ -237,6 +238,37 @@ setInterval(() => {}, 1_000)
     { code: 'ESRCH' },
     'the runner should outlive electron-vite so nothing is orphaned',
   )
+})
+
+test('the dev runner preserves the Ctrl+C exit code when the group probe returns EPERM', {
+  skip: process.platform === 'win32',
+}, (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'radius-dev-interrupt-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const bin = path.join(root, 'node_modules', '.bin', 'electron-vite')
+  mkdirSync(path.dirname(bin), { recursive: true })
+  writeFileSync(bin, `#!/usr/bin/env node
+process.kill(process.ppid, 'SIGINT')
+setTimeout(() => process.exit(1), 1_000)
+`, { mode: 0o755 })
+
+  // Simulate the macOS race only on the post-exit probe. Forward real signals normally.
+  const probe = path.join(root, 'probe.cjs')
+  writeFileSync(probe, `
+const kill = process.kill
+process.kill = (pid, signal) => {
+  if (pid < 0 && signal === 0) throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' })
+  return kill(pid, signal)
+}
+`)
+  const result = spawnSync(process.execPath, ['--require', probe, devRunner], {
+    cwd: root,
+    env: { ...process.env, ELECTRON_CLI_ARGS: '[]', RADIUS_ELECTRON_VITE_DEV_DRY_RUN: '' },
+    encoding: 'utf8',
+    timeout: 5_000,
+  })
+  assert.ifError(result.error)
+  assert.equal(result.status, 130, result.stderr)
 })
 
 test('the electron-vite dev runner preserves a child-initiated termination signal', async (t) => {

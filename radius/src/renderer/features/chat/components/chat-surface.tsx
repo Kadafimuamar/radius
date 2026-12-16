@@ -2,9 +2,11 @@ import * as React from 'react'
 import { ChatInput } from '@inspector/chat-ui'
 import { SubagentWorkspace, type SubagentWorkspaceProps, type ToolHostContextValue } from '@inspector/chat-ui/tools'
 import { buildSubagentPageUrl } from '@shared/chat/chat-url'
-import type { ChatLinkNavigationTarget } from '@shared/chat/link-navigation'
+import { buildRadiusCoreProjectGitDiffPageUrl } from '@shared/internal-pages/urls'
+import { resolveChatLinkNavigationTarget, type ChatLinkNavigationTarget } from '@shared/chat/link-navigation'
 import { AgentBrowserPip } from '@renderer/features/browser-harness/agent-browser-pip'
 import { CloudVmPip } from '@renderer/features/cloud-vm/cloud-vm-pip'
+import { ChatInspector, type ChatInspectorProps } from '../inspector/chat-inspector'
 import { BrowserShellToolHostProvider } from './browser-shell-tool-host-provider'
 import type { BrowserActivityFaviconTab } from './browser-activity-favicon'
 import { ChatLinkNavigationBoundary } from './chat-link-navigation-boundary'
@@ -80,6 +82,19 @@ export function ChatSurfaceCore({
         <SubagentWorkspace
           conversationId={controller.toolHost.conversationId ?? null} runs={controller.subagents.runs}
           read={controller.subagents.read} isStreaming={controller.toolHost.isStreaming}
+          renderSummary={controller.inspector && controller.toolHost.conversationId ? (agents, onOpenSubagent) => {
+            const { conversationId, workspacePath, onOpenLink } = controller.toolHost
+            if (!conversationId || !controller.inspector) return null
+            return <ChatInspector key={conversationId} {...controller.inspector} conversationId={conversationId}
+              workspacePath={workspacePath} agents={agents} onOpenSubagent={onOpenSubagent} isStreaming={controller.toolHost.isStreaming}
+              onOpenTarget={async target => {
+                const resolved = resolveChatLinkNavigationTarget(target, { workspacePath })
+                if (!resolved || !onOpenLink) throw new Error('This attachment cannot be opened here.')
+                await onOpenLink(resolved)
+              }} onOpenChanges={onOpenLink ? (projectPath, review) => {
+                void onOpenLink({ kind: 'internal-split', url: buildRadiusCoreProjectGitDiffPageUrl({ ...review, projectPath, conversationId }) })
+              } : undefined} />
+          } : undefined}
           onOpen={(threadId, name) => {
             const { conversationId, onOpenLink } = controller.toolHost
             if (!conversationId || !onOpenLink) throw new Error('The chat tab is unavailable.')
@@ -123,6 +138,7 @@ export interface ChatSurfaceController {
   fadeOutContent: boolean
   inputContent: React.ReactNode
   subagents?: Pick<SubagentWorkspaceProps, 'runs' | 'read'>
+  inspector?: Pick<ChatInspectorProps, 'api' | 'chatTitle' | 'inSplitPane' | 'plan' | 'backgroundTasks' | 'sources'>
   toolHost: {
     conversationId?: string
     onVisualizationFollowUp?: (prompt: string) => void | Promise<unknown>

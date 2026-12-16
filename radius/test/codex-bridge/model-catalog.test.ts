@@ -40,6 +40,36 @@ test('Codex discovery preserves new generations, Luna variants, and availability
   assert.deepEqual(visible[3].supportedThinkingLevels, ['low', 'high'])
 })
 
+test('GPT-6.3 Astra is selectable only when Codex discovery offers it', async () => {
+  const slug = 'gpt-6.3-astra'
+  const astra = { id: slug, model: slug, displayName: 'GPT-6.3 Astra', isDefault: true }
+  const otherModel = { id: 'gpt-6.2-sol', model: 'gpt-6.2-sol' }
+  const cases = [
+    { scenario: 'offered', models: [astra], expected: true },
+    { scenario: 'omitted', models: [], expected: false },
+    { scenario: 'hidden', models: [{ ...astra, hidden: true }], expected: false },
+    { scenario: 'unavailable', models: [{ ...astra, available: false }], expected: false },
+  ]
+
+  for (const { scenario, models, expected } of cases) {
+    const catalog = await fetchCodexBridgeModelCatalog({ setupLaneId: 'codex-cli' }, {
+      env: { CODEX_HOME: '/tmp/radius-model-discovery-test' },
+      createClient: () => ({
+        initialize: async () => ({} as never),
+        request: async () => ({ data: [otherModel, ...models] }) as never,
+        close: () => {},
+      }),
+    })
+    const discovered = catalog.models.find((model) => model.runtimeModelId === slug)
+    assert.equal(Boolean(discovered && !discovered.hidden && discovered.available !== false), expected, scenario)
+    assert.equal(catalog.defaultModel, expected ? `codex-bridge/${slug}` : 'codex-bridge/gpt-6.2-sol', scenario)
+    if (expected) assert.equal(discovered?.label, 'GPT-6.3 Astra')
+    if (scenario === 'omitted') assert.equal(discovered, undefined)
+  }
+
+  assert.equal(createCodexBridgeModelCatalog().models.some((model) => model.runtimeModelId === slug), false)
+})
+
 test('an empty successful CLI response does not become a fabricated Astra catalog', async () => {
   await assert.rejects(fetchCodexBridgeModelCatalog({}, {
     env: { CODEX_HOME: '/tmp/radius-model-discovery-test' },

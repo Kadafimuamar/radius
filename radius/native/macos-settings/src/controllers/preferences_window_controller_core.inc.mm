@@ -8,6 +8,8 @@
 @property(nonatomic, strong) FlippedView* paneContainer;
 @property(nonatomic, strong) RadiusSettingsSidebarView* settingsSidebar;
 @property(nonatomic, strong) NSView* pageChrome;
+@property(nonatomic, weak) NSView* updateRow;
+@property(nonatomic, strong) NSView* updateToast;
 @property(nonatomic, weak) NSTextField* pageChromeTitle;
 @property(nonatomic, strong) NSMutableArray<NSDictionary*>* navigationHistory;
 @property(nonatomic) NSUInteger navigationIndex;

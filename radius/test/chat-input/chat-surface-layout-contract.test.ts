@@ -199,7 +199,7 @@ test('chat surface input wrapper matches desktop docked and fullscreen geometry'
   )
   assert.match(
     cssSource,
-    /\.internal-chat-start-greeting \{[^}]*var\(--chat-start-greeting-bottom-inset,[^}]*display: flex;[^}]*flex-direction: column;[^}]*align-items: center;[^}]*justify-content: center;/,
+    /\.internal-chat-start-greeting \{[^}]*var\(--chat-start-greeting-bottom-inset,[^}]*grid-template-rows: minmax\(0, 1fr\) auto minmax\(0, 1fr\);[^}]*justify-items: center;[^}]*\}\s*\.internal-chat-start-greeting h1 \{[^}]*grid-row: 2;/,
     'the greeting should center in the space above the docked composer',
   )
   assert.doesNotMatch(inputFrameHeightVarSource, /--internal-chat-start-input-(top|translate-y)/)
@@ -851,17 +851,17 @@ test('branch pickers cap and reveal long branch names with matching tooltips', a
   )
   assert.match(
     chatPageSource,
-    /<Tooltip[\s\S]*?title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
+    /<Tooltip\s+fullWidth\s+title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
     'the internal start-chat branch trigger should reveal its full label above the control',
   )
   assert.match(
     newtabSource,
-    /<Tooltip[\s\S]*?title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
+    /<Tooltip\s+fullWidth\s+title=\{branchTriggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="newtab-bottom-control newtab-branch-control"/,
     'the newtab branch trigger should reveal its full label above the control',
   )
   assert.match(
     branchDropdownSource,
-    /const branchTriggerRef = React\.useRef<HTMLButtonElement \| null>\(null\)[\s\S]*?<Tooltip[\s\S]*?title=\{triggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="browser-shell-chat-branch-trigger"/,
+    /const branchTriggerRef = React\.useRef<HTMLButtonElement \| null>\(null\)[\s\S]*?<Tooltip\s+fullWidth\s+title=\{triggerLabel\}[\s\S]*?anchorRef=\{branchTriggerRef\}[\s\S]*?placement="above"[\s\S]*?wrapLongTitle[\s\S]*?ref=\{branchTriggerRef\}[\s\S]*?className="browser-shell-chat-branch-trigger"/,
     'the shared chat branch trigger should use the same full-name tooltip',
   )
   assert.match(

@@ -11,6 +11,7 @@ import {
   type AgentBrowserSessionDeps,
   type CreateOwnedPageOptions,
 } from '../../src/main/features/browser-harness/session/agent-browser-session.ts'
+import { AgentTabsOwnershipStore } from '../../src/shared/tabs/agent-tabs-ownership-store.ts'
 import { AgentPage } from '../../src/main/features/browser-harness/session/agent-page.ts'
 import { FakeCdp, FakeWebContents, makeHarnessContext } from './helpers/session-fakes.ts'
 
@@ -396,7 +397,7 @@ test('disposal during existing-page preparation cannot rebind the released page'
   assert.equal(harness.session.activePage, null)
   assert.equal(harness.session.pages.size, 0)
   assert.deepEqual(harness.releases, [{ wcId: 24, closeOwned: false }])
-  assert.equal(harness.borrowedCdps.get(24)?.detached, 1)
+  assert.equal(harness.borrowedCdps.get(24)?.detached, 0, 'the tab CDP session is shared')
 })
 
 test('releasePage unbinds and releases renderer-managed tab UI without closing borrowed tabs', async () => {
@@ -1045,4 +1046,31 @@ test('telemetry distinguishes native selection and refused acquisition without r
   assert.equal(terminal[0].target_refused, 1)
   assert.equal(terminal[0].native_target_selected, 1)
   assert.doesNotMatch(JSON.stringify(terminal), /private|Private|7001/)
+})
+
+test('a side chat can read a busy tab without acquiring control or changing its viewport', async () => {
+  const harness = makeHarness()
+  const contents = new FakeWebContents(9, 'https://docs.example/')
+  harness.mapBrowserTab(42, contents)
+  const context = makeHarnessContext({
+    currentBrowserTab: { tabId: '42', title: 'Docs', url: 'https://docs.example/' },
+  })
+  const ownership = new AgentTabsOwnershipStore()
+  ownership.claimControl(42, 'first-agent', { ownership: 'borrowed' })
+  harness.deps.claimControl = (page) => {
+    ownership.claimControl(Number(page.rendererTab?.browserTabId), 'side-chat', { ownership: 'borrowed' })
+  }
+
+  const page = await harness.session.ensureActivePage(context, { readOnly: true })
+  assert.equal(page.wc.id, 9)
+  assert.equal(page.hasBackgroundControl(), false)
+  assert.deepEqual(harness.borrowedCdps.get(9)?.sent, [])
+  assert.equal(ownership.get(42, 'side-chat'), undefined)
+  await assert.rejects(harness.session.ensureActivePage(context), /Another browser-use agent controls this tab/)
+  assert.equal(page.hasBackgroundControl(), false)
+
+  ownership.deleteOwner('first-agent')
+  assert.equal(await harness.session.ensureActivePage(context), page)
+  assert.equal(ownership.get(42, 'side-chat')?.controlState, 'active')
+  assert.equal(page.hasBackgroundControl(), true)
 })

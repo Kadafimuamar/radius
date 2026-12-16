@@ -119,7 +119,7 @@ test('optional local provider cancels retired work without any browser mutation 
   assert.deepEqual(responses, [])
 })
 
-test('register synchronizes via readFresh so a lagged cached snapshot does not drop naming eligibility', async () => {
+test('registration and title commit validate native pages even when observations lag', async () => {
   let cached: BrowserWindowModel = {
     revision: 1, layoutRevision: 1, ids: [1], activeTabId: 1,
     states: [{ id: 1, title: 'Hiking Equipment', url: 'https://site.com/gear', loading: false }],
@@ -134,6 +134,7 @@ test('register synchronizes via readFresh so a lagged cached snapshot does not d
   }
   const calls: Array<{ finish(title: string): void }> = []
   let readFreshCount = 0
+  let committed = false
   const titles = new WindowGroupTitles({
     read: () => structuredClone(cached),
     readFresh: () => { readFreshCount++; cached = structuredClone(fresh); return structuredClone(fresh) },
@@ -142,12 +143,16 @@ test('register synchronizes via readFresh so a lagged cached snapshot does not d
     privateWindow: () => false,
     excludedTabIds: () => new Set(),
     generate: () => new Promise(finish => { calls.push({ finish }) }),
-    transaction: () => ({ success: true, error: '' }),
+    transaction: () => { committed = true; return { success: true, error: '' } },
   }, 0)
   try {
     titles.register('new', 7, 'Group 1')
     await wait(() => calls.length === 1)
     assert.equal(readFreshCount, 1)
+    fresh.states[0].url = 'https://site.com/new-page'
+    calls[0].finish('Previous page')
+    await wait(() => readFreshCount === 2)
+    assert.equal(committed, false)
   } finally {
     titles.dispose()
   }
