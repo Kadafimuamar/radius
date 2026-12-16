@@ -57,6 +57,20 @@
     "combinedAfterFix": "pending"
   },
   "fixtureChecks": { "chatStreaming": "122/122 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
+  "standaloneChatControl": {
+    "run": "packaged-space-vm-ogXo9l",
+    "resultSha256": "5253a93538b0898e1ef97c5ce3803a19ceb87efc927dcd4e6a5bd33e5334dd7b",
+    "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
+    "passed": true,
+    "workload": "Eight conversations, 5000 historical turns, 33018-character final drafts each, eight deterministic 60Hz streams for 30 seconds. No media or bulk browser workload.",
+    "interactionCycles": 16,
+    "verifiedOutputEvents": 14664,
+    "verifiedDrafts": 8,
+    "typingAutomationRoundTripP95Ms": 71.95345799999632,
+    "switchingAutomationRoundTripP95Ms": 167.00370799999655,
+    "limits": "Single diagnostic run, not physical input-to-presented-frame latency, live agents, 900-second primary acceptance or closed-conversation memory settlement. No like-for-like performance claim against the combined profile, whose duration and browser workload differ.",
+    "cleanupVerified": true
+  },
   "sourceObservations": [
     "webContents.executeJavaScript waits for main-frame load, then dispatches ElectronFrame ExecuteJavaScript through RunMainFrameOperation.",
     "Before the fix, ProtectRestorableHostCallback acquires activity only for file-host frame trees; ordinary website requests do not take that lease.",
