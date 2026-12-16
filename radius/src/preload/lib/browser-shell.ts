@@ -3106,7 +3106,7 @@ export const browserShell = {
   },
 
   loadChatHistory: (request: ChatHistoryLoadRequest) => {
-    return ipcRenderer.invoke(CHAT_HISTORY_LOAD_CHANNEL, request) as Promise<BrowserShellPersistedChatSession>
+    return ipcRenderer.invoke(CHAT_HISTORY_LOAD_CHANNEL, request) as Promise<BrowserShellPersistedChatSession & { openingTail?: true }>
   },
   saveChatHistory: (request: ChatHistorySaveRequest) => {
     return ipcRenderer.invoke(CHAT_HISTORY_SAVE_CHANNEL, request) as Promise<void>

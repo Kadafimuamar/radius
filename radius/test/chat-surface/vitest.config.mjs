@@ -34,6 +34,7 @@ export default {
     setupFiles: ['@withturnstile/select/vitest-setup', 'radius/test/chat-surface/vitest-setup.mjs'],
     server: { deps: { inline: [/@base-ui\//, /@floating-ui\//] } },
     include: [
+    'radius/test/chat-surface/open-transcript.test.tsx',
     'radius/test/chat-surface/model-favorites.test.tsx',
     'radius/test/chat-surface/composer-keybindings.test.tsx',
     'radius/test/chat-surface/composer-keybindings-recovery.test.tsx',

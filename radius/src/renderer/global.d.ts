@@ -2784,7 +2784,7 @@ declare global {
       visualizations: ChatVisualizationApi
       writeTextFile: (request: BrowserShellWriteTextFileRequest) => Promise<BrowserShellWriteTextFileResponse>
       listWorkspaceFiles: (request: BrowserShellListWorkspaceFilesRequest) => Promise<BrowserShellListWorkspaceFilesResponse>
-      loadChatHistory: (request: ChatHistoryLoadRequest) => Promise<BrowserShellPersistedChatSession>
+      loadChatHistory: (request: ChatHistoryLoadRequest) => Promise<BrowserShellPersistedChatSession & { openingTail?: true }>
       lookupChatConversation: (request: ChatConversationLookupRequest) => Promise<BrowserShellChatConversationIndexEntry | null>
       saveChatHistory: (request: ChatHistorySaveRequest) => Promise<void>
       upsertChatConversations: (

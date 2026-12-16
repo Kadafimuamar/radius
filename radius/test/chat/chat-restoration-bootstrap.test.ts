@@ -166,3 +166,28 @@ test('only a validated single last-message replacement preserves the history pre
   assert.equal(replace('b', 'c', 1), original)
   assert.notEqual(replace('c', 'd', 0), original)
 })
+
+test('opening rows never become interactive session state or displace a complete snapshot', () => {
+  const inbox = createChatBootstrapSnapshot()
+  let receive!: (message: unknown) => void
+  inbox.connect({
+    onMessage(_channel, callback) { receive = callback; return () => {} },
+    postMessage() {},
+  }, 'chat', null)
+  const route = { chatId: 'chat', exists: true }
+  const tail = { route, session: { openingTail: true, messages: [{ id: 'last' }] } }
+  const full = { route, session: { messages: [{ id: 'first' }, { id: 'last' }] } }
+  const observed: ChatPageSnapshot[] = []
+  const opening: ChatPageSnapshot[] = []
+  inbox.subscribe(value => observed.push(value))
+  receive({ ...tail, route: { ...route, chatId: 'other' } })
+  receive(tail)
+  inbox.subscribeOpening(value => opening.push(value))
+  assert.deepEqual(opening, [tail])
+  assert.equal(inbox.read('chat'), null)
+  assert.deepEqual(observed, [])
+  receive(full)
+  receive(tail)
+  assert.deepEqual(observed, [full])
+  assert.deepEqual(opening, [tail, full])
+})

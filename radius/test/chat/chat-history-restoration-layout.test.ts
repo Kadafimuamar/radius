@@ -359,3 +359,35 @@ test('history without a journal paints the saved reply until a journal turn exis
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('a bounded opening read returns complete saved turns without altering the full session', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'radius-opening-tail-'))
+  try {
+    const db = openAgentChatDatabase({ dbPath: join(dir, 'chat.sqlite') })
+    const store = new SqliteChatHistoryStore(db)
+    const request = { scopeId: 'scope', sessionId: 'conversation' }
+    const messages = Array.from({ length: 120 }, (_, activeTurnIndex) => {
+      const metadata = { activeTurnIndex, turnId: String(activeTurnIndex) }
+      return ['user', 'assistant'].map(role => ({
+        role, metadata, id: role + activeTurnIndex, parts: [{ type: 'text', text: '**Hello**' }],
+      }))
+    }).flat()
+    messages.push({ ...messages[0], id: 'last', metadata: { activeTurnIndex: 120, turnId: '120' } })
+    await store.save({ ...request, state: { messages } })
+    const opening = await store.load({ ...request, opening: true })
+    assert.equal(opening.openingTail, true)
+    assert.deepEqual(opening.messages, messages.slice(-63))
+    const full = await store.load(request)
+    assert.equal(full.openingTail, undefined)
+    assert.equal(full.messages.length, messages.length)
+    openChatTurnJournal({ db }).createTurn({
+      id: '120', conversationId: request.sessionId, requestId: 'request', status: 'running',
+      model: 'fixture', activeTurnIndex: 120, createdAt: 1,
+    })
+    const live = await store.load({ ...request, opening: true })
+    assert.equal(live.openingTail, undefined)
+    assert.equal(live.messages.length, messages.length)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

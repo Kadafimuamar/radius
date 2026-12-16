@@ -304,6 +304,10 @@ export interface ChatCommandBridgeOptions {
 // posts its first `ready` from the boot script within ~100 ms of document start.
 const HOST_READY_SNAPSHOT_FALLBACK_MS = 1500
 
+// A session may have several tab listeners. An immutable array published
+// directly from storage is already durable for all of them.
+const restoredHistory = new WeakSet<ChatMessage[]>()
+
 export function installChatCommandBridge(
   wc: ChatBridgeWebContents,
   getTab: () => BrowserTab | null,
@@ -344,11 +348,15 @@ export function installChatCommandBridge(
     signature?: ChatSnapshotSignature
     messageRevision?: string
     supportsMessageReferences?: boolean
+    acceptsOpeningTail?: boolean
+    opening?: { key: string; messages: ChatMessage[]; base: ChatMessage[] }
   } = {}
   const resetDocumentReadyState = () => {
     deliveredSnapshot.signature = undefined
     deliveredSnapshot.messageRevision = undefined
     deliveredSnapshot.supportsMessageReferences = false
+    deliveredSnapshot.acceptsOpeningTail = undefined
+    deliveredSnapshot.opening = undefined
     pageReadyForDocument = false
     completedConversationLookups.clear()
     clearHostReadySnapshotFallback()
@@ -435,6 +443,23 @@ export function installChatCommandBridge(
       ? BrowserShellStreamingSessionService.getSession(context.identity.scopeId, context.identity.sessionId)?.state
       : undefined)
     const messages = state?.messages ?? []
+    // A history read can finish before the document subscribes. Keep the
+    // tail on this binding until the normal session is ready. It must never
+    // reach setMessages, persistence, edit indexing, or patch signatures.
+    if (context && chatId && !state?.isStreaming && (deliveredSnapshot.opening || messages.length > 64)) {
+      const key = sessionKeyForContext(context)
+      if (initializingHistorySessions.has(key) || pendingHistoryLoads.has(key)) {
+        const tail = deliveredSnapshot.opening
+        if (deliveredSnapshot.acceptsOpeningTail && tail?.key === key && messages === tail.base
+          && !browserShellRadiusTurnStore.getSnapshot(context.identity.scopeId, context.identity.sessionId).isStreaming) {
+          wc.internalPages?.postMessage?.('chat:snapshot', {
+            route: { chatId, exists, label }, context,
+            session: { messages: tail.messages, openingTail: true, isStreaming: false },
+          })
+        }
+        if (!messages.length || messages.length > 64) return
+      }
+    }
     const pendingSteers = context
       ? browserShellPendingSteersStore.unconfirmed(context.identity.scopeId, context.identity.sessionId, messages, state?.messageChange)
       : undefined
@@ -683,9 +708,27 @@ export function installChatCommandBridge(
     // loading and preparing the durable transcript again.
     if (loadedHistorySessions.has(sessionKey)) return Promise.resolve()
     const beforeLoad = BrowserShellStreamingSessionService.getMessages(context.identity.scopeId, context.identity.sessionId)
-    const load = browserShellChatPersistence.load(context.identity.scopeId, context.identity.sessionId,
+    const { scopeId, sessionId, persistenceRootPath } = context.identity
+    const fullHistory = () => browserShellChatPersistence.load(context.identity.scopeId, context.identity.sessionId,
       { persistenceRootPath: context.identity.persistenceRootPath })
+    const readHistory = async () => {
+      const first = await browserShellChatPersistence.loadOpening({ scopeId, sessionId, persistenceRootPath })
+      if (!first.openingTail) return first
+      if (disposed || boundSessionKey !== sessionKey || historyBindingGeneration !== generation) return
+      const currentTail = beforeLoad.slice(-first.messages.length)
+      if (!beforeLoad.length || (restoredHistory.has(beforeLoad) && currentTail.length === first.messages.length
+        && currentTail.every((row, i) => row.id && row.id === first.messages[i].id && row.role === first.messages[i].role
+          && JSON.stringify(row.parts) === JSON.stringify(first.messages[i].parts)
+          && row.metadata?.activeTurnIndex === first.messages[i].metadata?.activeTurnIndex
+          && row.metadata?.delivery === first.messages[i].metadata?.delivery))) {
+        deliveredSnapshot.opening = { key: sessionKey, messages: first.messages, base: beforeLoad }
+        sendChatSnapshot(selected.conversation.id, true, selected.conversation.label, selected, context, seed)
+      }
+      return fullHistory()
+    }
+    const load = (deliveredSnapshot.acceptsOpeningTail === false ? fullHistory() : readHistory())
       .then((persisted) => {
+        if (!persisted) return
         if (disposed || boundSessionKey !== sessionKey || historyBindingGeneration !== generation) return
         loadedHistorySessions.add(sessionKey)
         const current = BrowserShellStreamingSessionService.getMessages(context.identity.scopeId, context.identity.sessionId)
@@ -693,6 +736,9 @@ export function installChatCommandBridge(
         const messages = mergeRestoredChatHistory(current, persisted.messages ?? [], current === beforeLoad && !streaming)
         if (messages === current) return
         if (messages.length) getDeps().markConversationMessageActivity(context.identity.scopeId, selected.conversation.id)
+        // Loading a saved transcript triggers the same synchronous listener
+        // as editing one. Never serialize and replace all SQLite rows on read.
+        if (messages === persisted.messages) restoredHistory.add(messages)
         BrowserShellStreamingSessionService.setMessages(context.identity.scopeId, context.identity.sessionId, messages)
       })
       .catch((error) => {
@@ -702,6 +748,7 @@ export function installChatCommandBridge(
       })
       .finally(() => {
         if (pendingHistoryLoads.get(sessionKey)?.promise === load) {
+          if (deliveredSnapshot.opening?.key === sessionKey) deliveredSnapshot.opening = undefined
           initializingHistorySessions.delete(sessionKey)
           pendingHistoryLoads.delete(sessionKey)
         }
@@ -751,6 +798,9 @@ export function installChatCommandBridge(
     // project and owns subsequent refreshes. Ready retries must not fan out
     // another Git request and transcript snapshot to every background chat.
     bindProjectGitLiveStatus(context.identity.projectPath ?? null)
+    // subscribe synchronously replays the current state, including an
+    // empty array before the initial read. Only changes belong on disk.
+    let replaying = true
     unsubscribeSession = BrowserShellStreamingSessionService.subscribe(
       context.identity.scopeId,
       context.identity.sessionId,
@@ -765,12 +815,13 @@ export function installChatCommandBridge(
           seed,
           state,
         )
-        if (!state.isStreaming) {
+        if (!replaying && !state.isStreaming && !restoredHistory.has(state.messages)) {
           persistSessionSoon(latestSession.context, state.messages)
         }
       },
       context.identity.cwdPath,
     )
+    replaying = false
     // Only turn lifecycle changes publish here. Pages consume event batches directly.
     unsubscribeRadiusTurn = browserShellRadiusTurnStore.subscribe(
       context.identity.scopeId,
@@ -1435,6 +1486,7 @@ export function installChatCommandBridge(
       deliveredSnapshot.supportsMessageReferences =
         (command.capabilities?.surfaceOwnedTurnHydration ?? 0) >= CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION
         && command.capabilities?.messageReferences === true
+      deliveredSnapshot.acceptsOpeningTail = command.capabilities?.openingTail === true
       if (command.requireMessages) deliveredSnapshot.signature = undefined
       handleReady(command.chatId, true, 'page')
       return { handled: true }

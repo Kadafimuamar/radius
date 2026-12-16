@@ -34,12 +34,15 @@ export function createChatBootstrapSnapshot({
   let requestedGeneration: string | null = null
   let acknowledged = false
   let cancelRetry: (() => void) | undefined
+  let openingTail: ChatPageSnapshot | undefined
+  const openingListeners = new Set<(snapshot: ChatPageSnapshot) => void>()
   const listeners = new Set<(snapshot: ChatPageSnapshot) => void>()
   return {
     connect(bridge: SnapshotBridge | undefined, chatId: string | null, presentationGeneration: string | null) {
       requestedGeneration = presentationGeneration
       if (unsubscribe) {
         if (chatId !== requestedChatId) {
+          openingTail = undefined
           requestedChatId = chatId
           acknowledged = true
           cancelRetry?.()
@@ -49,12 +52,20 @@ export function createChatBootstrapSnapshot({
       }
       if (!bridge) return
       requestedChatId = chatId
-      const capabilities = { surfaceOwnedTurnHydration: CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION, messageReferences: true }
+      const capabilities = { surfaceOwnedTurnHydration: CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION, messageReferences: true, openingTail: true }
       unsubscribe = bridge.onMessage('chat:snapshot', (payload) => {
         let next = payload as ChatPageSnapshot
         if (!next?.route) return
         const session = next.session
         if (session?.messages != null && !Array.isArray(session.messages)) return
+        // Partial history must never become the base for a patch, edit or
+        // resubmit. Only the read-only opening transcript can consume it.
+        if (session?.openingTail) {
+          if (next.route.chatId !== requestedChatId || snapshot || !session.messages?.length) return
+          openingTail = next
+          for (const listener of openingListeners) listener(next)
+          return
+        }
         if (session?.messagePatch) {
           const { baseRevision, start, messages } = session.messagePatch
           const previous = snapshot?.session
@@ -95,7 +106,9 @@ export function createChatBootstrapSnapshot({
           cancelRetry = undefined
         }
         if (next.session?.messages && !prefixes.has(next.session.messages)) prefixes.set(next.session.messages, {})
+        openingTail = undefined
         snapshot = next
+        for (const listener of openingListeners) listener(next)
         for (const listener of listeners) listener(next)
       })
       // During document restore the page bridge can exist before its native
@@ -116,6 +129,22 @@ export function createChatBootstrapSnapshot({
     },
     read(chatId: string | null) {
       return snapshot?.route.chatId === chatId ? snapshot : null
+    },
+    whenComplete() {
+      if (!openingTail) return
+      return new Promise<void>(resolve => {
+        const complete = () => {
+          listeners.delete(complete)
+          resolve()
+        }
+        listeners.add(complete)
+      })
+    },
+    subscribeOpening(listener: (snapshot: ChatPageSnapshot) => void) {
+      openingListeners.add(listener)
+      const current = snapshot ?? openingTail
+      if (current) listener(current)
+      return () => { openingListeners.delete(listener) }
     },
     subscribe(listener: (snapshot: ChatPageSnapshot) => void) {
       listeners.add(listener)

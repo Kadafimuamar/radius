@@ -5,6 +5,7 @@ import '../newtab/components/worktree-creation-failure.css'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { takeOpeningRoot } from './chat-root'
+import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { parseChatPageUrl, parseSubagentPageUrl } from '@shared/chat/chat-url'
 import { sendChatSurfaceOpenUrlInSplit } from '@shared/internal-pages/chat-surface-commands'
 import { buildRadiusCoreTerminalPopoutPageUrl } from '@shared/internal-pages/urls'
@@ -337,16 +338,23 @@ const appElement = document.getElementById('app')
 if (!appElement) {
   throw new Error('Missing #app root for chat internal page')
 }
-const root = takeOpeningRoot() ?? createRoot(appElement)
-root.render(
-  <React.StrictMode>
-    <BrowserShortcutsProvider>
-      <SentryErrorBoundary boundaryName="internal-page-chat">
-        <ChatPageRoot />
-      </SentryErrorBoundary>
-    </BrowserShortcutsProvider>
-  </React.StrictMode>,
-)
+// Keep the read-only viewport mounted until the editor can bind to the
+// complete history. In particular, never hand it a tail-relative edit index.
+const mountInteractive = () => {
+  const root = takeOpeningRoot() ?? createRoot(appElement)
+  root.render(
+    <React.StrictMode>
+      <BrowserShortcutsProvider>
+        <SentryErrorBoundary boundaryName="internal-page-chat">
+          <ChatPageRoot />
+        </SentryErrorBoundary>
+      </BrowserShortcutsProvider>
+    </React.StrictMode>,
+  )
+}
+const pendingHistory = chatBootstrapSnapshot.whenComplete()
+if (pendingHistory) void pendingHistory.then(mountInteractive)
+else mountInteractive()
 // Warm the lazily split chunks once the page is idle so the first user
 // action that needs them (opening the terminal dock) never waits on a fetch.
 // The benchmark page is intentionally not warmed — it is dev/CI-only.

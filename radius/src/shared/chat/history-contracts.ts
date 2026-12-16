@@ -17,6 +17,7 @@ export type BrowserShellPersistedChatSession = PersistedChatSession<
 >
 
 export type ChatHistoryLoadRequest = {
+  opening?: boolean
   scopeId: string
   sessionId: string
   persistenceRootPath?: string

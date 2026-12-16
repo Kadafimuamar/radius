@@ -4,7 +4,7 @@ import type {
   ChatPersistenceContext,
   PersistedChatSession,
 } from '@inspector/contracts'
-import type { BrowserShellChatPersistenceState } from '@shared/chat/history-contracts'
+import type { BrowserShellChatPersistenceState, ChatHistoryLoadRequest, BrowserShellPersistedChatSession } from '@shared/chat/history-contracts'
 
 function rootFromContext(scopeId: string, context?: ChatPersistenceContext): string {
   return context?.persistenceRootPath?.trim() || scopeId
@@ -13,7 +13,15 @@ function rootFromContext(scopeId: string, context?: ChatPersistenceContext): str
 export const browserShellChatPersistence: ChatPersistence<
   ChatMessage,
   BrowserShellChatPersistenceState
-> = {
+> & {
+  loadOpening(request: ChatHistoryLoadRequest): Promise<BrowserShellPersistedChatSession & { openingTail?: true }>
+} = {
+  loadOpening(request) {
+    return window.browserShell.loadChatHistory({
+      ...request, opening: true, persistenceRootPath: rootFromContext(request.scopeId, request),
+    })
+  },
+
   async load(
     scopeId,
     sessionId,

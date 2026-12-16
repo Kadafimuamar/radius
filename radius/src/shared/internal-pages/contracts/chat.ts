@@ -129,6 +129,8 @@ export interface ChatPageSessionSnapshot {
   lastTurnEnd?: BrowserShellChatEndPayload | null
   /** Optimistic steers are separate from the revisioned message history. */
   pendingSteers?: readonly ChatMessage[]
+  /** Read-only opening rows, never a message revision or command base. */
+  openingTail?: boolean
   messageCount?: number
   messages?: ChatMessage[]
   /** Identifies the complete message list after this delivery. */
@@ -270,6 +272,7 @@ export interface ChatPageReadyCapabilities {
   surfaceOwnedTurnHydration?: number
   /** Can reconstruct updates against the previous full transcript. */
   messageReferences?: boolean
+  openingTail?: boolean
   /** The mounted editor has installed the hidden reset/commit handlers. */
   warmNewtabReset?: number
 }

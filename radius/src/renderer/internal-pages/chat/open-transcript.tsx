@@ -12,28 +12,22 @@ import { buildHistoricalMessageAgentRuns } from './historical-agent-runs'
 import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { openingRoot, exportScroll, subscribeUntilInteractive } from './chat-root'
 
-// Only mounted rows can request Markdown. A normal paragraph needs neither
-// Streamdown nor its syntax, math and diagram integrations.
-const MarkdownMessage = React.lazy(async () => ({
-  default: (await import('@inspector/chat-ui/markdown')).MarkdownMessage,
+// A settled row uses exactly the interactive assistant renderer for Markdown.
+// Suspend the entire first commit until it is available. A plain paragraph
+// is only valid for text that cannot contain Markdown.
+const FormattedReply = React.lazy(async () => ({
+  default: (await import('@inspector/chat-ui/markdown')).MemoizedMarkdownMessage,
 }))
 
-function OpeningReply({ text }: { text: string }) {
-  const paragraph = (
+function OpeningReply({ text, id }: { text: string; id: string }) {
+  if (/[\n\r\t`*_~>&@\\]|^ *(?:#|---|[-+]\s|\d+[.)]\s)|^ {4}/.test(text)) {
+    return <FormattedReply id={id} text={text} />
+  }
+  return (
     <div data-streaming="settled" className={`break-words ${ASSISTANT_TEXT_CLASS}`}>
       <AssistantParagraph>{text}</AssistantParagraph>
     </div>
   )
-  // A formatting import belongs to this reply alone. Keep the actual saved
-  // text selectable and the other rows mounted while Streamdown loads.
-  if (/[\n\r\t`*_~>&@\\]|^ *(?:#|---|[-+]\s|\d+[.)]\s)|^ {4}/.test(text)) {
-    return (
-      <React.Suspense fallback={paragraph}>
-        <MarkdownMessage text={text} />
-      </React.Suspense>
-    )
-  }
-  return paragraph
 }
 
 // Start the real scrollable transcript independently of the host integrations,
@@ -43,12 +37,14 @@ export function openTranscript(chatId: string, presentation: { accent: string; i
   const app = document.getElementById('app')
   if (!app) return false
   let rendered = false
+  let showingTail = false
   const virtualize = { exportScroll: exportScroll.bind(null, chatId) }
-  subscribeUntilInteractive(() => chatBootstrapSnapshot.subscribe(({ route, session, conversation, context }) => {
+  subscribeUntilInteractive(() => chatBootstrapSnapshot.subscribeOpening(({ route, session, conversation, context }) => {
     const messages = session?.messages
-    if (!session || route.chatId !== chatId || !route.exists || !messages?.length
+    if (showingTail || !session || route.chatId !== chatId || !route.exists || !messages?.length
       || session.isStreaming || session.pendingSteers?.length) return
-    const runs = buildHistoricalMessageAgentRuns(messages, false, { unmasked: new Set() })
+    const runs = buildHistoricalMessageAgentRuns(messages, false,
+      session.openingTail ? undefined : { unmasked: new Set() })
     if (runs.some(run => run.items.some(item => item.kind === 'system' && item.details?.projectionPending))) {
       // Start the same journal reducer used by the interactive page while
       // the editor and tool adapters are still downloading.
@@ -90,7 +86,7 @@ export function openTranscript(chatId: string, presentation: { accent: string; i
                 )}
                 renderAgentItem={item => {
                   if (item.kind === 'system') return <SystemNoticeView item={item} />
-                  if (item.kind === 'assistant') return <OpeningReply text={item.text} />
+                  if (item.kind === 'assistant') return <OpeningReply id={item.key} text={item.text} />
                   return null
                 }}
               />
@@ -101,6 +97,7 @@ export function openTranscript(chatId: string, presentation: { accent: string; i
           workspacePath={context?.identity.cwdPath} onToggle={() => requestChatInspectorOpen(chatId, 'toggle')} />}
       </div>
     ))
+    showingTail = session.openingTail === true
     rendered = true
   }))
   return rendered

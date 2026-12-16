@@ -37,7 +37,7 @@ test('bootstrap retries share history, completed ready replays reuse it, and rel
   const context = { identity: { scopeId: 'scope', sessionId: 'chat', persistenceRootPath: '/test' } }
   const selected = { conversation: { id: 'chat', label: 'test' } }
   const sandbox = {
-    completedConversationLookups: new Set(),
+    restoredHistory: new WeakSet(), completedConversationLookups: new Set(),
     deliveredSnapshot: { supportsMessageReferences: true, messageRevision: 'previous' },
     pendingHistoryLoads: new Map(), loadedHistorySessions: new Set(), initializingHistorySessions: new Set(['key']),
     historyBindingGeneration: 0, boundSessionKey: 'key', disposed: false,
@@ -47,7 +47,7 @@ test('bootstrap retries share history, completed ready replays reuse it, and rel
     getTab: () => ({ url: 'radius://chat/?id=chat' }), sessionKeyForContext: () => 'key',
     BrowserShellStreamingSessionService: { getMessages: () => messages, setMessages: (_scope: string, _session: string, value: unknown[]) => { messages = value } },
     browserShellRadiusTurnStore: { getSnapshot: () => ({ isStreaming: false }) },
-    browserShellChatPersistence: { load: () => { reads++; return new Promise(resolve => { resolveLoad = resolve }) } },
+    browserShellChatPersistence: { loadOpening: () => { reads++; return new Promise(resolve => { resolveLoad = resolve }) } },
     mergeRestoredChatHistory, getDeps: () => ({ markConversationMessageActivity: noop }),
     warnChatSendDebug: noop, latestSessionForSnapshot: () => ({ identity: selected, context }),
     sendChatSnapshot: () => { snapshots++ }, wc: { observeState: (listener: typeof observer) => { observer = listener; return noop } },
