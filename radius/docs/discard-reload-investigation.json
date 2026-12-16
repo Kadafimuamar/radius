@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "date": "2026-12-16",
   "status": "manual-discard-reload-reproduced-automatic-control-pending",
+  "automaticControl": {
+    "run": "packaged-space-vm-JXS7X5",
+    "status": "running-result-pending",
+    "startedAt": "2026-12-16T11:24:32.017Z",
+    "requestedAt": "2026-12-16T11:24:42.589Z",
+    "observationSeconds": 780,
+    "testSoftBudgetMiB": 32,
+    "visibilityGraceModified": false,
+    "nativeCandidateStatePolling": false,
+    "candidateRendererExecutionAfterSetup": false,
+    "packageUnchanged": true,
+    "scope": "Focused automatic-discard attribution, not primary combined acceptance. Waits for native eligibility without manual discard."
+  },
   "releaseReady": false,
   "runs": [
     {
@@ -551,6 +564,10 @@
     "tests": "17/18 focused checks pass: UBSan arbitration and ownership plus 15 dispatcher tests. Bundle check unavailable locally due to missing rolldown.",
     "previewCandidate": "candidate_uxoWVQ2Lu-aAmtBCxI60jmW2",
     "previewJob": "job_3VmOiqdHpCc7XpCWXFenp6Iv",
-    "status": "queued-at-request-not-build-qualified"
+    "status": "building-job-leased-not-build-qualified",
+    "observedAt": "2026-12-16T11:26:13.828Z",
+    "serverResolvedCommit": "abcb84632dffde8b3336de7224b20a1077020983",
+    "jobStatus": "leased",
+    "artifactsAvailable": 0
   }
 }
