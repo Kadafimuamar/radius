@@ -163,7 +163,9 @@ test('background transport observes turns while mounted surfaces own control', a
     'utf8',
   )
 
-  assert.match(transport, /turnSubscription = observeBrowserShellChatTurn\(/)
+  assert.match(transport, /onChatTurnEnd\(activeTurnId, finish\)/)
+  assert.match(transport, /completionOnly: true/)
+  assert.doesNotMatch(transport, /onChatTurnEvents\(/)
   assert.doesNotMatch(transport, /attachBrowserShellChatTurnControl\(/)
   assert.match(hydration, /api\.onTurnEvents\(turnId,/)
   assert.match(dispatch, /subscribeChatTurnStream\('events', turnId, conversationId, emit, scope\?\.surfaceId\)/)

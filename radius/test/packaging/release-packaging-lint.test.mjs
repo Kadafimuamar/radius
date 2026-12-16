@@ -13,7 +13,7 @@ test('release packaging lint accepts production icons and packaged runtime depen
       version: '1.0.0',
       type: 'module',
       dependencies: {
-        '@earendil-works/pi-coding-agent': '1.0.0',
+        '@earendil-works/pi-ai': '1.0.0',
         'node-pty': '1.0.0',
         'sharp': '0.34.5',
       },
@@ -30,7 +30,7 @@ test('release packaging lint accepts production icons and packaged runtime depen
       '  - out/**',
       "  - '!out/internal-pages/**'",
       'asarUnpack:',
-      "  - 'node_modules/@earendil-works/pi-coding-agent/**'",
+      "  - 'node_modules/@earendil-works/pi-ai/**'",
       "  - 'node_modules/@img/sharp-darwin-arm64/**'",
       "  - 'node_modules/@img/sharp-darwin-x64/**'",
       "  - 'node_modules/@img/sharp-libvips-darwin-arm64/**'",
@@ -43,7 +43,7 @@ test('release packaging lint accepts production icons and packaged runtime depen
       '',
     ].join('\n'),
     mainSource: [
-      "import '@earendil-works/pi-coding-agent'",
+      "import '@earendil-works/pi-ai'",
       "import 'node-pty'",
       "import 'sharp'",
       "import { app } from 'electron'",
@@ -67,14 +67,14 @@ test('release packaging lint rejects dev icons, unpacked SDKs, excluded runtime 
       type: 'module',
       dependencies: {},
       devDependencies: {
-        '@earendil-works/pi-coding-agent': '1.0.0',
+        '@earendil-works/pi-ai': '1.0.0',
       },
     },
     builderConfig: [
       'files:',
       '  - out/**',
       "  - '!out/internal-pages/**'",
-      "  - '!node_modules/@earendil-works/pi-coding-agent/**'",
+      "  - '!node_modules/@earendil-works/pi-ai/**'",
       'asarUnpack:',
       "  - 'node_modules/node-pty/**'",
       'mac:',
@@ -83,7 +83,7 @@ test('release packaging lint rejects dev icons, unpacked SDKs, excluded runtime 
       '  icon: resources/build/icons/radius-dev.icns',
       '',
     ].join('\n'),
-    mainSource: "import '@earendil-works/pi-coding-agent'\n",
+    mainSource: "import '@earendil-works/pi-ai'\n",
     iconName: 'radius-dev.icns',
   })
 
@@ -93,7 +93,7 @@ test('release packaging lint rejects dev icons, unpacked SDKs, excluded runtime 
   assert.match(message, /must not use the development icon/)
   assert.match(message, /Move it to dependencies/)
   assert.match(message, /excluded by electron-builder files pattern/)
-  assert.match(message, /asarUnpack must include node_modules\/@earendil-works\/pi-coding-agent/)
+  assert.match(message, /asarUnpack must include node_modules\/@earendil-works\/pi-ai/)
 })
 
 test('release packaging lint distinguishes optional provider pruning from excluding a runtime package', () => {

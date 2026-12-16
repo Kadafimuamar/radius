@@ -874,7 +874,7 @@ test('browser harness exposes the active native surface and keeps legacy RPC ren
     'browser_wait',
   ]) {
     assert.match(serviceSource, new RegExp(`case '${method}':`))
-    assert.doesNotMatch(activeToolSource, new RegExp(method))
+    assert.doesNotMatch(runtimeExtensionAggregate, new RegExp(`name: '${method}'`))
   }
 
   assert.match(workspaceSource, /BROWSER_HARNESS_SYSTEM_SKILL_ID = 'radius-browser-harness'/)
