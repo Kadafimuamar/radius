@@ -7,16 +7,21 @@ import { clearTimeout, setImmediate, setTimeout } from 'node:timers'
 
 export function transcriptWheelResponse(wheel, events) {
   if (!wheel?.trusted || wheel.deltaY >= 0) return null
+  let previous = wheel
   for (const event of events ?? []) {
     if (event.time < wheel.time || !wheel.anchor || event.anchor?.key !== wheel.anchor.key) continue
-    const topDelta = event.anchor.top - wheel.anchor.top
-    const scrollDelta = wheel.top - event.top
+    const topDelta = event.anchor.top - previous.anchor.top
+    const scrollDelta = previous.top - event.top
     // Require actual upward scrolling and a stable message origin in content
     // coordinates. Its bottom can grow independently while output streams;
     // demanding rigid top/bottom translation would reject real user scrolling.
     // Reflow alone (or a changing origin) cannot satisfy both measurements.
     if (topDelta > 20 && Math.abs(topDelta - scrollDelta) < 2)
-      return { top: event.top, wheel, event, anchorDisplacement: topDelta }
+      return { top: event.top, wheel, previous, event, anchorDisplacement: topDelta }
+    // A reflow between dispatch and the first scroll sample can move the
+    // original message's content origin. Keep that same message identity and
+    // require a subsequent stable-origin pair; do not widen the tolerance.
+    previous = event
   }
   return null
 }

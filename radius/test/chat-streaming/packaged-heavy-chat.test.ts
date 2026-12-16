@@ -11,6 +11,20 @@ import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.t
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
 import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
 
+test('wheel measurement survives the observed pre-scroll reflow without relaxing displacement checks', () => {
+  const wheel = { trusted: true, deltaY: -200, time: 45424.5, top: 580031,
+    anchor: { key: 'original-message', top: -19967.25, bottom: 505 } }
+  const events = [
+    { time: 45643.8, top: 580031, anchor: { key: 'original-message', top: -20005.75, bottom: 505 } },
+    { time: 45755.4, top: 579831, anchor: { key: 'original-message', top: -19806, bottom: 666.25 } },
+    { time: 45932.7, top: 579631, anchor: { key: 'original-message', top: -19606, bottom: 4423 } },
+  ]
+  assert.equal(transcriptWheelResponse(wheel, events.slice(0, 1)), null)
+  assert.equal(transcriptWheelResponse(wheel, events)?.anchorDisplacement, 199.75)
+  assert.equal(transcriptWheelResponse(wheel, events.map(e => ({ ...e, top: wheel.top }))), null)
+  assert.equal(transcriptWheelResponse(wheel, events.map(e => ({ ...e, anchor: { ...e.anchor, top: wheel.anchor.top } }))), null)
+})
+
 test('wheel response requires upward scrolling and a stable message origin, not a fixed message height', () => {
   const wheel = { trusted: true, deltaY: -200, time: 10, top: 560000, anchor: { key: 'row', top: -871, bottom: 25 } }
   const event = { time: 11, top: 559819, anchor: { key: 'row', top: -690, bottom: 206 } }
