@@ -19,14 +19,21 @@ const MarkdownMessage = React.lazy(async () => ({
 }))
 
 function OpeningReply({ text }: { text: string }) {
-  if (/[\n\r\t`*_~>&@\\]|^ *(?:#|---|[-+]\s|\d+[.)]\s)|^ {4}/.test(text)) {
-    return <MarkdownMessage text={text} />
-  }
-  return (
+  const paragraph = (
     <div data-streaming="settled" className={`break-words ${ASSISTANT_TEXT_CLASS}`}>
       <AssistantParagraph>{text}</AssistantParagraph>
     </div>
   )
+  // A formatting import belongs to this reply alone. Keep the actual saved
+  // text selectable and the other rows mounted while Streamdown loads.
+  if (/[\n\r\t`*_~>&@\\]|^ *(?:#|---|[-+]\s|\d+[.)]\s)|^ {4}/.test(text)) {
+    return (
+      <React.Suspense fallback={paragraph}>
+        <MarkdownMessage text={text} />
+      </React.Suspense>
+    )
+  }
+  return paragraph
 }
 
 // Start the real scrollable transcript independently of the host integrations,

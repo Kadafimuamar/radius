@@ -205,7 +205,10 @@ async function loadChatApp() {
   if (opening && bootChatId) {
     try {
       const { openTranscript } = await opening
-      if (!openTranscript(bootChatId, presentation)) return import('./main')
+      const rendered = openTranscript(bootChatId, presentation)
+      // A late snapshot can arrive while the shell is laying out. Don't
+      // start evaluating editor modules in front of the incoming transcript.
+      if (!rendered && chatBootstrapSnapshot.read(bootChatId)) return import('./main')
     } catch (error) {
       console.error('[radius-chat-boot] could not open transcript', error)
       return import('./main')
