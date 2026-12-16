@@ -510,7 +510,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     save()
     await browserLoad?.diagnose()
     result.failureDiagnostic = await main(`const c=e.webContents.fromId(${selectedTab?.pageId ?? 0});return {runtime:globalThis.__heavyRuntime?.state?.(),
-      page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scrollEvents:window.__heavyScrollEvents,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)
+      page:c?{id:c.id,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState?.()??null,dom:await c.executeJavaScript(${JSON.stringify(`(()=>{const s=document.querySelector('[data-streaming-style-part="chat-scroll-container"]');return {visibility:document.visibilityState,width:innerWidth,height:innerHeight,wheel:window.__heavyWheel,scrollEvents:window.__heavyScrollEvents,scroll:s?{top:s.scrollTop,height:s.scrollHeight,client:s.clientHeight,rect:s.getBoundingClientRect().toJSON()}:null,tail:document.body.innerText.slice(-800)}})()`)} )}:null};`)
       .catch(failure => ({ error: String(failure) }))
     throw error
   } finally {
