@@ -84,6 +84,8 @@
     "sampleFrameworkUUID": "4C4C442F-5555-3144-A1F1-DCCD36B124FC",
     "recovery": "Failure-only background-rendering lease returns the same native-state query in 281ms, then releases. No debugger, selection, gesture or acceptance fallback.",
     "nativeFollowUp": "Per-document execution protection extended to registered file-based application hosts, with unregistered-window and one-way exclusions. Build and runtime qualification pending; no general scheduler or automatic memory-management claim.",
+    "sourceCommit": "e439e96393308c75cfeb02b822b2e147ff8235e5",
+    "candidateId": "candidate_GWy8o3T3V76HysJRxX-oWGQo",
     "cleanupVerified": true
   },
   "fixtureChecks": { "chatStreaming": "124/124 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
