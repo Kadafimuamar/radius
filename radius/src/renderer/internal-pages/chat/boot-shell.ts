@@ -538,13 +538,17 @@ export function mountChatBootShell(options: {
     container.addEventListener('input', handleResize)
   }
 
-  if (document.body) {
+  // This runs from the parser's deferred module. The preload listens on
+  // window, after the document event bubbles. Register on the same target
+  // so it can request history before composer focus forces font layout.
+  if (document.body && (options.startSurface || !options.chatId || document.readyState === 'complete')) {
     mount()
   } else {
-    document.addEventListener('DOMContentLoaded', mount, { once: true })
+    window.addEventListener('DOMContentLoaded', mount, { once: true })
   }
 
   onPrelaunchBootShellDismiss(() => {
+    window.removeEventListener('DOMContentLoaded', mount)
     window.removeEventListener('resize', handleResize)
     container.removeEventListener('input', handleResize)
     container.remove()
