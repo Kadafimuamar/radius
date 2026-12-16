@@ -48,7 +48,7 @@
     "physicalFrameLatencyAndBlankFrames": "pending",
     "checkpointAbortRecovery": "Three native regressions passed. Current-toolchain combined run Z569pi reached natural retirement: three checkpointed hosts, two observed stably checkpointed, 24 discarded tabs, no sampled aborting hosts or unexpected cold-host wakes. Overall run failed the interaction deadline; retirement observations do not qualify the complete workload.",
     "repeatedCloseAndMemorySettlement": "Matched repeat yvuGFu versus native-cache candidate fjQVLS completed three normal-close cycles each. All 48 interactions and exact output/drafts passed on both. Before retained all 24 closed pages; after retained none. Final app physical footprint 3922.36 versus 533.86 MiB (86.39% lower). One sequential memory comparison, not a hard-cap, long-soak or latency qualification. Cold chat state remains pending; historical failures preserved.",
-    "draftAttachmentSelectionScrollAndExactOutput": "Passed warm switching in packaged-space-vm-qTn1Rn on the refreshed candidate: three distinct surfaces, 12 switches, drafts/attachment hashes/backward selections/historical scroll anchors preserved, two exact replay streams. Not retirement or combined-load state preservation.",
+    "draftAttachmentSelectionScrollAndExactOutput": "Warm switching passes, including latest-base vhlMTQ: three surfaces, 12 switches and two exact replay streams. First cold Undo on the latest-base package restores the exact draft and attachment bytes, but loses selection and historical scroll. This is a real outstanding restoration gate; the corrected fixture verifies durable history before closing.",
     "finalCommitCIAndPackage": "pending"
   },
   "focusedChecks": {
@@ -326,8 +326,31 @@
       "radiusCanonicalBuild": "fb9410a2a8a9cdbc154eebbb74599d6c35f5f826",
       "chatSurfaceTests": { "passed": 880, "failed": 0, "files": 61 },
       "streamingTests": { "passed": 217, "failed": 0 },
-      "scope": "Canonical Radius production-resource build passed. Exact merged Electron preview and packaged runtime validation pending; historical memory results above do not qualify this latest-base pair."
+      "scope": "Canonical Radius production-resource build, exact merged Electron preview and complete package verifier passed. Latest-base cold Undo reaches the view-state failure recorded below; native runtime rerun pending. Historical memory results above do not qualify all behavior of this latest-base pair."
     }
+  },
+  "latestBaseColdUndo": {
+    "run": "packaged-space-vm-vhlMTQ",
+    "radiusProduction": "fb9410a2a8a9cdbc154eebbb74599d6c35f5f826",
+    "electronSource": "a5b0d5947e4a4539fa1cc5b9494863351c040527",
+    "packageReceiptSha256": "a15a08229e84f18e0c0fa4744fe03b7df4825a82367a609d611556c127fd4b20",
+    "frameworkSha256": "2037fa59e644bdd3da68b746c117667829f89f0cf303cc808beffcaa31cc9175",
+    "resultSha256": "53f6ebee8b25b1916eff4742d0a1f3cc4e0bfaaa0f2de55d229f40a71e94f8c9",
+    "cleanupSha256": "2f88dd2d954b983a2302c6307658c740e96292fe265fdbd3ba3dbb10ca672226",
+    "cleanupVerified": true,
+    "warmRoundTripsPassed": 12,
+    "exactReplayStreamsPassed": 2,
+    "replayTicks": 1200,
+    "durableHistoricalMessagesVerifiedPerConversation": 128,
+    "coldRestoresObserved": 1,
+    "exactDraftCharactersRestored": 33042,
+    "attachmentBytesSha256Matched": true,
+    "selectionBefore": { "anchor": 120, "focus": 60 },
+    "selectionAfter": { "anchor": null, "focus": null },
+    "originalReadingAnchor": "user-surface-state-a-message-24",
+    "returnedToHistoricalReadingAnchor": false,
+    "passed": false,
+    "next": "Persist surface-local selection and a stable transcript reading anchor, then restore only after matching editor/history hydration. Do not share state across two surfaces of one conversation, steal focus, scan all history on each scroll, serialize the large draft on every selection event, or replay restoration over new user input. Integrate with the virtual transcript's own anchoring, not a competing DOM-scroll loop. Rerun unchanged exact-state assertions after the fix."
   },
   "limitations": [
     "Previous 15-minute candidate-only results do not prove a whole-app speedup or establish whether stress failures are regressions.",
