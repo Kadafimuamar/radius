@@ -80,7 +80,10 @@ export interface StreamingSessionTtftMetrics {
 export interface StreamingSessionState<TMessage = ChatMessageLike> {
   messages: TMessage[]
   /** Local publication only. The prefix is valid against exactly one prior revision. */
-  messageChange?: { revision: number; previous?: number; start: number }
+  messageChange?: { revision: number; previous?: number; start: number;
+    /** The local stream writer vouches for all other published parts. Never synced. */
+    parts?: { index: number; messageId: string; previousPartCount: number; changed: number[] }
+  }
   isStreaming: boolean
   error: Error | null
   status: StreamingSessionStatus
@@ -468,12 +471,14 @@ class StreamingSessionServiceImpl<
     session: StreamingSession<TMessage>,
     update: Partial<StreamingSessionState<TMessage>>,
     start = 0,
+    parts?: NonNullable<StreamingSessionState<TMessage>['messageChange']>['parts'],
   ): void {
     if (update.messages) {
       update.messageChange = {
         revision: this.nextMessageRevision++,
         previous: session.state.messageChange?.revision,
         start,
+        ...(parts ? { parts } : {}),
       }
     }
     session.state = { ...session.state, ...update }
@@ -1213,6 +1218,9 @@ class StreamingSessionServiceImpl<
     let assistantMessage: TMessage | null = null
     let currentTextSegment: { id: string; text: string } | null = null
     let messageMetadata: TMetadata | undefined
+    const changedParts = new Set<number>()
+    let unknownPartsChange = false
+    let publishedAssistantParts: TMessage['parts'] | undefined
 
     // Helper to ensure assistant message exists
     const ensureAssistantMessage = (): TMessage => {
@@ -1232,6 +1240,15 @@ class StreamingSessionServiceImpl<
       // A restore, replacement or injected message can change the base
       // between chunks. Fall back to a complete publication in that case.
       const start = session.state.messages === published ? firstChanged : 0
+      const before = published[firstChanged]
+      const after = currentMessages[firstChanged]
+      const trackAssistant = assistantMessage && after?.id === assistantMessage.id && after.parts === assistantMessage.parts
+      const parts = !unknownPartsChange && session.state.messages === published && before && after
+        && trackAssistant && before.parts === publishedAssistantParts && before.id === after.id
+        && after.parts.length >= before.parts.length
+        ? { index: firstChanged, messageId: after.id, previousPartCount: before.parts.length,
+            changed: [...changedParts].filter(index => index < before.parts.length) }
+        : undefined
       const messages = currentMessages.slice()
       for (let i = firstChanged; i < messages.length; i++) {
         const message = messages[i]
@@ -1249,10 +1266,13 @@ class StreamingSessionServiceImpl<
         missing = injected?.filter(entry => entry.id === undefined || !currentMessages.some(m => m.id === entry.id)) ?? []
       }
       for (const message of missing) messages.push(message)
+      publishedAssistantParts = trackAssistant ? messages[firstChanged].parts : undefined
       published = messages
       batchSize = 0
       firstChanged = Infinity
-      this.updateState(session, { messages: published }, start)
+      changedParts.clear()
+      unknownPartsChange = false
+      this.updateState(session, { messages: published }, start, parts)
     }
     const schedule = (index: number) => {
       firstChanged = Math.min(firstChanged, index)
@@ -1281,6 +1301,7 @@ class StreamingSessionServiceImpl<
             const ids = (dataChunk.data as { ids?: unknown } | undefined)?.ids
             const currentAssistant = assistantMessage as TMessage | null
             if (Array.isArray(ids) && currentAssistant) {
+              unknownPartsChange = true // Retractions can shift every later index.
               const removed = new Set(ids.filter((id): id is string => typeof id === 'string'))
               currentAssistant.parts = currentAssistant.parts.filter((part) => part.type !== 'text' || !removed.has((part as { id?: string }).id ?? ''))
               if (currentTextSegment && removed.has(currentTextSegment.id)) currentTextSegment = null
@@ -1373,6 +1394,7 @@ class StreamingSessionServiceImpl<
             )
             
             if (textPartIndex >= 0) {
+              changedParts.add(textPartIndex)
               assistantMessage!.parts[textPartIndex] = {
                 type: 'text',
                 text: currentTextSegment.text,
@@ -1408,6 +1430,7 @@ class StreamingSessionServiceImpl<
           case 'append-message': {
             const appendChunk = chunk as unknown as { message: TMessage }
             flush()
+            unknownPartsChange = true
             if (appendChunk.message.role === 'user') {
               assistantMessage = null
               currentTextSegment = null
@@ -1422,6 +1445,7 @@ class StreamingSessionServiceImpl<
             const updateChunk = chunk as unknown as { message: Partial<TMessage> & { id: string } }
             const msgIndex = currentMessages.findIndex(m => m.id === updateChunk.message.id)
             if (msgIndex >= 0) {
+              unknownPartsChange = true // Arbitrary provider replacement has no part proof.
               TokenCounterService.invalidateCache(updateChunk.message.id)
               currentMessages[msgIndex] = { ...currentMessages[msgIndex], ...updateChunk.message }
               schedule(msgIndex)

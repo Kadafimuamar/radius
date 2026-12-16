@@ -4,6 +4,7 @@ import type {
   BrowserTabAttachmentDescriptor,
   ChatAttachment,
   ChatMessage,
+  ChatMessagePart,
   MentionContextDescriptor,
 } from '@inspector/contracts'
 import type {
@@ -123,6 +124,13 @@ export interface ChatPageConversationSnapshot {
   }
 }
 
+export interface ChatPageMessagePartsPatch {
+  messageId: string
+  basePartCount: number
+  /** Existing indexes only; new parts are in messagePatch.messages[0].parts. */
+  updates: Array<{ index: number; part: ChatMessagePart } | { index: number; baseTextLength: number; textAppend: string }>
+}
+
 export interface ChatPageSessionSnapshot {
   isStreaming: boolean
   faviconStatus?: 'streaming' | 'done' | null
@@ -133,7 +141,7 @@ export interface ChatPageSessionSnapshot {
   /** Identifies the complete message list after this delivery. */
   messageRevision?: string
   /** Wire only. Keep the first `start` messages from this base and replace the remainder. */
-  messagePatch?: { baseRevision: string; start: number; messages: ChatMessage[] }
+  messagePatch?: { baseRevision: string; start: number; messages: ChatMessage[]; firstMessageParts?: ChatPageMessagePartsPatch }
   /**
    * The active turn id, if any. The surface owns its own reducer and subscribes
    * to this turn's raw event stream directly; the host only needs to surface
@@ -267,6 +275,8 @@ export interface ChatPageReadyCapabilities {
   surfaceOwnedTurnHydration?: number
   /** Can reconstruct updates against the previous full transcript. */
   messageReferences?: boolean
+  /** Reconstruct sparse part edits/appends within the first replaced message. */
+  messagePartReferences?: boolean
   /** The mounted editor has installed the hidden reset/commit handlers. */
   warmNewtabReset?: number
 }

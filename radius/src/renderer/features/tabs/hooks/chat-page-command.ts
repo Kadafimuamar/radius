@@ -205,6 +205,7 @@ export function toChatPageCommand(payload: unknown): ChatPageCommand | null {
         ? {
             surfaceOwnedTurnHydration: Math.max(0, Math.floor(surfaceOwnedTurnHydration)),
             messageReferences: rawCapabilities?.messageReferences === true,
+            messagePartReferences: rawCapabilities?.messagePartReferences === true,
           }
         : undefined
     return {

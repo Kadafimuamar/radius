@@ -1,4 +1,5 @@
 import { reuseUnchangedConfirmations } from './pending-user-message-reconciliation'
+import { applyChatMessagePartsPatch } from '../../../shared/internal-pages/chat-message-parts-patch'
 import {
   CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION,
   type ChatPageSnapshot,
@@ -49,15 +50,23 @@ export function createChatBootstrapSnapshot({
       }
       if (!bridge) return
       requestedChatId = chatId
-      const capabilities = { surfaceOwnedTurnHydration: CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION, messageReferences: true }
+      const capabilities = { surfaceOwnedTurnHydration: CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION, messageReferences: true, messagePartReferences: true }
       unsubscribe = bridge.onMessage('chat:snapshot', (payload) => {
         let next = payload as ChatPageSnapshot
         if (!next?.route) return
         const session = next.session
         if (session?.messages != null && !Array.isArray(session.messages)) return
         if (session?.messagePatch) {
-          const { baseRevision, start, messages } = session.messagePatch
+          const { baseRevision, start, messages, firstMessageParts } = session.messagePatch
           const previous = snapshot?.session
+          const requestFullSnapshot = () => {
+            if (!requestedChatId || requestedChatId === next.route.chatId) {
+              bridge.postMessage('chat:command', {
+                type: 'ready', chatId: next.route.chatId, presentationGeneration: requestedGeneration,
+                capabilities, requireMessages: true,
+              })
+            }
+          }
           if (snapshot?.route.chatId !== next.route.chatId || !previous?.messages
             || !session.messageRevision || !baseRevision || previous.messageRevision !== baseRevision
             || !Number.isInteger(start) || start < 0 || start > previous.messages.length
@@ -68,20 +77,19 @@ export function createChatBootstrapSnapshot({
             || snapshot.presentation?.surfaceId !== next.presentation?.surfaceId) {
             // A dropped full delivery must never blank the page or borrow
             // another conversation's messages. Ask for the latest full state.
-            if (!requestedChatId || requestedChatId === next.route.chatId) {
-              bridge.postMessage('chat:command', {
-                type: 'ready', chatId: next.route.chatId, presentationGeneration: requestedGeneration,
-                capabilities, requireMessages: true,
-              })
-            }
+            requestFullSnapshot()
             return
           }
+          const firstMessage = firstMessageParts
+            ? applyChatMessagePartsPatch(previous.messages[start], messages[0], firstMessageParts) : undefined
+          if (firstMessageParts && !firstMessage) { requestFullSnapshot(); return }
           let complete = previous.messages
           if (start !== complete.length || messages.length) {
             // A replacement needs just one new array. Preserve every previous
             // snapshot, including when shortening the transcript.
             complete = complete.slice(0, start + messages.length)
             for (let i = 0; i < messages.length; i++) complete[start + i] = messages[i]
+            if (firstMessage) complete[start] = firstMessage
             reuseUnchangedConfirmations(previous.messages, complete, start)
             if (start === previous.messages.length - 1 && messages.length === 1) {
               prefixes.set(complete, messagePrefix(previous.messages))

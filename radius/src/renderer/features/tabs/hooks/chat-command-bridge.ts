@@ -15,6 +15,7 @@ import {
   type ChatPageSnapshot,
 } from '@shared/internal-pages/contracts/chat'
 import { computeChatSnapshotSignature, sameChatSnapshot, type ChatSnapshotSignature } from '@shared/internal-pages/chat-snapshot-signature'
+import { encodeChatMessagePartsPatch, type ChatMessagePartsBase } from '@shared/internal-pages/chat-message-parts-patch'
 import type { CommandOutcome } from '@shared/internal-pages/chat-command-handling'
 import { isChatPageUrl, parseChatPageUrl } from '@shared/chat/chat-url'
 import {
@@ -446,11 +447,15 @@ export function installChatCommandBridge(
     signature?: ChatSnapshotSignature
     messageRevision?: string
     supportsMessageReferences?: boolean
+    supportsMessagePartReferences?: boolean
+    partBase?: ChatMessagePartsBase
   } = {}
   const resetDocumentReadyState = () => {
     deliveredSnapshot.signature = undefined
     deliveredSnapshot.messageRevision = undefined
     deliveredSnapshot.supportsMessageReferences = false
+    deliveredSnapshot.supportsMessagePartReferences = false
+    deliveredSnapshot.partBase = undefined
     pageReadyForDocument = false
     completedConversationLookups.clear()
     clearHostReadySnapshotFallback()
@@ -689,6 +694,13 @@ export function installChatCommandBridge(
       baseSession.messageRevision = sameMessages && baseRevision ? baseRevision : crypto.randomUUID()
       if (baseRevision && start > 0) {
         baseSession.messagePatch = { baseRevision, start, messages: messages.slice(start) }
+        if (deliveredSnapshot.supportsMessagePartReferences && messages === confirmedMessages) {
+          const delta = encodeChatMessagePartsPatch(deliveredSnapshot.partBase, messages[start], state?.messageChange, start)
+          if (delta) {
+            baseSession.messagePatch.messages[0] = delta.message
+            baseSession.messagePatch.firstMessageParts = delta.patch
+          }
+        }
         delete baseSession.messages
       }
     }
@@ -713,6 +725,13 @@ export function installChatCommandBridge(
     wc.internalPages?.postMessage?.('chat:snapshot', basePayload)
     deliveredSnapshot.messageRevision = baseSession.messageRevision
     deliveredSnapshot.signature = chatId ? snapshotSignature : undefined
+    // The stream writer publishes detached part arrays. Retain only one exact
+    // revision for sparse edits; a rebind/gap cannot authorize that old base.
+    const partIndex = state?.messageChange?.parts?.index ?? messages.length - 1
+    deliveredSnapshot.partBase = chatId && deliveredSnapshot.supportsMessagePartReferences
+      && state?.messageChange && messages === confirmedMessages && messages[partIndex]
+      ? { revision: state.messageChange.revision, index: partIndex, message: messages[partIndex] }
+      : undefined
     debugProjectGitBranchSync('chat-host:snapshot-sent', {
       browserTabId: activeTab?.tabId ?? null,
       chatId,
@@ -1823,6 +1842,8 @@ export function installChatCommandBridge(
       deliveredSnapshot.supportsMessageReferences =
         (command.capabilities?.surfaceOwnedTurnHydration ?? 0) >= CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION
         && command.capabilities?.messageReferences === true
+      deliveredSnapshot.supportsMessagePartReferences = deliveredSnapshot.supportsMessageReferences
+        && command.capabilities?.messagePartReferences === true
       if (command.requireMessages) deliveredSnapshot.signature = undefined
       handleReady(command.chatId, true, 'page')
       return { handled: true }

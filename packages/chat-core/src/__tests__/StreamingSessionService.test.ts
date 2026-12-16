@@ -283,6 +283,47 @@ describe('StreamingSessionServiceImpl', () => {
     expect(state().messageChange!.revision).not.toBe(revision)
   })
 
+  it('vouches for sparse immutable part edits only against the exact prior publication', async () => {
+    const chunks = createControlledChunks<UIMessageChunk<ChatMessage>>()
+    const service = new StreamingSessionServiceImpl<ChatMessage, ChatMessageMetadata>({
+      transport: { async send() { throw new Error('unused') }, async sendEvents() { return chunks.iterable } },
+      hostCapabilities: {}, messageBuilder: createMessageBuilder(),
+    })
+    const sent = service.sendMessage('scope', 'session', { text: 'question' })
+    const state = () => service.getSession('scope', 'session')!.state
+    chunks.push({ type: 'text-delta', id: 'text', delta: 'one' })
+    chunks.push({ type: 'data-activity', data: { seq: 1 } })
+    await waitFor(() => state().messages.length === 2, 'initial parts')
+    const first = state(), old = structuredClone(first.messages[1])
+    chunks.push({ type: 'text-delta', id: 'text', delta: ' two' })
+    chunks.push({ type: 'data-activity', data: { seq: 2 } })
+    await waitFor(() => state().messages !== first.messages, 'sparse publication')
+    const second = state()
+    expect(second.messageChange).toMatchObject({ previous: first.messageChange!.revision, start: 1,
+      parts: { index: 1, messageId: old.id, previousPartCount: 2, changed: [0] } })
+    expect(first.messages[1]).toEqual(old)
+    expect(second.messages[1].parts).toHaveLength(3)
+    chunks.push({ type: 'message-metadata', messageMetadata: { callId: 'new-call' } })
+    await waitFor(() => state().messages !== second.messages, 'metadata publication')
+    const third = state()
+    expect(third.messageChange!.parts?.changed).toEqual([])
+    expect(third.messageChange!.parts?.previousPartCount).toBe(3)
+    chunks.push({ type: 'data-retractedTextSegments', data: { ids: ['text'] } })
+    await waitFor(() => state().messages !== third.messages, 'retraction')
+    expect(state().messageChange!.parts).toBeUndefined()
+    const fourth = state()
+    chunks.push({ type: 'update-message', message: { id: old.id, parts: [{ type: 'text', text: 'authoritative edit' }] } })
+    await waitFor(() => state().messages !== fourth.messages, 'untracked replacement')
+    expect(state().messageChange!.parts).toBeUndefined()
+    const fifth = state()
+    chunks.push({ type: 'text-delta', id: 'text', delta: 'next provider text' })
+    await waitFor(() => state().messages !== fifth.messages, 'writer after provider replacement')
+    expect(state().messageChange!.parts).toBeUndefined()
+    chunks.finish(); await sent
+    service.setMessages('scope', 'session', state().messages)
+    expect(state().messageChange!.parts).toBeUndefined()
+  })
+
   it('reports transport acceptance before the response stream completes', async () => {
     const chunks = createControlledChunks<UIMessageChunk<ChatMessage>>()
     const transport: ChatTransport<ChatRequest<ChatMessage>, ChatMessage, ChatMessageMetadata> = {

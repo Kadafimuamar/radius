@@ -7,6 +7,7 @@ import ts from 'typescript'
 import { createChatBootstrapSnapshot } from '../../src/renderer/internal-pages/chat/bootstrap-snapshot'
 import { CHAT_PAGE_SURFACE_OWNED_TURN_HYDRATION_VERSION, type ChatPageSnapshot } from '../../src/shared/internal-pages/contracts/chat'
 import { computeChatSnapshotSignature, sameChatSnapshot } from '../../src/shared/internal-pages/chat-snapshot-signature'
+import { encodeChatMessagePartsPatch } from '../../src/shared/internal-pages/chat-message-parts-patch'
 
 // Run the real snapshot builder and favicon synchronizer, with the surrounding
 // Electron/React services stubbed. This exercises delivery and deduplication,
@@ -66,7 +67,7 @@ function fixture() {
     browserShellPendingSteersStore: { project: (_scope: string, _session: string, rows: unknown) => rows },
     rendererChatRuntimeService: { getDraftSeededRuntimeForTab: noop },
     browserShellQueuedMessagesStore: { getQueue: () => [] },
-    computeChatSnapshotSignature, sameChatSnapshot, deliveredSnapshot: {},
+    computeChatSnapshotSignature, sameChatSnapshot, encodeChatMessagePartsPatch, deliveredSnapshot: {},
     logChatSendDebug: noop, setRadiusCoreSurfaceChatConversationScope: (_wc: unknown, id: unknown) => scopes.push(id),
     wc: { id: 1, internalPages: { postMessage: (_channel: string, payload: (typeof snapshots)[number]) => snapshots.push(structuredClone(payload)) } },
     sendSnapshot: undefined as unknown as (...args: unknown[]) => void,
@@ -268,4 +269,53 @@ test('tracked publications skip history, replay gaps and reject cross-session pr
   assert.deepEqual(push().messages, messages)
   context.identity.sessionId = 'another'
   assert.deepEqual(push().messages, messages)
+})
+
+test('negotiated sparse part updates round-trip through the actual host builder and page recovery', () => {
+  const f = fixture(), page = createChatBootstrapSnapshot()
+  f.messages.push({ id: 'reply', role: 'assistant', parts: [{ type: 'text', text: 'initial' }] })
+  Object.assign(f.session, { messageChange: { revision: 1, previous: 0, start: 0 } })
+  let receive!: (payload: unknown) => void
+  const requests: unknown[] = []
+  page.connect({ onMessage(_channel, callback) { receive = callback; return () => {} },
+    postMessage(_channel, request) { requests.push(request); f.ready(request) } }, 'chat', null)
+  receive(f.snapshots.at(-1))
+  const original = page.read('chat')!.session!.messages!
+  const publish = (revision: number, text: string) => {
+    const previousPartCount = f.messages[1].parts.length
+    f.messages[1] = { ...f.messages[1], parts: [{ type: 'text', text }, ...f.messages[1].parts.slice(1), { type: 'text', text: 'new part ' + revision }] }
+    Object.assign(f.session, { messageChange: { revision, previous: revision - 1, start: 1,
+      parts: { index: 1, messageId: 'reply', previousPartCount, changed: [0] } } })
+    f.refresh()
+    return f.snapshots.at(-1)!
+  }
+  const delta = publish(2, 'initial appended')
+  assert.equal(delta.session!.messagePatch!.messages[0].parts.length, 1)
+  assert.deepEqual(delta.session!.messagePatch!.firstMessageParts!.updates,
+    [{ index: 0, baseTextLength: 7, textAppend: ' appended' }])
+  receive(delta)
+  assert.deepEqual(page.read('chat')!.session!.messages, f.messages)
+  assert.equal(original[1].parts[0].text, 'initial')
+  publish(3, 'initial appended again') // Drop this delivery.
+  receive(publish(4, 'initial appended again final'))
+  assert.equal(requests.length, 2)
+  const replay = f.snapshots.at(-1)!
+  assert.deepEqual(replay.session!.messages, f.messages)
+  assert.equal(replay.session!.messagePatch, undefined)
+  receive(replay)
+  assert.deepEqual(page.read('chat')!.session!.messages, f.messages)
+  // Invalid sparse content uses the same recovery route, never partial state.
+  const invalid = structuredClone(publish(5, 'initial appended again final end'))
+  invalid.session!.messagePatch!.firstMessageParts!.basePartCount++
+  const before = page.read('chat')
+  receive(invalid)
+  assert.equal(page.read('chat'), before)
+  assert.equal(requests.length, 3)
+  receive(f.snapshots.at(-1))
+  assert.deepEqual(page.read('chat')!.session!.messages, f.messages)
+  // The old message-reference protocol never receives sparse parts.
+  f.ready({ type: 'ready', chatId: 'chat', capabilities: { surfaceOwnedTurnHydration: 1, messageReferences: true } })
+  const legacy = publish(6, 'legacy complete text')
+  assert.equal(legacy.session!.messagePatch!.firstMessageParts, undefined)
+  assert.deepEqual(legacy.session!.messagePatch!.messages[0], f.messages[1])
 })
