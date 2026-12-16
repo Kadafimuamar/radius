@@ -43,11 +43,14 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
     current = target
     result.switches.push({ at: new Date().toISOString(), ...target })
   }
-  const click = async (selector, install) => {
-    const point = await page(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b)throw Error('Missing control');${install};const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`)
+  const click = async (selector, install, acknowledgment) => {
+    const point = await page(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b)throw Error('Missing control');${install};const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:b.contains(document.elementFromPoint(x,y)),width:innerWidth,height:innerHeight};})()`)
+    result.inputTarget = { selector, ...point }; save()
+    assert(point.hit, 'The real input target must occupy the sampled point')
     await main(`const d=e.webContents.fromId(${mediaPage}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
     try {
       await main(`const d=e.webContents.fromId(${mediaPage}).debugger;for(const type of ['mousePressed','mouseReleased'])await d.sendCommand('Input.dispatchMouseEvent',{type,x:${point.x},y:${point.y},button:'left',clickCount:1});return true;`)
+      return await until('trusted input acknowledgment: ' + selector, () => page(acknowledgment), 15000)
     } finally { await main(`const d=e.webContents.fromId(${mediaPage}).debugger;if(d.isAttached())d.detach();return true;`) }
   }
   const read = async () => {
@@ -61,6 +64,7 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
   }
   try {
     operation('setup')
+    await until('native product host mounted', () => main(`return await w.webContents.executeJavaScript('Boolean(document.querySelector("[data-native-browser-content-host]")&&window.__browserShellBenchmark)');`))
     source = await main(`const scope=await w.webContents.executeJavaScript('(async()=>(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope)()');
       if(!scope?.spaceId)throw Error('Missing authorized initial Space');return {windowId:w.id,spaceId:scope.spaceId};`)
     current = source
@@ -74,19 +78,20 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
       await select(source)
     }
     mediaPage = await main(`const t=w.getBrowserTabs().find(t=>t.url===${JSON.stringify(url)});if(!t?.webContents)throw Error('Missing original media tab');
+      await w.webContents.executeJavaScript('window.__browserShellBenchmark.focusTab('+t.id+',{settleMs:0,forceFocus:true})');
       if(w.getActiveBrowserTabId()!==t.id)throw Error('Original media tab not selected');
       await t.webContents.loadURL(${JSON.stringify(url + 'combined?isolated-media')});return t.webContents.id;`)
     result.pageId = mediaPage
     result.privacyPolicy = await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`)
     assert.equal(result.privacyPolicy, 'default_public_interface_only')
-    await click('#media-start', `b.onclick=event=>{window.__mediaStart={trusted:event.isTrusted,active:navigator.userActivation.isActive};
-      (${startLoopbackMedia.toString()})(${JSON.stringify(stun.url)}).then(()=>{window.__mediaStart.done=true},error=>{window.__mediaStart.error=String(error)});}`)
-    result.start = await until('trusted call start', () => page('window.__mediaStart?.done&&window.__mediaStart'), 15000)
+    result.start = await click('#media-start', `b.onclick=event=>{window.__mediaStart={trusted:event.isTrusted,active:navigator.userActivation.isActive};
+      (${startLoopbackMedia.toString()})(${JSON.stringify(stun.url)}).then(()=>{window.__mediaStart.done=true},error=>{window.__mediaStart.error=String(error)});}`,
+    'window.__mediaStart?.done&&window.__mediaStart')
     assert.equal(result.start.trusted, true); assert.equal(result.start.active, true)
     await until('actual audio/video received', () => page(`(${readLoopbackMedia.toString()})().then(v=>v.connection==='connected'&&v.inbound.some(s=>s.kind==='audio'&&s.totalSamplesReceived>0)&&v.inbound.some(s=>s.kind==='video'&&s.framesDecoded>0))`), 15000)
     if (profile.pip) {
-      await click('#pip-start', `b.onclick=event=>{window.__pipStart={trusted:event.isTrusted};document.querySelector('video').requestPictureInPicture().then(()=>{window.__pipStart.done=true},error=>{window.__pipStart.error=String(error)});}`)
-      result.pipStart = await until('trusted PiP start', () => page('window.__pipStart?.done&&window.__pipStart'), 10000)
+      result.pipStart = await click('#pip-start', `b.onclick=event=>{window.__pipStart={trusted:event.isTrusted};document.querySelector('video').requestPictureInPicture().then(()=>{window.__pipStart.done=true},error=>{window.__pipStart.error=String(error)});}`,
+      'window.__pipStart?.done&&window.__pipStart')
       assert.equal(result.pipStart.trusted, true)
     }
     result.nativeBefore = await native()
@@ -120,7 +125,7 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
       if (result.nativeFailure?.pid > 0) result.nativeSample = await collectNativeSample(result.nativeFailure.pid).catch(error => ({ error: String(error) }))
       result.rendererDiagnostic = await main(`const c=e.webContents.fromId(${mediaPage});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
         const d=c.debugger;if(d.isAttached())return {unavailable:'debugger-already-attached'};let timer;d.attach('1.3');
-        try{return await Promise.race([d.sendCommand('Runtime.evaluate',{returnByValue:true,expression:'(()=>{const m=window.__combinedMedia;return {phase:m?.phase,statsPhase:m?.lastStatsPhase,visibility:document.visibilityState,connection:m?.receiver?.connectionState,frames:m?.presentedFrames}})()'}),new Promise(resolve=>{timer=setTimeout(()=>resolve({timeout:true}),2000)})]);}
+        try{return await Promise.race([d.sendCommand('Runtime.evaluate',{returnByValue:true,expression:'(()=>{const m=window.__combinedMedia;return {start:window.__mediaStart,pipStart:window.__pipStart,phase:m?.phase,statsPhase:m?.lastStatsPhase,visibility:document.visibilityState,connection:m?.receiver?.connectionState,frames:m?.presentedFrames}})()'}),new Promise(resolve=>{timer=setTimeout(()=>resolve({timeout:true}),2000)})]);}
         finally{clearTimeout(timer);if(d.isAttached())d.detach();}`).catch(error => ({ error: String(error) }))
     }
     save()
