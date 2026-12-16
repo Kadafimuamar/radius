@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "manual-reload-prevented-by-site-search-control",
+  "releaseReady": false,
+  "productionFixImplemented": false,
+  "performanceQualified": false,
+  "automaticCausalControlTested": false,
+  "baselineExecutionToNavigationMs": 16,
+  "controlNavigationObserved": false,
+  "controlStayedDiscarded": true,
+  "records": [
+    {
+      "run": "packaged-space-vm-bZECxJ",
+      "resultSha256": "99c92ce9878d8e68291c0dccb385c22264c2abe12261669bd9c762e3bc9d013e",
+      "startedAt": "2026-12-16T12:00:31.139Z",
+      "finishedAt": "2026-12-16T12:01:27.240Z",
+      "artifactIdentity": {
+        "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+        "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+        "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+      },
+      "fixtureHashes": {
+        "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "discard-reload-probe.mjs": "b892d3deed3cb5d28b678132d434b844b271beb591a08574829b9d1be08b7f57",
+        "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+        "guest.mjs": "aeb865c3940c2912f59ad5517b305e5f9ced391ba28f00de4b336eb65b1d2177",
+        "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+        "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+      },
+      "diagnosticCompleted": true,
+      "rawPassed": false,
+      "diagnostic": {
+        "completed": true,
+        "trigger": "manual",
+        "nativeStatePolling": false,
+        "settleBeforeObservationMs": 5000,
+        "scope": "Owned background HTTP fixture in the real packaged product. Event-only main-process observations after setup, no candidate renderer execution or native state polling. Manual trigger and automatic 32MiB soft-budget control are separate attribution modes; neither is full memory/performance acceptance. Automatic mode keeps production eligibility and visibility grace.",
+        "candidateTabId": 773736611,
+        "anchorTabId": 773736612,
+        "initialBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 0,
+          "lastReclaimTargetMB": 0,
+          "measuredRendererMemoryMB": 0,
+          "memoryLimitMB": 1024,
+          "metricsFresh": false,
+          "reclaimAttempts": 0,
+          "sampleAgeMs": null,
+          "samples": 0,
+          "status": "waiting-for-metrics",
+          "successfulPasses": 0
+        },
+        "before": {
+          "events": [],
+          "transitions": [
+            {
+              "at": 1797422442061,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 801,
+                "activeTabId": 773736612
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 801,
+            "activeTabId": 773736612
+          },
+          "current": null
+        },
+        "requestedAt": "2026-12-16T12:00:42.069Z",
+        "requestReturn": true,
+        "observation": {
+          "events": [
+            {
+              "at": 1797422442092,
+              "event": "did-finish-load"
+            },
+            {
+              "at": 1797422442105,
+              "event": "did-start-loading"
+            },
+            {
+              "at": 1797422442107,
+              "event": "did-start-navigation"
+            },
+            {
+              "at": 1797422442129,
+              "event": "did-finish-load"
+            },
+            {
+              "at": 1797422442129,
+              "event": "did-stop-loading"
+            }
+          ],
+          "transitions": [
+            {
+              "at": 1797422442061,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 801,
+                "activeTabId": 773736612
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 801,
+            "activeTabId": 773736612
+          },
+          "current": null
+        },
+        "hostCalls": {
+          "calls": [
+            {
+              "at": 1797422442082,
+              "name": "fromId",
+              "stack": "    at Object.replacement [as fromId] (<anonymous>:11:66)\n    at <anonymous>:1:20"
+            }
+          ],
+          "overflow": false
+        },
+        "mainCalls": {
+          "calls": [
+            {
+              "at": 1797422442091,
+              "name": "executeJavaScriptInIsolatedWorld",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at inspect (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43727:31)\n    at WebContents.schedule2 (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43733:10)\n    at WebContents.emit (node:events:526:24)"
+            },
+            {
+              "at": 1797422442092,
+              "name": "_executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at WebContents.executeJavaScriptInIsolatedWorld (node:internal/electron/js2c/browser_init:195:50334)\n    at async inspect (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43727:20)"
+            },
+            {
+              "at": 1797422442129,
+              "name": "executeJavaScriptInIsolatedWorld",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at inspect (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43727:31)\n    at WebContents.schedule2 (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43733:10)\n    at WebContents.emit (node:events:526:24)"
+            },
+            {
+              "at": 1797422442129,
+              "name": "_executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at WebContents.executeJavaScriptInIsolatedWorld (node:internal/electron/js2c/browser_init:195:50334)\n    at async inspect (file:///Users/admin/radius-package-test-g9fDU1/Radius.app/Contents/Resources/app.asar/out/main/main.js:43727:20)"
+            }
+          ],
+          "overflow": false
+        },
+        "finalNative": {
+          "discarded": false,
+          "loading": false,
+          "crashed": false
+        },
+        "hostObserverCleanupSucceeded": true,
+        "cleanupSucceeded": true
+      },
+      "cleanup": {
+        "removed": "/Users/admin/radius-package-test-g9fDU1",
+        "verifiedAbsent": true,
+        "synchronized": true,
+        "completedAt": "2026-12-16T12:01:28.824Z"
+      }
+    },
+    {
+      "run": "packaged-space-vm-XKJV6R",
+      "resultSha256": "fc54238b7966b53b0f8bd3690cf95799ee9810a896ee2eef7f3ca1e67db467e9",
+      "startedAt": "2026-12-16T12:03:34.577Z",
+      "finishedAt": "2026-12-16T12:04:30.343Z",
+      "artifactIdentity": {
+        "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+        "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+        "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+      },
+      "fixtureHashes": {
+        "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "discard-reload-probe.mjs": "79876c38b2ad7317bf4e8a4cad7dcb16c4cf1cc3738627d3aaff443c85a69547",
+        "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+        "guest.mjs": "bac1d8a008221903038d00a1a31cdccba5603590affdcfcc1332fbd02bb8a1b2",
+        "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+        "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+      },
+      "diagnosticCompleted": true,
+      "rawPassed": false,
+      "diagnostic": {
+        "completed": true,
+        "trigger": "manual",
+        "suppressSiteSearch": true,
+        "nativeStatePolling": false,
+        "settleBeforeObservationMs": 5000,
+        "scope": "Owned background HTTP fixture in the real packaged product. Event-only main-process observations after setup, no candidate renderer execution or native state polling. Manual trigger and automatic 32MiB soft-budget control are separate attribution modes; neither is full memory/performance acceptance. Automatic mode keeps production eligibility and visibility grace.",
+        "candidateTabId": 1611057227,
+        "anchorTabId": 1611057228,
+        "initialBudget": {
+          "automatic": true,
+          "enabled": true,
+          "evaluations": 0,
+          "lastReclaimTargetMB": 0,
+          "measuredRendererMemoryMB": 0,
+          "memoryLimitMB": 1024,
+          "metricsFresh": false,
+          "reclaimAttempts": 0,
+          "sampleAgeMs": null,
+          "samples": 0,
+          "status": "waiting-for-metrics",
+          "successfulPasses": 0
+        },
+        "before": {
+          "events": [],
+          "transitions": [
+            {
+              "at": 1797422625218,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 716,
+                "activeTabId": 1611057228
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 716,
+            "activeTabId": 1611057228
+          },
+          "current": null
+        },
+        "requestedAt": "2026-12-16T12:03:45.221Z",
+        "requestReturn": true,
+        "observation": {
+          "events": [
+            {
+              "at": 1797422625230,
+              "event": "did-finish-load"
+            },
+            {
+              "at": 1797422625859,
+              "event": "render-process-gone"
+            }
+          ],
+          "transitions": [
+            {
+              "at": 1797422625218,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 716,
+                "activeTabId": 1611057228
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 716,
+            "activeTabId": 1611057228
+          },
+          "current": null
+        },
+        "hostCalls": {
+          "calls": [
+            {
+              "at": 1797422625223,
+              "name": "fromId",
+              "stack": "    at Object.replacement [as fromId] (<anonymous>:12:103)\n    at <anonymous>:1:20"
+            }
+          ],
+          "overflow": false
+        },
+        "mainCalls": {
+          "calls": [
+            {
+              "at": 1797422625230,
+              "name": "executeJavaScriptInIsolatedWorld",
+              "suppressed": true,
+              "stack": "    at WebContents.replacement (<anonymous>:12:103)\n    at inspect (file:///Users/admin/radius-package-test-vLuUmM/Radius.app/Contents/Resources/app.asar/out/main/main.js:43727:31)\n    at WebContents.schedule2 (file:///Users/admin/radius-package-test-vLuUmM/Radius.app/Contents/Resources/app.asar/out/main/main.js:43733:10)\n    at WebContents.emit (node:events:526:24)"
+            }
+          ],
+          "overflow": false
+        },
+        "finalNative": {
+          "discarded": true,
+          "loading": false,
+          "crashed": false
+        },
+        "hostObserverCleanupSucceeded": true,
+        "cleanupSucceeded": true
+      },
+      "cleanup": {
+        "removed": "/Users/admin/radius-package-test-vLuUmM",
+        "verifiedAbsent": true,
+        "synchronized": true,
+        "completedAt": "2026-12-16T12:04:31.997Z"
+      }
+    }
+  ],
+  "vmStoppedVerified": true,
+  "limitations": [
+    "One manual-discard diagnostic pair on an unchanged package, not automatic-pressure qualification.",
+    "The intervention rejects world-1001 execution only on the disposable candidate. It is not a proposed production solution.",
+    "A call before navigation alone is correlation; suppression outcome tests whether this call is necessary in this scenario.",
+    "This comparison does not replace the separate automatic multi-host lifecycle pass or full combined-load acceptance."
+  ]
+}

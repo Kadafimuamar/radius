@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "status": "manual-and-automatic-reload-reproduced-root-cause-unresolved",
+  "status": "manual-wake-contributor-isolated-automatic-fix-pending",
+  "manualCausalFollowUp": {
+    "status": "site-search-suppression-prevents-manual-reload-in-controlled-pair",
+    "evidence": "site-search-discard-attribution.json",
+    "observedRun": "packaged-space-vm-bZECxJ",
+    "controlRun": "packaged-space-vm-XKJV6R",
+    "scope": "An unchanged package called executeJavaScriptInIsolatedWorld from site-search discovery before navigation. Rejecting only this candidate page's world-1001 call prevented navigation and the page remained discarded. This is a manual diagnostic pair, not an automatic causal control or production fix."
+  },
   "automaticControl": {
     "run": "packaged-space-vm-JXS7X5",
     "status": "diagnostic-completed-reload-reproduced",
