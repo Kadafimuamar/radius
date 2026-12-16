@@ -1,0 +1,1721 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "run": "packaged-space-vm-1YG0XM",
+  "status": "900-second-chat-only-functional-subset-passed-full-acceptance-open",
+  "releaseReady": false,
+  "fullAcceptancePassed": false,
+  "functionalComplete": true,
+  "rawPassed": true,
+  "error": null,
+  "resultSha256": "4dbf28bac9a12edecccae53a3f7e19c8366966f893d0c5d20f0fc0acc58f3373",
+  "startedAt": "2026-12-16T10:33:10.813Z",
+  "finishedAt": "2026-12-16T10:50:07.087Z",
+  "radiusCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+  "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+  "artifactIdentity": {
+    "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+    "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+    "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+    "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+  },
+  "fixtureHashes": {
+    "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+    "packaged-heavy-chat-probe.mjs": "41f333c1afa5375f82b45ce77c7a1ccd6191315f7a4a5bccd8d261f455121d86",
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "guest.mjs": "fabca462d2a984a634dba59e8696f3659fac5e40a26e1454bd1cddf3dc3b278e",
+    "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+    "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+  },
+  "workload": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "conversationIds": [
+      "heavy-fixture-0",
+      "heavy-fixture-1",
+      "heavy-fixture-2",
+      "heavy-fixture-3",
+      "heavy-fixture-4",
+      "heavy-fixture-5",
+      "heavy-fixture-6",
+      "heavy-fixture-7"
+    ],
+    "historyTurnsPerConversation": 625,
+    "hz": 60,
+    "durationSeconds": 900,
+    "interactionCount": 421
+  },
+  "completed": {
+    "typing": 421,
+    "switching": 421,
+    "scrolling": 421,
+    "journalDigestsVerified": true,
+    "turns": [
+      {
+        "conversationId": "heavy-fixture-0",
+        "events": 54848,
+        "sha256": "0baf856f9f2f24a377e065590db5077121f58651294c1705010f6572aa2a8a41"
+      },
+      {
+        "conversationId": "heavy-fixture-1",
+        "events": 54848,
+        "sha256": "e3fd296526aeef4a5a53a43e5240585cdb9d7381948bbdfe57082d35239897dd"
+      },
+      {
+        "conversationId": "heavy-fixture-2",
+        "events": 54848,
+        "sha256": "7fa8c468b941352ada28ab39743d2768f4fe940428b81689b92bad1edbd87ab1"
+      },
+      {
+        "conversationId": "heavy-fixture-3",
+        "events": 54848,
+        "sha256": "d672a1519394e55cd5a2eac14577d87323147e2c0b8b664ccd244cf2dd8b0d13"
+      },
+      {
+        "conversationId": "heavy-fixture-4",
+        "events": 54848,
+        "sha256": "2c327c38a40c0e792fdeb933da2d921bd034b46f0f95897f52bf98d33b3ebd53"
+      },
+      {
+        "conversationId": "heavy-fixture-5",
+        "events": 54848,
+        "sha256": "0553631b1ade15667f37ac5af7d206a88f8ae40faa77408b2a90161f40ceb8bf"
+      },
+      {
+        "conversationId": "heavy-fixture-6",
+        "events": 54848,
+        "sha256": "c4f5cbafc779a61a75825c14a83050506a6ebe6b70cf47eb8ec79544ff240ed3"
+      },
+      {
+        "conversationId": "heavy-fixture-7",
+        "events": 54848,
+        "sha256": "d1e09a04d118a96744409d5dce68d85be4b70b0cced8095440492cbd74c3b960"
+      }
+    ],
+    "restoredDrafts": [
+      {
+        "conversationId": "heavy-fixture-0",
+        "chars": 33069
+      },
+      {
+        "conversationId": "heavy-fixture-1",
+        "chars": 33069
+      },
+      {
+        "conversationId": "heavy-fixture-2",
+        "chars": 33069
+      },
+      {
+        "conversationId": "heavy-fixture-3",
+        "chars": 33069
+      },
+      {
+        "conversationId": "heavy-fixture-4",
+        "chars": 33069
+      },
+      {
+        "conversationId": "heavy-fixture-5",
+        "chars": 33068
+      },
+      {
+        "conversationId": "heavy-fixture-6",
+        "chars": 33068
+      },
+      {
+        "conversationId": "heavy-fixture-7",
+        "chars": 33068
+      }
+    ],
+    "replayDurationMs": 900016.1017080001
+  },
+  "timing": {
+    "scope": "Automation round trips to DOM acknowledgement, not physical input-to-presented-frame or calibrated UX acceptance.",
+    "typingMs": {
+      "count": 421,
+      "p50": 28.102332999987993,
+      "p95": 77.87116700003389,
+      "p99": 143.72195799998008,
+      "max": 2128.4739590000245
+    },
+    "switchingMs": {
+      "count": 421,
+      "p50": 213.20108299993444,
+      "p95": 413.86579100001836,
+      "p99": 806.8126249999623,
+      "max": 1726.2297920000274
+    },
+    "producerScheduleLatenessMs": {
+      "count": 54000,
+      "p50": 2.7841246667085215,
+      "p95": 182.34720800002106,
+      "p99": 1701.8705826666555,
+      "max": 7119.232832666661
+    }
+  },
+  "memory": {
+    "scope": "Native budget counter covers renderer private footprint only. Working-set fields and OS swap are separate scopes; no whole-process native-footprint settlement or close/reopen cycles in this control.",
+    "rendererBudgetSamples": [
+      {
+        "elapsedMs": 48006.869709,
+        "measuredRendererMemoryMB": 1990.5421752929688,
+        "sampleAgeMs": 3637.324
+      },
+      {
+        "elapsedMs": 64016.635667,
+        "measuredRendererMemoryMB": 1990.5421752929688,
+        "sampleAgeMs": 19646.659
+      },
+      {
+        "elapsedMs": 80013.19320899999,
+        "measuredRendererMemoryMB": 1990.5421752929688,
+        "sampleAgeMs": 35643.213
+      },
+      {
+        "elapsedMs": 96013.27687500001,
+        "measuredRendererMemoryMB": 1990.5421752929688,
+        "sampleAgeMs": 51644.936
+      },
+      {
+        "elapsedMs": 112004.67575,
+        "measuredRendererMemoryMB": 2503.7623291015625,
+        "sampleAgeMs": 7636.827
+      },
+      {
+        "elapsedMs": 128006.03691700002,
+        "measuredRendererMemoryMB": 2503.7623291015625,
+        "sampleAgeMs": 23637.783
+      },
+      {
+        "elapsedMs": 144013.809167,
+        "measuredRendererMemoryMB": 2503.7623291015625,
+        "sampleAgeMs": 39645.435
+      },
+      {
+        "elapsedMs": 160003.733125,
+        "measuredRendererMemoryMB": 2503.7623291015625,
+        "sampleAgeMs": 55636.046
+      },
+      {
+        "elapsedMs": 176009.83045900002,
+        "measuredRendererMemoryMB": 2919.0131225585938,
+        "sampleAgeMs": 11625.84
+      },
+      {
+        "elapsedMs": 192009.655042,
+        "measuredRendererMemoryMB": 2919.0131225585938,
+        "sampleAgeMs": 27626.247
+      },
+      {
+        "elapsedMs": 208009.643125,
+        "measuredRendererMemoryMB": 2919.0131225585938,
+        "sampleAgeMs": 43625.589
+      },
+      {
+        "elapsedMs": 224013.650667,
+        "measuredRendererMemoryMB": 2919.0131225585938,
+        "sampleAgeMs": 59628.764
+      },
+      {
+        "elapsedMs": 240021.17208400002,
+        "measuredRendererMemoryMB": 3350.0452270507812,
+        "sampleAgeMs": 15612.926
+      },
+      {
+        "elapsedMs": 256010.87395900002,
+        "measuredRendererMemoryMB": 3350.0452270507812,
+        "sampleAgeMs": 31601.364
+      },
+      {
+        "elapsedMs": 272091.7335,
+        "measuredRendererMemoryMB": 3350.0452270507812,
+        "sampleAgeMs": 47664.786
+      },
+      {
+        "elapsedMs": 288765.961959,
+        "measuredRendererMemoryMB": 3323.2333374023438,
+        "sampleAgeMs": 4379.378
+      },
+      {
+        "elapsedMs": 304011.541375,
+        "measuredRendererMemoryMB": 3323.2333374023438,
+        "sampleAgeMs": 19625.64
+      },
+      {
+        "elapsedMs": 320020.18104199995,
+        "measuredRendererMemoryMB": 3323.2333374023438,
+        "sampleAgeMs": 35631.73
+      },
+      {
+        "elapsedMs": 340949.346417,
+        "measuredRendererMemoryMB": 3323.2333374023438,
+        "sampleAgeMs": 56564.559
+      },
+      {
+        "elapsedMs": 352015.68291699997,
+        "measuredRendererMemoryMB": 3274.2498168945312,
+        "sampleAgeMs": 7627.585
+      },
+      {
+        "elapsedMs": 368015.178667,
+        "measuredRendererMemoryMB": 3274.2498168945312,
+        "sampleAgeMs": 23625.193
+      },
+      {
+        "elapsedMs": 384021.28516699997,
+        "measuredRendererMemoryMB": 3274.2498168945312,
+        "sampleAgeMs": 39631.864
+      },
+      {
+        "elapsedMs": 400012.18058399996,
+        "measuredRendererMemoryMB": 3274.2498168945312,
+        "sampleAgeMs": 55624.619
+      },
+      {
+        "elapsedMs": 416028.093167,
+        "measuredRendererMemoryMB": 3745.7501220703125,
+        "sampleAgeMs": 11630.173
+      },
+      {
+        "elapsedMs": 432005.44566699996,
+        "measuredRendererMemoryMB": 3745.7501220703125,
+        "sampleAgeMs": 27618.82
+      },
+      {
+        "elapsedMs": 448020.690542,
+        "measuredRendererMemoryMB": 3745.7501220703125,
+        "sampleAgeMs": 43629.901
+      },
+      {
+        "elapsedMs": 464011.24224999995,
+        "measuredRendererMemoryMB": 3745.7501220703125,
+        "sampleAgeMs": 59623.879
+      },
+      {
+        "elapsedMs": 480010.02475,
+        "measuredRendererMemoryMB": 4104.376037597656,
+        "sampleAgeMs": 15592.845
+      },
+      {
+        "elapsedMs": 496017.320167,
+        "measuredRendererMemoryMB": 4104.376037597656,
+        "sampleAgeMs": 31600.989
+      },
+      {
+        "elapsedMs": 512008.44962499995,
+        "measuredRendererMemoryMB": 4104.376037597656,
+        "sampleAgeMs": 47591.315
+      },
+      {
+        "elapsedMs": 528015.3557920001,
+        "measuredRendererMemoryMB": 4404.2052001953125,
+        "sampleAgeMs": 3597.954
+      },
+      {
+        "elapsedMs": 544012.133125,
+        "measuredRendererMemoryMB": 4404.2052001953125,
+        "sampleAgeMs": 19594.482
+      },
+      {
+        "elapsedMs": 560693.271042,
+        "measuredRendererMemoryMB": 4404.2052001953125,
+        "sampleAgeMs": 36274.304
+      },
+      {
+        "elapsedMs": 576013.1337090001,
+        "measuredRendererMemoryMB": 4404.2052001953125,
+        "sampleAgeMs": 51592.488
+      },
+      {
+        "elapsedMs": 592015.8092090001,
+        "measuredRendererMemoryMB": 4702.971618652344,
+        "sampleAgeMs": 7561.245
+      },
+      {
+        "elapsedMs": 608007.4645,
+        "measuredRendererMemoryMB": 4702.971618652344,
+        "sampleAgeMs": 23551.05
+      },
+      {
+        "elapsedMs": 624005.795375,
+        "measuredRendererMemoryMB": 4702.971618652344,
+        "sampleAgeMs": 39550.691
+      },
+      {
+        "elapsedMs": 640008.741959,
+        "measuredRendererMemoryMB": 4702.971618652344,
+        "sampleAgeMs": 55551.741
+      },
+      {
+        "elapsedMs": 656010.550959,
+        "measuredRendererMemoryMB": 4889.941711425781,
+        "sampleAgeMs": 11543.354
+      },
+      {
+        "elapsedMs": 672013.5196250001,
+        "measuredRendererMemoryMB": 4889.941711425781,
+        "sampleAgeMs": 27544.581
+      },
+      {
+        "elapsedMs": 688013.349625,
+        "measuredRendererMemoryMB": 4889.941711425781,
+        "sampleAgeMs": 43544.774
+      },
+      {
+        "elapsedMs": 704013.723542,
+        "measuredRendererMemoryMB": 4889.941711425781,
+        "sampleAgeMs": 59548.448
+      },
+      {
+        "elapsedMs": 720011.149084,
+        "measuredRendererMemoryMB": 5063.3013916015625,
+        "sampleAgeMs": 15423.329
+      },
+      {
+        "elapsedMs": 736027.297167,
+        "measuredRendererMemoryMB": 5063.3013916015625,
+        "sampleAgeMs": 31428.522
+      },
+      {
+        "elapsedMs": 752003.73,
+        "measuredRendererMemoryMB": 5063.3013916015625,
+        "sampleAgeMs": 47419.475
+      },
+      {
+        "elapsedMs": 768018.551709,
+        "measuredRendererMemoryMB": 5567.880554199219,
+        "sampleAgeMs": 3408.511
+      },
+      {
+        "elapsedMs": 784122.636334,
+        "measuredRendererMemoryMB": 5567.880554199219,
+        "sampleAgeMs": 19519.65
+      },
+      {
+        "elapsedMs": 800831.1878750001,
+        "measuredRendererMemoryMB": 5567.880554199219,
+        "sampleAgeMs": 36227.522
+      },
+      {
+        "elapsedMs": 816067.035584,
+        "measuredRendererMemoryMB": 5567.880554199219,
+        "sampleAgeMs": 51462.809
+      },
+      {
+        "elapsedMs": 832010.5945420001,
+        "measuredRendererMemoryMB": 5725.646728515625,
+        "sampleAgeMs": 7408.257
+      }
+    ],
+    "peakObservedRendererCounterMB": 5725.646728515625,
+    "finalBudget": {
+      "automatic": true,
+      "enabled": true,
+      "evaluations": 23,
+      "lastReclaimTargetMB": 256,
+      "measuredRendererMemoryMB": 8009.543701171875,
+      "memoryLimitMB": 1024,
+      "metricsFresh": true,
+      "reclaimAttempts": 23,
+      "sampleAgeMs": 54412.689,
+      "samples": 24,
+      "status": "protected-or-unavailable",
+      "successfulPasses": 6
+    },
+    "swapObservations": [
+      {
+        "at": "2026-12-16T10:33:15.996Z",
+        "label": "initial",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:33:27.714Z",
+        "label": "heavy-chat-seeded",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:33:28.017Z",
+        "label": "chat-only-long-0",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:33:42.810Z",
+        "label": "heavy-chat-streaming",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:33:44.010Z",
+        "label": "chat-only-long-8",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:34:00.091Z",
+        "label": "chat-only-long-16",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:34:16.020Z",
+        "label": "chat-only-long-24",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:34:32.054Z",
+        "label": "chat-only-long-32",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:34:48.034Z",
+        "label": "chat-only-long-40",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:35:04.026Z",
+        "label": "chat-only-long-48",
+        "raw": "vm.swapusage: total = 1024.00M  used = 0.19M  free = 1023.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:35:20.025Z",
+        "label": "chat-only-long-56",
+        "raw": "vm.swapusage: total = 1024.00M  used = 5.88M  free = 1018.12M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:35:36.024Z",
+        "label": "chat-only-long-64",
+        "raw": "vm.swapusage: total = 1024.00M  used = 49.06M  free = 974.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:35:52.023Z",
+        "label": "chat-only-long-72",
+        "raw": "vm.swapusage: total = 1024.00M  used = 63.75M  free = 960.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:36:08.017Z",
+        "label": "chat-only-long-80",
+        "raw": "vm.swapusage: total = 1024.00M  used = 84.19M  free = 939.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:36:24.026Z",
+        "label": "chat-only-long-88",
+        "raw": "vm.swapusage: total = 1024.00M  used = 107.50M  free = 916.50M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:36:40.041Z",
+        "label": "chat-only-long-96",
+        "raw": "vm.swapusage: total = 1024.00M  used = 148.25M  free = 875.75M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:36:56.022Z",
+        "label": "chat-only-long-104",
+        "raw": "vm.swapusage: total = 1024.00M  used = 217.25M  free = 806.75M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:37:12.061Z",
+        "label": "chat-only-long-112",
+        "raw": "vm.swapusage: total = 1024.00M  used = 217.25M  free = 806.75M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:37:28.039Z",
+        "label": "chat-only-long-120",
+        "raw": "vm.swapusage: total = 1024.00M  used = 266.81M  free = 757.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:37:44.031Z",
+        "label": "chat-only-long-128",
+        "raw": "vm.swapusage: total = 1024.00M  used = 258.81M  free = 765.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:38:00.317Z",
+        "label": "chat-only-long-136",
+        "raw": "vm.swapusage: total = 1024.00M  used = 242.81M  free = 781.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:38:16.843Z",
+        "label": "chat-only-long-144",
+        "raw": "vm.swapusage: total = 1024.00M  used = 234.81M  free = 789.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:38:32.049Z",
+        "label": "chat-only-long-152",
+        "raw": "vm.swapusage: total = 1024.00M  used = 283.06M  free = 740.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:38:48.060Z",
+        "label": "chat-only-long-160",
+        "raw": "vm.swapusage: total = 1024.00M  used = 283.06M  free = 740.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:39:08.971Z",
+        "label": "chat-only-long-168",
+        "raw": "vm.swapusage: total = 1024.00M  used = 326.19M  free = 697.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:39:20.059Z",
+        "label": "chat-only-long-176",
+        "raw": "vm.swapusage: total = 1024.00M  used = 326.19M  free = 697.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:39:36.050Z",
+        "label": "chat-only-long-184",
+        "raw": "vm.swapusage: total = 1024.00M  used = 346.19M  free = 677.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:39:52.046Z",
+        "label": "chat-only-long-192",
+        "raw": "vm.swapusage: total = 1024.00M  used = 358.06M  free = 665.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:40:08.044Z",
+        "label": "chat-only-long-200",
+        "raw": "vm.swapusage: total = 1024.00M  used = 410.81M  free = 613.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:40:24.083Z",
+        "label": "chat-only-long-208",
+        "raw": "vm.swapusage: total = 1024.00M  used = 450.31M  free = 573.69M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:40:40.025Z",
+        "label": "chat-only-long-216",
+        "raw": "vm.swapusage: total = 1024.00M  used = 453.75M  free = 570.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:40:56.053Z",
+        "label": "chat-only-long-224",
+        "raw": "vm.swapusage: total = 1024.00M  used = 477.75M  free = 546.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:41:12.023Z",
+        "label": "chat-only-long-232",
+        "raw": "vm.swapusage: total = 1024.00M  used = 461.75M  free = 562.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:41:28.028Z",
+        "label": "chat-only-long-240",
+        "raw": "vm.swapusage: total = 1024.00M  used = 503.50M  free = 520.50M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:41:44.051Z",
+        "label": "chat-only-long-248",
+        "raw": "vm.swapusage: total = 1024.00M  used = 548.44M  free = 475.56M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:42:00.067Z",
+        "label": "chat-only-long-256",
+        "raw": "vm.swapusage: total = 1024.00M  used = 564.06M  free = 459.94M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:42:16.029Z",
+        "label": "chat-only-long-264",
+        "raw": "vm.swapusage: total = 1024.00M  used = 613.56M  free = 410.44M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:42:32.025Z",
+        "label": "chat-only-long-272",
+        "raw": "vm.swapusage: total = 1024.00M  used = 658.88M  free = 365.12M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:42:48.730Z",
+        "label": "chat-only-long-280",
+        "raw": "vm.swapusage: total = 2048.00M  used = 774.88M  free = 1273.12M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:43:04.055Z",
+        "label": "chat-only-long-288",
+        "raw": "vm.swapusage: total = 2048.00M  used = 833.88M  free = 1214.12M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:43:20.027Z",
+        "label": "chat-only-long-296",
+        "raw": "vm.swapusage: total = 2048.00M  used = 876.81M  free = 1171.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:43:36.036Z",
+        "label": "chat-only-long-304",
+        "raw": "vm.swapusage: total = 2048.00M  used = 810.75M  free = 1237.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:43:52.019Z",
+        "label": "chat-only-long-312",
+        "raw": "vm.swapusage: total = 2048.00M  used = 746.75M  free = 1301.25M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:44:08.022Z",
+        "label": "chat-only-long-320",
+        "raw": "vm.swapusage: total = 2048.00M  used = 738.19M  free = 1309.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:44:24.049Z",
+        "label": "chat-only-long-328",
+        "raw": "vm.swapusage: total = 2048.00M  used = 768.69M  free = 1279.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:44:40.061Z",
+        "label": "chat-only-long-336",
+        "raw": "vm.swapusage: total = 2048.00M  used = 728.69M  free = 1319.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:44:56.042Z",
+        "label": "chat-only-long-344",
+        "raw": "vm.swapusage: total = 2048.00M  used = 735.81M  free = 1312.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:45:12.115Z",
+        "label": "chat-only-long-352",
+        "raw": "vm.swapusage: total = 2048.00M  used = 783.44M  free = 1264.56M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:45:28.038Z",
+        "label": "chat-only-long-360",
+        "raw": "vm.swapusage: total = 2048.00M  used = 806.69M  free = 1241.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:45:44.058Z",
+        "label": "chat-only-long-368",
+        "raw": "vm.swapusage: total = 2048.00M  used = 848.38M  free = 1199.62M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:46:00.051Z",
+        "label": "chat-only-long-376",
+        "raw": "vm.swapusage: total = 2048.00M  used = 928.31M  free = 1119.69M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:46:16.045Z",
+        "label": "chat-only-long-384",
+        "raw": "vm.swapusage: total = 2048.00M  used = 968.19M  free = 1079.81M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:46:32.140Z",
+        "label": "chat-only-long-392",
+        "raw": "vm.swapusage: total = 2048.00M  used = 911.56M  free = 1136.44M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:46:48.850Z",
+        "label": "chat-only-long-400",
+        "raw": "vm.swapusage: total = 2048.00M  used = 938.62M  free = 1109.38M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:47:04.086Z",
+        "label": "chat-only-long-408",
+        "raw": "vm.swapusage: total = 2048.00M  used = 943.69M  free = 1104.31M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:47:20.025Z",
+        "label": "chat-only-long-416",
+        "raw": "vm.swapusage: total = 2048.00M  used = 963.81M  free = 1084.19M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:48:50.948Z",
+        "label": "heavy-chat-streams-finished",
+        "raw": "vm.swapusage: total = 2048.00M  used = 1344.12M  free = 703.88M  (encrypted)\n"
+      },
+      {
+        "at": "2026-12-16T10:50:07.056Z",
+        "label": "idle-15s",
+        "raw": "vm.swapusage: total = 3072.00M  used = 2674.94M  free = 397.06M  (encrypted)\n"
+      }
+    ],
+    "mainProcessSamples": [
+      {
+        "at": "2026-12-16T10:33:15.996Z",
+        "label": "initial",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 277296,
+            "peakWorkingSetSize": 277296
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 1.168945,
+            "percentCPUUsage": 0,
+            "idleWakeupsPerSecond": 0
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:33:27.714Z",
+        "label": "heavy-chat-seeded",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 288784,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 3.987242,
+            "percentCPUUsage": 11.992055100792431,
+            "idleWakeupsPerSecond": 93
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:33:28.017Z",
+        "label": "chat-only-long-0",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 299856,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 4.141112,
+            "percentCPUUsage": 25.056751008816356,
+            "idleWakeupsPerSecond": 46
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:33:42.810Z",
+        "label": "heavy-chat-streaming",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 203728,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 6.478346,
+            "percentCPUUsage": 7.901645886325463,
+            "idleWakeupsPerSecond": 210
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:33:44.010Z",
+        "label": "chat-only-long-8",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 197312,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 6.645386,
+            "percentCPUUsage": 6.912860055140653,
+            "idleWakeupsPerSecond": 212
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:34:00.091Z",
+        "label": "chat-only-long-16",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 161024,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 9.22696,
+            "percentCPUUsage": 8.058760619059898,
+            "idleWakeupsPerSecond": 204
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:34:16.020Z",
+        "label": "chat-only-long-24",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 177536,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 11.753769,
+            "percentCPUUsage": 7.901686829634885,
+            "idleWakeupsPerSecond": 202
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:34:32.054Z",
+        "label": "chat-only-long-32",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 143104,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 14.32766,
+            "percentCPUUsage": 8.035449258078716,
+            "idleWakeupsPerSecond": 201
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:34:48.034Z",
+        "label": "chat-only-long-40",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 146256,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 16.853009,
+            "percentCPUUsage": 7.897077740785994,
+            "idleWakeupsPerSecond": 199
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:35:04.026Z",
+        "label": "chat-only-long-48",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 150032,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 19.424964,
+            "percentCPUUsage": 8.03712931217344,
+            "idleWakeupsPerSecond": 194
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:35:20.025Z",
+        "label": "chat-only-long-56",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 146592,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 21.892327,
+            "percentCPUUsage": 7.714522855515582,
+            "idleWakeupsPerSecond": 177
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:35:36.024Z",
+        "label": "chat-only-long-64",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140768,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 24.502813,
+            "percentCPUUsage": 8.157366999675267,
+            "idleWakeupsPerSecond": 195
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:35:52.023Z",
+        "label": "chat-only-long-72",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 138144,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 27.004535,
+            "percentCPUUsage": 7.814235420786489,
+            "idleWakeupsPerSecond": 186
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:36:08.017Z",
+        "label": "chat-only-long-80",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140768,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 29.524846,
+            "percentCPUUsage": 7.880988616816392,
+            "idleWakeupsPerSecond": 191
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:36:24.026Z",
+        "label": "chat-only-long-88",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 138496,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 32.110673,
+            "percentCPUUsage": 8.077495541461442,
+            "idleWakeupsPerSecond": 191
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:36:40.041Z",
+        "label": "chat-only-long-96",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 139328,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 34.675797,
+            "percentCPUUsage": 8.016039554133496,
+            "idleWakeupsPerSecond": 193
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:36:56.022Z",
+        "label": "chat-only-long-104",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 136960,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 37.207403,
+            "percentCPUUsage": 7.911160465991122,
+            "idleWakeupsPerSecond": 190
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:37:12.061Z",
+        "label": "chat-only-long-112",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 144416,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 39.721322,
+            "percentCPUUsage": 7.845939361481001,
+            "idleWakeupsPerSecond": 191
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:37:28.039Z",
+        "label": "chat-only-long-120",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140016,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 42.252884,
+            "percentCPUUsage": 7.913746248525998,
+            "idleWakeupsPerSecond": 182
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:37:44.031Z",
+        "label": "chat-only-long-128",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140320,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 44.769203,
+            "percentCPUUsage": 7.870133364960003,
+            "idleWakeupsPerSecond": 195
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:38:00.317Z",
+        "label": "chat-only-long-136",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 126656,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 47.1614,
+            "percentCPUUsage": 7.409920198757838,
+            "idleWakeupsPerSecond": 157
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:38:16.843Z",
+        "label": "chat-only-long-144",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 115360,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 49.70993,
+            "percentCPUUsage": 7.668844390221356,
+            "idleWakeupsPerSecond": 169
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:38:32.049Z",
+        "label": "chat-only-long-152",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 130112,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 52.134635,
+            "percentCPUUsage": 7.953743795571066,
+            "idleWakeupsPerSecond": 166
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:38:48.060Z",
+        "label": "chat-only-long-160",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 135680,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 54.699686,
+            "percentCPUUsage": 8.011155429253535,
+            "idleWakeupsPerSecond": 178
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:39:08.971Z",
+        "label": "chat-only-long-168",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 133312,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 57.24019,
+            "percentCPUUsage": 6.069647186454777,
+            "idleWakeupsPerSecond": 126
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:39:20.059Z",
+        "label": "chat-only-long-176",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 127760,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 59.14785,
+            "percentCPUUsage": 8.617161615393247,
+            "idleWakeupsPerSecond": 173
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:39:36.050Z",
+        "label": "chat-only-long-184",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 123872,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 61.663393,
+            "percentCPUUsage": 7.859065848442185,
+            "idleWakeupsPerSecond": 181
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:39:52.046Z",
+        "label": "chat-only-long-192",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140000,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 64.239913,
+            "percentCPUUsage": 8.049722246903888,
+            "idleWakeupsPerSecond": 181
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:40:08.044Z",
+        "label": "chat-only-long-200",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 123760,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 66.74675,
+            "percentCPUUsage": 7.840958261807696,
+            "idleWakeupsPerSecond": 179
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:40:24.083Z",
+        "label": "chat-only-long-208",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 148800,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 69.379697,
+            "percentCPUUsage": 8.207324622026858,
+            "idleWakeupsPerSecond": 173
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:40:40.025Z",
+        "label": "chat-only-long-216",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 136288,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 71.92487,
+            "percentCPUUsage": 7.977084350381633,
+            "idleWakeupsPerSecond": 174
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:40:56.053Z",
+        "label": "chat-only-long-224",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 125440,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 74.456109,
+            "percentCPUUsage": 7.89807829286317,
+            "idleWakeupsPerSecond": 173
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:41:12.023Z",
+        "label": "chat-only-long-232",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 126496,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 76.995664,
+            "percentCPUUsage": 7.945169848065488,
+            "idleWakeupsPerSecond": 174
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:41:28.028Z",
+        "label": "chat-only-long-240",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 129072,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 79.572434,
+            "percentCPUUsage": 8.052828520195527,
+            "idleWakeupsPerSecond": 179
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:41:44.051Z",
+        "label": "chat-only-long-248",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 128672,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 81.978291,
+            "percentCPUUsage": 7.510130225781793,
+            "idleWakeupsPerSecond": 149
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:42:00.067Z",
+        "label": "chat-only-long-256",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 114688,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 84.455105,
+            "percentCPUUsage": 7.741084442039677,
+            "idleWakeupsPerSecond": 162
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:42:16.029Z",
+        "label": "chat-only-long-264",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 121328,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 87.040322,
+            "percentCPUUsage": 8.083805484881614,
+            "idleWakeupsPerSecond": 171
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:42:32.025Z",
+        "label": "chat-only-long-272",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 121120,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 89.63441,
+            "percentCPUUsage": 8.10851716131007,
+            "idleWakeupsPerSecond": 166
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:42:48.730Z",
+        "label": "chat-only-long-280",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 125024,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 92.281219,
+            "percentCPUUsage": 7.931916054073978,
+            "idleWakeupsPerSecond": 158
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:43:04.055Z",
+        "label": "chat-only-long-288",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 127440,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 94.784497,
+            "percentCPUUsage": 8.16862849698721,
+            "idleWakeupsPerSecond": 174
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:43:20.027Z",
+        "label": "chat-only-long-296",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 140320,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 100.521826,
+            "percentCPUUsage": 17.93331925923041,
+            "idleWakeupsPerSecond": 176
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:43:36.036Z",
+        "label": "chat-only-long-304",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 134528,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 105.878635,
+            "percentCPUUsage": 16.747455621568164,
+            "idleWakeupsPerSecond": 176
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:43:52.019Z",
+        "label": "chat-only-long-312",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 144816,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 108.398164,
+            "percentCPUUsage": 7.8743682216596484,
+            "idleWakeupsPerSecond": 169
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:44:08.022Z",
+        "label": "chat-only-long-320",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 123520,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 110.981892,
+            "percentCPUUsage": 8.072883061914471,
+            "idleWakeupsPerSecond": 173
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:44:24.049Z",
+        "label": "chat-only-long-328",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 115328,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 113.548919,
+            "percentCPUUsage": 8.021201872748142,
+            "idleWakeupsPerSecond": 162
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:44:40.061Z",
+        "label": "chat-only-long-336",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 132176,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 116.16152,
+            "percentCPUUsage": 8.16214373815168,
+            "idleWakeupsPerSecond": 164
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:44:56.042Z",
+        "label": "chat-only-long-344",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 131200,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 118.741544,
+            "percentCPUUsage": 8.06275641201927,
+            "idleWakeupsPerSecond": 161
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:45:12.115Z",
+        "label": "chat-only-long-352",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 150320,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 122.333707,
+            "percentCPUUsage": 11.214302081856944,
+            "idleWakeupsPerSecond": 175
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:45:28.038Z",
+        "label": "chat-only-long-360",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 129856,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 125.078595,
+            "percentCPUUsage": 8.588231171451241,
+            "idleWakeupsPerSecond": 172
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:45:44.058Z",
+        "label": "chat-only-long-368",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 127376,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 127.700265,
+            "percentCPUUsage": 8.176211999998504,
+            "idleWakeupsPerSecond": 166
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:46:00.051Z",
+        "label": "chat-only-long-376",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 130656,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 130.320253,
+            "percentCPUUsage": 8.20257985467216,
+            "idleWakeupsPerSecond": 176
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:46:16.045Z",
+        "label": "chat-only-long-384",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 133120,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 132.992397,
+            "percentCPUUsage": 8.347730726715772,
+            "idleWakeupsPerSecond": 170
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:46:32.140Z",
+        "label": "chat-only-long-392",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 128480,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 135.574476,
+            "percentCPUUsage": 8.016227552067406,
+            "idleWakeupsPerSecond": 163
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:46:48.850Z",
+        "label": "chat-only-long-400",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 126720,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 138.208234,
+            "percentCPUUsage": 7.882153786630543,
+            "idleWakeupsPerSecond": 141
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:47:04.086Z",
+        "label": "chat-only-long-408",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 124384,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 140.803797,
+            "percentCPUUsage": 8.514018809308846,
+            "idleWakeupsPerSecond": 158
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:47:20.025Z",
+        "label": "chat-only-long-416",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 137648,
+            "peakWorkingSetSize": 356032
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 143.457999,
+            "percentCPUUsage": 8.327255694119943,
+            "idleWakeupsPerSecond": 181
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:48:50.948Z",
+        "label": "heavy-chat-streams-finished",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 470960,
+            "peakWorkingSetSize": 530544
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 163.558563,
+            "percentCPUUsage": 11.07003259058326,
+            "idleWakeupsPerSecond": 158
+          }
+        }
+      },
+      {
+        "at": "2026-12-16T10:50:07.056Z",
+        "label": "idle-15s",
+        "process": {
+          "pid": 638,
+          "type": "Browser",
+          "memory": {
+            "workingSetSize": 81008,
+            "peakWorkingSetSize": 530544
+          },
+          "cpu": {
+            "cumulativeCPUUsage": 166.721568,
+            "percentCPUUsage": 2.074563375935121,
+            "idleWakeupsPerSecond": 12
+          }
+        }
+      }
+    ]
+  },
+  "safety": {
+    "guestCleanupVerified": true,
+    "guestCleanupAt": "2026-12-16T10:50:10.118Z",
+    "hostStorageAbort": false,
+    "minimumHostFreeBytes": 13545189376
+  },
+  "limitations": [
+    "One long chat-only control, not repeated interleaved before/after qualification.",
+    "No browser multitasking, actual UI retirement, bounded physical-pressure injection, attachment/selection restoration or repeated close/settle cycles.",
+    "Producer-versus-journal digests plus final visible output and exact drafts do not verify every historical UI projection.",
+    "Synthetic replay, not a live-agent validation.",
+    "Low typical automation latency does not excuse long outliers or establish presented-frame smoothness."
+  ],
+  "next": "Primary combined lifecycle on the same package, then matrix/repeats and outstanding state, pressure, settlement and frame gates."
+}

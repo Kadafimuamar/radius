@@ -169,7 +169,13 @@
   },
   "longChatOnlyFollowup": {
     "run": "packaged-space-vm-1YG0XM",
-    "status": "running-result-pending",
+    "status": "900-second-chat-only-functional-subset-passed-full-acceptance-open",
+    "qualification": "chat-message-parts-long-control.json",
+    "resultSha256": "4dbf28bac9a12edecccae53a3f7e19c8366966f893d0c5d20f0fc0acc58f3373",
+    "finishedAt": "2026-12-16T10:50:07.087Z",
+    "functionalComplete": true,
+    "vmStoppedVerified": true,
+    "summary": "421 typing/switching/scroll cycles, all eight exact output journals and drafts passed. Typing automation p95 77.87ms, max 2128.47ms; not presented-frame latency. Final renderer-footprint budget counter 8009.54MiB and guest swap 2674.94M: memory stability is not established.",
     "startedAt": "2026-12-16T10:33:10.813Z",
     "replayStartedAt": "2026-12-16T10:33:28.018Z",
     "nativeMemoryDiagnostic": false,
@@ -185,7 +191,7 @@
     "Probe exits early: no full 900-second output/state, retirement, combined multitasking or settlement acceptance."
   ],
   "next": [
-    "Full unprofiled 900-second chat-only control, then primary combined stress.",
+    "Primary combined lifecycle on the same package (AIWRP1 running); full unprofiled 900-second chat-only functional subset completed.",
     "Matched repeats, whole-process settlement and physical input/frame distributions.",
     "Investigate generic fork-owned byte-bounded transport control without guessing which application messages may be coalesced."
   ]
