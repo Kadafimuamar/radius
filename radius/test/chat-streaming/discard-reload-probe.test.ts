@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { test } from 'node:test'
+import { installDiscardReloadObserver, installHostDiscardCallObserver } from './fixtures/discard-reload-probe.mjs'
+
+test('host attribution forwards receiver/results without retaining payloads and restores prototype ownership',()=>{
+  const prototype={executeJavaScript(code){assert.equal(this,candidate);return code.length}}
+  const candidate=Object.create(prototype)
+  const namespace={fromId:id=>id===1?candidate:null}
+  const original=namespace.fromId
+  const observer=installHostDiscardCallObserver(namespace,1)
+  assert.equal(namespace.fromId(2),null)
+  assert.equal(namespace.fromId(1),candidate)
+  assert.equal(candidate.executeJavaScript('private payload'),15)
+  assert.equal(observer.snapshot().calls.length,2)
+  assert(!JSON.stringify(observer.snapshot()).includes('private payload'))
+  observer.cleanup()
+  assert.equal(namespace.fromId,original)
+  assert(!Object.hasOwn(candidate,'executeJavaScript'))
+})
+
+test('discard observer records transient discard/reload without executing a renderer',()=>{
+  const contents = Object.assign(new EventEmitter(),{getOSProcessId:()=>42})
+  let state={discarded:false,loading:false,crashed:false,webContents:contents}
+  let callback=()=>{},cancelled=false,clock=0
+  const observer=installDiscardReloadObserver({getBrowserTab:()=>state,getActiveBrowserTabId:()=>2},1,
+    ()=>++clock,fn=>{callback=fn;return 7},id=>{assert.equal(id,7);cancelled=true})
+  state={...state,discarded:true};callback()
+  state={...state,discarded:false,loading:true};contents.emit('did-start-navigation')
+  state={...state,loading:false};contents.emit('did-finish-load')
+  const result=observer.snapshot()
+  assert.deepEqual(result.transitions.map(v=>v.state.discarded),[false,true,false,false])
+  assert.equal(result.events.length,2)
+  assert.equal(result.overflow,false)
+  observer.cleanup();assert(cancelled);assert.equal(contents.eventNames().length,0)
+})
+
+test('discard observer bounds evidence and reports overflow',()=>{
+  const contents=Object.assign(new EventEmitter(),{getOSProcessId:()=>42})
+  const observer=installDiscardReloadObserver({getBrowserTab:()=>({webContents:contents}),getActiveBrowserTabId:()=>2},1,
+    ()=>0,()=>1,()=>{})
+  for(let i=0;i<600;i++)contents.emit('did-start-navigation')
+  assert.equal(observer.snapshot().events.length,512);assert(observer.snapshot().overflow)
+  observer.cleanup()
+})
+
+test('event-only control does not read native candidate state or schedule a poll after installation',()=>{
+  const contents=Object.assign(new EventEmitter(),{getOSProcessId:()=>42})
+  let reads=0
+  const observer=installDiscardReloadObserver({getBrowserTab:()=>{reads++;return {webContents:contents}},getActiveBrowserTabId:()=>2},1,
+    ()=>0,()=>{throw Error('Unexpected polling')},()=>{throw Error('No timer to cancel')},false)
+  const before=reads
+  for(const event of ['did-start-navigation','did-finish-load'])contents.emit(event)
+  assert.equal(observer.snapshot().events.length,2)
+  assert.equal(observer.snapshot().current,null)
+  observer.cleanup();assert.equal(reads,before)
+})

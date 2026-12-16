@@ -1,0 +1,556 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "manual-discard-reload-reproduced-automatic-control-pending",
+  "releaseReady": false,
+  "runs": [
+    {
+      "run": "packaged-space-vm-d2NViQ",
+      "resultSha256": "f1184046938ca6815f3b2969954bedf8522f4cdd554c5a8b1b85f29f35dea3c1",
+      "radiusCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+      "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "artifactIdentity": {
+        "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+        "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+        "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+      },
+      "fixtureHashes": {
+        "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "discard-reload-probe.mjs": "a9a2d516b9534fc6307315e927d615d322367dc3ac1e949ce850f4415918f1cb",
+        "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+        "guest.mjs": "f383c0ed1c85904a50c82c9014f6d68de7a647b5eb9f4437040be0658e7432a2",
+        "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+        "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+      },
+      "startedAt": "2026-12-16T11:15:58.081Z",
+      "finishedAt": "2026-12-16T11:16:48.859Z",
+      "diagnosticCompleted": true,
+      "rawPassed": false,
+      "diagnostic": {
+        "completed": true,
+        "scope": "Explicit manual discard of an owned background HTTP fixture in the real packaged product. Passive main-process observations only after the discard request. This isolates discard/reload churn, not automatic eligibility, memory reclamation or full workload acceptance.",
+        "candidateTabId": 1417208938,
+        "anchorTabId": 1417208939,
+        "before": {
+          "events": [],
+          "transitions": [
+            {
+              "at": 1797419763656,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            }
+          ],
+          "overflow": false,
+          "current": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 795,
+            "activeTabId": 1417208939
+          }
+        },
+        "requestedAt": "2026-12-16T11:16:03.657Z",
+        "requestReturn": true,
+        "observation": {
+          "events": [
+            {
+              "at": 1797419763749,
+              "event": "did-finish-load",
+              "state": {
+                "discarded": true,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763752,
+              "event": "did-start-loading",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763752,
+              "event": "did-start-navigation",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763769,
+              "event": "did-finish-load",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763770,
+              "event": "did-stop-loading",
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "at": 1797419763656,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763743,
+              "state": {
+                "discarded": true,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763752,
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            },
+            {
+              "at": 1797419763770,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 795,
+                "activeTabId": 1417208939
+              }
+            }
+          ],
+          "overflow": false,
+          "current": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 795,
+            "activeTabId": 1417208939
+          }
+        },
+        "cleanupSucceeded": true
+      },
+      "cleanup": {
+        "removed": "/Users/admin/radius-package-test-TGvZ3d",
+        "verifiedAbsent": true,
+        "synchronized": true,
+        "completedAt": "2026-12-16T11:16:50.448Z"
+      }
+    },
+    {
+      "run": "packaged-space-vm-ve1RY0",
+      "resultSha256": "24f65d667ea51069ce6f8a3c1d4aa410de80e226935c576d8d0043bad8b8f92b",
+      "radiusCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+      "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "artifactIdentity": {
+        "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+        "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+        "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+      },
+      "fixtureHashes": {
+        "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "discard-reload-probe.mjs": "fbfb34f75e6c3053950ee0ad639c1914fc771f2fbd9bf1902b6f4587d5c41821",
+        "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+        "guest.mjs": "f383c0ed1c85904a50c82c9014f6d68de7a647b5eb9f4437040be0658e7432a2",
+        "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+        "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+      },
+      "startedAt": "2026-12-16T11:18:26.268Z",
+      "finishedAt": "2026-12-16T11:19:17.425Z",
+      "diagnosticCompleted": true,
+      "rawPassed": false,
+      "diagnostic": {
+        "completed": true,
+        "scope": "Explicit manual discard of an owned background HTTP fixture in the real packaged product. Passive main-process observations only after the discard request. This isolates discard/reload churn, not automatic eligibility, memory reclamation or full workload acceptance.",
+        "candidateTabId": 1688065011,
+        "anchorTabId": 1688065012,
+        "before": {
+          "events": [],
+          "transitions": [
+            {
+              "at": 1797419912200,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            }
+          ],
+          "overflow": false,
+          "current": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 776,
+            "activeTabId": 1688065012
+          }
+        },
+        "requestedAt": "2026-12-16T11:18:32.293Z",
+        "requestReturn": true,
+        "observation": {
+          "events": [
+            {
+              "at": 1797419912307,
+              "event": "did-finish-load",
+              "state": {
+                "discarded": true,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912309,
+              "event": "did-start-loading",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912309,
+              "event": "did-start-navigation",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912320,
+              "event": "did-finish-load",
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912320,
+              "event": "did-stop-loading",
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "at": 1797419912200,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912307,
+              "state": {
+                "discarded": true,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912309,
+              "state": {
+                "discarded": false,
+                "loading": true,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            },
+            {
+              "at": 1797419912320,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 776,
+                "activeTabId": 1688065012
+              }
+            }
+          ],
+          "overflow": false,
+          "current": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 776,
+            "activeTabId": 1688065012
+          }
+        },
+        "hostCalls": {
+          "calls": [
+            {
+              "at": 1797419912296,
+              "name": "fromId",
+              "stack": "    at Object.replacement [as fromId] (<anonymous>:11:66)\n    at <anonymous>:1:20"
+            },
+            {
+              "at": 1797419912699,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.refreshInfo (node:internal/electron/js2c/isolated_bundle:9:202883)\n    at refreshInternalPageInfo (node:internal/electron/js2c/isolated_bundle:9:75143)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:78884)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)\n    at file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:4760:30"
+            },
+            {
+              "at": 1797419912701,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.refreshInfo (node:internal/electron/js2c/isolated_bundle:9:202883)\n    at refreshInternalPageInfo (node:internal/electron/js2c/isolated_bundle:9:75143)\n    at node:internal/electron/js2c/isolated_bundle:9:79739\n    at WebContents.observeState (node:internal/electron/js2c/isolated_bundle:12:36775)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:79624)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)"
+            },
+            {
+              "at": 1797419912701,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.postMessage (node:internal/electron/js2c/isolated_bundle:12:660)\n    at post (node:internal/electron/js2c/isolated_bundle:9:71130)\n    at postReady (node:internal/electron/js2c/isolated_bundle:9:78775)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:79778)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)"
+            },
+            {
+              "at": 1797419912701,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.postMessage (node:internal/electron/js2c/isolated_bundle:12:660)\n    at fanOutInternalPageMessage (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:5135:24)\n    at postHostApiReady (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3705:3)\n    at postReady (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4104:23)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4114:5)\n    at TabManager.attach (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)\n    at file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:4760:30\n    at TabManager.batch (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9131:14)"
+            },
+            {
+              "at": 1797419912717,
+              "name": "fromId",
+              "stack": "    at replacement (<anonymous>:11:66)\n    at Object.registerTabDestroyedCleanup (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12201:18)\n    at RendererChatBrowserStateService.refresh (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12324:17)\n    at refresh (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12267:32)\n    at NativeBrowserShellTabsSource.notify (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1715:44)\n    at NativeBrowserShellTabsSource.replace (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1711:10)\n    at NativeBrowserShellTabsSource.replaceFromAuthority (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1694:31)\n    at NativeBrowserShellTabsSource.refreshFromAuthority (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1679:17)\n    at refresh2 (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1623:66)\n    at TabWorkspaceModel.publishCoherent (file:///Users/admin/radius-package-test-ye3Jfa/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:12751:7)"
+            }
+          ],
+          "overflow": false
+        },
+        "hostObserverCleanupSucceeded": true,
+        "cleanupSucceeded": true
+      },
+      "cleanup": {
+        "removed": "/Users/admin/radius-package-test-ye3Jfa",
+        "verifiedAbsent": true,
+        "synchronized": true,
+        "completedAt": "2026-12-16T11:19:19.041Z"
+      }
+    },
+    {
+      "run": "packaged-space-vm-PmtjG3",
+      "resultSha256": "5ef491d27f5ae522ca4484e2f6a72aac147f5482baa388c275f873aec5ea8232",
+      "radiusCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+      "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "artifactIdentity": {
+        "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+        "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+        "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+      },
+      "fixtureHashes": {
+        "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+        "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+        "discard-reload-probe.mjs": "1b3db1df6f3702ef2f2cbf01c98066745292d52ca5e6870fa1e2d0a815745a34",
+        "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+        "guest.mjs": "f383c0ed1c85904a50c82c9014f6d68de7a647b5eb9f4437040be0658e7432a2",
+        "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+        "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+      },
+      "startedAt": "2026-12-16T11:21:15.719Z",
+      "finishedAt": "2026-12-16T11:22:06.813Z",
+      "diagnosticCompleted": true,
+      "rawPassed": false,
+      "diagnostic": {
+        "completed": true,
+        "nativeStatePolling": false,
+        "scope": "Explicit manual discard of an owned background HTTP fixture in the real packaged product. Passive main-process observations only after the discard request. This isolates discard/reload churn, not automatic eligibility, memory reclamation or full workload acceptance.",
+        "candidateTabId": 1961805866,
+        "anchorTabId": 1961805867,
+        "before": {
+          "events": [],
+          "transitions": [
+            {
+              "at": 1797420081571,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 758,
+                "activeTabId": 1961805867
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 758,
+            "activeTabId": 1961805867
+          },
+          "current": null
+        },
+        "requestedAt": "2026-12-16T11:21:21.610Z",
+        "requestReturn": true,
+        "observation": {
+          "events": [
+            {
+              "at": 1797420081677,
+              "event": "did-finish-load"
+            },
+            {
+              "at": 1797420081680,
+              "event": "did-start-loading"
+            },
+            {
+              "at": 1797420081681,
+              "event": "did-start-navigation"
+            },
+            {
+              "at": 1797420081716,
+              "event": "did-finish-load"
+            },
+            {
+              "at": 1797420081716,
+              "event": "did-stop-loading"
+            }
+          ],
+          "transitions": [
+            {
+              "at": 1797420081571,
+              "state": {
+                "discarded": false,
+                "loading": false,
+                "crashed": false,
+                "pid": 758,
+                "activeTabId": 1961805867
+              }
+            }
+          ],
+          "overflow": false,
+          "initialState": {
+            "discarded": false,
+            "loading": false,
+            "crashed": false,
+            "pid": 758,
+            "activeTabId": 1961805867
+          },
+          "current": null
+        },
+        "hostCalls": {
+          "calls": [
+            {
+              "at": 1797420081637,
+              "name": "fromId",
+              "stack": "    at Object.replacement [as fromId] (<anonymous>:11:66)\n    at <anonymous>:1:20"
+            },
+            {
+              "at": 1797420082178,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.refreshInfo (node:internal/electron/js2c/isolated_bundle:9:202883)\n    at refreshInternalPageInfo (node:internal/electron/js2c/isolated_bundle:9:75143)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:78884)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)\n    at file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:4760:30"
+            },
+            {
+              "at": 1797420082180,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.refreshInfo (node:internal/electron/js2c/isolated_bundle:9:202883)\n    at refreshInternalPageInfo (node:internal/electron/js2c/isolated_bundle:9:75143)\n    at node:internal/electron/js2c/isolated_bundle:9:79739\n    at WebContents.observeState (node:internal/electron/js2c/isolated_bundle:12:36775)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:79624)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)"
+            },
+            {
+              "at": 1797420082180,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.postMessage (node:internal/electron/js2c/isolated_bundle:12:660)\n    at post (node:internal/electron/js2c/isolated_bundle:9:71130)\n    at postReady (node:internal/electron/js2c/isolated_bundle:9:78775)\n    at installContentViewPlatformApi (node:internal/electron/js2c/isolated_bundle:9:79778)\n    at install (node:internal/electron/js2c/isolated_bundle:12:749)\n    at installElectronContentViewPlatformApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3818:10)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4098:38)\n    at TabManager.attach (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)"
+            },
+            {
+              "at": 1797420082181,
+              "name": "executeJavaScript",
+              "stack": "    at WebContents.replacement (<anonymous>:11:66)\n    at Object.postMessage (node:internal/electron/js2c/isolated_bundle:12:660)\n    at fanOutInternalPageMessage (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:5135:24)\n    at postHostApiReady (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:3705:3)\n    at postReady (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4104:23)\n    at installRadiusCoreSurfaceHostApiBridge (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:4114:5)\n    at TabManager.attach (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9430:19)\n    at TabManager.adopt (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9126:10)\n    at file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:4760:30\n    at TabManager.batch (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:9131:14)"
+            },
+            {
+              "at": 1797420082262,
+              "name": "fromId",
+              "stack": "    at replacement (<anonymous>:11:66)\n    at Object.registerTabDestroyedCleanup (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12201:18)\n    at RendererChatBrowserStateService.refresh (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12324:17)\n    at refresh (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/renderer-window-context-store-Bb6wDleI.js:12267:32)\n    at NativeBrowserShellTabsSource.notify (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1715:44)\n    at NativeBrowserShellTabsSource.replace (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1711:10)\n    at NativeBrowserShellTabsSource.replaceFromAuthority (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1694:31)\n    at NativeBrowserShellTabsSource.refreshFromAuthority (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1679:17)\n    at refresh2 (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:1623:66)\n    at TabWorkspaceModel.publishCoherent (file:///Users/admin/radius-package-test-hpunw0/Radius.app/Contents/Resources/app.asar/out/renderer/assets/browser-window-frame-presentation-3cxjfjZY.js:12751:7)"
+            }
+          ],
+          "overflow": false
+        },
+        "mainCalls": {
+          "calls": [],
+          "overflow": false
+        },
+        "hostObserverCleanupSucceeded": true,
+        "cleanupSucceeded": true
+      },
+      "cleanup": {
+        "removed": "/Users/admin/radius-package-test-hpunw0",
+        "verifiedAbsent": true,
+        "synchronized": true,
+        "completedAt": "2026-12-16T11:22:08.366Z"
+      }
+    }
+  ],
+  "limitations": [
+    "Manual discard differs from Chromium automatic reclamation, including preview/capture behavior. This does not establish the cause of AIWRP1.",
+    "Early controls start soon after tab creation. Follow-up fixture waits five seconds before observation.",
+    "Renderer-side refreshInfo/postReady calls were observed after navigation began, not proven causal triggers.",
+    "Third control observes events without native target-state polling; reload still occurs. Its main-process intercepted method list is empty.",
+    "Full combined lifecycle and memory settlement remain unqualified."
+  ],
+  "forkCandidate": {
+    "commit": "abcb84632dffde8b3336de7224b20a1077020983",
+    "change": "Bounded alternating tab/host reclaim opportunities, unchanged eligibility and grace",
+    "tests": "17/18 focused checks pass: UBSan arbitration and ownership plus 15 dispatcher tests. Bundle check unavailable locally due to missing rolldown.",
+    "previewCandidate": "candidate_uxoWVQ2Lu-aAmtBCxI60jmW2",
+    "previewJob": "job_3VmOiqdHpCc7XpCWXFenp6Iv",
+    "status": "queued-at-request-not-build-qualified"
+  }
+}
