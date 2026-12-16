@@ -300,6 +300,22 @@ export function readHeavyChatHost(electron, window) {
       pid: tab.webContents?.getOSProcessId() ?? 0 })) }
 }
 
+/** Closing membership and destroying a page are different: Undo Close may keep
+ * a native live-restore entry. Observe it without waking renderer JavaScript. */
+export function readRetainedClosedChatPages(electron, pageIds) {
+  return pageIds.flatMap(pageId => {
+    const contents = electron.webContents.fromId(pageId)
+    if (!contents || contents.isDestroyed()) return []
+    return [{ pageId, pid: contents.getOSProcessId(), url: contents.getURL(),
+      resource: contents.getBrowserResourceState?.() ?? null }]
+  })
+}
+
+export function hasClosedChatPagesSettled(cycles) {
+  return cycles.length === 3 && cycles.every(cycle => cycle.passed === true &&
+    cycle.closeSettlement?.allObservedPagesDestroyed === true)
+}
+
 /** Early diagnostic exits must never be promoted into workload acceptance. */
 export function isHeavyChatAcceptance(report) {
   return report.heavyChat?.passed === true && report.heavyChat?.diagnosticOnly !== true &&
@@ -486,20 +502,24 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       const ids = tabs.map(tab => tab.tabId), pageIds = tabs.map(tab => tab.pageId)
       await host(`window.__browserShellBenchmark.closeTabs(${JSON.stringify(ids)})`)
       await host('delete window.__heavyHost;true')
-      result.closeSettlement = await until('normal product close removes all replay tabs and guests', () => main(`
+      result.closeSettlement = await until('normal product close removes all replay tabs from the native model', () => main(`
         const ids=${JSON.stringify(ids)},pageIds=${JSON.stringify(pageIds)},remaining=w.getBrowserTabs().map(tab=>tab.id);
-        if(ids.some(id=>remaining.includes(id))||pageIds.some(id=>{const c=e.webContents.fromId(id);return c&&!c.isDestroyed()}))return false;
-        return {closedTabIds:ids,closedPageIds:pageIds,remainingTabIds:remaining};`))
+        if(ids.some(id=>remaining.includes(id)))return false;
+        return {closedTabIds:ids,observedPageIds:pageIds,remainingTabIds:remaining};`))
       result.closeSettlement.sampleLabels = []
-      result.closeSettlement.scope = 'Normal product close; distinct histories retained on disk; no forced GC. Observations, not a memory-bound pass.'
+      result.closeSettlement.retainedPageObservations = []
+      result.closeSettlement.scope = 'Normal product close, including its live Undo Close cache; distinct histories retained on disk; no forced GC or live-cache eviction. Membership closure is not page destruction or a memory-bound pass.'
       const closedAt = performance.now()
       for (const targetMs of [0, 15000, 30000, 60000]) {
         await pause(Math.max(0, closedAt + targetMs - performance.now()))
         const label = `close-cycle-${closeCycle}-idle-${targetMs / 1000}s`
         await sample(label)
+        const pages = await main(`return (${readRetainedClosedChatPages.toString()})(e,${JSON.stringify(pageIds)});`)
+        result.closeSettlement.retainedPageObservations.push({ targetMs, elapsedMs: performance.now() - closedAt, pages })
         result.closeSettlement.sampleLabels.push(label)
         save()
       }
+      result.closeSettlement.allObservedPagesDestroyed = result.closeSettlement.retainedPageObservations.at(-1).pages.length === 0
     }
     result.passed = true
     step('journal-output-ui-and-drafts-verified')

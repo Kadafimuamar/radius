@@ -9,7 +9,26 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, packagedChatCycleConfig, packagedChatAxisConfig, packagedHistoryTurns, isHeavyChatAcceptance, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, packagedChatCycleConfig, packagedChatAxisConfig, packagedHistoryTurns, isHeavyChatAcceptance, readHeavyChatHost, readRetainedClosedChatPages, hasClosedChatPagesSettled } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('closed-page observation is passive and does not mistake native removal for destruction', () => {
+  const pages = new Map([
+    [1, { isDestroyed: () => true }],
+    [2, { isDestroyed: () => false, getOSProcessId: () => 123, getURL: () => 'radius://chat/?id=fixture',
+      executeJavaScript: () => { throw Error('Must not wake a closed page') } }],
+  ])
+  const electron = { webContents: { fromId: id => pages.get(id) } }
+  const observed = runInNewContext(`(${readRetainedClosedChatPages.toString()})(electron,[1,2,3])`, { electron })
+  assert.deepEqual(JSON.parse(JSON.stringify(observed)), [{ pageId: 2, pid: 123, url: 'radius://chat/?id=fixture', resource: null }])
+})
+
+test('completed close observations cannot imply page reclamation or bypass all three cycles', () => {
+  const settled = { passed: true, closeSettlement: { allObservedPagesDestroyed: true } }
+  assert.equal(hasClosedChatPagesSettled([settled, settled, settled]), true)
+  assert.equal(hasClosedChatPagesSettled([settled, settled]), false)
+  assert.equal(hasClosedChatPagesSettled([settled, settled, { passed: true, closeSettlement: { allObservedPagesDestroyed: false } }]), false)
+  assert.equal(hasClosedChatPagesSettled([settled, settled, { passed: false, closeSettlement: { allObservedPagesDestroyed: true } }]), false)
+})
 
 test('packaged axis profiles change one axis while preserving conversations, payloads, actions and duration', () => {
   const baseline = packagedChatAxisConfig('baseline')
