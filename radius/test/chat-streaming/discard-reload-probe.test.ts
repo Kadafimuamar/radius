@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
-import { assertColdDiscard, installDiscardReloadObserver, installHostDiscardCallObserver } from './fixtures/discard-reload-probe.mjs'
+import { runInNewContext } from 'node:vm'
+import { activateDiscardProbeTab, assertColdDiscard, installDiscardReloadObserver, installHostDiscardCallObserver } from './fixtures/discard-reload-probe.mjs'
+
+test('restoration and cleanup activation return cloneable success without exporting live handles',()=>{
+  for(const success of [true,false]) {
+    const nativeResult={success,handle:{id:23,loadURL:()=>{throw Error('Do not call the live handle')}}}
+    assert.throws(()=>structuredClone(nativeResult))
+    const calls:number[]=[]
+    const context={window:{webContents:{activateTab:(id:number)=>{calls.push(id);return nativeResult}}}}
+    const actual=runInNewContext(`(${activateDiscardProbeTab.toString()})(23)`,context)
+    assert.equal(structuredClone(actual),success)
+    assert.deepEqual(calls,[23])
+  }
+})
 
 test('cold-discard qualification rejects callback suppression, transient reload and hidden load notifications',()=>{
   const valid={completed:true,cleanupSucceeded:true,hostObserverCleanupSucceeded:true,suppressSiteSearch:false,

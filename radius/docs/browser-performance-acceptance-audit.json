@@ -10,7 +10,7 @@
     "automaticHostRetirement": "reclaim-fairness-runtime-qualification.json: two inactive hosts simultaneously cold, protected active UI and successful draft/document/tab/settings restoration; 2 CPU/4 GiB, 32 MiB test soft budget, ordinary grace. Not whole-app memory savings.",
     "automaticTabReload": "discard-reload-investigation.json: reproduced on 44c6fb2e; rapid reload defeats sustained discard.",
     "manualCausalControl": "site-search-discard-attribution.json: rejecting only site-search world-1001 execution prevented manual reload on an unchanged package. Diagnostic intervention, not production acceptance.",
-    "forkCorrection": "discard-load-events-candidate.json: fork-owned discard-placeholder event suppression committed; Preview building and runtime qualification pending.",
+    "forkCorrection": "discard-load-events-candidate.json: exact-source Preview succeeded. Three interleaved hidden native before controls reproduce the wake; three after controls stay cold, restore normal callbacks and complete subsequent navigation. Packaged Radius/HTTP/VM manual and automatic qualification remain pending. See discard-load-events-native-qualification.json; no combined or memory-savings claim.",
     "primaryCombinedProfile": "chat-message-parts-combined-lifecycle.json: failed interaction/replay overlap after 305/421 cycles. Remains a release gate, not replaced by focused passes.",
     "longChatOnly": "chat-message-parts-long-control.json: functional subset passed; memory settlement and calibrated UX remain unqualified.",
     "independentPackagedAxes": "packaged-chat-axis-matrix.json: fixture unit-tested; runtime matrix remains open.",

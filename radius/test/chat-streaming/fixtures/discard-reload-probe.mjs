@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
 
+// Serialized into the host renderer. Native activation includes live handles;
+// only its scalar success flag may cross executeJavaScript's clone boundary.
+export function activateDiscardProbeTab(tabId) {
+  return globalThis.window.webContents.activateTab(tabId).success
+}
+
 // Second-stage attribution. Wrap only the owned candidate's calls, retain no
 // script bodies, and restore property ownership exactly on cleanup.
 export function installHostDiscardCallObserver(namespace, tabId, { suppressSiteSearch = false } = {}) {
@@ -139,8 +145,8 @@ export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, 
         }
         globalThis.__discardRestoreObserver={page,events,cleanup:()=>{for(const [name,fn] of listeners)page.removeListener(name,fn)}};
         return true;`)
-      result.restoration.activation=await main(`return w.webContents.executeJavaScript('window.webContents.activateTab(${candidates[0]})');`)
-      assert.equal(result.restoration.activation.success,true)
+      result.restoration.activation=await main(`return w.webContents.executeJavaScript(${JSON.stringify(`(${activateDiscardProbeTab.toString()})(${candidates[0]})`)});`)
+      assert.equal(result.restoration.activation,true)
       result.restoration.native=await until('discarded tab returns to a normally loaded document',()=>main(`const t=w.getBrowserTab(${candidates[0]});
         return t&&!t.discarded&&!t.loading&&w.getActiveBrowserTabId()===${candidates[0]}&&__discardRestoreObserver.events.some(e=>e.name==='did-finish-load')
           ?{discarded:t.discarded,loading:t.loading,activeTabId:w.getActiveBrowserTabId()}:false;`),30000)
@@ -156,7 +162,7 @@ export async function exerciseDiscardReloadProbe({ evaluate, until, pause, url, 
       result.restoration.passed=true
     } finally {
       result.restoration.cleanupSucceeded=await main(`__discardRestoreObserver?.cleanup();delete globalThis.__discardRestoreObserver;
-        const activation=await w.webContents.executeJavaScript('window.webContents.activateTab(${candidates[1]})');return activation.success;`)
+        return w.webContents.executeJavaScript(${JSON.stringify(`(${activateDiscardProbeTab.toString()})(${candidates[1]})`)});`)
       save()
     }
     assert(result.restoration.cleanupSucceeded)

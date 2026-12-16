@@ -24,6 +24,17 @@
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,
+  "surfaceStateCoverageAudit": {
+    "date": "2026-12-16",
+    "fixture": "test/chat-streaming/fixtures/packaged-heavy-chat-probe.mjs",
+    "draftText": "Exact per-surface draft text is checked after native tab switching and at final verification.",
+    "selection": "Not qualified: the interaction loop explicitly focuses the composer and resets the caret to the end before typing. This can mask a selection-restoration failure.",
+    "scrollPosition": "Not qualified: wheel displacement is measured, but final output verification explicitly scrolls to the bottom. Neither proves restoration of the prior message anchor and offset.",
+    "attachments": "Not qualified: this packaged workload does not attach files and compare their content hashes or surface ownership after switching/retirement.",
+    "hostRetirement": "The separate host retirement fixture checks a retained edited web guest and a passive host draft. It does not establish full streaming chat UI state or live agent continuity across retirement.",
+    "componentChecks": "72 attachment/draft/chat-surface helper tests passed in the current checkout. These are component/source checks, not new packaged state-restoration evidence.",
+    "action": "Keep these as explicit release gates. Add dedicated state-preservation runtime scenarios without silently changing the hash-matched primary combined workload."
+  },
   "measurementLayers": {
     "component": "Deterministic synthetic canonical events through real journal batching, SQLite persistence, bounded replay and viewport hydration. This does not run a provider, UI, browser or OS pressure workload.",
     "packagedReplay": "A 2-CPU/4-GiB Electron 45 packaged chat-only functional subset passes: eight 60-Hz synthetic streams, 5,000 history turns, native switching, typing acknowledgments, trusted upward scrolling, exact drafts and final output. Full lifecycle, surface-state, physical-frame and combined profiles are still required. Substitute only the agent-output boundary; use no real credentials or model calls for this layer.",

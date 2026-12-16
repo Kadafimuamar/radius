@@ -1,0 +1,409 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16T12:35:03.964Z",
+  "status": "three-interleaved-native-before-after-controls-qualified",
+  "releaseReady": false,
+  "fixture": "script/sandbox/discard-load-events-runtime.cjs",
+  "fixtureSha256": "1fdbafa0722d38e014f9d0c635818b660de558b4a0f3c4083dc9b788d98428db",
+  "machine": "Normal macOS arm64 host; hidden isolated BrowserWindow, unique profile per run. Not the constrained VM.",
+  "result": {
+    "before": "3/3 reproduce discard-triggered load callbacks and unwanted reload",
+    "after": "3/3 remain cold without false main/frame/renderer readiness callbacks, then explicitly restore and navigate normally"
+  },
+  "runs": [
+    {
+      "run": "hidden-discard-3CHEOs",
+      "lane": "after",
+      "sourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+      "archiveSha256": "2aeff7864912c7223cf2a65944cb394b21470032619c7bd8553877fa4419bd0b",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "resultSha256": "4779336e2cadfa3f5cdb2b6c3bcda8ca8b46c2b1feccd421357238a5edc1989e",
+      "startedAt": "2026-12-16T12:33:20.309Z",
+      "completedAt": "2026-12-16T12:33:24.795Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cold": {
+        "discarded": true,
+        "activeTabId": 1839524910,
+        "events": [],
+        "scriptResults": [],
+        "rendererEvents": []
+      },
+      "restoration": {
+        "activeTabId": 1839524911,
+        "title": "Discard event fixture",
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424404699
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424404699
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424404703
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424404703
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "normalNavigation": {
+        "promiseResolved": true,
+        "title": "Normal navigation after discard"
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 6031671296,
+      "freeAfterCleanup": 6017777664
+    },
+    {
+      "run": "hidden-discard-0dCBCa",
+      "lane": "before",
+      "sourceCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "archiveSha256": "77f7c1d3899c3da9e2ccd2affce7c16024ad2f78e5af760f067f66401149fc3f",
+      "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "resultSha256": "8622c7110350915aac04b177e52286366e391ef2866599cd7a5d66580024f985",
+      "startedAt": "2026-12-16T12:33:42.310Z",
+      "completedAt": "2026-12-16T12:33:46.610Z",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "cold": {
+        "discarded": false,
+        "activeTabId": 1451740943,
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424425602
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424425602
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424425602
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424425602
+          },
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424425630
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424425630
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424425630
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424425630
+          }
+        ],
+        "scriptResults": [
+          {
+            "value": "",
+            "at": 1797424425606
+          },
+          {
+            "value": "Discard event fixture",
+            "at": 1797424425631
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load",
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 5859565568,
+      "freeAfterCleanup": 5813497856
+    },
+    {
+      "run": "hidden-discard-tZqwNZ",
+      "lane": "after",
+      "sourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+      "archiveSha256": "2aeff7864912c7223cf2a65944cb394b21470032619c7bd8553877fa4419bd0b",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "resultSha256": "f6b6888d590fb456f31a9111f90ceaa95bd486d2fb56798643f1a7f76a3a8f8d",
+      "startedAt": "2026-12-16T12:34:08.060Z",
+      "completedAt": "2026-12-16T12:34:12.531Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cold": {
+        "discarded": true,
+        "activeTabId": 1999735302,
+        "events": [],
+        "scriptResults": [],
+        "rendererEvents": []
+      },
+      "restoration": {
+        "activeTabId": 1999735303,
+        "title": "Discard event fixture",
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424452435
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424452435
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424452439
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424452439
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "normalNavigation": {
+        "promiseResolved": true,
+        "title": "Normal navigation after discard"
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 6410276864,
+      "freeAfterCleanup": 6401888256
+    },
+    {
+      "run": "hidden-discard-XvCSDX",
+      "lane": "before",
+      "sourceCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "archiveSha256": "77f7c1d3899c3da9e2ccd2affce7c16024ad2f78e5af760f067f66401149fc3f",
+      "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "resultSha256": "c54a5c2ba027374fb8d266edac0fc02b477d7d2b44b41ca61b76379d04f4a332",
+      "startedAt": "2026-12-16T12:34:15.675Z",
+      "completedAt": "2026-12-16T12:34:20.075Z",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "cold": {
+        "discarded": false,
+        "activeTabId": 297249191,
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424459066
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424459066
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424459067
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424459067
+          },
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424459095
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424459095
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424459095
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424459095
+          }
+        ],
+        "scriptResults": [
+          {
+            "value": "",
+            "at": 1797424459072
+          },
+          {
+            "value": "Discard event fixture",
+            "at": 1797424459096
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load",
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 6401544192,
+      "freeAfterCleanup": 6195097600
+    },
+    {
+      "run": "hidden-discard-1NlNC6",
+      "lane": "after",
+      "sourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+      "archiveSha256": "2aeff7864912c7223cf2a65944cb394b21470032619c7bd8553877fa4419bd0b",
+      "frameworkSha256": "ecbe78141abb42d95dc891f43815ac2abe3246dbee67c1adc9b66ba5660d6aff",
+      "resultSha256": "03f5048f5b82d9c89a0172160191fbda2bc593b20adc22ec4e1142c0f0984f80",
+      "startedAt": "2026-12-16T12:34:22.970Z",
+      "completedAt": "2026-12-16T12:34:27.438Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cold": {
+        "discarded": true,
+        "activeTabId": 1928130093,
+        "events": [],
+        "scriptResults": [],
+        "rendererEvents": []
+      },
+      "restoration": {
+        "activeTabId": 1928130094,
+        "title": "Discard event fixture",
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424467342
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424467342
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424467346
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424467346
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "normalNavigation": {
+        "promiseResolved": true,
+        "title": "Normal navigation after discard"
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 6195044352,
+      "freeAfterCleanup": 9660645376
+    },
+    {
+      "run": "hidden-discard-Y1mRVb",
+      "lane": "before",
+      "sourceCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+      "archiveSha256": "77f7c1d3899c3da9e2ccd2affce7c16024ad2f78e5af760f067f66401149fc3f",
+      "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "resultSha256": "8b9f5fb1cea898faf52357a43854e83ca0a6b43f756d9060ad5cd9f4c9e32781",
+      "startedAt": "2026-12-16T12:34:30.050Z",
+      "completedAt": "2026-12-16T12:34:34.354Z",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "cold": {
+        "discarded": false,
+        "activeTabId": 1515139352,
+        "events": [
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424473344
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424473344
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424473344
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424473344
+          },
+          {
+            "name": "frame-dom-ready",
+            "at": 1797424473371
+          },
+          {
+            "name": "dom-ready",
+            "at": 1797424473371
+          },
+          {
+            "name": "did-frame-finish-load",
+            "at": 1797424473372
+          },
+          {
+            "name": "did-finish-load",
+            "at": 1797424473372
+          }
+        ],
+        "scriptResults": [
+          {
+            "value": "",
+            "at": 1797424473351
+          },
+          {
+            "value": "Discard event fixture",
+            "at": 1797424473372
+          }
+        ],
+        "rendererEvents": [
+          "dom-ready",
+          "did-finish-load",
+          "dom-ready",
+          "did-finish-load"
+        ]
+      },
+      "remainingWindows": 0,
+      "runtimeExtractionRemoved": true,
+      "freeBefore": 9660502016,
+      "freeAfterCleanup": 9623056384
+    }
+  ],
+  "preliminaryHarnessFailure": {
+    "run": "hidden-discard-2UObHm",
+    "resultSha256": "0cc30bcc9ca829920af7e278ef6a2f0012fb92c8d1ee815c6d437b0bbeb7c962",
+    "reason": "Cold-state assertions passed, then serializing the native activation result failed. Harness now exports only success; this preliminary run is excluded from the paired controls."
+  },
+  "limitations": [
+    "Manual native API test, not automatic reclamation or a memory-savings measurement.",
+    "An ordinary isolated-world metadata listener models the wake trigger; the actual packaged Radius site-search callback is not exercised here.",
+    "Data-URL fixture, not packaged HTTP/extension/ASAR/Space lifecycle validation.",
+    "No timing/smoothness claim: hidden windows and an actively used host are unsuitable for UX benchmarks.",
+    "Full api-contentview spec runner, constrained-VM packaged manual/automatic checks and combined heavy chat/multitasking remain pending.",
+    "Draft/attachment/selection/scroll preservation and active agent continuity are separate acceptance gates."
+  ]
+}
