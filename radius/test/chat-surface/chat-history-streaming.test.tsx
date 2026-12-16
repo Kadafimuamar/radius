@@ -3,6 +3,7 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
+import type { PendingUserMessage } from '../../src/renderer/internal-pages/chat/pending-user-message-reconciliation'
 import type { ChatMessage } from '@inspector/contracts'
 import type { AgentRunEntry } from '@inspector/chat-core'
 import { createChatBootstrapSnapshot } from '../../src/renderer/internal-pages/chat/bootstrap-snapshot'
@@ -45,7 +46,7 @@ it('skips settled message work on deltas and reconciles projections, retries and
   const bridge = {
     confirmedMessages, resolvedChatId: 'chat', snapshot: { session },
     firstChatSubmit: { finishStarting: vi.fn() }, chatCommandResultWaiter: { reconcile: vi.fn() },
-    setPendingUserMessages: vi.fn(), pendingUserMessages: [], isInternalChatPageVisible: true,
+    setPendingUserMessages: vi.fn(), pendingUserMessages: [] as PendingUserMessage[], isInternalChatPageVisible: true,
     pageContextBootstrap: {},
   }
   const composerState = { firstMessageSourceTopRef: { current: null }, setRecoveryRetryError: vi.fn() }
@@ -102,6 +103,11 @@ it('skips settled message work on deltas and reconciles projections, retries and
     expect(retry.surfaceAgentRuns).toEqual([rich, replacement])
     expect(retry.userMessageEntries.map(entry => entry.turnId)).toEqual(['prior', 'retry', 'prior', 'retry'])
     expect(retry.userMessageEntries[2].turnIndex).toBe(0)
+    bridge.pendingUserMessages = [{
+      clientMessageId: 'queue-steer-next', displayText: 'Next', delivery: 'steer', createdAt: 100, imageAttachments: [],
+    }]
+    const pending = await render(rich, replacement)
+    expect(pending.userMessageEntries.at(-1)).toMatchObject({ turnIndex: 1, text: 'Next' })
     const final = run(1, '', 'retry')
     const item = final.items[0]
     if (item.kind === 'assistant') item.isFinal = true

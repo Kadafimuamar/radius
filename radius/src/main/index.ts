@@ -1131,7 +1131,8 @@ import {
 } from '@main/features/appearance/appearance-controller'
 import { watchRadiusSettingsToml } from '@main/features/settings/radius-settings-toml'
 import { getRadiusConfig, openRadiusConfigInTab } from '@main/features/settings/radius-config'
-import { initRadiusI18n, syncRadiusLanguage } from '@shared/i18n'
+import { getPreferredSystemLocale } from '@main/lib/system-locale'
+import { getRadiusLocale, initRadiusI18n, syncRadiusLanguage } from '@shared/i18n'
 import { applyConfiguredContentBlocking, setConfiguredContentBlocking } from '@main/features/settings/content-blocking-config'
 import {
   BROWSER_KEYBINDINGS_GET_SNAPSHOT_CHANNEL,
@@ -2843,11 +2844,13 @@ function refreshNewtabOverrideSessionRefreshListeners(): void {
   })
 }
 
-function syncMainRadiusLanguage(): void {
-  syncRadiusLanguage(
+function syncMainRadiusLanguage(): boolean {
+  const previousLocale = getRadiusLocale()
+  const nextLocale = syncRadiusLanguage(
     getNativeSettingsPreferences().language,
-    typeof app.getLocale === 'function' ? app.getLocale() : undefined,
+    getPreferredSystemLocale(),
   )
+  return nextLocale !== previousLocale
 }
 
 let sidebarPreferences: Pick<NativeSettingsPreferences, 'spaceSwipeHaptics' | 'stackSplitTabFavicons' | 'sidebarOnRight'> | undefined
@@ -2858,8 +2861,9 @@ function nativeSidebarPreferences() {
 function handleSettingsPreferenceSideEffects(updates: Partial<NativeSettingsPreferences>): void {
   applyGeneralRuntimeSettings(updates)
   if ('language' in updates) {
-    syncMainRadiusLanguage()
-    refreshApplicationMenu()
+    if (syncMainRadiusLanguage()) {
+      refreshApplicationMenu()
+    }
     refreshSettingsWindow()
   }
   if ('appIcon' in updates) applySelectedAppIcon()
@@ -8198,7 +8202,7 @@ app.whenReady().then(async () => {
   let previousConfigPreferences = getNativeSettingsPreferences()
   initRadiusI18n({
     preference: previousConfigPreferences.language,
-    systemLocale: typeof app.getLocale === 'function' ? app.getLocale() : undefined,
+    systemLocale: getPreferredSystemLocale(),
   })
   watchRadiusSettingsToml(() => {
     const next = getNativeSettingsPreferences()

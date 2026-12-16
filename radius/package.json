@@ -1,7 +1,7 @@
 {
   "name": "radiusbrowser",
   "productName": "Radius",
-  "version": "0.1.110-nightly.3",
+  "version": "0.1.110-nightly.9",
   "private": true,
   "packageManager": "pnpm@10.24.0",
   "type": "module",
@@ -53,6 +53,7 @@
     "lint": "pnpm lint:eslint && pnpm lint:native && pnpm lint:release-packaging",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "typecheck:tabs-context": "node scripts/typecheck-tabs-context.mjs",
+    "typecheck:browser-shell-contract": "node scripts/typecheck-browser-shell-contract.mjs",
     "lint:eslint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,mjs,cjs}\" \"test/packaging/*.mjs\" --max-warnings=0",
     "lint:native": "node ./scripts/lint-native-sources.mjs --changed && pnpm build:native:addons",
     "lint:native:all": "node ./scripts/lint-native-sources.mjs --all",

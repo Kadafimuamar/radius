@@ -7,6 +7,7 @@ import vm from 'node:vm'
 import { fileURLToPath, URL } from 'node:url'
 import { setTimeout, clearTimeout, setImmediate } from 'node:timers'
 import ts from 'typescript'
+import i18next from 'i18next'
 import * as desktopUpdates from '@sandbox-technologies/release-kit/desktop'
 import { createReleaseKitElectronUpdateController } from '@sandbox-technologies/release-kit/electron'
 
@@ -65,6 +66,15 @@ function loadModule(path, mocks = {}, platform = 'darwin', globals = {}) {
 }
 
 const presentationModule = loadModule('shared/updates/native-update-presentation.ts')
+const localeModule = loadModule('shared/i18n/locale.ts')
+const enModule = loadModule('shared/i18n/locales/en.ts')
+const zhCNModule = loadModule('shared/i18n/locales/zh-CN.ts')
+const i18nModule = loadModule('shared/i18n/i18n.ts', {
+  i18next: { default: i18next, ...i18next },
+  './locale': localeModule,
+  './locales/en': enModule,
+  './locales/zh-CN': zhCNModule,
+})
 const { getNativeUpdatePresentation } = presentationModule
 const initialState = {
   status: 'idle', currentVersion: '0.1.90-nightly.4', buildMetadata: { releaseChannel: 'nightly', updateChecksEnabled: true },
@@ -789,6 +799,7 @@ for (const platform of ['darwin', 'win32']) {
       '@main/lib/keybindings/keybindings-store': { getEffectiveShortcutEntries: () => [] },
       '@main/lib/replay/replay-menu': {},
       '@main/lib/chat/chat-history-menu-groups': {},
+      '@shared/i18n': i18nModule,
       '@shared/updates/native-update-presentation': presentationModule,
     }, platform)
     module.installApplicationMenu({

@@ -181,12 +181,15 @@ export function useChatHistory({ bridge, composerState }: {
   }, [userInputs, userMessageEntryRecords])
   const userMessageEntries = React.useMemo(() => {
     const entries = userMessageEntryRecords.map(record => record.entry)
-    const confirmedCount = entries.length
+    if (!pendingUserMessages.length) return entries
+    // Steers share a turn. Counting every bubble can put the next steer
+    // under a nonexistent turn while the host is still assigning IDs.
+    let nextMessageIndex = confirmedMessages.length
+    let nextTurnIndex = (entries.findLast(entry => entry.delivery !== 'steer')?.turnIndex ?? -1) + 1
     for (const message of pendingUserMessages) {
       if (isPendingUserMessageConfirmed(message, confirmedClientMessageIds)) continue
-      entries.push(pendingMessageToEntry(
-        message, entries.length - confirmedCount, confirmedMessages.length, confirmedCount,
-      ))
+      entries.push(pendingMessageToEntry(message, nextMessageIndex++, nextTurnIndex))
+      if (message.delivery !== 'steer') nextTurnIndex++
     }
     return entries
   }, [confirmedClientMessageIds, confirmedMessages.length, pendingUserMessages, userMessageEntryRecords])

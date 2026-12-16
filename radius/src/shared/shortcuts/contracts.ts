@@ -191,6 +191,7 @@ export interface KeybindingConflict {
 export interface BrowserShortcutSnapshotEntry {
   id: BrowserShortcutId
   label: string
+  labelOverridden?: boolean
   description: string
   category: BrowserShortcutCategory
   accelerator: string | null

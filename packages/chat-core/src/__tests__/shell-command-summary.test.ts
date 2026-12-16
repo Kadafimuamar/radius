@@ -30,6 +30,39 @@ describe('shell command summary helpers', () => {
     expect(summarizeShellCommand(command)).toBe('Reading SharedInterleavedExploreView.tsx')
   })
 
+  it.each([
+    ['head -n 20 src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['tail -n +5 logs/server.log', 'logs/server.log', 'Reading server.log'],
+    ['head -c 200 notes.md', 'notes.md', 'Reading notes.md'],
+    ['head -50 src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['cat -n 123 other.txt', '123', 'Reading 123'],
+    ['cat < src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['cat <src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['head --lines=20 src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['head --lines 20 src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['cat 2>/dev/null src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['cat > /tmp/out.txt src/app.ts', 'src/app.ts', 'Reading app.ts'],
+    ['cat "docs/my notes.md"', 'docs/my notes.md', 'Reading my notes.md'],
+  ])('reads the file, not the count, from %s', (command, file, summary) => {
+    expect(shellCommandKind(command)).toBe('read')
+    expect(fileFromShellReadCommand(command)).toBe(file)
+    expect(summarizeShellCommand(command)).toBe(summary)
+  })
+
+  it('does not name a file for heredocs or stdin', () => {
+    expect(fileFromShellReadCommand("cat <<'EOF'\nhello\nEOF")).toBe('')
+    expect(fileFromShellReadCommand('cat - ')).toBe('')
+    expect(summarizeShellCommand("cat <<'EOF'\nhello\nEOF")).toMatch(/^Running cat/)
+  })
+
+  it('reads the file name in linear time on long flag runs', () => {
+    const command = `head ${'-n '.repeat(20_000)}x`
+    const started = performance.now()
+    fileFromShellReadCommand(command)
+    summarizeShellCommand(command)
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
   it('extracts common command args and path args from tool payloads', () => {
     expect(shellArgCommand({ command: 'pnpm test' })).toBe('pnpm test')
     expect(shellArgCommand({ cmd: 'npm run build' })).toBe('npm run build')

@@ -73,6 +73,7 @@ export default {
     'radius/test/chat-surface/claude-file-streaming.test.tsx',
     'radius/test/chat-surface/question-steer-race.test.tsx',
     'radius/test/chat-surface/queued-steer-presentation.test.tsx',
+    'radius/test/chat-surface/queued-send.test.ts',
     'radius/test/chat-surface/chat-page-queue.test.tsx',
     'radius/test/chat-surface/first-chat-submit-editor.test.tsx',
     'packages/chat-ui/src/tools/__tests__/QuestionPrompt.test.tsx',

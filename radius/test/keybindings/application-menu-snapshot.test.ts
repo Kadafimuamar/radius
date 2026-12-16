@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import * as i18n from '../../src/shared/i18n'
 import { getNativeUpdatePresentation } from '../../src/shared/updates/native-update-presentation'
 
 test('Space selection changes existing application/Dock radios and future actions without rebuilding menus', () => {
@@ -23,6 +24,7 @@ test('Space selection changes existing application/Dock radios and future action
       Menu: { buildFromTemplate: (template: Parameters<typeof build>[0]) => { builds++; return build(template) },
         setApplicationMenu: (menu: NativeMenu) => { applicationMenu = menu }, getApplicationMenu: () => applicationMenu } }
     if (name.endsWith('/keybindings-store')) return { getEffectiveShortcutEntries: () => { reads++; return [] } }
+    if (name === '@shared/i18n') return i18n
     if (name.endsWith('/native-update-presentation')) return { getNativeUpdatePresentation }
     return {}
   } })
@@ -73,6 +75,7 @@ test('all application submenus use one coherent shortcut snapshot per rebuild', 
         menu: { menuId: 'help', order: 10 } }, { id: 'pane', label: 'Focus Next Split Pane', accelerator: 'Control+Alt+Right',
         scope: 'split-pane', menu: { menuId: 'view', order: 34 } }]
     } }
+    if (name === '@shared/i18n') return i18n
     if (name.endsWith('/native-update-presentation')) return { getNativeUpdatePresentation }
     return {}
   } })
