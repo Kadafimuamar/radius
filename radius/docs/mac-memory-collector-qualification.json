@@ -53,6 +53,7 @@
   ],
   "memoryInterpretation": "Post-load measurement delivery recovers in this constrained run: nonzero physical-footprint totals, four samples/evaluations and real budget attempts, without renderer memory IPC. Initial snapshots still have no samples; do not portray them as fresh zero usage. No discard succeeds in this short run. Protected-or-unavailable does not by itself identify every blocker. The 1024MiB soft budget is not an achieved cap or RSS limit.",
   "memoryBoundQualified": false,
+  "faultInjectionQualification": "stopped-renderer-memory-qualification.json",
   "finalGuestSwapMiB": 1672.56,
   "responsiveness": {
     "typingAutomationRoundTripP95Ms": 561.507166,
@@ -68,7 +69,7 @@
   },
   "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T05:21:41.644Z", "dedicatedVmVerifiedStopped": true },
   "next": [
-    "Exercise collection while an owned renderer is stopped and across real exit/restart in the VM; synthetic native lifetime cases are not this test.",
+    "Stopped renderer and real crash/reload control passed in P6NQAH; see stopped-renderer-memory-qualification.json. Heavy-load and repeated long-lifecycle acceptance remain separate.",
     "Run the normal 600-second eligibility grace and repeated 900-second combined lifecycle without shortening protections; verify actual reclamation, output continuity, full surface state and memory settlement.",
     "Investigate media gaps and typing/switching latency, with matched repeats and calibrated physical-input/frame measurements.",
     "Observe the two-minute shared sampling cadence versus one-minute freshness window over longer runs; do not extend freshness or force queries to manufacture a pass."

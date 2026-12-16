@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "packaged-stopped-renderer-and-real-crash-reload-passed",
+  "releaseReady": false,
+  "scope": "Fault-tolerance control in a locally packaged unsigned Radius app, not heavy-chat, memory-reclamation, physical-input or latency acceptance.",
+  "sourceIdentity": {
+    "electronCommit": "295d8cb8b9b48902f11c36df1a886c844aa22f7d",
+    "electronCandidate": "candidate_-pJzOLswe-b3CM4_M8fxQ0M5",
+    "radiusProductionBundle": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "fixtureCommit": "a298a71ebaa24a7b47465a1cd5acf1fba929805b",
+    "fixtureSha256": "edd60fee33b6c2613706708f90ef276db8498971f065308229e8de71549f49f6",
+    "guestFixtureSha256": "0e372dcd454407a7bbe12d3e7e319888049a02e3592b41b8ad92513d90cd18d4",
+    "frameworkSha256": "5e916e9f9a5624dfef8a00e857aeeac213c0a7fe61ccdb7376fbf9fa8ce6b3ec",
+    "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb"
+  },
+  "profile": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "traceEnabled": false,
+    "documentTabs": 2,
+    "policyModified": false
+  },
+  "primaryRun": {
+    "run": "packaged-space-vm-P6NQAH",
+    "resultSha256": "cd0d3359c4da84d09aa733f8cf3a4b0da1708d48e665c101e847a4bf2ce784e0",
+    "startedAt": "2026-12-16T05:43:11.768Z",
+    "finishedAt": "2026-12-16T05:45:28.672Z",
+    "passed": true,
+    "stoppedDurationMs": 56818,
+    "stoppedStateObservations": 95,
+    "whileStopped": {
+      "baselineSamples": 0,
+      "samples": 1,
+      "evaluations": 1,
+      "metricsFresh": true,
+      "sampleAgeMs": 774.2,
+      "measuredRendererMemoryMB": 83.368896484375
+    },
+    "replacement": {
+      "oldPid": 656,
+      "newPid": 1022,
+      "observedExitReason": "killed",
+      "oldIdentityAbsentBeforeReload": true,
+      "graphPageType": "tab",
+      "hasLifecycleUnit": true
+    },
+    "afterRestart": {
+      "baselineSamples": 1,
+      "samples": 3,
+      "evaluations": 2,
+      "metricsFresh": true,
+      "sampleAgeMs": 57.727,
+      "measuredRendererMemoryMB": 80.368896484375
+    },
+    "final": {
+      "samples": 3,
+      "evaluations": 2,
+      "sampleAgeMs": 15066.893,
+      "metricsFresh": true,
+      "status": "under-budget",
+      "reclaimAttempts": 0,
+      "successfulPasses": 0
+    },
+    "cadence": {
+      "maxObservedSampleAgeMs": 59052.797,
+      "staleNonemptyObservations": 0,
+      "interpretation": "No stale nonempty observations in this short run. Does not establish continuously fresh sampling over a long lifecycle."
+    },
+    "cleanup": {
+      "verifiedAbsent": true,
+      "synchronized": true,
+      "completedAt": "2026-12-16T05:45:30.227Z",
+      "dedicatedVmVerifiedStopped": true
+    }
+  },
+  "method": [
+    "Use native createBrowserTab with a real local fixture URL for the active control. about:blank does not necessarily acquire a renderer.",
+    "Before every process signal, require exact staged app executable, parent PID, UID, native tab ownership, exclusive WebContents use, background status and stable PID plus creation time.",
+    "Require target pageType=tab and hasLifecycleUnit=true through the read-only browser resource-state getter. Both original and replacement remain protected by normal recently-visible grace.",
+    "Send SIGSTOP only to the owned guest renderer; verify OS state T on both sides of every budget observation, without executing code in the stopped renderer.",
+    "Drain 20 seconds, longer than the existing 15-second collector deadline, before taking a counter baseline. Require a newer fresh nonzero natural sample.",
+    "Always attempt identity-guarded SIGCONT; verify execution resumes with an advancing renderer heartbeat.",
+    "Deliberately crash that exclusive renderer, observe render-process-gone and old identity removal, reload, require a new process identity and graph registration.",
+    "After restart, drain another 20 seconds before choosing the baseline and requiring a newer fresh nonzero sample.",
+    "No immediate memory queries, explicit GC, forced discard, modified freshness window, modified budget or shortened grace."
+  ],
+  "priorAttempts": [
+    {
+      "run": "packaged-space-vm-aAURZB",
+      "resultSha256": "32b786529876984b8d921efb8b828362193cbd2483cf533071dc3813a05c53dd",
+      "status": "setup-failed",
+      "finding": "about:blank control was materialized but had PID 0. Timed out before any SIGSTOP; not a collector failure or pass.",
+      "signalsSent": 0,
+      "cleanupVerified": true
+    },
+    {
+      "run": "packaged-space-vm-iPuZoe",
+      "resultSha256": "92f63414fe233585486a4093d9d878e610282178a58fc7a38b1f68cc099b6627",
+      "fixtureSha256": "fdba6f1776fd9536ae786cc8026720a5df2e3b40d1b05eac3bc7bf5ba673a860",
+      "status": "passed",
+      "whileStoppedSampleAgeMs": 803.183,
+      "afterRestartSampleAgeMs": 384.893,
+      "oldPid": 673,
+      "newPid": 1036,
+      "cleanupVerified": true,
+      "limitation": "Preliminary fixture: no explicit graph registration assertion or post-restart drain. Primary P6NQAH repeat adds both; not a matched repeated-performance comparison."
+    }
+  ],
+  "localVerification": {
+    "chatStreamingTestsPassed": 142,
+    "stoppedRendererGuardTestsIncluded": 11,
+    "focusedEslint": "passed",
+    "diffCheck": "passed"
+  },
+  "limits": [
+    "Proves sample delivery while a graph-registered renderer cannot execute, and recovery after actual process replacement. Does not expose or compare that renderer's individual attributed bytes.",
+    "No forced PID reuse: actual new process replacement is exercised; PID-reuse rejection remains native/helper unit coverage.",
+    "Both fault runs are light controls. They do not establish heavy-workload responsiveness, media quality, normal-policy reclamation, memory settlement or live-agent continuity.",
+    "Initial samples are missing, not fresh zero memory. The normal 1024MiB soft budget is not an achieved general memory cap.",
+    "Release readiness remains false. Next primary acceptance is repeated 900-second combined lifecycle beyond the normal 600-second grace."
+  ]
+}
