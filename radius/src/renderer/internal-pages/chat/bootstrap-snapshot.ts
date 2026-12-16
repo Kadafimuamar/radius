@@ -35,6 +35,13 @@ export function createChatBootstrapSnapshot({
   let acknowledged = false
   let cancelRetry: (() => void) | undefined
   let openingTail: ChatPageSnapshot | undefined
+  let requesting = false
+  const waiting = new Set<() => void>()
+  const finishRequest = () => {
+    requesting = false
+    for (const resolve of waiting) resolve()
+    waiting.clear()
+  }
   const openingListeners = new Set<(snapshot: ChatPageSnapshot) => void>()
   const listeners = new Set<(snapshot: ChatPageSnapshot) => void>()
   return {
@@ -42,6 +49,7 @@ export function createChatBootstrapSnapshot({
       requestedGeneration = presentationGeneration
       if (unsubscribe) {
         if (chatId !== requestedChatId) {
+          finishRequest()
           openingTail = undefined
           requestedChatId = chatId
           acknowledged = true
@@ -108,6 +116,7 @@ export function createChatBootstrapSnapshot({
         if (next.session?.messages && !prefixes.has(next.session.messages)) prefixes.set(next.session.messages, {})
         openingTail = undefined
         snapshot = next
+        if (acknowledged) finishRequest()
         for (const listener of openingListeners) listener(next)
         for (const listener of listeners) listener(next)
       })
@@ -123,22 +132,22 @@ export function createChatBootstrapSnapshot({
         })
         if (!acknowledged && attempt < retryDelays.length) {
           cancelRetry = scheduleRetry(() => requestSnapshot(attempt + 1), retryDelays[attempt])
+        } else if (!openingTail) {
+          finishRequest()
         }
       }
+      requesting = Boolean(chatId)
       requestSnapshot(0)
     },
     read(chatId: string | null) {
       return snapshot?.route.chatId === chatId ? snapshot : null
     },
     whenComplete() {
-      if (!openingTail) return
-      return new Promise<void>(resolve => {
-        const complete = () => {
-          listeners.delete(complete)
-          resolve()
-        }
-        listeners.add(complete)
-      })
+      // A reused tab can evaluate the editor before the host has even
+      // resolved the conversation. Keep the opening listener until the
+      // authoritative response or the end of the existing ready retries.
+      if (!requesting && !openingTail) return
+      return new Promise<void>(resolve => { waiting.add(resolve) })
     },
     subscribeOpening(listener: (snapshot: ChatPageSnapshot) => void) {
       openingListeners.add(listener)

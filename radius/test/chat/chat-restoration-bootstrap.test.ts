@@ -191,3 +191,41 @@ test('opening rows never become interactive session state or displace a complete
   assert.deepEqual(observed, [full])
   assert.deepEqual(opening, [tail, full])
 })
+
+test('a cached editor import cannot unsubscribe the opening viewport before a reused tab gets history', async () => {
+  const queued: Array<() => void> = []
+  const inbox = createChatBootstrapSnapshot({ scheduleRetry(callback) {
+    queued.push(callback)
+    return () => {}
+  } })
+  let receive!: (value: unknown) => void
+  inbox.connect({
+    onMessage(_channel, listener) { receive = listener; return () => {} },
+    postMessage() {},
+  }, 'saved', null)
+  const route = { chatId: 'saved', exists: true }
+  let mounted = false
+  const pending = inbox.whenComplete()!.then(() => { mounted = true })
+  receive({ route, session: { openingTail: true, messages: [{ id: 'last' }] } })
+  while (queued.length) queued.shift()!()
+  await Promise.resolve()
+  assert.equal(mounted, false, 'retry exhaustion cannot promote partial history')
+  receive({ route, session: { messages: [{ id: 'first' }, { id: 'last' }] } })
+  await pending
+  assert.equal(mounted, true)
+  assert.equal(inbox.whenComplete(), undefined)
+})
+
+test('the editor can recover if bootstrap never receives a snapshot', async () => {
+  const queued: Array<() => void> = []
+  const inbox = createChatBootstrapSnapshot({ scheduleRetry(callback) {
+    queued.push(callback)
+    return () => {}
+  } })
+  inbox.connect({ onMessage: () => () => {}, postMessage() {} }, 'saved', null)
+  const pending = inbox.whenComplete()
+  assert.ok(pending)
+  while (queued.length) queued.shift()!()
+  await pending
+  assert.equal(inbox.whenComplete(), undefined)
+})
