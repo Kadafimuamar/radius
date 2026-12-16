@@ -283,8 +283,13 @@ export async function persistChatTurnCompletedHistory(
   events: CanonicalRadiusAgentEvent[],
   end: BrowserShellChatEndPayload,
   store: SqliteChatHistoryStore = getDefaultStore(),
+  acceptedSteers: readonly ChatMessage[] = [],
 ): Promise<void> {
   const messages = historyMessagesFromRequest(request)
+  for (const steer of acceptedSteers) {
+    const saved = sanitizeMessageForHistory(steer)
+    if (saved) messages.push(saved)
+  }
   const assistantMessage = completedAssistantMessage(request, events, end)
   if (assistantMessage) messages.push(assistantMessage)
   if (messages.length === 0) return

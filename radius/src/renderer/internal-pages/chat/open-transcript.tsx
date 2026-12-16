@@ -1,4 +1,5 @@
 import React from 'react'
+import { SystemNoticeView } from '../../../../../packages/chat-ui/src/components/SystemNoticeView'
 import { MarkdownMessage } from '../../../../../packages/chat-ui/src/markdown/MarkdownMessage'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
@@ -21,7 +22,10 @@ export function openTranscript(chatId: string): void {
       || session.isStreaming || session.pendingSteers?.length) return
     const runs = buildHistoricalMessageAgentRuns(messages, false, { unmasked: new Set() })
     if (!runs.length || runs.some(run => run.items.some(item =>
-      item.kind !== 'assistant' && !(item.kind === 'system' && item.presentation === 'steering')))) return
+      item.kind === 'assistant'
+        // Relative links and images need the host's workspace adapters.
+        ? /\[|<|https?:|www\.|mailto:|```|~~~/i.test(item.text)
+        : !(item.kind === 'system' && item.presentation === 'steering')))) return
     const users = buildUserMessageEntryRecords(messages, [], runs).map(record => record.entry)
     if (users.some(user => user.htmlContent || user.questionReplies || user.attachments?.length
       || user.quoteAttachments?.length || user.imageAttachments?.length || user.pageReferences?.length)) return
@@ -45,9 +49,13 @@ export function openTranscript(chatId: string): void {
               <div className="h-6" />
             </div>
           )}
-          renderAgentItem={item => item.kind === 'assistant' && (
-            <MarkdownMessage text={item.text} className="break-words text-sm leading-relaxed text-neutral-900 dark:text-neutral-100" />
-          )}
+          renderAgentItem={item => {
+            if (item.kind === 'system') return <SystemNoticeView item={item} />
+            if (item.kind === 'assistant') {
+              return <MarkdownMessage text={item.text} className="break-words text-sm leading-relaxed text-neutral-900 dark:text-neutral-100" />
+            }
+            return null
+          }}
         />
       </div>
     ))

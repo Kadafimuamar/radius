@@ -1092,6 +1092,7 @@ export function installChatCommandBridge(
       const imageAttachmentMetadata = stripTransientAttachmentData(command.imageAttachments ?? [])
       const attachments = chatSteerFileAttachments({ imageAttachments: command.imageAttachments })
       await window.browserShell.chatTurnSteer({
+        historyMetadata: pendingMessage.metadata,
         turnId: activeTurnId,
         requestId: activeRequestId,
         message: trimmed,

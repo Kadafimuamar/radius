@@ -13,7 +13,7 @@ const servicePath = new URL('../../src/main/lib/chat/chat-turn-service.ts', impo
 test('turn completion does not reduce the whole event array synchronously on main', async () => {
   const source = await readFile(servicePath, 'utf8')
   const completionBlock = source.slice(
-    source.indexOf('persistChatTurnCompletedHistory(active.request, events, endPayload)'),
+    source.indexOf('persistChatTurnCompletedHistory(active.request, events, endPayload'),
     source.indexOf('this.finishTurnTelemetry(active, status, endPayload.message, completedAt)'),
   )
   assert.ok(completionBlock.length > 0, 'located the turn-completion block')

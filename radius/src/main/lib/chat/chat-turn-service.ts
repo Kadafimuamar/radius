@@ -1,5 +1,6 @@
 import { chatTurnSentryRecorder } from '@main/lib/observability/chat-turn-sentry'
 import { app, BrowserWindow, type WebContents } from 'electron'
+import type { ChatMessage } from '@inspector/contracts'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import {
@@ -295,6 +296,7 @@ function browserHarnessContextForTurn(
 }
 
 interface ActiveTurn {
+  acceptedSteers?: ChatMessage[]
   requestId: string
   conversationId: string
   turnId: string
@@ -1074,6 +1076,21 @@ export class ChatTurnService {
       })
       return { ok: false, error: `steer-not-delivered: ${failure}` }
     }
+    // The renderer can close immediately after cancel. The completion write
+    // must include every accepted steer even if its own save never runs.
+    const steer: ChatMessage = {
+      id: `user-${randomUUID()}`,
+      role: 'user',
+      parts: [{ type: 'text', text: message }],
+      metadata: {
+        ...request.historyMetadata,
+        createdAt: Date.now(), delivery: 'steer', turnId: active.turnId,
+        provider: active.source, model: active.modelId,
+        ...(request.clientMessageId ? { clientMessageId: request.clientMessageId } : {}),
+      },
+    }
+    active.acceptedSteers ??= []
+    active.acceptedSteers.push(steer)
     // Both kinds of steer retain an ordering marker after acceptance. Question
     // replies show their answer bubble without the redundant steering label;
     // ordinary steers show both. Persist the source so hydration keeps that UI.
@@ -1660,7 +1677,7 @@ export class ChatTurnService {
       try {
         const events = this.journal.getEventsAfter(active.turnId, 0)
         endPayload.completion = chatTurnCompletion(events)
-        void persistChatTurnCompletedHistory(active.request, events, endPayload).catch((error) => {
+        void persistChatTurnCompletedHistory(active.request, events, endPayload, undefined, active.acceptedSteers).catch((error) => {
           console.warn('[chat-turn-service] failed to persist completed chat history:', error instanceof Error ? error.message : String(error))
         })
       } catch (error) {

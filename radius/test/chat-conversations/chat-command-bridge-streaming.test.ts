@@ -56,6 +56,7 @@ function fixture() {
     pendingHistoryLoads: new Set(), initializingHistorySessions: new Set(), sessionKeyForContext: () => 'worktree:chat',
     lastFaviconStatusByConversationId: new Map(),
     buildProjectSnapshot: () => ({ projectPath: '/test/worktree' }), bindProjectGitLiveStatus: noop,
+    presentationRuntimeForSelection: (selection: unknown) => ({ selection }),
     buildGitSnapshot: () => ({ currentBranch: `branch-${branch}`, status: 'ready' }),
     debugProjectGitBranchSync: noop, resolvePendingReplacementIndex: () => 0, getSurfaceBinding: () => null,
     toConversationSnapshot: (value: unknown) => value,

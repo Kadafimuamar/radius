@@ -114,6 +114,7 @@ export function fixture(enableSnapshots = false, starting = false) {
     getPendingSeedForBrowserTab: () => undefined, bindLiveSession() {}, refreshProjectGitSurfaceState() {},
     syncConversationFaviconStatus: () => 'streaming',
     buildProjectSnapshot: () => ({ projectPath: null }), bindProjectGitLiveStatus() {},
+    presentationRuntimeForSelection: (selection: unknown) => ({ selection }),
     buildGitSnapshot: () => ({ currentBranch: null, status: 'ready', branches: [] }),
     resolvePendingReplacementIndex: () => undefined, toConversationSnapshot: () => selected.conversation,
     queuedEditImageAttachments: () => [], setRadiusCoreSurfaceChatConversationScope() {},

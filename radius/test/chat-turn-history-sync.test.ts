@@ -262,3 +262,20 @@ test('turn history sync persists local visible transcript for overwritten turns'
     assert.equal(JSON.stringify(loaded.messages).includes('replacement answer'), true)
   })
 })
+
+test('a cancelled turn retains an accepted steer without a renderer save', async () => {
+  await withStore(async store => {
+    const started = request([{ id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Begin' }] }])
+    const steer: ChatMessage = {
+      id: 'steer-1', role: 'user', parts: [{ type: 'text', text: 'Use the other file' }],
+      metadata: { turnId: 'turn-1', clientMessageId: 'accepted', delivery: 'steer' },
+    }
+    await persistChatTurnCompletedHistory(started, [
+      event(1, 'message.delta', { itemId: 'reply', text: 'Partial reply' }),
+    ], { ok: false, reason: 'aborted' }, store, [steer])
+    const { scopeId, sessionId, persistenceRootPath } = started.context.identity
+    const { messages } = await store.load({ scopeId, sessionId, persistenceRootPath })
+    assert.deepEqual(messages.filter(entry => entry.id === steer.id), [steer])
+    assert.equal(started.request.messages?.length, 1)
+  })
+})
