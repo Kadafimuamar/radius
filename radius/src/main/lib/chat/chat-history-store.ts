@@ -317,8 +317,16 @@ export class SqliteChatHistoryStore {
       }
       if (message.role === 'assistant' && turnIndex >= 0) finalAssistantByTurn.set(turnIndex, message)
     }
+    // A history-only import has no journal to project. Its saved answers
+    // are authoritative, just like answers over the projection limit.
+    // An absent layout alone could instead mean a retry or a running turn.
+    const historyOnly = layouts.size === 0 && finalAssistantByTurn.size > 0 &&
+      !this.db.prepare('SELECT 1 FROM turns WHERE conversation_id = ? LIMIT 1').get(request.sessionId)
     for (const [index, message] of finalAssistantByTurn) {
-      const layout = layouts.get(index)
+      const savedId = isRecord(message.metadata) ? message.metadata.turnId : undefined
+      const layout = layouts.get(index) ?? (historyOnly && typeof savedId === 'string' && savedId
+        ? { turnId: savedId, revision: `${savedId}:history`, projectionUnavailable: true }
+        : undefined)
       if (!layout) continue
       if ('projectionUnavailable' in layout) {
         if (isRecord(message.metadata) && message.metadata.turnId === layout.turnId) {

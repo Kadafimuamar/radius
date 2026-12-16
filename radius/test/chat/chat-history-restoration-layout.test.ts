@@ -333,3 +333,29 @@ test('over-budget turns render durable replies and steers without a viewport rou
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('history without a journal paints the saved reply until a journal turn exists', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'radius-history-only-'))
+  try {
+    const db = openAgentChatDatabase({ dbPath: join(dir, 'chat.sqlite') })
+    const store = new SqliteChatHistoryStore(db)
+    const request = { scopeId: 'scope', sessionId: 'conversation' }
+    await store.save({ ...request, state: { messages: [
+      { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+      { id: 'answer', role: 'assistant', metadata: { turnId: 'turn' }, parts: [{ type: 'text', text: answer }] },
+    ] } })
+    const firstItem = async () => buildHistoricalMessageAgentRuns(
+      (await store.load(request)).messages as ChatMessage[], false, { unmasked: new Set() },
+    )[0].items[0]
+    const saved = await firstItem()
+    assert.equal(saved.kind === 'assistant' && saved.text, answer)
+    openChatTurnJournal({ db }).createTurn({
+      id: 'retry', conversationId: request.sessionId, requestId: 'retry', status: 'running',
+      model: 'fixture', activeTurnIndex: 0, createdAt: 1,
+    })
+    const pending = await firstItem()
+    assert.equal(pending.kind === 'system' && pending.details?.projectionPending, true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

@@ -221,7 +221,11 @@ function injectThemeBootstrap(surface) {
   let html = readFileSync(indexPath, 'utf8')
   if (html.includes(THEME_BOOTSTRAP_SCRIPT_NAME)) return
 
-  const bootstrapMarkup = `<script src="./${THEME_BOOTSTRAP_SCRIPT_NAME}"></script>`
+  // The chat theme is parser-blocking. Include the same trusted script in
+  // its document so it can resolve storage while the React module compiles.
+  const bootstrapMarkup = surface.name === 'chat'
+    ? `<script>${RADIUS_CORE_THEME_BOOTSTRAP_SCRIPT.replace(/<\/script/giu, '<\\/script')}</script>`
+    : `<script src="./${THEME_BOOTSTRAP_SCRIPT_NAME}"></script>`
   const firstPaintBoundary = html.search(/<script\s+type="module"|<link\s+rel="stylesheet"|<\/head>/u)
   if (firstPaintBoundary >= 0) {
     html = `${html.slice(0, firstPaintBoundary)}    ${bootstrapMarkup}\n    ${html.slice(firstPaintBoundary)}`
