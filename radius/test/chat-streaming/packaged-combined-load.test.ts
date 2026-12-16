@@ -2,7 +2,30 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('preparation observer retains native promise identity and does not turn cancellation into success', async () => {
+  const promise = Promise.resolve(false)
+  class Window {
+    constructor(readonly id: number) {}
+    webContents = { isLoading: () => false, getURL: () => 'fixture' }
+    isDestroyed() { return false }
+    getActiveBrowserTabId() { return this.id + 10 }
+    getMainWebContentsViewBounds() { return { x: 0, y: 0, width: 100, height: 100 } }
+    getBrowserViewportPresentation() { return { activeSourceWindowId: this.id } }
+    prepareBrowserWindowPresentation(target: Window) { assert(target.id > 0); return promise }
+  }
+  const original = Window.prototype.prepareBrowserWindowPresentation
+  const observer = installNativePreparationObserver({ BrowserWindow: Window })
+  try {
+    assert.equal(new Window(1).prepareBrowserWindowPresentation(new Window(2)), promise)
+    assert.equal(await promise, false)
+    assert.equal(observer.records.length, 1)
+    assert.equal(observer.records[0].value, false)
+    assert.equal(observer.records[0].before.target.id, 2)
+  } finally { observer.dispose() }
+  assert.equal(Window.prototype.prepareBrowserWindowPresentation, original)
+})
 
 test('native download observer records failures instead of opening an uncaught-exception modal', () => {
   const expected = '/isolated/download.bin', item = { getSavePath: () => expected }

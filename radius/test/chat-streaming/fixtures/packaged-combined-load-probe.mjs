@@ -101,6 +101,29 @@ export function collectDownloadEvidence(item, status, expectedPath, readFile, ha
   } catch (error) { return { ...result, error: String(error) } }
 }
 
+export function installNativePreparationObserver(electron) {
+  const prototype = electron.BrowserWindow.prototype, original = prototype.prepareBrowserWindowPresentation
+  const records = []
+  const describe = window => window.isDestroyed() ? { id: window.id, destroyed: true } : {
+    id: window.id, loading: window.webContents.isLoading(), url: window.webContents.getURL(),
+    activeTabId: window.getActiveBrowserTabId(), bounds: window.getMainWebContentsViewBounds(),
+    presentation: window.getBrowserViewportPresentation(),
+  }
+  const wrapped = function (target, ...args) {
+    const record = { at: Date.now(), before: { source: describe(this), target: describe(target) } }
+    if (records.length < 512) records.push(record)
+    const result = original.call(this, target, ...args)
+    result.then(value => {
+      record.value = value
+      try { record.after = { source: describe(this), target: describe(target) } }
+      catch (error) { record.observerError = String(error) }
+    }, error => { record.error = String(error) })
+    return result
+  }
+  prototype.prepareBrowserWindowPresentation = wrapped
+  return { records, dispose() { if (prototype.prepareBrowserWindowPresentation === wrapped) prototype.prepareBrowserWindowPresentation = original } }
+}
+
 export async function readLoopbackMedia() {
   const m = window.__combinedMedia
   if (!m) throw Error('Media fixture is not running')
@@ -188,6 +211,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   }
   return {
     async prepare() {
+      await main(`globalThis.__combinedPreparationObserver=(${installNativePreparationObserver.toString()})(e);return true;`)
       source = await main(`const scope=await w.webContents.executeJavaScript('(async()=>(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope)()');
         if(!scope?.spaceId)throw Error('Missing authorized initial Space');return {windowId:w.id,spaceId:scope.spaceId};`)
       current = source; result.spaces.push(source)
@@ -288,10 +312,12 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       result.passed = true; save(); log('combined: media, download, documents and switching verified')
     },
     async diagnose() {
+      result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
       result.download = await main(`const d=globalThis.__combinedDownload;return d?{done:d.done,status:d.status,error:d.error,bytes:d.bytes,sha256:d.sha256}:null;`).catch(error => ({ error: String(error) }))
       save()
     },
     async cleanup() {
+      await main('globalThis.__combinedPreparationObserver?.dispose();return true;').catch(error => { result.cleanupError = String(error) })
       if (mediaPage) await page(mediaPage, `(${stopLoopbackMedia.toString()})()`).catch(error => { result.cleanupError = String(error) })
       await main(`const d=globalThis.__combinedDownload;if(d){d.session.removeListener('will-download',d.listener);
         if(!d.session.setDownloadPrefs({defaultDirectory:d.previous.defaultDirectory,promptForDownload:d.previous.promptForDownload}))throw Error('Could not restore fixture download preferences');}
