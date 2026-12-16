@@ -4,6 +4,44 @@ import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
 import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease, combinedSpaceIndex, summarizeCombinedLifecycle, readCombinedLifecycleHosts } from './fixtures/packaged-combined-load-probe.mjs'
 
+test('stable baseline lifecycle observation retains missing APIs as null, never fake checkpoints', () => {
+  const contents = { getOSProcessId: () => 101 }
+  const electron = { BrowserWindow: { fromId: (id: number) => ({ id, webContents: contents, getBrowserTabs: () => [] }) } }
+  const hosts = runInNewContext(`(${readCombinedLifecycleHosts.toString()})(electron,[{windowId:4}])`, { electron })
+  assert.equal(hosts[0].state, null)
+  assert.equal(hosts[0].resource, null)
+  hosts[0].coldCandidate = true
+  const summary = summarizeCombinedLifecycle([{ elapsedMs: 700000, runtime: { active: 8 }, hosts }])
+  assert.equal(summary.stableCheckpoint, false)
+  assert.deepEqual(summary.checkpointedWindowIds, [])
+  Object.assign(contents, { getRestorableHostState() { throw Error('native getter failed') } })
+  assert.throws(() => readCombinedLifecycleHosts(electron, [{ windowId: 4 }]), /native getter failed/)
+})
+
+test('only the explicit baseline may report lifecycle qualification unavailable; candidate gates stay strict', async () => {
+  for (const role of ['baseline', 'candidate']) {
+    const report = { manifest: { packageReceipt: { optimizationRole: role } } } as {
+      manifest: { packageReceipt: { optimizationRole: string } }, comparisonOnly?: boolean,
+      combinedBrowser: { lifecycle: { observations: unknown[], passed?: boolean | null, qualification?: string } },
+    }
+    if (role === 'candidate') assert.throws(() => createCombinedBrowserLoad({ report, requireMemoryOptimizations: false }), /Only an explicitly/)
+    const fixture = createCombinedBrowserLoad({ report, save() {}, stun: { url: 'isolated-test' },
+      combinedLifecycle: true, requireMemoryOptimizations: role !== 'baseline' })
+    const lifecycle = report.combinedBrowser.lifecycle
+    await assert.rejects(fixture.verifyLifecycle(), /Eight streams must remain active/)
+    lifecycle.observations.push({ elapsedMs: 700000, runtime: { active: 8 }, hosts: [] })
+    if (role === 'baseline') {
+      await fixture.verifyLifecycle()
+      assert.equal(report.comparisonOnly, true)
+      assert.equal(lifecycle.passed, null)
+      assert.equal(lifecycle.qualification, 'unavailable-in-stable-baseline')
+    } else {
+      await assert.rejects(fixture.verifyLifecycle(), /Require an observed native discard/)
+      assert.equal(lifecycle.passed, undefined)
+    }
+  }
+})
+
 test('serialized lifecycle snapshot preserves discarded tabs and cold checkpoints using only native getters', () => {
   const spaces = Array.from({ length: 7 }, (_, index) => ({ windowId: index + 1 }))
   const electron = { BrowserWindow: { fromId: (id: number) => ({ id,

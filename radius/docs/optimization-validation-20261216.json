@@ -3,20 +3,22 @@
   "date": "2026-12-16",
   "status": "in-progress-not-merge-qualification",
   "bases": {
-    "radiusMain": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+    "radiusMain": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
     "electronStable": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df"
   },
   "candidate": {
-    "radiusProduction": "34a8c0bf35adecc0b376abbdc82fd836fb4c491e",
+    "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
     "electron": "2c728f28e190b06b9350e156b5acef59699682b4",
-    "preview": "candidate_rHy1xGFfvIJwtLD2D3qw_WA7"
+    "preview": "candidate_rHy1xGFfvIJwtLD2D3qw_WA7",
+    "canonicalRadiusBuildAndPackageVerifier": "passed; preview native compile passed; exact-source native lifecycle qualification running"
   },
   "baseline": {
-    "radiusProduction": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+    "radiusProduction": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
     "electron": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df",
     "preview": "candidate_468AQWS3AEOGmeEIlDmGzg7v",
     "validationBranch": "codex/validate-performance-baseline-20261216",
-    "canonicalRadiusBuild": "passed; runtime packaging pending"
+    "canonicalRadiusBuild": "passed with matching hosted public configuration; complete package verifier passed",
+    "shortChatFunctionalSmoke": "passed: packaged-space-vm-4KC2zK; exact output and all eight drafts verified; guest cleanup verified. Not an alternating comparison trial."
   },
   "comparisonContract": {
     "environment": "Same dedicated 2-vCPU/4-GiB macOS Tart VM; fresh disposable profiles; serial measured workloads",
@@ -37,10 +39,14 @@
     "finalCommitCIAndPackage": "pending"
   },
   "focusedChecks": {
+    "latestMainMergeBridgeAndTurnTests": { "passed": 50, "failed": 0 },
+    "latestMainChatStreamingTests": { "passed": 202, "failed": 0 },
+    "latestMainChatSurfaceTests": { "passed": 844, "failed": 0, "files": 59 },
+    "baselineCompatibleCombinedAndHeavyFixtureTests": { "passed": 39, "failed": 0 },
     "checkpointAndNativeWindowSessionTests": { "passed": 81, "failed": 0 },
     "heavyChatFixtureTests": { "passed": 15, "failed": 0 },
     "electronProjectionTests": { "passed": 30, "failed": 0 },
-    "electronLifecycleLocal": { "passed": 16, "bundleUnavailableLocally": "rolldown missing; refreshed branch checkpoint-ownership CI passed" }
+    "electronLifecycleLocal": { "passed": 17, "failed": 0, "bundle": "passed after restoring exact-lockfile dependencies; supersedes the earlier missing-rolldown local limitation" }
   },
   "idleRetirementControl": {
     "run": "packaged-space-vm-4xAFxr",

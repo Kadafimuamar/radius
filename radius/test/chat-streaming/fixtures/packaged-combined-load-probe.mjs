@@ -236,10 +236,10 @@ export function summarizeCombinedLifecycle(observations) {
       for (const tab of host.tabs) if (tab.discarded) discardedTabs.add(tab.id)
       if (host.coldCandidate) {
         const first = checkpointed.get(host.windowId)
-        if (host.state.phase === 'checkpointed' && host.state.checkpointBytes > 0) {
+        if (host.state?.phase === 'checkpointed' && host.state.checkpointBytes > 0) {
           if (first === undefined) checkpointed.set(host.windowId, observation.elapsedMs)
           else if (observation.elapsedMs - first >= 15000) stableCheckpoint = true
-        } else if (first !== undefined) wakes.push({ windowId: host.windowId, elapsedMs: observation.elapsedMs, phase: host.state.phase })
+        } else if (first !== undefined) wakes.push({ windowId: host.windowId, elapsedMs: observation.elapsedMs, phase: host.state?.phase ?? null })
       }
     }
   }
@@ -252,17 +252,23 @@ export function readCombinedLifecycleHosts(electron, spaces) {
   return spaces.map((space, index) => {
     const target = electron.BrowserWindow.fromId(space.windowId), contents = target.webContents
     return { windowId: target.id, coldCandidate: index >= 3, pid: contents.getOSProcessId(),
-      state: contents.getRestorableHostState(), resource: contents.getBrowserResourceState(),
+      state: contents.getRestorableHostState?.() ?? null, resource: contents.getBrowserResourceState?.() ?? null,
       tabs: target.getBrowserTabs().map(tab => ({ id: tab.id, discarded: tab.discarded,
         crashed: tab.crashed, pid: tab.webContents?.getOSProcessId() ?? 0 })) }
   })
 }
 
-export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false, hostDeliveryDiagnostic = false, installDeliveryProbe }) {
+export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample, combinedLifecycle = false, hostDeliveryDiagnostic = false, installDeliveryProbe, requireMemoryOptimizations = true }) {
+  assert.equal(typeof requireMemoryOptimizations, 'boolean')
+  if (!requireMemoryOptimizations) {
+    assert.equal(report.manifest?.packageReceipt?.optimizationRole, 'baseline', 'Only an explicitly identified stable baseline may lack candidate APIs')
+    assert.equal(hostDeliveryDiagnostic, false, 'Native activity attribution requires the candidate')
+    report.comparisonOnly = true
+  }
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   if (hostDeliveryDiagnostic) assert.equal(typeof installDeliveryProbe, 'function')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
-    stun: stun.state,
+    stun: stun.state, requireMemoryOptimizations,
     scope: 'Short combined functional load. Real Spaces, materialized native tabs, unsaved edits, native download and synthetic localhost WebRTC audio/video/PiP alongside chat replay. Not microphone/camera quality, physical pressure, retirement, frame-latency or full combined acceptance.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
@@ -289,9 +295,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
   const documentPolicyCode = document => '(()=>{const d=window.webContents.fromId(' + document.tabId + ').getBrowserSurfaceDiagnostics();return {frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()'
   const documentMetadata = document => main(`const c=e.webContents.fromId(${document.pageId});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
-    const state={pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()};
+    const state={pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState?.()??null};
     const owner=e.BrowserWindow.fromId(${document.windowId});
-    state.host={pageId:owner.webContents.id,pid:owner.webContents.getOSProcessId(),loading:owner.webContents.isLoading(),resource:owner.webContents.getBrowserResourceState(),lifecycle:owner.webContents.getRestorableHostState(),presentation:owner.getBrowserViewportPresentation()};return state;`)
+    state.host={pageId:owner.webContents.id,pid:owner.webContents.getOSProcessId(),loading:owner.webContents.isLoading(),resource:owner.webContents.getBrowserResourceState?.()??null,lifecycle:owner.webContents.getRestorableHostState?.()??null,presentation:owner.getBrowserViewportPresentation()};return state;`)
   const documentNative = async document => {
     const state = await documentMetadata(document)
     state.policy = await main(`return e.BrowserWindow.fromId(${document.windowId}).webContents.executeJavaScript(${JSON.stringify(documentPolicyCode(document))});`)
@@ -308,14 +314,17 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     result.switches.push({ spaceId: target.spaceId, automationRoundTripMs: performance.now() - before })
   }
   const readMedia = async () => {
-    const native = await main(`const c=e.webContents.fromId(${mediaPage});return {resource:c.getBrowserResourceState(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),pid:c.getOSProcessId()};`)
+    const native = await main(`const c=e.webContents.fromId(${mediaPage});return {resource:c.getBrowserResourceState?.()??null,loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),pid:c.getOSProcessId()};`)
     const { resource } = native
     result.pendingMediaRead = { at: new Date().toISOString(), pageId: mediaPage, ...native }; save()
     const value = await page(mediaPage, `(${readLoopbackMedia.toString()})()`)
     assert.equal(value.connection, 'connected'); assert.equal(value.audioContext, 'running')
     assert.equal(value.pip, true); assert.equal(value.paused, false); assert.deepEqual(value.errors, [])
-    assert(!resource.cannotDiscardReasons.includes("The user has edited the tab's content"), 'Media protection must not be confounded by an unsaved edit')
-    assert(resource.cannotDiscardReasons.some(reason => /webrtc|picture.in.picture|playing|captur/i.test(reason)), 'Actual native media protection is required')
+    if (requireMemoryOptimizations) assert(resource, 'Candidate native media diagnostics are required')
+    if (resource) {
+      assert(!resource.cannotDiscardReasons.includes("The user has edited the tab's content"), 'Media protection must not be confounded by an unsaved edit')
+      assert(resource.cannotDiscardReasons.some(reason => /webrtc|picture.in.picture|playing|captur/i.test(reason)), 'Actual native media protection is required')
+    }
     value.nativeResource = resource
     delete result.pendingMediaRead
     for (const kind of ['audio', 'video']) assert(value.inbound.some(s => s.kind === kind && s.bytesReceived > 0), kind + ' must actually arrive')
@@ -351,8 +360,8 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   return {
     async prepare() {
       await main(`globalThis.__combinedPreparationObserver=(${installNativePreparationObserver.toString()})(e);return true;`)
-      source = await main(`const scope=await w.webContents.executeJavaScript('(async()=>(await window.browserShell.profiles.getCurrentProfile()).hostCheckpointScope)()');
-        if(!scope?.spaceId)throw Error('Missing authorized initial Space');return {windowId:w.id,spaceId:scope.spaceId};`)
+      source = await main(`const spaces=await w.webContents.executeJavaScript('window.browserShell.profiles.listSpaces()');
+        if(spaces.length!==1||!spaces[0].id)throw Error('Fixture requires exactly one initial Space');return {windowId:w.id,spaceId:spaces[0].id};`)
       current = source; result.spaces.push(source)
       save()
       for (let index = 1; index < 7; index++) {
@@ -445,8 +454,11 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       assert(combinedLifecycle && startedAt !== undefined)
       // Native getters only: executing in a cold renderer would itself wake it.
       const hosts = await main(`return (${readCombinedLifecycleHosts.toString()})(e,${JSON.stringify(result.spaces)});`)
-      const budget = await main('return e.app.getBrowserResourceBudget();')
-      assert(budget.automatic && budget.enabled, 'Keep the production automatic budget')
+      const budget = await main('return e.app.getBrowserResourceBudget?.()??null;')
+      if (requireMemoryOptimizations) {
+        assert(budget?.automatic && budget.enabled, 'Keep the production automatic budget')
+        assert(hosts.every(host => host.state && host.resource), 'Candidate lifecycle diagnostics are required')
+      }
       result.lifecycle.observations.push({ at: new Date().toISOString(), elapsedMs: performance.now() - startedAt, runtime, budget, hosts })
       result.lifecycle.summary = summarizeCombinedLifecycle(result.lifecycle.observations)
       save()
@@ -456,6 +468,12 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       const summary = result.lifecycle.summary = summarizeCombinedLifecycle(result.lifecycle.observations)
       save()
       assert(summary.activeAfterGrace, 'Eight streams must remain active beyond the untouched-Space grace')
+      if (!requireMemoryOptimizations) {
+        result.lifecycle.qualification = 'unavailable-in-stable-baseline'
+        result.lifecycle.passed = null
+        save()
+        return
+      }
       assert(summary.discardedTabIds.length > 0, 'Require an observed native discard, not merely a budget attempt')
       assert(summary.checkpointedWindowIds.length > 0 && summary.stableCheckpoint, 'Require an actual stable cold UI checkpoint while output continues')
       assert.deepEqual(summary.unexpectedColdHostObservations, [], 'Background output must not repeatedly revive an untouched UI')
@@ -479,8 +497,9 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         operation('verify:document-' + document.windowId + ':value')
         assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
         operation('verify:document-' + document.windowId + ':resource')
-        document.resource = await main(`return e.webContents.fromId(${document.pageId}).getBrowserResourceState();`)
-        assert(document.resource.cannotDiscardReasons.includes("The user has edited the tab's content"))
+        document.resource = await main(`return e.webContents.fromId(${document.pageId}).getBrowserResourceState?.()??null;`)
+        if (requireMemoryOptimizations) assert(document.resource, 'Candidate document protection diagnostics are required')
+        if (document.resource) assert(document.resource.cannotDiscardReasons.includes("The user has edited the tab's content"))
         delete result.pendingDocumentRead
       }
       operation('verify:download')
@@ -503,7 +522,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       if (combinedLifecycle) {
         try {
           const snapshot = await main(`return {runtime:globalThis.__heavyRuntime?.state?.(),
-            budget:e.app.getBrowserResourceBudget(),
+            budget:e.app.getBrowserResourceBudget?.()??null,
             hosts:(${readCombinedLifecycleHosts.toString()})(e,${JSON.stringify(result.spaces)})};`)
           result.lifecycle.failureObservation = { at: new Date().toISOString(),
             elapsedMs: startedAt === undefined ? null : performance.now() - startedAt, ...snapshot }
@@ -539,7 +558,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
       result.download = await main(`const d=globalThis.__combinedDownload;if(d)await d.refresh();return d?{done:d.done,status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource}:null;`).catch(error => ({ error: String(error) }))
       if (mediaPage) {
-        result.mediaFailureState = await main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),resource:c.getBrowserResourceState()}:null;`).catch(error => ({ error: String(error) }))
+        result.mediaFailureState = await main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),url:c.getURL(),resource:c.getBrowserResourceState?.()??null}:null;`).catch(error => ({ error: String(error) }))
         // Only after failure: bypass executeJavaScript's loading gate to tell
         // an unresponsive renderer from a pending page getStats() or load wait.
         // Never displace an existing debugger, and bound/detach our own probe.
