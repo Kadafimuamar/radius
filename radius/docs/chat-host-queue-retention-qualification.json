@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "status": "retaining-path-identified-fork-fix-awaiting-packaged-repeat",
+  "status": "packaged-queue-reduction-confirmed-overall-memory-and-ux-unqualified",
   "releaseReady": false,
   "baseline": {
     "electronCommit": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
@@ -79,8 +79,53 @@
       "fifoAndCompleteDispatchAfterAckBothRevisions": true,
       "scope": "Separate Node process with WeakRef and explicit GC, simulating stalled native acknowledgements against the actual lifecycle module. Not real IPC capacity, application memory or workload acceptance; no forced collection was introduced into the app."
     },
-    "packagedMemoryResult": "pending",
+    "packagedMemoryResult": "Three-minute diagnostic Tw2z8w confirms dramatically fewer Promise objects, but overall renderer footprint and completed interaction count do not establish a performance win. Full unprofiled run pending.",
     "typecheckAndLintLimitations": "Full fork typecheck has ten missing Node internal source imports; full changed-file lint has one pre-existing unused directive. See fork qualification record."
+  },
+  "packagedRepeat": {
+    "run": "packaged-space-vm-Tw2z8w",
+    "resultSha256": "06457e21d41ab618c964090882234699986b52cf99510307187b2672566e151c",
+    "diagnosticCompleted": true,
+    "acceptancePassed": false,
+    "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+    "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+    "radiusAsarByteIdenticalToBaseline": true,
+    "mainPreloadAndChatResourcesByteIdenticalToBaseline": true,
+    "completePackageVerifierPassed": true,
+    "previewWorkflowSucceeded": true,
+    "previewWorkflowRequiresNativePerformanceGate": true,
+    "nativeGateRawReceiptInspectedForThisBuild": false,
+    "heapSamples": [
+      { "targetSeconds": 60, "elapsedMs": 62109.773875, "usedBytes": 123032044, "baselineUsedBytes": 102275680 },
+      { "targetSeconds": 180, "elapsedMs": 180028.256, "usedBytes": 170421864, "baselineUsedBytes": 215203368 }
+    ],
+    "snapshot": {
+      "bytes": 156692190,
+      "sha256": "068364ea321339889e055b79269c570b841f4b43809fb8c44cc4e5e598318555",
+      "nodes": 1564101,
+      "edges": 6157201,
+      "selfBytes": 155022704,
+      "promiseObjects": 309,
+      "baselinePromiseObjects": 56233,
+      "promiseReactionObjects": 148,
+      "baselinePromiseReactionObjects": 56164
+    },
+    "completedTypingAndScrollInteractions": 65,
+    "baselineCompletedTypingAndScrollInteractions": 78,
+    "rendererFootprintSamplesMiB": [
+      { "approximateElapsedSeconds": 45, "baseline": 3423.9049682617188, "changed": 3336.5743408203125 },
+      { "approximateElapsedSeconds": 105, "baseline": 3518.7825927734375, "changed": 3424.292724609375 },
+      { "approximateElapsedSeconds": 165, "baseline": 3320.673828125, "changed": 4475.8272705078125 }
+    ],
+    "footprintTimingNote": "Estimated collection time is observation wall time minus metric sampleAgeMs, relative to profiler start. Samples are approximately one second apart across runs, not simultaneous. Do not compare stale displayed values as if they were fresh observations.",
+    "lastPreCaptureSwapMB": { "baselineAt164s": 1027.44, "changedAt175s": 1417.69 },
+    "lastNativeMessageActivity": { "started": 85365, "completed": 85365, "pending": 0, "elapsedMs": 174539.522875 },
+    "minimumHostFreeBytes": 12627316736,
+    "storageAbort": false,
+    "debuggerCleanupSucceeded": true,
+    "guestCleanupVerifiedAt": "2026-12-16T09:02:43.310Z",
+    "vmStoppedVerified": true,
+    "interpretation": "The massive JS promise chain is absent from this snapshot and the 180-second host heap is lower. This does not prove total memory, CPU, latency, throughput or long-run survival improved: fewer interaction cycles completed, late renderer footprint rose, and swap remained substantial. One intrusive diagnostic pair is not statistical acceptance. Full output and state restoration checks were not reached because the diagnostic intentionally exits after capture."
   },
   "harnessVerification": {
     "runner": "tsx --tsconfig tsconfig.test.json --test",
@@ -88,8 +133,7 @@
     "initialWrongRunnerAttempt": "Vitest does not register these node:test suites and fails their alias setup. Re-run under the repository's intended tsx/Node runner passed all 51; wrong-runner result is not a product failure."
   },
   "remaining": [
-    "Verify exact-source Preview and byte-identical Radius package",
-    "Repeat three-minute diagnostic to measure queue retention",
+    "Repeat matched measurements to establish variance; investigate higher downstream renderer footprint",
     "Complete full 900-second chat-only and primary combined tests without the intrusive profiler",
     "Prove lossless output, state restoration, agent continuity, protected media and repeated memory settlement",
     "Keep both PRs draft; do not publish a release based on diagnostics"
