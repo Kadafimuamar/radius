@@ -27,3 +27,4 @@ export {
   type ChatTurnLayoutBlockPlan,
   type ChatTurnLayoutPlan,
 } from './chatTurnDeterministicLayout'
+export type { ChatVirtualLayoutSnapshot } from './chatTurnVirtualization'

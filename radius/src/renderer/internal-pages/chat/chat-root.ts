@@ -1,4 +1,4 @@
-import type { ChatVirtualLayoutSnapshot } from '../../../../../packages/chat-ui/src/shells/chatTurnVirtualization'
+import type { ChatVirtualLayoutSnapshot } from '@inspector/chat-ui/shells'
 import type { Root } from 'react-dom/client'
 
 let root: Root | undefined
