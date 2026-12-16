@@ -239,7 +239,7 @@
     "cleanupVerified": true
   },
   "liveUndoCacheQualification": {
-    "status": "packaged-automatic-reclamation-passed-native-retest-and-cold-chat-state-pending",
+    "status": "native-and-packaged-reclamation-passed-cold-chat-restoration-failed",
     "electronImplementation": "770725586ae32bd02a7a9002c58b27286959623b",
     "preview": "candidate_LW1OfxQ0ImoaMSWZIWmMjPn5",
     "packageReceiptSha256": "3472e329d67bd0c2afceefea2672511c1b5d3a1334c191736ac9da1a29d201f7",
@@ -292,12 +292,41 @@
       "finalNativeBudget": { "status": "under-budget", "cacheEntries": 0, "cacheEntryLimit": 64, "evictedEntries": 24 },
       "scope": "Single sequential before/after memory comparison. Default automatic renderer budget, no forced GC/eviction/test pressure; cache admission resumes after a fresh under-budget sample. Top-level diagnostic passed stays false; explicit close-settlement functional pass is true. Does not qualify latency, cold chat UI state, a hard memory cap, or the full combined profile."
     },
-    "remaining": ["Automatic native budget retest", "Cold Undo drafts, file bytes, selection and historical scroll"],
+    "nativeRuntimeRetest": {
+      "run": "candidate-tart-XCIMxG",
+      "compiledSource": "770725586ae32bd02a7a9002c58b27286959623b",
+      "specCommit": "0ebf346c679edfc38633b66e2d84bbe85fcebe41",
+      "selectedPassed": 14,
+      "selectedFailed": 0,
+      "resultSha256": "aa0ddb7c310fc1311921c1cccca9f04fa48f6b70e7870046e7825861f8522d8f",
+      "cleanupSha256": "d2b22ba78146239bc3dc774314194916b0d602e9c02a9fcafa5306bb81695fbf",
+      "cleanupVerified": true,
+      "scope": "Real allocation and unchanged automatic sampling. Includes close at zero cache admission, cold form/history restore, password exclusion and deferred-close races. Production thumbnail/switch consumers also passed."
+    },
+    "coldChatRestorationFailure": {
+      "run": "packaged-space-vm-hHfHWx",
+      "resultSha256": "96b696e188e39e775c37465cd361aa4cdf44ace6cf1e38d5f51559c1e5281a4c",
+      "cleanupSha256": "8ca153dd126cc9281188d16bd3ddf6ab80a63d10ad40a72063b9af61d29e9593",
+      "cleanupVerified": true,
+      "warmRoundTripsPassed": 12,
+      "exactStreamsPassed": 2,
+      "sameElectronSession": true,
+      "storedDraftCharacters": 33042,
+      "renderedDraftCharacters": 33041,
+      "attachmentCardRestored": true,
+      "interpretation": "Shared composer hydration dropped trailing whitespace despite exact persistent draft. Fixed in 47bd755a; five real-editor regressions fail before and pass after. Old renderer-only fixture history was not a valid cold-restore precondition; fb9410a2 persists and reloads real product history. Selection/scroll remain unqualified, not attributed to a product defect from the old fixture."
+    },
+    "remaining": ["Latest-base native and packaged runtime", "Cold Undo drafts, file bytes, selection and historical scroll"],
     "upstreamRefreshObserved": {
       "radiusMain": "b5818004",
       "electronStable": "4170c7f8a0",
-      "integrated": false,
-      "scope": "Remote heads advanced after the pinned comparison was built. Finish isolated comparison, then merge and revalidate; these artifacts are not a latest-main qualification."
+      "integrated": true,
+      "radiusMergeCommit": "c37cf31ee81c59fe2a8e56eb5fbee1b1c82cec31",
+      "electronMergeCommit": "a5b0d5947e4a4539fa1cc5b9494863351c040527",
+      "radiusCanonicalBuild": "fb9410a2a8a9cdbc154eebbb74599d6c35f5f826",
+      "chatSurfaceTests": { "passed": 880, "failed": 0, "files": 61 },
+      "streamingTests": { "passed": 217, "failed": 0 },
+      "scope": "Canonical Radius production-resource build passed. Exact merged Electron preview and packaged runtime validation pending; historical memory results above do not qualify this latest-base pair."
     }
   },
   "limitations": [
