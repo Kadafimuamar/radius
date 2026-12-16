@@ -81,7 +81,7 @@ function queueKey(scopeId: string, conversationId: string): string {
   return `${scopeId}:${conversationId}`
 }
 
-function bodyWithChatContext(
+export function bodyWithChatContext(
   body: PreparedChatSend['body'],
   context: BrowserShellChatContextPayload,
 ): ServiceSendBody {
@@ -313,8 +313,6 @@ export function enqueuePageChatMessage(
   context: BrowserShellChatContextPayload,
   message: PageChatMessageEnvelope,
 ): QueuedConversationMessage {
-  const imageAttachments = message.imageAttachments ?? []
-  const imageAttachmentMetadata = stripTransientAttachmentData(imageAttachments)
   return browserShellQueuedMessagesStore.enqueue({
     scopeId: context.identity.scopeId,
     sessionId: context.identity.sessionId,
@@ -325,21 +323,32 @@ export function enqueuePageChatMessage(
     html: message.htmlContent ?? '',
     quoteAttachments: message.quoteAttachments ?? [],
     prepared: {
-      text: message.text,
+      ...preparePageChatMessage(message),
       ...(message.runtime ? { runtime: message.runtime } : {}),
-      metadata: {
-        pageReferences: pageReferencesFromTabAttachments(message.tabAttachments ?? []),
-        ...(message.clientMessageId ? { clientMessageId: message.clientMessageId } : {}),
-        ...(message.htmlContent ? { htmlContent: message.htmlContent } : {}),
-        ...(imageAttachmentMetadata.length ? { imageAttachments: imageAttachmentMetadata } : {}),
-        ...(message.quoteAttachments?.length ? { quoteAttachments: message.quoteAttachments } : {}),
-      },
-      body: {
-        ...(message.mentionContexts?.length ? { mentionContexts: message.mentionContexts } : {}),
-        ...(imageAttachments.length ? { imageAttachments } : {}),
-        ...(message.tabAttachments?.length ? { tabAttachments: message.tabAttachments } : {}),
-      },
     },
     chatContext: context,
   })
+}
+
+/** Identical attachment, reference and client identity handling for immediate and queued sends. */
+export function preparePageChatMessage(
+  message: Omit<PageChatMessageEnvelope, 'displayText' | 'runtime'>,
+): PreparedChatSend {
+  const imageAttachments = message.imageAttachments ?? []
+  const imageAttachmentMetadata = stripTransientAttachmentData(imageAttachments)
+  return {
+    text: message.text,
+    metadata: {
+      pageReferences: pageReferencesFromTabAttachments(message.tabAttachments ?? []),
+      ...(message.clientMessageId ? { clientMessageId: message.clientMessageId } : {}),
+      ...(message.htmlContent ? { htmlContent: message.htmlContent } : {}),
+      ...(imageAttachmentMetadata.length ? { imageAttachments: imageAttachmentMetadata } : {}),
+      ...(message.quoteAttachments?.length ? { quoteAttachments: message.quoteAttachments } : {}),
+    },
+    body: {
+      ...(message.mentionContexts?.length ? { mentionContexts: message.mentionContexts } : {}),
+      ...(imageAttachments.length ? { imageAttachments } : {}),
+      ...(message.tabAttachments?.length ? { tabAttachments: message.tabAttachments } : {}),
+    },
+  }
 }
