@@ -2,7 +2,43 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
-import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad } from './fixtures/packaged-combined-load-probe.mjs'
+import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution } from './fixtures/packaged-combined-load-probe.mjs'
+
+test('document execution diagnostic preserves an existing debugger and detects destroyed contents', async () => {
+  assert.deepEqual(await inspectDocumentExecution({ isDestroyed: () => true }, ''), { unavailable: 'destroyed' })
+  assert.deepEqual(await inspectDocumentExecution({ isDestroyed: () => false, debugger: { isAttached: () => true } }, ''),
+    { unavailable: 'debugger-already-attached' })
+})
+
+test('document execution diagnostic reads without activating or mutating and detaches its debugger', async () => {
+  let attached = false
+  const expected = 'Unsaved "synthetic" draft'
+  const contents = { isDestroyed: () => false, debugger: {
+    isAttached: () => attached, attach() { attached = true }, detach() { attached = false },
+    async sendCommand(method: string, params: { expression: string }) {
+      assert.equal(method, 'Runtime.evaluate')
+      return runInNewContext(params.expression, { document: { readyState: 'complete', visibilityState: 'hidden',
+        querySelector(selector: string) { assert.equal(selector, '#document'); return { value: expected } } } })
+    },
+  } }
+  const result = await inspectDocumentExecution(contents, expected)
+  assert.equal(result.valueMatchesExpected, true)
+  assert.equal(result.visibility, 'hidden')
+  assert.equal(attached, false)
+})
+
+test('document execution diagnostic bounds unresponsive renderers and detaches on rejection', async () => {
+  let attached = false
+  const contents = { isDestroyed: () => false, debugger: {
+    isAttached: () => attached, attach() { attached = true }, detach() { attached = false },
+    sendCommand: () => new Promise<never>(() => {}),
+  } }
+  assert.deepEqual(await inspectDocumentExecution(contents, '', 5), { timeout: true })
+  assert.equal(attached, false)
+  contents.debugger.sendCommand = () => Promise.reject(Error('native evaluation rejected'))
+  await assert.rejects(inspectDocumentExecution(contents, ''), /native evaluation rejected/)
+  assert.equal(attached, false)
+})
 
 test('final document timeout preserves its exact operation and native lifecycle instead of blaming media', async () => {
   const report = {} as { combinedBrowser: {

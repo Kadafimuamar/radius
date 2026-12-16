@@ -158,7 +158,22 @@ export function combinedPageHtml() {
     Array.from({ length: 500 }, (_, i) => '<p>Document row ' + i + ': deterministic browser workload text.</p>').join('')
 }
 
-export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun }) {
+export async function inspectDocumentExecution(contents, expected, timeoutMs = 2000) {
+  if (!contents || contents.isDestroyed()) return { unavailable: 'destroyed' }
+  const debuggerAPI = contents.debugger
+  if (debuggerAPI.isAttached()) return { unavailable: 'debugger-already-attached' }
+  let timer
+  debuggerAPI.attach('1.3')
+  try {
+    return await Promise.race([
+      debuggerAPI.sendCommand('Runtime.evaluate', { returnByValue: true,
+        expression: `(()=>{const value=document.querySelector('#document')?.value;return {readyState:document.readyState,visibility:document.visibilityState,valueLength:value?.length,valueMatchesExpected:value===${JSON.stringify(expected)}}})()` }),
+      new Promise(resolve => { timer = globalThis.setTimeout(() => resolve({ timeout: true }), timeoutMs) }),
+    ])
+  } finally { globalThis.clearTimeout(timer); if (debuggerAPI.isAttached()) debuggerAPI.detach() }
+}
+
+export function createCombinedBrowserLoad({ evaluate, until, pause, url, report, save, sample, stun, collectNativeSample }) {
   assert(stun?.url, 'Combined call must use the isolated STUN helper without a privacy-policy override')
   const result = report.combinedBrowser = { passed: false, spaces: [], switches: [], documents: [], mediaSamples: [],
     stun: stun.state,
@@ -167,6 +182,11 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
   let current, source, mediaPage, startedAt, downloadURL
   const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
+  const documentNative = document => main(`const c=e.webContents.fromId(${document.pageId});if(!c||c.isDestroyed())return {unavailable:'destroyed'};
+    const state={pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()};
+    const owner=e.BrowserWindow.fromId(${document.windowId});
+    state.policy=await owner.webContents.executeJavaScript('(()=>{const d=window.webContents.fromId(${document.tabId}).getBrowserSurfaceDiagnostics();return {frozen:d.frozen,pageVisible:d.pageVisible,process:d.primaryMainFrameProcess,hiddenPriorityState:d.hiddenBackgroundPriorityBudgetState,hiddenPriorityApplies:d.hiddenBackgroundPriorityBudgetApplyCount,hiddenLifecycle:d.hiddenBackgroundLifecycle}})()');
+    if(state.policy.process.osProcessId!==state.pid)throw Error('Document diagnostics target the wrong process');return state;`)
   const select = async target => {
     if (current.windowId === target.windowId) return
     const before = performance.now()
@@ -314,7 +334,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       for (const document of result.documents) {
         operation('verify:document-' + document.windowId + ':native-state')
         result.pendingDocumentRead = { pageId: document.pageId, tabId: document.tabId, windowId: document.windowId,
-          native: await main(`const c=e.webContents.fromId(${document.pageId});return {pid:c.getOSProcessId(),resource:c.getBrowserResourceState()};`) }
+          native: await documentNative(document) }
         operation('verify:document-' + document.windowId + ':value')
         assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
         operation('verify:document-' + document.windowId + ':resource')
@@ -335,6 +355,17 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       result.passed = true; operation('verify:complete'); log('combined: media, download, documents and switching verified')
     },
     async diagnose() {
+      if (result.pendingDocumentRead) {
+        const document = result.documents.find(d => d.pageId === result.pendingDocumentRead.pageId)
+        result.documentFailureState = await documentNative(document).catch(error => ({ error: String(error) }))
+        if (result.documentFailureState.pid > 0 && collectNativeSample) {
+          result.documentNativeSample = await collectNativeSample(result.documentFailureState.pid, 'document').catch(error => ({ error: String(error) }))
+        }
+        // Capture native scheduling before attaching: a debugger can change it.
+        result.documentRendererDiagnostic = await main(`return (${inspectDocumentExecution.toString()})(e.webContents.fromId(${document.pageId}),${JSON.stringify(document.draft)});`).catch(error => ({ error: String(error) }))
+        result.documentStateAfterDebugger = await documentNative(document).catch(error => ({ error: String(error) }))
+        save()
+      }
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
       result.download = await main(`const d=globalThis.__combinedDownload;if(d)await d.refresh();return d?{done:d.done,status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource}:null;`).catch(error => ({ error: String(error) }))
       if (mediaPage) {
