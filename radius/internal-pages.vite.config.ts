@@ -99,7 +99,8 @@ function preloadDynamicMainChunk(): Plugin {
       const byFileName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
       const preloadFiles: string[] = []
       const styleFiles: string[] = []
-      const queue: string[] = [mainChunk.fileName]
+      const transcript = chunks.find(chunk => chunk.facadeModuleId?.endsWith('/internal-pages/chat/open-transcript.tsx'))
+      const queue = transcript ? [transcript.fileName, mainChunk.fileName] : [mainChunk.fileName]
       const seen = new Set<string>()
       while (queue.length > 0) {
         const fileName = queue.shift() as string

@@ -4,6 +4,7 @@ import { startChatReplayAfterHandoff } from './replay-startup'
 import '../newtab/components/worktree-creation-failure.css'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { takeOpeningRoot } from './chat-root'
 import { parseChatPageUrl, parseSubagentPageUrl } from '@shared/chat/chat-url'
 import { sendChatSurfaceOpenUrlInSplit } from '@shared/internal-pages/chat-surface-commands'
 import { buildRadiusCoreTerminalPopoutPageUrl } from '@shared/internal-pages/urls'
@@ -335,7 +336,8 @@ const appElement = document.getElementById('app')
 if (!appElement) {
   throw new Error('Missing #app root for chat internal page')
 }
-createRoot(appElement).render(
+const root = takeOpeningRoot() ?? createRoot(appElement)
+root.render(
   <React.StrictMode>
     <BrowserShortcutsProvider>
       <SentryErrorBoundary boundaryName="internal-page-chat">

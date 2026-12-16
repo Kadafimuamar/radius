@@ -127,6 +127,9 @@ export interface ChatScrollableTranscriptProps<TUser extends ChatTranscriptUserE
    */
   virtualizeTurnGroups?: {
     overscanPx?: number
+    /** Preserve a detached reader across the same conversation's UI handoff. */
+    exportScroll?: (snapshot: ChatVirtualLayoutSnapshot) => void
+    takeScroll?: () => ChatVirtualLayoutSnapshot | undefined
     /**
      * Reports the transcript turn indexes intersecting the viewport. Callers
      * can hydrate rich historical primitives for those rows (and optionally
@@ -1068,6 +1071,17 @@ export function ChatScrollableTranscript<TUser extends ChatTranscriptUserEntry =
     bumpVirtualRowMeasurementVersion((version) => version + 1)
   }, [pinToBottom, restoreDisclosureAnchor, scrollToBottomOnMount])
 
+  const exportScroll = virtualizeTurnGroups?.exportScroll
+  const takeScroll = virtualizeTurnGroups?.takeScroll
+  React.useLayoutEffect(() => {
+    const container = scrollContainerRef.current
+    if (!container || !exportScroll) return
+    return () => {
+      const layout = previousVirtualLayoutRef.current
+      if (layout && !isAtBottom(container)) exportScroll({ ...layout, scrollTop: container.scrollTop })
+    }
+  }, [exportScroll])
+
   React.useLayoutEffect(() => {
     if (!virtualizeTurnGroupsEnabled) {
       previousVirtualLayoutRef.current = null
@@ -1076,7 +1090,14 @@ export function ChatScrollableTranscript<TUser extends ChatTranscriptUserEntry =
     const container = scrollContainerRef.current
     if (!container) return
     const previous = previousVirtualLayoutRef.current
-    if (restoreDisclosureAnchor(container)) {
+    const handoff = previous ? undefined : takeScroll?.()
+    const restored = handoff && resolveChatVirtualAnchorScrollTop(handoff, virtualRowOffsets, virtualRowKeys)
+    if (restored != null) {
+      stopFollowing()
+      container.scrollTop = restored
+      recordScrollPosition(container)
+      syncVirtualViewport(container)
+    } else if (restoreDisclosureAnchor(container)) {
       // The explicit disclosure anchor owns this transition, including any
       // range/measurement commit that lands between animation frames.
     } else if (shouldRenderVirtualTail) {
@@ -1107,6 +1128,8 @@ export function ChatScrollableTranscript<TUser extends ChatTranscriptUserEntry =
     recordScrollPosition,
     syncVirtualViewport,
     shouldRenderVirtualTail,
+    stopFollowing,
+    takeScroll,
     virtualizeTurnGroupsEnabled,
     virtualRowKeys,
     virtualRowOffsets,

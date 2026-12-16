@@ -1,3 +1,4 @@
+import { CHAT_TURN_VIEWPORT_MAX_EVENT_COUNT } from '../../src/shared/chat/contracts.ts'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -294,6 +295,40 @@ test('restores a cached source whose UTF-8 size exceeds the character cap but wh
     assert.ok(sizes.chars <= 64_000 && sizes.bytes > 64_000, `fixture must straddle the cap (chars=${sizes.chars}, bytes=${sizes.bytes})`)
     const loaded = await store.load(request)
     assert.deepEqual(restoredTurnSource(loaded.messages.at(-1)).finalAssistantBlocks, [multibyteAnswer])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('over-budget turns render durable replies and steers without a viewport round trip', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'radius-durable-restoration-'))
+  try {
+    const db = openAgentChatDatabase({ dbPath: join(dir, 'chat.sqlite') })
+    const journal = openChatTurnJournal({ db, blobDir: join(dir, 'blobs') })
+    const store = new SqliteChatHistoryStore(db)
+    const request = { scopeId: 'scope', sessionId: 'conversation' }
+    await store.save({ ...request, state: { messages: [
+      { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+      { id: 'answer', role: 'assistant', metadata: { turnId: 'turn' }, parts: [{ type: 'text', text: answer }] },
+      { id: 'steer', role: 'user', metadata: { delivery: 'steer', turnId: 'turn' }, parts: [{ type: 'text', text: 'Continue' }] },
+    ] } })
+    const turn = { id: 'turn', conversationId: 'conversation', requestId: 'request', status: 'completed' as const,
+      model: 'fixture', activeTurnIndex: 0, createdAt: 1 }
+    journal.createTurn(turn)
+    // Exceed the per-turn event limit without allocating large tool payloads.
+    db.prepare(`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n <= ?)
+      INSERT INTO events (turn_id, seq, event_id, kind, created_at, payload_json)
+      SELECT 'turn', n, 'turn:' || n, 'tool.completed', n, '{}' FROM numbers`).run(CHAT_TURN_VIEWPORT_MAX_EVENT_COUNT)
+    const read = async () => buildHistoricalMessageAgentRuns(
+      (await store.load(request)).messages as ChatMessage[], false, { unmasked: new Set() },
+    )[0].items
+    const items = await read()
+    assert.deepEqual(items.map(item => item.kind), ['system', 'assistant'])
+    assert.equal(items[0].kind === 'system' && items[0].presentation, 'steering')
+    assert.equal(items[1].kind === 'assistant' && items[1].text, answer)
+    journal.createTurn({ ...turn, id: 'retry', requestId: 'retry', createdAt: 2, status: 'running' })
+    const pending = await read()
+    assert.equal(pending[0].kind === 'system' && pending[0].details?.projectionPending, true)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

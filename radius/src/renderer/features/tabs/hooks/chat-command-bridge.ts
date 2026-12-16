@@ -1,3 +1,4 @@
+import { presentationRuntimeForSelection } from '@shared/internal-pages/newtab-presentation-policy'
 import { buildGitSnapshot, buildProjectSnapshot, toConversationSnapshot } from './chat-snapshot-context'
 import type {
   BrowserTabContext,
@@ -561,6 +562,9 @@ export function installChatCommandBridge(
       }
     }
     setRadiusCoreSurfaceChatConversationScope(wc, chatId)
+    if (chatId && snapshotRuntime && !deliveredSnapshot.signature) {
+      basePayload.runtimePresentation = presentationRuntimeForSelection(snapshotRuntime)
+    }
     wc.internalPages?.postMessage?.('chat:snapshot', basePayload)
     deliveredSnapshot.messageRevision = baseSession.messageRevision
     deliveredSnapshot.signature = chatId ? snapshotSignature : undefined
@@ -737,8 +741,10 @@ export function installChatCommandBridge(
     }
     unsubscribeSession?.()
     unsubscribeRadiusTurn?.()
+    // The initial lookup belongs to this binding. Advancing its generation
+    // here would repeat the same lookup when the page confirms readiness.
+    if (boundSessionKey !== null) historyBindingGeneration += 1
     boundSessionKey = sessionKey
-    historyBindingGeneration += 1
     loadedHistorySessions.clear()
     initializingHistorySessions.add(sessionKey)
     // The shared live-status subscription performs one initial request per

@@ -43,6 +43,7 @@ import type { ChatPageContextSeed } from '@shared/chat/chat-page-context'
 import type { NewtabTabSnapshot } from '@shared/internal-pages/contracts/chat'
 import { hostnameOrUrl } from '@renderer/features/chat/input/browser-shell-url-labels'
 import { connectPageFocus, pageFocus } from '../shared/page-focus'
+import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { internalPageLoadingMarkup } from '../shared/loading-placeholder'
 import { brandIconMarkup, type BrandIconName } from '@inspector/brand-icons/glyphs'
 import { DEFAULT_BROWSER_PROMPT_ENABLED } from './default-browser-prompt'
@@ -250,13 +251,28 @@ function pageContextCardMarkup(page: ChatPageContextSeed['page'] | null | undefi
 /** The runtime half of a presentation seed: all the composer controls need. */
 type BootRuntimePresentation = { runtime: ChatRuntimePresentation }
 
-function composerCardMarkup(presentationSeed?: BootRuntimePresentation | null, pageContext?: ChatPageContextSeed['page'] | null, startSurface = false, projectAttachment?: NewtabTabSnapshot['projectAttachment'], creationSeed?: ChatCreationSeed | null): string {
+function runtimeControlsMarkup(presentationSeed?: BootRuntimePresentation | null): string {
   const modelLabel = presentationSeed?.runtime.modelLabel ?? MODEL_SELECTOR_LABEL
   const intelligenceLabel = presentationSeed?.runtime.intelligenceLabel ?? EFFORT_LEVEL_LABEL
   const showIntelligence = presentationSeed?.runtime.showIntelligence !== false
   const showSpeed = presentationSeed?.runtime.showSpeed === true
   const speed = presentationSeed?.runtime.selection.speed ?? 'standard'
   const permissionMode = presentationSeed?.runtime.selection.permissionMode ?? 'default'
+  return (
+    `<div class="chat-input-toolbar-leading flex min-w-0 items-center gap-2">`
+    + `<div class="-ml-1 shrink-0">`
+    + `<button type="button" aria-label="Add context" title="Add context" `
+    + `class="inline-flex items-center justify-center size-8 rounded-full text-[var(--chat-toolbar-icon)] transition-colors">${PLUS_ICON}</button>`
+    + `</div>`
+    + permissionSelectorMarkup(permissionMode, presentationSeed?.runtime.selection.provider === 'antigravity')
+    + `</div>`
+    + `<div data-chat-runtime-effort="${showIntelligence}" class="chat-input-toolbar-trailing flex min-w-0 items-center justify-end gap-1">`
+    + (showSpeed ? speedToggleMarkup(speed) : '')
+    + modelSelectorMarkup(modelLabel, showIntelligence ? intelligenceLabel : undefined, presentationSeed?.runtime.modelIcon)
+  )
+}
+
+function composerCardMarkup(presentationSeed?: BootRuntimePresentation | null, pageContext?: ChatPageContextSeed['page'] | null, startSurface = false, projectAttachment?: NewtabTabSnapshot['projectAttachment'], creationSeed?: ChatCreationSeed | null): string {
   return (
     `<div class="pointer-events-auto relative mx-auto w-full max-w-3xl">`
     + (DEFAULT_BROWSER_PROMPT_ENABLED && startSurface && creationSeed?.defaultBrowserPrompt === 'visible' ? defaultBrowserPromptMarkup() : '')
@@ -279,16 +295,7 @@ function composerCardMarkup(presentationSeed?: BootRuntimePresentation | null, p
     + `</div></div>`
     + `<div class="overflow-visible transition-all duration-120 ease-in-out mt-1.5 max-h-10 opacity-100">`
     + `<div class="chat-input-toolbar flex items-center justify-between gap-3 px-0.5">`
-    + `<div class="chat-input-toolbar-leading flex min-w-0 items-center gap-2">`
-    + `<div class="-ml-1 shrink-0">`
-    + `<button type="button" aria-label="Add context" title="Add context" `
-    + `class="inline-flex items-center justify-center size-8 rounded-full text-[var(--chat-toolbar-icon)] transition-colors">${PLUS_ICON}</button>`
-    + `</div>`
-    + permissionSelectorMarkup(permissionMode, presentationSeed?.runtime.selection.provider === 'antigravity')
-    + `</div>`
-    + `<div data-chat-runtime-effort="${showIntelligence}" class="chat-input-toolbar-trailing flex min-w-0 items-center justify-end gap-1">`
-    + (showSpeed ? speedToggleMarkup(speed) : '')
-    + modelSelectorMarkup(modelLabel, showIntelligence ? intelligenceLabel : undefined, presentationSeed?.runtime.modelIcon)
+    + runtimeControlsMarkup(presentationSeed)
     + `<button type="button" disabled data-radius-boot-composer-send="" aria-label="Send message" `
     + `class="chat-input-send inline-flex items-center justify-center size-8 shrink-0 rounded-full bg-[var(--chat-input-send-bg)] text-[var(--chat-input-send-fg)] disabled:pointer-events-none disabled:opacity-50 transition-none">${ARROW_UP_ICON}</button>`
     + `</div></div></div></div>`
@@ -340,6 +347,18 @@ function bootShellMarkup(
     ? 'internal-chat-surface internal-chat-surface--start'
     : 'internal-chat-surface'
 
+  const frame = (
+    `<div data-chat-input-frame="" class="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-4 pb-1 pt-4" style="bottom:0px">`
+    + composerCardMarkup(presentationSeed, pageContext, startSurface, projectAttachment, creationSeed)
+    + `</div>`
+  )
+
+  // In a restored chat the textarea owns just the bottom dock. The transcript
+  // can paint and scroll independently while the rich editor initializes.
+  if (!startSurface) {
+    return `<div data-browser-shell-chat-presentation="fullscreen" data-radius-boot-surface="" class="relative h-full ${surfaceClass}">${frame}</div>`
+  }
+
   // ChatSurfaceLayout (fullscreen) inside ChatPageShell (contentWidth="full").
   return (
     `<div class="relative h-full w-full overflow-hidden bg-[#fffefe] dark:bg-[#000000]">`
@@ -351,10 +370,8 @@ function bootShellMarkup(
     + `<div data-browser-shell-chat-presentation="fullscreen" data-radius-boot-surface="" class="relative flex h-full min-h-0 flex-col ${surfaceClass}" `
     + `style="--chat-transcript-bottom-inset:96px;--chat-bottom-dock-height:0px">`
     + `<div class="absolute inset-y-0 left-0 min-w-0 overflow-hidden" style="right:0px">`
-    + `<div class="absolute inset-0 overflow-hidden">${startSurface ? startScreenMarkup(projectAttachment) : internalPageLoadingMarkup('chat')}</div>`
-    + `<div data-chat-input-frame="" class="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-4 pb-1 pt-4" style="bottom:0px">`
-    + composerCardMarkup(presentationSeed, pageContext, startSurface, projectAttachment, creationSeed)
-    + `</div>`
+    + `<div class="absolute inset-0 overflow-hidden">${startScreenMarkup(projectAttachment)}</div>`
+    + frame
     + `</div>`
     + `</div>`
     + `</div></div></div>`
@@ -448,6 +465,7 @@ export function mountChatBootShell(options: {
   initialComposerFocus?: boolean
   presentationSeed?: NewtabPresentationSeed | null
   /** This chat's own remembered runtime. Wins over the shared new-chat seed. */
+  chatId?: string | null
   chatRuntime?: ChatRuntimePresentation | null
   pageContext?: ChatPageContextSeed['page'] | null
   onRemovePageContext?: (id: string) => void
@@ -481,12 +499,30 @@ export function mountChatBootShell(options: {
     syncBootShellInputFrameGeometry(container)
   })
 
+  if (options.chatId && !options.startSurface) {
+    const unsubscribe = chatBootstrapSnapshot.subscribe(({ route, runtimePresentation }) => {
+      if (route.chatId !== options.chatId || !runtimePresentation) return
+      const toolbar = container.querySelector<HTMLElement>('.chat-input-toolbar')
+      const send = toolbar?.querySelector('[data-radius-boot-composer-send]')
+      if (!toolbar || !send) return
+      // Keep the live textarea, send handler and selection intact.
+      toolbar.innerHTML = runtimeControlsMarkup({ runtime: runtimePresentation })
+      toolbar.lastElementChild?.append(send)
+    })
+    onPrelaunchBootShellDismiss(unsubscribe)
+  }
+
   const handleResize = () => syncBootShellInputFrameGeometry(container)
 
   const mount = () => {
     if (!document.body) return
     document.body.appendChild(container)
     document.getElementById('radius-initial-page-loading')?.remove()
+    if (!options.startSurface) {
+      container.style.pointerEvents = 'none'
+      const app = document.getElementById('app')
+      if (app && !app.firstChild) app.innerHTML = internalPageLoadingMarkup('chat')
+    }
     wireComposerTextarea(container, options.initialComposerFocus === true)
     // Measure after the markup is live so the logo/composer sit exactly where
     // the app's measured layout (useInputFrameHeightVar) will put them.

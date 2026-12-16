@@ -358,6 +358,9 @@ export function useChatComposer({
     [composerController, shouldUseStartComposerController],
   )
 
+  // The prelaunch textarea stays editable through handoff, including IME.
+  // Commit the restored transcript before mounting the rich text editor.
+  const mountEditor = React.useDeferredValue(true, isStartSurface || !resolvedChatId)
   const composerInputContent = activePlanReply && !asyncQuestion.pending && !pendingPermissionSurface.pendingPermissionItem
     ? (
         <PlanReplyCard
@@ -406,7 +409,7 @@ export function useChatComposer({
           ) : null}
           {worktreeFailureMessage}
           {startComposerProjectControls}
-          <ChatPageComposer controller={visibleComposerController} draft={pageDraft} />
+          {mountEditor && <ChatPageComposer controller={visibleComposerController} draft={pageDraft} />}
         </div>
       )
 

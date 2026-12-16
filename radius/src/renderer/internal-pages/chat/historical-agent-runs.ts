@@ -72,6 +72,7 @@ export function buildHistoricalMessageAgentRuns(
   const runIndexByTurnIndex = new Map<number, number>()
   const turnIdByTurnIndex = new Map<number, string>()
   const steers: Array<{ turnId?: string; index: number }> = []
+  const durableReplies = new Set<string>()
   const restoredLayouts = new Map<string, { turnId?: string; source?: unknown }>()
   messages.forEach((message, messageIndex) => {
     if (message.role === 'user') {
@@ -116,7 +117,7 @@ export function buildHistoricalMessageAgentRuns(
       ? message.metadata.callId
       : `message-segment-${message.id}`
     const turnIndex = Math.max(0, currentTurnIndex)
-    const restoredLayout = message.metadata?.restoredTurnLayout as { turnId?: unknown; source?: unknown } | undefined
+    const restoredLayout = message.metadata?.restoredTurnLayout as { turnId?: unknown; source?: unknown; projectionUnavailable?: boolean } | undefined
     const turnId = message.metadata?.turnId ?? restoredLayout?.turnId
     if (typeof turnId === 'string') turnIdByTurnIndex.set(turnIndex, turnId)
     const run: AgentRunEntry = {
@@ -135,6 +136,15 @@ export function buildHistoricalMessageAgentRuns(
         },
       ],
     }
+    // A plain final answer already has the exact visible content. A Worked
+    // disclosure, plan or status block still needs its rich layout.
+    const source = restoredLayout?.source
+    if (run.turnId && run.turnId === restoredLayout?.turnId && (
+      restoredLayout.projectionUnavailable === true
+      || (isChatTurnRestorationSource(source) && source.orderedBlocks.length === 1
+        && source.orderedBlocks[0]?.kind === 'final-assistant'
+        && source.finalAssistantBlocks.length === 1 && source.finalAssistantBlocks[0].trim() === text)
+    )) durableReplies.add(run.key)
     if (projection && restoredLayout) restoredLayouts.set(run.key, {
       turnId: typeof restoredLayout.turnId === 'string' ? restoredLayout.turnId : undefined,
       source: restoredLayout.source,
@@ -168,10 +178,11 @@ export function buildHistoricalMessageAgentRuns(
   }
   return runs.map(run => {
     const count = steeringCounts.get(run.turnIndex) ?? 0
-    if (projection && !projection.unmasked.has(run.turnIndex)) {
+    const active = isStreaming && run.turnIndex === currentTurnIndex
+    if (projection && !projection.unmasked.has(run.turnIndex) && (active || !durableReplies.has(run.key))) {
       return pendingHistoricalRun(run, count, restoredLayouts.get(run.key), projection)
     }
-    if (isStreaming && run.turnIndex === currentTurnIndex) return run
+    if (active) return run
     if (!count) return run
     return { ...run, items: [
       ...Array.from({ length: count }, (_, ordinal) => ({

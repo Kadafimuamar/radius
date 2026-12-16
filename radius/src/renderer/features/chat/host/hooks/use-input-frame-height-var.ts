@@ -31,8 +31,9 @@ export function useInputFrameHeightVar({
 
     const inputFrame = inputFrameRef.current
     if (!inputFrame) return
+    let bootFrame = inputFrame.ownerDocument.querySelector<HTMLElement>('#radius-chat-boot-shell [data-chat-input-frame]')
 
-    const sync = () => {
+    const measure = (inputFrame: HTMLElement) => {
       const surface = surfaceRef.current
       if (!surface) return
 
@@ -51,15 +52,25 @@ export function useInputFrameHeightVar({
       )
     }
 
+    // Reserve the actual textarea height until the editor takes over.
+    const sync = () => {
+      if (bootFrame && !bootFrame.isConnected) {
+        resizeObserver?.unobserve(bootFrame)
+        bootFrame = null
+      }
+      measure(bootFrame ?? inputFrame)
+    }
+    let resizeObserver: ResizeObserver | undefined
     sync()
 
     if (typeof ResizeObserver === 'undefined') return
-    const resizeObserver = new ResizeObserver(sync)
+    resizeObserver = new ResizeObserver(sync)
     resizeObserver.observe(inputFrame)
+    if (bootFrame) resizeObserver.observe(bootFrame)
     const surface = surfaceRef.current
     if (surface) {
       resizeObserver.observe(surface)
     }
-    return () => resizeObserver.disconnect()
+    return () => resizeObserver?.disconnect()
   }, [bottomInsetExtra, inputFrameRef, isFullscreen, surfaceRef])
 }

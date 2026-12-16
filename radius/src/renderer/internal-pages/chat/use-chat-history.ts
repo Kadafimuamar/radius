@@ -1,3 +1,4 @@
+import { takeScroll } from './chat-root'
 import { useAsyncQuestionFlow } from '@renderer/features/chat/components/use-async-question-flow'
 import React from 'react'
 import { useTranscriptRuns } from '@inspector/chat-ui/hooks'
@@ -303,10 +304,11 @@ export function useChatHistory({ bridge, composerState }: {
   // Hidden tabs stop requesting new rich projections; their existing viewport
   // rows remain intact and all offscreen rows remain unmounted.
   const transcriptVirtualization = React.useMemo(() => ({
+    takeScroll: () => takeScroll(resolvedChatId),
     ...(isInternalChatPageVisible
       ? { onVisibleTurnIndexesChange: handleVirtualizedTurnIndexesChange }
       : {}),
-  }), [handleVirtualizedTurnIndexesChange, isInternalChatPageVisible])
+  }), [handleVirtualizedTurnIndexesChange, isInternalChatPageVisible, resolvedChatId])
   const citationSources = useConversationSources(snapshot?.conversation?.id ?? resolvedChatId)
   const messageAttachmentPreviewUrls = useBrowserShellMessageAttachmentPreviews(confirmedMessages)
 

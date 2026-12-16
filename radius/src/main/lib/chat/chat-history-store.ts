@@ -320,6 +320,12 @@ export class SqliteChatHistoryStore {
     for (const [index, message] of finalAssistantByTurn) {
       const layout = layouts.get(index)
       if (!layout) continue
+      if ('projectionUnavailable' in layout) {
+        if (isRecord(message.metadata) && message.metadata.turnId === layout.turnId) {
+          message.metadata = { ...message.metadata, restoredTurnLayout: layout }
+        }
+        continue
+      }
       const parts = Array.isArray(message.parts) ? message.parts : []
       const finalText = [...parts].reverse().find((part) => isRecord(part)
         && part.type === 'text' && typeof part.text === 'string' && part.text.trim())?.text

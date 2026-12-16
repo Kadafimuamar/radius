@@ -184,6 +184,7 @@ if (isChatRenderBenchmarkUrl() || isSubagentPage) {
     initialComposerFocus,
     startSurface: chatPageContextBootstrap.read().fresh || parseChatPageUrl(window.location.href) === null,
     presentationSeed,
+    chatId: bootChatId,
     chatRuntime: chatBootRuntime?.runtime,
     pageContext: pageContextForChat(chatPageContextBootstrap.read().seed,
       parseChatPageUrl(window.location.href), chatPageContextBootstrap.read().dismissedPageContextId),
@@ -199,6 +200,10 @@ const connectBootstrapSnapshot = () => chatBootstrapSnapshot.connect(
 if (!isSubagentPage) {
   window.addEventListener('electron-contentview-page-ready', connectBootstrapSnapshot, { once: true })
   connectBootstrapSnapshot()
+}
+
+if (bootChatId && !isSubagentPage && !isChatRenderBenchmarkUrl() && !chatPageContextBootstrap.read().fresh) {
+  void import('./open-transcript').then(({ openTranscript }) => openTranscript(bootChatId))
 }
 
 // Start fetching/parsing the app immediately behind first paint. The build

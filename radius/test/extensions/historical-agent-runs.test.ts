@@ -348,3 +348,16 @@ test('a last-reply update matches a full projection, preserving earlier rows and
     assert.equal(updateHistoricalReply(pending, before, after), undefined)
   }
 })
+
+test('only a settled matching durable reply can bypass projection loading', () => {
+  const projection = { unmasked: new Set<number>() }
+  const reply = (turnId: string, streaming = false) => buildHistoricalMessageAgentRuns([
+    message('user', 'user', 'Question'),
+    { ...message('reply', 'assistant', 'Saved'), metadata: {
+      turnId, restoredTurnLayout: { turnId: 'current', projectionUnavailable: true, revision: 'current:1' },
+    } },
+  ], streaming, projection)[0].items[0]
+  assert.equal(reply('current').kind, 'assistant')
+  assert.equal(reply('replaced').kind, 'system')
+  assert.equal(reply('current', true).kind, 'system')
+})

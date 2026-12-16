@@ -245,6 +245,8 @@ export interface ChatPageVisibilityStatePayload {
 }
 
 export interface ChatPageSnapshot {
+  /** Control labels for the editable composer before the page's catalogs load. */
+  runtimePresentation?: import('../../chat/chat-runtime-presentation-memory').ChatRuntimePresentation
   route: ChatPageRouteSnapshot
   presentation?: ChatPagePresentationSnapshot
   conversation?: ChatPageConversationSnapshot
