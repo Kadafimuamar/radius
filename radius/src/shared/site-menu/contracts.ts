@@ -72,16 +72,20 @@ export interface SiteMenuShowResponse {
 }
 
 export interface SiteMenuShowCertificateRequest {
-  /** Full URL of the active tab. The host + port are extracted via `new URL`. */
-  url: string
+  /**
+   * Native browser tab whose committed page's certificate to show. Main reads
+   * the chain Chromium verified for that page (`webContents.getCertificate()`);
+   * it never opens its own connection to the host.
+   */
+  tabId: number
 }
 
 export interface SiteMenuShowCertificateResponse {
   shown: boolean
   /**
-   * Set when the cert chain could not be fetched (offline, non-HTTPS URL,
-   * timeout, etc.). The renderer surfaces this as a console.warn — the
-   * panel itself just doesn't appear.
+   * Set when there is no certificate to show (unknown tab, page not loaded
+   * over TLS, fork without `getCertificate`). The renderer surfaces this as a
+   * console.warn — the panel itself just doesn't appear.
    */
   reason?: string
 }

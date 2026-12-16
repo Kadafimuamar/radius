@@ -8,8 +8,7 @@
 // namespace call (cookies/storage/contentSettings/clipboard) so the menu
 // stays a thin presentation layer over real browser state.
 
-import { ipcMain } from 'electron'
-import * as tls from 'node:tls'
+import { BrowserWindow, ipcMain } from 'electron'
 
 import {
   SITE_MENU_SHOW_CERTIFICATE_CHANNEL,
@@ -19,105 +18,10 @@ import {
   type SiteMenuShowRequest,
   type SiteMenuShowResponse,
 } from '@shared/site-menu/contracts'
+import { certificateChainDer, certificateForTab } from '@main/features/site-menu/site-certificate'
 import { createMacNativeSettingsBridge } from '@main/features/settings/native-settings-bridge'
 import { getNativeBrowserShellBridge } from '@main/features/native-shell/native-browser-shell-bridge'
 import { getNativeBrowserShellIdForWebContents } from '@main/features/native-shell/native-browser-shell'
-
-const CERT_FETCH_TIMEOUT_MS = 8000
-
-// Walks `tls.PeerCertificate.issuerCertificate` (leaf → root) collecting DER
-// encodings for `SFCertificatePanel`. The TLS stack returns a self-referential
-// link at the root, so we stop once we revisit a node — matches the loop
-// guard Node uses internally.
-function collectChainDer(leaf: tls.DetailedPeerCertificate | null): Buffer[] {
-  const chain: Buffer[] = []
-  let current: tls.DetailedPeerCertificate | undefined | null = leaf
-  const seen = new Set<tls.DetailedPeerCertificate>()
-  while (current && !seen.has(current)) {
-    seen.add(current)
-    if (current.raw && current.raw.length > 0) {
-      chain.push(Buffer.from(current.raw))
-    }
-    if (current.issuerCertificate && current.issuerCertificate !== current) {
-      current = current.issuerCertificate
-    } else {
-      current = null
-    }
-  }
-  return chain
-}
-
-function fetchCertificateChain(url: string): Promise<Buffer[]> {
-  return new Promise((resolve, reject) => {
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-    } catch {
-      reject(new Error('invalid-url'))
-      return
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'wss:') {
-      reject(new Error('not-https'))
-      return
-    }
-
-    const host = parsed.hostname
-    const port = parsed.port ? Number(parsed.port) : 443
-    if (!host || !Number.isFinite(port)) {
-      reject(new Error('invalid-host-port'))
-      return
-    }
-
-    // `rejectUnauthorized: false` so we can also surface the chain for sites
-    // that the user already accepted past an SSL interstitial. This is just
-    // a UI inspection — we never trust the chain ourselves.
-    const socket = tls.connect({
-      host,
-      port,
-      servername: host,
-      rejectUnauthorized: false,
-      ALPNProtocols: ['h2', 'http/1.1'],
-    })
-
-    let settled = false
-    const finish = (cb: () => void) => {
-      if (settled) return
-      settled = true
-      try {
-        socket.end()
-      } catch {
-        // ignore
-      }
-      socket.destroy()
-      cb()
-    }
-
-    const timer = setTimeout(() => {
-      finish(() => reject(new Error('timeout')))
-    }, CERT_FETCH_TIMEOUT_MS)
-
-    socket.once('secureConnect', () => {
-      // `getPeerCertificate(true)` returns the leaf with `issuerCertificate`
-      // links walking up to the (self-referential) root. That's exactly the
-      // shape `collectChainDer` expects.
-      const leaf = socket.getPeerCertificate(true) as tls.DetailedPeerCertificate | null
-      const chain = collectChainDer(leaf)
-      clearTimeout(timer)
-      finish(() => {
-        if (chain.length === 0) {
-          reject(new Error('no-chain'))
-        } else {
-          resolve(chain)
-        }
-      })
-    })
-
-    socket.once('error', (error) => {
-      clearTimeout(timer)
-      finish(() => reject(error))
-    })
-  })
-}
 
 export function registerSiteMenuHandlers(): void {
   const bridge = createMacNativeSettingsBridge()
@@ -187,21 +91,19 @@ export function registerSiteMenuHandlers(): void {
 
   ipcMain.handle(
     SITE_MENU_SHOW_CERTIFICATE_CHANNEL,
-    async (
-      _event,
+    (
+      event,
       request: SiteMenuShowCertificateRequest,
-    ): Promise<SiteMenuShowCertificateResponse> => {
+    ): SiteMenuShowCertificateResponse => {
       if (!bridge.isAvailable()) return { shown: false, reason: 'bridge-unavailable' }
-      const url = String(request?.url ?? '')
-      try {
-        const chain = await fetchCertificateChain(url)
-        const ok = bridge.showCertificatePanel(chain)
-        return { shown: ok, reason: ok ? undefined : 'panel-rejected' }
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : 'unknown'
-        console.warn('[browser-shell] certificate fetch failed', { url, reason })
-        return { shown: false, reason }
-      }
+      const { certificate, reason } = certificateForTab(
+        BrowserWindow.fromWebContents(event.sender),
+        Number(request?.tabId),
+      )
+      const chain = certificateChainDer(certificate)
+      if (chain.length === 0) return { shown: false, reason: reason ?? 'no-chain' }
+      const ok = bridge.showCertificatePanel(chain)
+      return { shown: ok, reason: ok ? undefined : 'panel-rejected' }
     },
   )
 }

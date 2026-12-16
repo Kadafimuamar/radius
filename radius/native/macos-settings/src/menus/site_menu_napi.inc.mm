@@ -240,8 +240,8 @@ static napi_value ShowSiteMenu(napi_env env, napi_callback_info info) {
     // host in the address bar; the lock symbol carries the secure/insecure
     // signal. For HTTPS pages the row is enabled and forwards the
     // `show-certificate` action to the renderer, which then asks the main
-    // process to fetch the cert chain via `tls.connect()` and pop
-    // `SFCertificatePanel`.
+    // process to read the tab's verified cert chain from the Electron fork
+    // and pop `SFCertificatePanel`.
     NSString* connectionLabel = secure ? @"Connection is secure" : @"Connection is not secure";
     NSMenuItem* connectionItem = [[NSMenuItem alloc]
       initWithTitle:connectionLabel

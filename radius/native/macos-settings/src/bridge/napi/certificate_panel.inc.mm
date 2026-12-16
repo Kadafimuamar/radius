@@ -1,9 +1,9 @@
 #pragma mark - Show Certificate Panel (N-API)
 
 // Surfaces the standard macOS `SFCertificatePanel` for a TLS chain. The
-// renderer fetches the active page's cert chain in the main process via
-// Node's `tls.connect()` and passes the DER-encoded leaf-first chain
-// down here as an array of ArrayBuffers / Buffers. This matches the panel
+// main process reads the chain Chromium verified for the tab's committed
+// page (`webContents.getCertificate()` in the Electron fork) and passes it
+// down here DER-encoded, leaf first, as an array of ArrayBuffers / Buffers. This matches the panel
 // the user sees from Safari / Keychain Access when they click the lock
 // icon, and reuses Apple's own UI for trust roots, validity, key usage,
 // and the Trust / Details disclosure rows.

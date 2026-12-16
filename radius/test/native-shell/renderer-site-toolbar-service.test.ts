@@ -337,8 +337,8 @@ test('site toolbar routes certificate and settings actions without owning their 
   const service = new RendererSiteToolbarService({
     getWindowScreenOrigin: () => ({ x: 0, y: 0 }),
     showMenu: async () => responses.shift() ?? { action: null },
-    showCertificate: async (url) => {
-      actions.push(`certificate:${url}`)
+    showCertificate: async (tabId) => {
+      actions.push(`certificate:${tabId}`)
       return { shown: true }
     },
   })
@@ -351,7 +351,7 @@ test('site toolbar routes certificate and settings actions without owning their 
     assert.equal(await service.openMenu(7, { x: 0, y: 0, width: 24, height: 24 }), true)
   }
   assert.deepEqual(actions, [
-    'certificate:https://example.test/7',
+    'certificate:7',
     'advanced',
     'threat',
   ])

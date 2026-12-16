@@ -48,14 +48,14 @@ export interface RendererSiteToolbarSnapshot {
 export interface RendererSiteToolbarHost {
   getWindowScreenOrigin: () => { x: number; y: number }
   showMenu: (request: SiteMenuShowRequest) => Promise<SiteMenuShowResponse>
-  showCertificate: (url: string) => Promise<{ shown: boolean; reason?: string }>
+  showCertificate: (tabId: number) => Promise<{ shown: boolean; reason?: string }>
 }
 
 function createWindowRendererSiteToolbarHost(): RendererSiteToolbarHost {
   return {
     getWindowScreenOrigin: () => ({ x: window.screenX, y: window.screenY }),
     showMenu: (request) => window.browserShell.showSiteMenu(request),
-    showCertificate: (url) => window.browserShell.showSiteCertificatePanel({ url }),
+    showCertificate: (tabId) => window.browserShell.showSiteCertificatePanel({ tabId }),
   }
 }
 
@@ -339,7 +339,7 @@ export class RendererSiteToolbarService {
         await target.webContents?.security?.pruneExpiredThreatAllowRules?.()
         return
       case 'show-certificate': {
-        const result = await this.host.showCertificate(target.url)
+        const result = await this.host.showCertificate(target.tabId)
         if (!result.shown && result.reason) {
           console.warn('[browser-shell] certificate panel unavailable', result.reason)
         }
