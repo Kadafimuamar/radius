@@ -100,10 +100,17 @@
     "sampleSymbolication": "Raw sample retained. Baseline symbols must not be reused for this different binary; no repeated precise stack attribution claimed yet.",
     "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T00:49:57.356Z", "vmStopped": true }
   },
+  "isolatedControls": {
+    "qualification": "isolated-media-control-qualification.json",
+    "status": "Five short controls pass on the same fixed fork: foreground, selected PiP, alternating Spaces, continuously hidden PiP, and continuously hidden PiP plus Space switching.",
+    "latestRun": "packaged-space-vm-IIgHNv",
+    "latestResult": "Nine media checks and 32 timed Space switches complete over 64 seconds; media stays hidden and protected. No packet loss reported, but 2180 concealed audio samples and a maximum frame-callback gap of about 800 ms are retained.",
+    "scope": "Single runs without heavy chat, bulk tabs or downloads. No calibrated physical-frame or audio quality pass. The combined failure remains unresolved."
+  },
   "interpretation": "The measured wait is in the renderer media pipeline, not merely a JavaScript loading gate, fixture getStats await, or a reported memory-policy retirement. A sample does not establish an infinite loop, exact lock ownership cycle, corruption, or the full causal mechanism. Do not remove locking or disable protection based only on this evidence.",
   "next": [
     "Completed: the exact first-registration fix passes its 12-case native control but the combined media stall repeats in Q6ag92. Keep investigating that separate failure.",
-    "Isolate same-VM WebRTC audio alone, then PiP and tab/Space switching; retain the failing combined profile.",
+    "Five short audio/video controls now pass. Next add browser-only and chat-only load separately to hidden media; retain the failing combined profile. Audio-only versus audio/video remains a separate useful control.",
     "Capture progress/parameters around NetEq expansion and distinguish a long critical section, repeat expansion and corrupted or pathological input.",
     "Compare controlled regular-tone and recorded speech-like signals, and normal host versus constrained VM, without discarding the original failing case.",
     "Keep physical audio/microphone quality unqualified: the VM was launched without host audio, and the workload uses synthetic loopback tracks."
