@@ -46,15 +46,25 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
       const pageId = await until('state fixture page',()=>main(`return e.webContents.getAllWebContents().find(c=>c.getURL()===${JSON.stringify(url)})?.id;`))
       const target = { tabId,pageId,conversationId,surfaceId,url,...chatSurfaceStateSeed(index) }
       targets.push(target)
+      if(coldUndo) await main(`globalThis.__stateFixtureSessions??=new Map();
+        __stateFixtureSessions.set(${JSON.stringify(surfaceId)},e.webContents.fromId(${pageId}).session);return true;`)
       await until('state fixture composer',()=>page(pageId,'Boolean(document.querySelector(\'[contenteditable="true"]\'))'))
       target.scope = await until('state fixture conversation context',()=>host(`(()=>{const h=window.__surfaceHost;
         const entry=Object.entries(h.store.getSnapshot().conversationsByScopeId).find(([,cs])=>cs.some(c=>c.id===${JSON.stringify(conversationId)}));
         return entry&&h.context(entry[0],${JSON.stringify(conversationId)})&&entry[0]})()`))
       if (!histories.has(conversationId)) {
-        await host(`(()=>{const h=window.__surfaceHost,id=${JSON.stringify(conversationId)},scope=${JSON.stringify(target.scope)};
-          h.service.getOrCreateSession(scope,id);h.service.setMessages(scope,id,Array.from({length:128},(_,i)=>({id:id+'-message-'+i,
+        const persisted = await host(`(async()=>{const h=window.__surfaceHost,id=${JSON.stringify(conversationId)},scope=${JSON.stringify(target.scope)};
+          const messages=Array.from({length:128},(_,i)=>({id:id+'-message-'+i,
             role:i%2?'assistant':'user',metadata:{activeTurnIndex:i>>1,turnId:id+'-history-'+(i>>1)},
-            parts:[{type:'text',text:i%2?'History '+(i>>1)+': '+'historical text '.repeat(260):'Question '+(i>>1)}]})));return true})()`)
+            parts:[{type:'text',text:i%2?'History '+(i>>1)+': '+'historical text '.repeat(260):'Question '+(i>>1)}]}));
+          const request={scopeId:scope,sessionId:id,persistenceRootPath:h.context(scope,id).identity.persistenceRootPath};
+          await window.browserShell.saveChatHistory({...request,state:{messages,persistence:{updatedAt:Date.now()}}});
+          const loaded=await window.browserShell.loadChatHistory(request);
+          h.historyRequests??=new Map();h.historyRequests.set(id,request);
+          h.service.getOrCreateSession(scope,id);h.service.setMessages(scope,id,loaded.messages);
+          return loaded.messages.map(message=>message.id)})()`)
+        assert.deepEqual(persisted,Array.from({length:128},(_,i)=>conversationId+'-message-'+i),
+          'Cold restoration requires real durable history, not renderer-only setMessages')
         histories.add(conversationId)
       }
       target.draft = `Surface ${index} 👩‍💻 selection and attachments ` + 'draft '.repeat(5500)
@@ -123,6 +133,14 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
     assert.deepEqual(result.failures,[])
     await sample('surface-state-streams-finished')
     if (coldUndo) {
+      result.coldUndo.persistedHistory=[]
+      for(const id of config.conversationIds) {
+        const ids=await host(`(async()=>{const h=window.__surfaceHost;
+          return (await window.browserShell.loadChatHistory(h.historyRequests.get(${JSON.stringify(id)}))).messages.map(m=>m.id)})()`)
+        result.coldUndo.persistedHistory.push({conversationId:id,messageIds:ids});save()
+        for(let i=0;i<128;i++) assert(ids.includes(id+'-message-'+i),
+          'Seeded history must still be durable after streaming, before cold Undo')
+      }
       for (const target of targets) {
         const originalPageId=target.pageId, originalTabId=target.tabId
         const closed=await host(`window.__surfaceHost.client().execute({type:'close',tabId:${originalTabId}})`)
@@ -154,9 +172,34 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
       result.coldUndo.passed=true
     }
     result.passed=true
+  } catch(error) {
+    // Read only after the primary assertion has failed. Do not repair state,
+    // retry the close/restore, or erase the original error with diagnostics.
+    result.failureObservations=[]
+    for(const target of targets) {
+      const observation=await page(target.pageId,`(()=>{
+        const editor=document.querySelector('[contenteditable="true"]');
+        const key='browser-shell.chat.page-state.v1:'+encodeURIComponent(${JSON.stringify(target.surfaceId+'\u0000'+target.conversationId)});
+        let stored;try{stored=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+        return {url:location.href,readyState:document.readyState,origin:performance.timeOrigin,
+          editorPresent:Boolean(editor),draftLength:editor?.textContent?.length??null,
+          draftMatches:editor?.textContent===${JSON.stringify(target.draft)},
+          storedStatePresent:Boolean(stored),storedDraftLength:stored?.composer?.draft?.length??null,
+          storedDraftMatches:stored?.composer?.draft===${JSON.stringify(target.draft)},
+          storedAttachmentIds:stored?.composer?.imageAttachments?.map(item=>item.id)??[],
+          attachmentTitles:[...document.querySelectorAll('[data-chat-input-shell] [data-attachment-card-title]')].map(node=>node.textContent),
+          messageKeys:[...document.querySelectorAll('[data-message-key]')].slice(0,20).map(node=>node.getAttribute('data-message-key')),
+          bodyTail:document.body.innerText.slice(-400)};})()`)
+        .catch(failure=>({error:String(failure)}))
+      const sameSession=coldUndo?await main(`return e.webContents.fromId(${target.pageId})?.session===globalThis.__stateFixtureSessions?.get(${JSON.stringify(target.surfaceId)});`).catch(()=>null):null
+      result.failureObservations.push({tabId:target.tabId,pageId:target.pageId,surfaceId:target.surfaceId,sameSession,observation})
+    }
+    save()
+    throw error
   } finally {
     for(const id of debuggers) await main(`const d=e.webContents.fromId(${id})?.debugger;if(d?.isAttached())d.detach();return true;`).catch(()=>{})
     result.runtimeCleanupSucceeded=await main('globalThis.__heavyRuntime?.cleanup();return true;').catch(()=>false)
+    if(coldUndo) await main('delete globalThis.__stateFixtureSessions;return true;').catch(()=>{})
     save()
   }
   assert(result.runtimeCleanupSucceeded)
