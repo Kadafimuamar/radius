@@ -264,7 +264,13 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       return {delivery:probe.snapshot(),hosts:${JSON.stringify(result.spaces)}.map(space=>{
         const c=e.BrowserWindow.fromId(space.windowId).webContents;
         return {windowId:space.windowId,state:c.getRestorableHostState(),resource:c.getBrowserResourceState()};})};`)
-    if (value) result.hostDeliveries.observations.push({ at: new Date().toISOString(), label, ...value })
+    assert(value, 'Host delivery observer disappeared')
+    assert.equal(value.hosts.length, result.spaces.length)
+    for (const host of value.hosts) {
+      assert(Array.isArray(host.resource.pendingHostActivities), 'Runtime lacks native activity-kind diagnostics')
+      assert.equal(host.resource.hasPendingHostActivity, host.resource.pendingHostActivities.length > 0)
+    }
+    result.hostDeliveries.observations.push({ at: new Date().toISOString(), label, ...value })
     save()
   }
   if (combinedLifecycle) result.lifecycle = { observations: [], policyModified: false,

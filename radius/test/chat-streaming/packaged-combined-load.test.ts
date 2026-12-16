@@ -4,6 +4,44 @@ import { runInNewContext } from 'node:vm'
 import { createSocket } from 'node:dgram'
 import { combinedPageHtml, readLoopbackMedia, stopLoopbackMedia, stunBindingResponse, startLocalStunFixture, collectDownloadEvidence, installNativePreparationObserver, createCombinedBrowserLoad, inspectDocumentExecution, probeDocumentWithBackgroundLease, probeHostWithBackgroundLease, combinedSpaceIndex, summarizeCombinedLifecycle } from './fixtures/packaged-combined-load-probe.mjs'
 
+test('host-delivery diagnostic rejects absent or inconsistent native labels and still restores observation', async () => {
+  for (const resource of [{}, { pendingHostActivities: [], hasPendingHostActivity: true }]) {
+    const report = {} as { combinedBrowser: { spaces: unknown[], hostDeliveries: { observations: unknown[], error?: string } } }
+    let restored = false
+    const fixture = createCombinedBrowserLoad({ report, save() {}, stun: { url: 'isolated-test' },
+      hostDeliveryDiagnostic: true, installDeliveryProbe() {},
+      async evaluate(code: string) {
+        if (code.includes('probe.snapshot()')) return { delivery: {}, hosts: [{ resource }] }
+        if (code.includes('delete globalThis.__combinedHostDeliveries')) restored = true
+        return true
+      },
+    })
+    report.combinedBrowser.spaces.push({ windowId: 1 })
+    await fixture.cleanup()
+    assert(report.combinedBrowser.hostDeliveries.error)
+    assert.equal(report.combinedBrowser.hostDeliveries.observations.length, 0)
+    assert.equal(restored, true)
+  }
+})
+
+test('host-delivery diagnostic retains matching activity labels without renderer execution', async () => {
+  const report = {} as { combinedBrowser: { spaces: unknown[], hostDeliveries: { observations: unknown[], error?: string } } }
+  const fixture = createCombinedBrowserLoad({ report, save() {}, stun: { url: 'isolated-test' },
+    hostDeliveryDiagnostic: true, installDeliveryProbe() {},
+    async evaluate(code: string) {
+      assert(!code.includes('executeJavaScript'))
+      if (code.includes('probe.snapshot()')) return { delivery: {}, hosts: [{ resource: {
+        pendingHostActivities: ['renderer-request'], hasPendingHostActivity: true,
+      } }] }
+      return true
+    },
+  })
+  report.combinedBrowser.spaces.push({ windowId: 1 })
+  await fixture.cleanup()
+  assert.equal(report.combinedBrowser.hostDeliveries.error, undefined)
+  assert.equal(report.combinedBrowser.hostDeliveries.observations.length, 1)
+})
+
 test('long combined schedule leaves four Spaces untouched after warm-up without stopping Space changes', () => {
   assert.deepEqual(Array.from({ length: 30 }, (_, i) => combinedSpaceIndex(i, true)),
     Array.from({ length: 30 }, (_, i) => i % 6 + 1))
