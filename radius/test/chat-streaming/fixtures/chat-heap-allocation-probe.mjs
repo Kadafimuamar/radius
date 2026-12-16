@@ -10,6 +10,16 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
   if (!['chat-host', 'chat-page'].includes(filePrefix)) throw Error('Invalid owned capture prefix')
   const maxSnapshotBytes = limits.maxSnapshotBytes ?? 512 * 1024 ** 2
   const timeoutMs = limits.timeoutMs ?? 120000
+  const commandTimeoutMs = limits.commandTimeoutMs ?? 5000
+  const command = async (method, params) => {
+    let timer
+    try {
+      return await Promise.race([
+        client.sendCommand(method, params),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(Error(method + ' command timeout')), commandTimeoutMs) }),
+      ])
+    } finally { clearTimeout(timer) }
+  }
   let attached = false, sampling = false, disposed = false
   const assertOpen = () => {
     if (disposed || !sampling || !client.isAttached()) throw Error('Heap probe is not active')
@@ -23,7 +33,7 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
     if (disposed) return
     disposed = true
     try {
-      if (sampling && client.isAttached()) await client.sendCommand('HeapProfiler.stopSampling')
+      if (sampling && client.isAttached()) await command('HeapProfiler.stopSampling')
     } finally {
       sampling = false
       if (attached && client.isAttached()) client.detach()
@@ -32,8 +42,8 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
   }
   try {
     client.attach('1.3'); attached = true
-    await client.sendCommand('HeapProfiler.enable')
-    await client.sendCommand('HeapProfiler.startSampling', { samplingInterval: 32768 })
+    await command('HeapProfiler.enable')
+    await command('HeapProfiler.startSampling', { samplingInterval: 32768 })
     sampling = true
   } catch (error) {
     await dispose()
@@ -41,10 +51,11 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
   }
   return {
     pid: contents.getOSProcessId(),
+    async heapUsage() { assertOpen(); return command('Runtime.getHeapUsage') },
     async sample(label) {
       assertOpen()
-      const heap = await client.sendCommand('Runtime.getHeapUsage')
-      const { profile } = await client.sendCommand('HeapProfiler.getSamplingProfile')
+      const heap = await command('Runtime.getHeapUsage')
+      const { profile } = await command('HeapProfiler.getSamplingProfile')
       if (!profile?.head || !Array.isArray(profile.samples)) throw Error('Missing allocation profile')
       const bytes = Buffer.from(JSON.stringify({ at: new Date().toISOString(), heap, profile }))
       if (bytes.length > 64 * 1024 ** 2) throw Error('Allocation profile exceeded capture cap')
@@ -108,28 +119,41 @@ export function createChatPageHeapSnapshotProbe({ evaluate, report, save, direct
   assert.equal(report.manifest.combinedChatProbe, false)
   const record = report.chatHeapAllocation = { status: 'created', targetRole: 'chat-page', completed: false,
     snapshotAfterMs: 60000, maximumSnapshotBytes: 512 * 1024 ** 2,
-    scope: 'Intrusive point-in-time snapshot of the first synthetic chat page after 60 seconds of the unchanged long replay. No interval allocation profile, latency, memory-settlement or workload acceptance.' }
+    scope: 'Intrusive point-in-time snapshot of the currently selected synthetic chat page after 60 seconds of the unchanged long replay. Does not wake a hidden page or change selection. No interval allocation profile, latency, memory-settlement or workload acceptance.' }
   const main = (body, timeout) => evaluate(`(async()=>{const e=process.mainModule.require('electron');${body}})()`, timeout)
-  let targetId
+  const ownedPages = new Map()
   return {
-    async start({ chatPageId } = {}) {
-      assert(Number.isSafeInteger(chatPageId) && chatPageId > 0, 'An explicit owned chat page is required')
-      targetId = chatPageId
-      record.webContentsId = targetId
+    async start({ chatPages } = {}) {
+      assert(Array.isArray(chatPages) && chatPages.length > 0, 'Explicit owned chat pages are required')
+      for (const page of chatPages) {
+        assert(Number.isSafeInteger(page.pageId) && page.pageId > 0 && Number.isSafeInteger(page.tabId) && page.tabId > 0 && /^heavy-fixture-[0-7]$/.test(page.conversationId), 'Invalid owned chat page')
+        assert(!ownedPages.has(page.pageId), 'Duplicate owned chat page')
+        ownedPages.set(page.pageId, { ...page })
+      }
       record.status = 'waiting-for-capture'; save()
     },
-    async observe(elapsedMs) {
-      assert(targetId, 'Pin the chat page before observing')
+    async observe(elapsedMs, { chatPageId } = {}) {
+      assert(ownedPages.size, 'Pin the chat pages before observing')
       if (record.completed) return true
       if (elapsedMs < record.snapshotAfterMs) return false
+      const page = ownedPages.get(chatPageId)
+      assert(page, 'Capture requires the selected owned chat page')
+      const targetId = page.pageId
+      record.webContentsId = targetId; record.conversationId = page.conversationId
       record.status = 'snapshotting'; record.elapsedMs = elapsedMs; save()
       try {
-        const value = await main(`const c=e.webContents.fromId(${targetId});
+        const identity = await main(`const c=e.webContents.fromId(${targetId});
           if(!c||c.isDestroyed())throw Error('Owned chat page disappeared');
-          const url=new URL(c.getURL());if(url.protocol!=='radius:'||url.hostname!=='chat'||url.searchParams.get('id')!=='heavy-fixture-0')throw Error('Refusing to profile a foreign page');
+          const url=new URL(c.getURL());if(url.protocol!=='radius:'||url.hostname!=='chat'||url.searchParams.get('id')!==${JSON.stringify(page.conversationId)})throw Error('Refusing to profile a foreign page');
+          if(globalThis.__memoryFixture.w.getActiveBrowserTabId()!==${page.tabId})throw Error('Refusing to wake a nonselected chat page');
+          return {pid:c.getOSProcessId(),url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState()};`)
+        Object.assign(record, identity, { stage: 'debugger-initialization' }); save()
+        await main(`const c=e.webContents.fromId(${targetId});
           globalThis.__chatHeapProbe=await (${installChatHeapProbe.toString()})(c,${JSON.stringify(directory)},process.mainModule.require('node:fs'),process.mainModule.require('node:crypto').createHash,{filePrefix:'chat-page'});
-          return {pid:__chatHeapProbe.pid,url:c.getURL(),focused:c.isFocused(),resource:c.getBrowserResourceState(),heapBeforeSnapshot:await c.debugger.sendCommand('Runtime.getHeapUsage')};`)
-        Object.assign(record, value); save()
+          return true;`)
+        record.stage = 'heap-usage'; save()
+        record.heapBeforeSnapshot = await main('return __chatHeapProbe.heapUsage();')
+        record.stage = 'heap-snapshot'; save()
         record.snapshot = await main("return __chatHeapProbe.snapshot('at-60s');", 150000)
         record.completed = true; record.status = 'captured'; save()
         return true

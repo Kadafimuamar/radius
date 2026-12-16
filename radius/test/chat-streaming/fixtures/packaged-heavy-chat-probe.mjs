@@ -319,12 +319,12 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     for (const tab of tabs) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
     await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
-    await allocationProbe?.start({ chatPageId: tabs[0].pageId })
+    await allocationProbe?.start({ chatPages: tabs.map(({ pageId, tabId, conversationId }) => ({ pageId, tabId, conversationId })) })
     await main('__heavyRuntime.start();return true;')
     replayStarted = performance.now()
     step('eight-streams-running')
     for (let iteration = 0; iteration < config.interactionCount; iteration++) {
-      if (allocationProbe && await allocationProbe.observe(performance.now() - replayStarted)) {
+      if (allocationProbe && await allocationProbe.observe(performance.now() - replayStarted, { chatPageId: selectedTab?.pageId })) {
         result.diagnosticOnly = true
         step('heap-diagnostic-captured-not-a-workload-pass')
         return
