@@ -23,6 +23,14 @@
     "heapUsedBytesAt60s180s300s": [133343148, 224150428, 469829364],
     "snapshotComplete": false,
     "partialSnapshotIsNotValidHeapEvidence": true,
+    "partialArchive": {
+      "file": "chat-host-at-300s.heapsnapshot.partial.gz",
+      "originalBytes": 536870058,
+      "archiveBytes": 92095490,
+      "originalSha256": "4e21eb0d45d5615d022eb3ac31bb0805f2fbd264ad5f1ba1b6d252523d421bfa",
+      "archiveSha256": "df8a0cdd65aca66d38867be1a5718d1be98edb5f0a98d42f1e310ed4c4ccd533",
+      "decompressedRoundtripVerifiedBeforeRemovingOriginal": true
+    },
     "debuggerCleanupSucceeded": true,
     "guestCleanupVerifiedAt": "2026-12-16T08:28:29.627Z"
   },
@@ -63,6 +71,14 @@
     "changedFocusedForkTests": { "passed": 81, "failed": 0 },
     "stalledAckBurst": { "messages": 10000, "baselineDispatched": 1, "changedDispatched": 10000, "fifoVerified": true },
     "productionRendererBundlesCompiled": true,
+    "isolatedJavaScriptRetentionDiagnostic": {
+      "messages": 10000,
+      "oldOriginalPayloadsRetainedBeforeAck": 10000,
+      "changedOriginalPayloadsRetainedBeforeAck": 0,
+      "originalPayloadsRetainedAfterAckBothRevisions": 0,
+      "fifoAndCompleteDispatchAfterAckBothRevisions": true,
+      "scope": "Separate Node process with WeakRef and explicit GC, simulating stalled native acknowledgements against the actual lifecycle module. Not real IPC capacity, application memory or workload acceptance; no forced collection was introduced into the app."
+    },
     "packagedMemoryResult": "pending",
     "typecheckAndLintLimitations": "Full fork typecheck has ten missing Node internal source imports; full changed-file lint has one pre-existing unused directive. See fork qualification record."
   },
