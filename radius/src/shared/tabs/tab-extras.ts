@@ -171,7 +171,7 @@ export function browserShellTabExtrasEqual(
   left: BrowserShellTabExtras | undefined,
   right: BrowserShellTabExtras | undefined,
 ): boolean {
-  return jsonValueSignature(persistedTabExtras(left)) === jsonValueSignature(persistedTabExtras(right))
+  return left === right || jsonValueSignature(persistedTabExtras(left)) === jsonValueSignature(persistedTabExtras(right))
 }
 
 export function browserShellMetadataHasPersistentTabIdentity(metadata: unknown): boolean {

@@ -1,6 +1,6 @@
 import type { BrandIconName } from '@inspector/brand-icons/glyphs'
 import { getChatAppFavicon } from '../../../../shared/tabs/chat-app-favicon.ts'
-import { isChatPageUrl, parseChatPageUrl, parseSubagentPageUrl } from '../../../../shared/chat/chat-url.ts'
+import { parseChatPageRoute } from '../../../../shared/chat/chat-url.ts'
 import {
   isProjectGitDiffPageUrl,
   parseFileViewerPageUrl,
@@ -223,16 +223,16 @@ export function deriveChatTabDisplayMetadata(
   rawUrl: string | undefined | null,
   state: ChatTabDisplayState,
 ): BrowserTabDisplayMetadata | null {
-  if (!isChatPageUrl(rawUrl)) return null
+  const route = parseChatPageRoute(rawUrl)
+  if (!route) return null
+  const { chatId, subagent } = route
 
-  const subagent = parseSubagentPageUrl(rawUrl)
   if (subagent) return {
     displayTitle: subagent.threadId ? `Subagent — ${subagent.name}` : 'Subagents',
     displayTitleSource: 'chat',
     faviconOverride: getSubagentFaviconDataUri(subagent.threadId ? subagent.name : null),
   }
 
-  const chatId = parseChatPageUrl(rawUrl)
   const faviconTheme = state.faviconTheme === 'dark' ? 'dark' : null
   if (!chatId) {
     return {
@@ -299,11 +299,11 @@ export function deriveChatAddressBarDisplayMetadata(
   state: ChatTabDisplayState,
   browserTabId?: number | null,
 ): ChatAddressBarDisplayMetadata | null {
-  if (!isChatPageUrl(rawUrl)) return null
+  const route = parseChatPageRoute(rawUrl)
+  if (!route) return null
+  const { chatId, subagent } = route
 
-  const chatId = parseChatPageUrl(rawUrl)
   const match = findChatTabConversationMatch(chatId, state)
-  const subagent = parseSubagentPageUrl(rawUrl)
   const displayTitle = subagent?.name ?? (!chatId
     ? DEFAULT_CHAT_CHROME_TITLE
     : match

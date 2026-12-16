@@ -36,12 +36,21 @@ export function buildSubagentPageUrl(conversationId: string, threadId: string | 
 }
 
 export function parseSubagentPageUrl(rawUrl: string | undefined | null): SubagentPageRoute | null {
+  return parseChatPageRoute(rawUrl)?.subagent ?? null
+}
+
+/** Chrome needs the surface, conversation and optional child together. */
+export function parseChatPageRoute(rawUrl: string | undefined | null): {
+  chatId: string | null
+  subagent: SubagentPageRoute | null
+} | null {
   const url = parseChatPageUrlObject(rawUrl)
-  const conversationId = url ? chatIdFromUrl(url) : null
-  if (!url || !conversationId) return null
-  if (!url.searchParams.has('subagent')) return null
+  if (!url) return null
+  const chatId = chatIdFromUrl(url)
+  if (!chatId || !url.searchParams.has('subagent')) return { chatId, subagent: null }
   const threadId = url.searchParams.get('subagent')?.trim() || null
-  return { conversationId, threadId, name: threadId ? url.searchParams.get('subagentName')?.trim() || 'Subagent' : 'Subagents' }
+  const name = threadId ? url.searchParams.get('subagentName')?.trim() || 'Subagent' : 'Subagents'
+  return { chatId, subagent: { conversationId: chatId, threadId, name } }
 }
 
 /**
