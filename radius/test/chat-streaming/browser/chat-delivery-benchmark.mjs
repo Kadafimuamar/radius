@@ -169,7 +169,9 @@ async function run() {
   await host('document.querySelector("contentview").whenInternalPageReady().then(() => true)')
   await page('(' + installObserver.toString() + ')()')
   const elapsed = async (id, start) => (await waitFor(() => page('window.marks.Tick' + id + 'End'), id)) - start
-  const restoreMs = Math.round(await elapsed(0, await host('(' + installHost.toString() + ')(5000)')))
+  const turns = Number(process.env.RADIUS_CHAT_BENCH_TURNS ?? 5000)
+  assert.ok(Number.isSafeInteger(turns) && turns >= 50)
+  const restoreMs = Math.round(await elapsed(0, await host('(' + installHost.toString() + ')(' + turns + ')')))
   let id = 0
   async function measure(method) {
     const times = []
@@ -203,13 +205,13 @@ async function run() {
   await page('(' + scrollTranscript.toString() + ')(true)')
   await waitFor(() => page('window.hasVisibleTurn("Tick' + id + 'End")'), 'live reply after scrolling')
   assert.equal(await page('document.body.textContent.split("Tick' + id + 'End").length'), 2)
-  console.log(JSON.stringify({ electron: process.versions.electron, startupJsBytes, restoreMs, patches, stream, resume, historyRows }))
+  console.log(JSON.stringify({ electron: process.versions.electron, startupJsBytes, turns, restoreMs, patches, stream, resume, historyRows }))
   win.destroy()
   // Local regression budgets. Exclude cold launch and provider latency.
   assert.ok(scripts.size >= 2 && startupJsBytes <= 3_800_000, 'check chat entry and preloaded JS budget')
-  assert.ok(restoreMs <= 400, '5,000-turn snapshot exceeded 400 ms')
+  assert.ok(restoreMs <= 400, `${turns}-turn snapshot exceeded 400 ms`)
   assert.ok(patches.p95Ms <= 16.7, 'long history patch exceeded one 60 Hz frame')
-  assert.ok(stream.p95Ms <= 100, 'live reply exceeded 100 ms')
+  assert.ok(stream.p95Ms <= 16.7, 'live reply exceeded one 60 Hz frame')
   assert.ok(resume.p95Ms <= 250, 'first reply after returning exceeded 250 ms')
 }
 

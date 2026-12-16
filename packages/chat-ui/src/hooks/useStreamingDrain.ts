@@ -23,7 +23,9 @@ export interface UseStreamingDrainResult {
   settledVersion: number
 }
 
-const SHORT_TAIL_LENGTH = 8
+// Short, naturally paced arrivals fit in one update. Reserve the animation
+// clock for bursts large enough to benefit from smoothing.
+const SHORT_TAIL_LENGTH = 16
 
 function useInstantReveal(live: boolean): boolean {
   const motion = React.useMemo(() => live && typeof window !== 'undefined'
@@ -63,7 +65,9 @@ export function useStreamingDrain({
   }, [key, source, isFinal, opts])
 
   const [reveal, setReveal] = React.useState({ key, length: text.length, settled: 0 })
-  const length = instant ? source.length : reveal.key === key ? reveal.length : 0
+  const visible = reveal.key === key ? reveal.length : 0
+  const shortTail = !opts && source.length - visible <= SHORT_TAIL_LENGTH
+  const length = instant || shortTail ? source.length : visible
   // Settle the hidden DOM in the same commit, including a pending backlog at
   // the moment the tab is hidden. No frame is guaranteed until it returns.
   if (reveal.key !== key || reveal.length !== length) {
@@ -92,7 +96,7 @@ export function useStreamingDrain({
           displayLen: shown, sourceLen: target, isFinal: current.isFinal,
           dtMs, opts: current.opts, previous,
         })
-        let next = !current.opts && target - shown <= SHORT_TAIL_LENGTH ? target : previous.nextLen
+        let next = previous.nextLen
         // Never render half a UTF-16 surrogate pair.
         if (next < target && /[\uD800-\uDBFF]/u.test(current.text.charAt(next - 1))) next++
         shown = next

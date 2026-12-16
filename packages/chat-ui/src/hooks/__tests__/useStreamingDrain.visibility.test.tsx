@@ -75,6 +75,15 @@ describe('hidden text settlement and foreground streaming', () => {
     vi.useRealTimers()
   })
 
+  it('shows naturally paced words on receipt without waiting for an animation frame', async () => {
+    const prefix = 'First'
+    await act(async () => root.render(<StreamingProbe text={prefix} />))
+    for (const suffix of [' word', ' word repeated', ' word repeated again.']) {
+      await act(async () => root.render(<StreamingProbe text={prefix + suffix} />))
+      expect(container.textContent).toBe(prefix + suffix)
+    }
+  })
+
   it.each([80, 120, 400])('settles all %i hidden characters while preserving animation for new foreground text', async (hiddenChars) => {
     const head = 'Already shown. '
     const restoredText = head + 'x'.repeat(hiddenChars)
