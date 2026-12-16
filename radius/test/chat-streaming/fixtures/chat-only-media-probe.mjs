@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { startLoopbackMedia, readLoopbackMedia, stopLoopbackMedia } from './packaged-combined-load-probe.mjs'
 import { assertMediaSample } from './isolated-media-probe.mjs'
+import { scheduleNativeSample } from './timed-native-sample.mjs'
 
 /** Supplies the existing heavy-chat runner's media hooks without bulk browser load. */
-export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, save, collectNativeSample, stun }) {
+export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, save, collectNativeSample, stun, timedMediaSample = false }) {
   assert(stun?.url, 'Missing explicit local STUN fixture')
   const result = report.chatOnlyMedia = { passed: false, samples: [],
     scope: 'Eight heavy chats plus one hidden synthetic WebRTC/PiP tab in one Space. No bulk website tabs, download, document edits or Space changes. Uses the unchanged 60-second heavy-chat replay and actual media counters; not full combined acceptance.' }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
-  let mediaPage, started
+  let mediaPage, started, sampleController
+  result.instrumented = timedMediaSample
   const page = script => main(`return e.webContents.fromId(${mediaPage}).executeJavaScript(${JSON.stringify(script)});`)
   const native = () => main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),loadingMainFrame:c.isLoadingMainFrame(),resource:c.getBrowserResourceState()}:null;`)
   const read = async () => {
@@ -53,7 +55,11 @@ export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, s
       assert.equal(result.mediaVisibility, 'hidden'); save()
     },
     async interleave(iteration) {
-      started ??= performance.now()
+      if (started === undefined) {
+        started = performance.now()
+        if (timedMediaSample) sampleController = scheduleNativeSample({ pid: result.samples[0].native.pid, delayMs: 35000,
+          collect: collectNativeSample, publish: record => { result.timedNativeSample = record; save() } })
+      }
       const remaining = started + iteration * 2000 - performance.now()
       if (remaining > 0) await pause(remaining)
       result.operation = 'interleave-' + iteration; save()
@@ -64,6 +70,7 @@ export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, s
       assert(last.currentTime > first.currentTime && last.presentedFrames > first.presentedFrames)
       for (const kind of ['audio', 'video']) assert(last.inbound.find(s => s.kind === kind).bytesReceived > first.inbound.find(s => s.kind === kind).bytesReceived)
       assert.equal(await main(`return e.webContents.fromId(${mediaPage}).session.getPrivacySecurityPrefs().webrtcIpHandlingPolicy;`), result.privacyPolicy)
+      if (timedMediaSample) assert.equal(result.timedNativeSample?.status, 'collected', 'Instrumented run requires its timed native evidence')
       result.passed = true; save()
     },
     async diagnose() {
@@ -77,6 +84,7 @@ export function createChatOnlyMediaLoad({ evaluate, until, pause, url, report, s
       save()
     },
     async cleanup() {
+      await sampleController?.cancel()
       if (!mediaPage) return
       try { await page(`(${stopLoopbackMedia.toString()})()`); result.cleanupSucceeded = true }
       // Let the parent finish removing replay handlers/debuggers, then enforce
