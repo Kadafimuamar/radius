@@ -88,6 +88,28 @@
     "candidateId": "candidate_GWy8o3T3V76HysJRxX-oWGQo",
     "cleanupVerified": true
   },
+  "hostCaptureRepeat": {
+    "run": "packaged-space-vm-OIaGOI",
+    "resultSha256": "fd80280665a5bab99fcd2f0fa5a8687f130befc381be72d084866fa019fc8842",
+    "electronSource": "228c5b41f9b5b559c45eb3d77b159708a6e2058b",
+    "radiusCheckoutCommit": "21f16c7eaa7e6cd0382853036e4da3c703c3f396",
+    "matchedRun": "packaged-space-vm-m2iPzi",
+    "allRuntimeFixtureAndResourceHashesMatch": true,
+    "passed": false,
+    "completed": "All 16 type/switch/scroll cycles, eight final chat drafts/output checks, first edited-document verification and final media read. Four-MiB download completed with expected hash.",
+    "failure": "Same 30-second inactive Space host native-state request timeout, before the second document read. Host PID891 is registered, ready, not loading and inactive, with zero queued operations and pending native activity.",
+    "sampleSha256": "a911fc80b7dcae2c8e27195399b3b1f9f4c7abdb8678103d9cc223655f201d12",
+    "failureOnlyLeaseRecoveryMs": 257,
+    "recoveryLeaseReleased": true,
+    "typingAutomationRoundTripP95Ms": 314.98883399999613,
+    "switchingAutomationRoundTripP95Ms": 4919.594750000004,
+    "budget": { "samples": 2, "evaluations": 1, "measuredRendererMemoryMiB": 0, "sampleAgeMs": 177653.364, "metricsFresh": false, "status": "waiting-for-metrics" },
+    "failureSwapUsedMiB": 1530.69,
+    "caveat": "Diagnostic reproduction, not a clean latency comparison. The remote replacement build's artifact download overlapped the tail of this baseline. Native stack remains unsymbolicated; no new hotspot claim.",
+    "cleanupVerified": true,
+    "finishedAt": "2026-12-16T03:28:47.350Z"
+  },
+  "memorySamplingControl": "memory-sampling-control-qualification.json",
   "fixtureChecks": { "chatStreaming": "124/124 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
   "standaloneChatControl": {
     "run": "packaged-space-vm-ogXo9l",
