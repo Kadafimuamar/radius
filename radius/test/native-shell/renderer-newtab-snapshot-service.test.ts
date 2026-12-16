@@ -462,6 +462,24 @@ test('navigation between chat routes replaces retry ownership on the same WebCon
   fixture.release()
 })
 
+test('returning to the same document does not restart catalog delivery', () => {
+  const fixture = targetingFixture('radius://chat/?id=stay')
+  fixture.bind()
+  fixture.ready()
+  fixture.flush()
+  fixture.posts.length = 0
+  const original = fixture.source.getSnapshot()
+  fixture.source.publish({ ...original, activeTabId: null,
+    tabs: original.tabs.map(tab => ({ ...tab, active: false })),
+  })
+  fixture.source.publish(original)
+  assert.deepEqual(fixture.posts, [])
+  assert.equal(fixture.timers.size, 0)
+  fixture.ready()
+  assert.deepEqual(fixture.posts.map(post => post.kind), ['global', 'tab'], 'a reload still bootstraps both snapshots')
+  fixture.release()
+})
+
 test('a ready background chat is retained only while its live document remains eligible', () => {
   const fixture = targetingFixture('radius://chat/')
   fixture.source.publish({ ...fixture.source.getSnapshot(), activeTabId: null,

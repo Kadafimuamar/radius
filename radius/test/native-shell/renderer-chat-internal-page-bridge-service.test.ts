@@ -145,6 +145,22 @@ test('chat bridge service owns active and background chat lifetimes', () => {
   assert.deepEqual(harness.refreshed, [])
 })
 
+test('ordinary tab focus does not resend a resident chat snapshot', () => {
+  const harness = createHarness()
+  const owner = {}
+  const input = bridgeInput()
+  harness.service.update(owner, input)
+  harness.refreshed.length = 0
+  harness.service.update(owner, {
+    ...input, activeTab: input.tabs[1], activeWebContents: input.getWebContentsById(2),
+  })
+  assert.deepEqual(harness.refreshed, [])
+  harness.service.update(owner, input)
+  assert.deepEqual(harness.refreshed, [1])
+  harness.service.update(owner, { ...input, runtimeSelectionRevision: 2 })
+  assert.deepEqual(harness.refreshed, [1, 2, 1])
+})
+
 test('chat bridge service re-sends snapshots when the open-tab list title, url or favicon changes', () => {
   const harness = createHarness()
   const owner = {}

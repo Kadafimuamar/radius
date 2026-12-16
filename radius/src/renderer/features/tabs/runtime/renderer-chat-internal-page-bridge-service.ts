@@ -18,6 +18,7 @@ export interface RendererChatInternalPageBridgeInput {
 }
 
 interface InstalledBridge {
+  refreshedTabId?: number | null
   cleanup: () => void
   input: RendererChatInternalPageBridgeInput
   surfaceBinding: ChatCommandBridgeSurfaceBinding | null
@@ -59,7 +60,6 @@ export class RendererChatInternalPageBridgeService {
   private owner: object | null = null
   private input: RendererChatInternalPageBridgeInput | null = null
   private readonly installed = new Map<number, InstalledBridge>()
-  private desiredSignature = ''
   private browserTabsSnapshotSignature = ''
   private runtimeSelectionRevision: number | null = null
   private readonly appearanceSurfaces = new Map<number, {
@@ -74,7 +74,6 @@ export class RendererChatInternalPageBridgeService {
     if (this.owner !== owner) {
       this.releaseLifetime()
       this.owner = owner
-      this.desiredSignature = ''
       this.browserTabsSnapshotSignature = ''
       this.runtimeSelectionRevision = null
       this.unsubscribeReady = this.runtime.subscribeReady(({ browserTabId }) => {
@@ -86,18 +85,13 @@ export class RendererChatInternalPageBridgeService {
     const desired = this.desiredBridges(input)
     this.reconcileAppearanceSurfaces(desired)
     if (this.owner !== owner || this.input !== input) return
-    const nextDesiredSignature = desired
-      .map((entry) => `${entry.webContents.id}:${entry.tabId ?? ''}`)
-      .sort()
-      .join('|')
     // Snapshots embed the open-tab list; re-send them when a tab's visible
     // identity (title, url, favicon) changes, not only when bridges change.
     const browserTabsSnapshotSignature = input.deps.browserTabs
       .map((tab) => [tab.tabId, tab.browserTabId ?? '', tab.title, tab.url, tab.favicon ?? ''].join('\u0000'))
       .join('\u0001')
     const refreshAll = (
-      nextDesiredSignature !== this.desiredSignature
-      || input.runtimeSelectionRevision !== this.runtimeSelectionRevision
+      input.runtimeSelectionRevision !== this.runtimeSelectionRevision
       || browserTabsSnapshotSignature !== this.browserTabsSnapshotSignature
     )
 
@@ -105,16 +99,23 @@ export class RendererChatInternalPageBridgeService {
     // A ready callback may synchronously publish chat state, replace this
     // owner, or release the window while a bridge is being installed.
     if (this.owner !== owner || this.input !== input) return
-    this.desiredSignature = nextDesiredSignature
     this.runtimeSelectionRevision = input.runtimeSelectionRevision
     this.browserTabsSnapshotSignature = browserTabsSnapshotSignature
 
-    if (refreshAll) {
+    // Focusing an ordinary page adds its command bridge. Its lifetime has
+    // no bearing on the snapshots of already-bound background chats.
+    const webContentsIds: number[] = []
+    for (const [id, entry] of this.installed) {
+      if (!refreshAll && entry.refreshedTabId === entry.tabId) continue
+      entry.refreshedTabId = entry.tabId
+      webContentsIds.push(id)
+    }
+    if (webContentsIds.length) {
       this.runtime.debugRefresh({
-        webContentsIds: [...this.installed.keys()],
+        webContentsIds,
         runtimeSelectionRevision: input.runtimeSelectionRevision,
       })
-      for (const webContentsId of this.installed.keys()) {
+      for (const webContentsId of webContentsIds) {
         this.runtime.refresh(webContentsId)
       }
     }
@@ -124,7 +125,6 @@ export class RendererChatInternalPageBridgeService {
     if (this.owner !== owner) return
     this.owner = null
     this.input = null
-    this.desiredSignature = ''
     this.browserTabsSnapshotSignature = ''
     this.runtimeSelectionRevision = null
     this.releaseLifetime()
