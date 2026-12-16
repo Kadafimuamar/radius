@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "inactive-registered-host-lease-recovery-measured-native-extension-build-pending",
+  "status": "registered-host-native-and-short-combined-functional-checks-pass-memory-sampling-open",
   "releaseReady": false,
   "parentInvestigation": "pip-priority-protection-investigation.json",
   "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
@@ -83,7 +83,7 @@
     "sampleSha256": "bde980dd239387d4faf37bbb2de78e8d13679071481debe022237a2d8302b31d",
     "sampleFrameworkUUID": "4C4C442F-5555-3144-A1F1-DCCD36B124FC",
     "recovery": "Failure-only background-rendering lease returns the same native-state query in 281ms, then releases. No debugger, selection, gesture or acceptance fallback.",
-    "nativeFollowUp": "Per-document execution protection extended to registered file-based application hosts, with unregistered-window and one-way exclusions. Build and runtime qualification pending; no general scheduler or automatic memory-management claim.",
+    "nativeFollowUp": "Per-document execution protection extended to registered file-based application hosts, with unregistered-window and one-way exclusions. Native and short combined functional qualification now pass; see hostExtensionQualification. No general scheduler or automatic memory-management claim.",
     "sourceCommit": "e439e96393308c75cfeb02b822b2e147ff8235e5",
     "candidateId": "candidate_GWy8o3T3V76HysJRxX-oWGQo",
     "cleanupVerified": true
@@ -108,6 +108,54 @@
     "caveat": "Diagnostic reproduction, not a clean latency comparison. The remote replacement build's artifact download overlapped the tail of this baseline. Native stack remains unsymbolicated; no new hotspot claim.",
     "cleanupVerified": true,
     "finishedAt": "2026-12-16T03:28:47.350Z"
+  },
+  "hostExtensionQualification": {
+    "electronSource": "e439e96393308c75cfeb02b822b2e147ff8235e5",
+    "candidateId": "candidate_GWy8o3T3V76HysJRxX-oWGQo",
+    "arm64ArchiveSha256": "103180c35ef0176412f87e973fd5ff4f805a07bdbb777c018a197829b1918da1",
+    "frameworkSha256": "759df5c49156d2c65e051960676bf2a3b114534f42592e4d5310dff07356c858",
+    "frameworkUUID": "4C4C4494-5555-3144-A103-70E508F3FB06",
+    "nativeCompile": "Exact-source artifact-only Preview succeeded. Archive source/checksums, framework identity and complete Radius package verified; application resources remain byte-identical.",
+    "nativeRuntime": {
+      "run": "candidate-tart-QmMJrk",
+      "resultSha256": "471e7b9492c642f441747aa28491bf30d4194664a8e9ddb9c661dddd1aba63e0",
+      "specCommit": "f4ea5fc6ee7927349401a8720d1a449c397ef84b",
+      "passed": true,
+      "counts": "Two new host cases, one existing holder request-lifetime regression, five budget configuration/toggle cases and two Radius consumer controls.",
+      "limit": "Filtered tests, not all host/budget cases. Optional dialog-cleanup addon unavailable; no dialogs used, explicit fixture/guest cleanup verified.",
+      "cleanupVerified": true
+    },
+    "combinedRuntime": {
+      "run": "packaged-space-vm-FOSevV",
+      "resultSha256": "279741ca783353fb54519362186785cb2ae5331f6763f53a89dd1cf38dd23f3e",
+      "radiusCheckoutCommit": "ae4027cb1f511961ae0836cf4b6dd0b24672d966",
+      "passed": true,
+      "matchedBaseline": "packaged-space-vm-OIaGOI",
+      "fixtureRadiusResourcesAndVMLimitsMatch": true,
+      "onlyFrameworkHashChanged": true,
+      "startedAt": "2026-12-16T03:32:12.622Z",
+      "finishedAt": "2026-12-16T03:35:24.628Z",
+      "workload": "70 materialized tabs across seven Spaces; eight chats with 5000 historical turns total, eight 60Hz replays for 60 seconds; seven edited documents, four-MiB download and synthetic loopback call/PiP media.",
+      "completed": "All 16 type/switch/scroll cycles, eight 33018-character drafts, 29288 exact journal events with matching output hashes, all seven edited document values/native protections, download hash and media checks. No timeout or failure-only recovery probe used.",
+      "typingAutomationRoundTripP95Ms": 385.67087499999616,
+      "switchingAutomationRoundTripP95Ms": 1179.2219579999946,
+      "media": { "currentTimeSeconds": 118.491357, "decodedFrames": 2842, "presentedCallbacks": 2534, "maxCallbackGapMs": 1142.699999999997, "receivedAudioSamples": 5682240, "concealedAudioSamples": 6322, "packetsLost": 0 },
+      "budget": { "samples": 2, "evaluations": 1, "measuredRendererMemoryMiB": 0, "sampleAgeMs": 186276.214, "metricsFresh": false, "status": "waiting-for-metrics", "reclaimAttempts": 0 },
+      "finalSwapUsedMiB": 1857.94,
+      "cleanupVerified": true,
+      "limitations": "Short functional pass, not full primary acceptance or smoothness. One-run automation p95 is not physical input-to-presented-frame latency. Media callback gap exceeds one second and memory sampling remains stale under combined load. Repeated 900-second lifecycle, memory settlement, pressure and live-agent qualification remain open."
+    },
+    "pipRuntime": {
+      "run": "packaged-space-vm-Afza5O",
+      "resultSha256": "810c78f11f51f4e8f29089a79cffc5cea75927a2a84807f3cd3c94fa4554898f",
+      "passed": true,
+      "phasesPassed": 5,
+      "cases": "Hidden muted video PiP, hidden paused video PiP, video PiP exit, document PiP entered from hidden owner, document PiP exit.",
+      "privacyPolicyUnchanged": true,
+      "cleanupVerified": true,
+      "scope": "Synthetic loopback media and explicit API user-gesture commands. Native lifecycle/priority control, not physical-input or audible playback quality."
+    },
+    "published": false
   },
   "memorySamplingControl": "memory-sampling-control-qualification.json",
   "fixtureChecks": { "chatStreaming": "124/124 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },

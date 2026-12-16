@@ -53,5 +53,5 @@
     "completedAt": "2026-12-16T03:23:36.663Z",
     "vmStopped": true
   },
-  "next": "Qualify the registered-host execution build, repeat the unchanged combined fixture, and inspect fresh measurement delivery under that load before changing memory policy."
+  "next": "The registered-host build now passes native and short combined functional checks (protected-document-execution-investigation.json), but combined measurements remain stale. Investigate measurement delivery under load before changing memory policy, then continue long-run lifecycle and settlement qualification."
 }
