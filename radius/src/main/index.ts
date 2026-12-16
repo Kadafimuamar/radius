@@ -8764,6 +8764,9 @@ app.whenReady().then(async () => {
     return runtime?.session ?? null
   })
   registerAgentTabsProjectionIpc((window, url) => browserWindowRuntimes.has(window.id) && isBrowserWindowHostDocument(url))
+  // Native selection publishes the shell more than once. Shortcut display
+  // strings depend on the immutable config snapshot, not the selected tab.
+  const spaceShortcutLabels = new WeakMap<object, ReadonlyMap<string, string | null>>()
   publishNativeProfileSpaces = registerNativeBrowserShellHandlers({
     windowAdapterForSender: sender => {
       const window = BrowserWindow.fromWebContents(sender)
@@ -8877,9 +8880,16 @@ app.whenReady().then(async () => {
       const window = BrowserWindow.fromWebContents(sender)
       const activeId = window ? spaceForWindow(window)?.id ?? null : null
       // Catalog membership is independent of native page readiness.
-      const keybindings = getBrowserKeybindingsSnapshot()
+      const config = getRadiusConfig().read()
+      let labels = spaceShortcutLabels.get(config)
+      if (!labels) {
+        labels = new Map(getBrowserKeybindingsSnapshot().commands
+          .filter(command => command.id.startsWith('profiles.switch-'))
+          .map(command => [command.id, command.display]))
+        spaceShortcutLabels.set(config, labels)
+      }
       return spaceRegistry.project(activeId).map((space, index) => ({ ...space,
-        shortcut: keybindings.commands.find(command => command.id === `profiles.switch-${index+1}`)?.display ?? undefined,
+        shortcut: labels.get(`profiles.switch-${index+1}`) ?? undefined,
       }))
     },
     spaceCreationForSender: sender => {
