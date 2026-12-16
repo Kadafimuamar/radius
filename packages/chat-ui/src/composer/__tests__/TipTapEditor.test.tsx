@@ -432,7 +432,10 @@ describe('TipTapEditor', () => {
     for (const value of ['external draft', '']) {
       await act(async () => { root.render(<TipTapEditor value={value} htmlValue={html ? value : undefined} onChange={() => {}} />) })
       await act(async () => { vi.runAllTimers() })
-      expect(mockEditor.commands.setContent).toHaveBeenLastCalledWith(value, { emitUpdate: false })
+      expect(mockEditor.commands.setContent).toHaveBeenLastCalledWith(
+        html ? value : { type: 'doc', content: [{ type: 'paragraph', content: value ? [{ type: 'text', text: value }] : [] }] },
+        html ? { emitUpdate: false, parseOptions: { preserveWhitespace: 'full' } } : { emitUpdate: false },
+      )
     }
   })
 

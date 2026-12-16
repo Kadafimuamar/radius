@@ -4,6 +4,7 @@ import * as React from 'react'
 import { EditorContent, useEditor, type Editor, type UseEditorOptions } from '@tiptap/react'
 import Placeholder from '@tiptap/extension-placeholder'
 import StarterKit from '@tiptap/starter-kit'
+import type { JSONContent } from '@tiptap/core'
 
 import { useToolHostContext } from '../tools/ToolHostContext'
 import { observeReadOnlyOverflow } from './observeReadOnlyOverflow'
@@ -51,6 +52,17 @@ type ChatInputEditorStorage = {
 const MAX_HEIGHT_PX = 180
 const BASE_HEIGHT_PX = 32
 const READ_ONLY_MAX_HEIGHT_PX = 60
+
+function draftDocument(value: string): JSONContent {
+  // A plain-text draft is not HTML. JSON avoids HTML entity decoding and
+  // whitespace normalization, including trailing spaces and empty lines.
+  const content: JSONContent[] = []
+  for (const [index, line] of value.split('\n').entries()) {
+    if (index) content.push({ type: 'hardBreak' })
+    if (line) content.push({ type: 'text', text: line })
+  }
+  return { type: 'doc', content: [{ type: 'paragraph', content }] }
+}
 
 function createDefaultExtensions(placeholder: string): UseEditorOptions['extensions'] {
   const defaultExtensions = [
@@ -116,6 +128,7 @@ export function TipTapEditor({
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const onLongTextPasteRef = React.useRef(onLongTextPaste)
   const onEditorReadyRef = React.useRef(onEditorReady)
+  const [initialContent] = React.useState(() => htmlValue ?? draftDocument(value))
   const { openLinkHref: hostOpenLinkHref } = useToolHostContext()
   const resolvedOpenLink = onOpenLink ?? hostOpenLinkHref
 
@@ -130,7 +143,8 @@ export function TipTapEditor({
   const editor = useEditor({
     immediatelyRender,
     extensions: extensions ?? createDefaultExtensions(placeholder),
-    content: htmlValue || value || '',
+    content: initialContent,
+    parseOptions: { preserveWhitespace: 'full' },
     editable: !disabled,
     onFocus: () => onFocus?.(),
     onBlur: () => onBlur?.(),
@@ -240,12 +254,15 @@ export function TipTapEditor({
       if (htmlValue !== undefined) {
         const currentHTML = editor.getHTML()
         if (htmlValue !== currentHTML) {
-          editor.commands.setContent(htmlValue || '', { emitUpdate: false })
+          editor.commands.setContent(htmlValue, {
+            emitUpdate: false,
+            parseOptions: { preserveWhitespace: 'full' },
+          })
         }
       } else {
         const currentText = editor.getText()
         if (value !== currentText) {
-          editor.commands.setContent(value || '', { emitUpdate: false })
+          editor.commands.setContent(draftDocument(value), { emitUpdate: false })
         }
       }
     }, 0)
