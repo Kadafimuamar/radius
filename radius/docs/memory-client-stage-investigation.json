@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "client-stage-diagnostic-rebuild-running-kernel-feasibility-passed",
+  "status": "client-stage-combined-test-complete-memory-sampling-still-fails",
   "releaseReady": false,
   "priorEvidence": "memory-client-reply-qualification.json",
   "question": "Separate delay before child RequestOSMemoryDump receives a request, prior Chrome-dump deferral, actual OS measurement, and return delivery. Do not infer a scheduling root cause merely from late successful replies.",
@@ -15,7 +15,7 @@
     "sourceCommit": "71f0db36d04a57c16a684e8e46ce4c70f8293db1",
     "candidateId": "candidate_GDzFNGzcQ8tWjuyKaaaFOyy-",
     "jobId": "job_OWOINLpzThW47CAZywh6q_kP",
-    "status": "leased/building; native compile and combined runtime still pending",
+    "status": "build succeeded; exact packaged combined diagnostic passed functional checks but failed memory freshness",
     "category": "disabled-by-default-electron.memory-measurement",
     "clientEvents": ["ClientChromeReceived", "ClientChromeDone", "ClientOSReceived", "ClientOSDeferred", "ClientOSMeasure", "ClientOSReplyReady"],
     "browserEvents": "Prior dispatch/reply/timeout/disconnection events plus Completed with explicit outcome.",
@@ -49,6 +49,47 @@
     "limitations": "No browser integration, signed/sandboxed app validation, VM pressure qualification, simulated PID reuse, process restart or reclamation acceptance. No production sampling policy changed.",
     "kernelSource": { "repository": "apple-oss-distributions/xnu", "revision": "f6217f891ac0bb64f3d375211650a4c1ff8ca1ea", "paths": ["bsd/kern/proc_info.c", "bsd/kern/kern_resource.c", "osfmk/kern/bsd_kern.c", "osfmk/kern/task.c"], "finding": "proc_pid_rusage takes a proc reference and checks same-user permission. fill_task_rusage and TASK_VM_INFO both read get_task_phys_footprint. Rusage returns a process birth stamp. This code inspection supports feasibility, not a tested lifecycle-safe browser implementation." }
   },
-  "verification": { "fixtureCommit": "55e03234dfaf605a0257d821ce1edf410f4d261b", "chatStreamingTestsPassed": 131, "failed": 0, "skipped": 0, "focusedEslint": "passed", "patchMetadataEntries": 759, "patchToolTestsPassed": 13, "correctedPatchApplicability": "passed on exact pinned source plus prerequisite category patches", "nativeRuntime": "pending" },
-  "next": "When the corrected build succeeds, package its exact framework with unchanged Radius production resources and run the combined profile with RADIUS_PACKAGE_MEMORY_TRACE=1 and RADIUS_PACKAGE_MEMORY_CLIENT_TRACE=1. Use client-stage evidence before finalizing a fork-owned collection fix. Preserve missing measurements and exact process lifetime; do not relax protected-work eligibility."
+  "verification": { "fixtureCommit": "55e03234dfaf605a0257d821ce1edf410f4d261b", "chatStreamingTestsPassed": 131, "failed": 0, "skipped": 0, "focusedEslint": "passed", "patchMetadataEntries": 759, "patchToolTestsPassed": 13, "correctedPatchApplicability": "passed on exact pinned source plus prerequisite category patches", "nativeRuntime": "32 eligibility/IPC/discard unit tests passed in build log; exact packaged combined diagnostic completed. Not the full native runtime suite." },
+  "combinedClientStageResult": {
+    "run": "packaged-space-vm-RZAt44",
+    "startedAt": "2026-12-16T04:50:22.201Z",
+    "finishedAt": "2026-12-16T04:54:10.259Z",
+    "fixtureCommit": "cacca43be1fc52b338183d4fb1e767fd1031c2c1",
+    "resultSha256": "00501b74b1d27279a9e4a0c1c94845dc0b18d69ddd1890381b971d37ef807d64",
+    "traceSha256": "e9364cbf0972bc0479086e81e0134ee52c0124c28c322021720979aba22da30b",
+    "analysisSha256": "de91888ff85c1b9e4c70d8cd2b87d6dca7b626b23e80e568809dab5aba9ccc8c",
+    "archiveSha256": "5b3f97b33b35c27f7ffb5451c7f810e42129ab977fca6ae43dcdd10edc3fb875",
+    "frameworkSha256": "fda79bda990a7f89f814f5c8847ecbe358a108ffd51c1b20cce8f960e12cea48",
+    "environment": "Dedicated Tart VM, 2 CPUs and 4GiB RAM. Real unsigned packaged Radius with unchanged production resources; deterministic local agent-output replay, not live model calls.",
+    "workload": "70 materialized tabs across seven Spaces, eight conversations with 625 history turns each (5000 total), eight concurrent 60Hz replay streams for 60 seconds, typing/conversation switching/scrolling, seven editable documents, synthetic media and a 4MiB download. This run records 40 Space switches.",
+    "functionalPassed": true,
+    "correctness": "Eight streams continued to completion, eight drafts restored, journal/output/UI assertions and document/download/media checks passed. This does not establish real UI retirement or full lifecycle continuity.",
+    "memoryBoundQualified": false,
+    "globalRequests": [
+      { "guid": 2, "clients": 82, "onTimeReplies": 45, "pendingAtTimeout": 37, "lateSuccessfulReplies": 13, "outcome": "timeout" },
+      { "guid": 3, "clients": 82, "onTimeReplies": 13, "pendingAtTimeout": 69, "lateSuccessfulReplies": 17, "outcome": "timeout" },
+      { "guid": 4, "clients": 82, "onTimeReplies": 19, "pendingAtTimeout": 63, "lateSuccessfulReplies": 2, "outcome": "timeout" }
+    ],
+    "clientStages": {
+      "received": 118,
+      "ready": 115,
+      "readyOutcomeSuccess": 115,
+      "deferred": 0,
+      "allObservedPendingChromeCountsZero": true,
+      "uniqueCompleteStageTriples": 115,
+      "receiveToReadyMs": { "p50": 0.322, "p95": 5490.731167, "max": 80935.01175 },
+      "receiveToMeasureEntryMs": { "p50": 0.313, "p95": 5223.038, "max": 75650.65075 },
+      "measureEntryToReplyReadyMs": { "p50": 0.009, "p95": 4.082, "max": 5284.361 },
+      "example": "PID 1404, client-local request 1, ordinary local document tab: received at trace 117.487599125s; measurement entry at 193.138249875s; success/reply-ready at 198.422610875s. No observed prior-Chrome-dump dependency. PID 1402 independently spends 11101.097334ms before measurement entry and 4.082ms from entry to reply-ready.",
+      "scopeCorrection": "ClientOSMeasure is a wall-time scope around the entire PerformOSMemoryDump function, including the reply callback after ClientOSReplyReady. Its slice duration is NOT isolated OS syscall time or CPU time. Entry-to-ready also includes allocation, scheduling and tracing overhead. Three measure scopes lack an end; do not turn those into zero durations."
+    },
+    "budget": { "samples": 2, "evaluations": 1, "sampleAgeMs": 157413.292, "metricsFresh": false, "status": "waiting-for-metrics", "reclaimAttempts": 0, "successfulPasses": 0 },
+    "instrumentedAutomationP95Ms": { "typing": 602.856375, "conversationSwitching": 1606.789625 },
+    "finalGuestSwapMiB": 1276.62,
+    "traceQuality": "416831 bytes; Perfetto reports no positive error/drop/discard/overwrite counters in the checked stats. Three unfinished measure scopes and three unmatched receives remain. Trace-window bounds and instrumentation overhead still apply; absence of loss counters is not exhaustive capture proof.",
+    "interpretation": "Global sampling still fails without enabling broad memory-infra tracing. Positive client-stage evidence establishes very long delays within ordinary renderer request handling, not only return-message delivery. Observed requests are not waiting for a prior Chrome dump. Scheduling, paging and instrumentation costs are not separated by this trace; no unique root cause or permanent deadlock is claimed.",
+    "cleanup": "Guest test directory verified absent and synchronized at 2026-12-16T04:54:13.151Z; dedicated VM verified stopped.",
+    "limits": "Instrumented short diagnostic, not physical-input/frame latency acceptance. Not 900-second repeated lifecycle, restart/PID-reuse, protected live-call or real-agent qualification. No production collector fix, stable release, signing/notarization or app dependency bump. Native framework and diagnostic fixtures changed relative to the previous trace; not a single-variable performance comparison."
+  },
+  "next": "Qualify fork-owned kernel footprint collection off the browser main thread without depending on background-renderer execution. Test exact process identity, restarts/PID reuse, exited or unreadable processes and complete-snapshot semantics; missing measurements must not become zero. Then rerun the constrained combined workload and repeated long lifecycle with unchanged protection rules."
 }
