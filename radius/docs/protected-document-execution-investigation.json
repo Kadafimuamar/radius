@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "native-cause-isolated-request-lease-build-running",
+  "releaseReady": false,
+  "parentInvestigation": "pip-priority-protection-investigation.json",
+  "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
+  "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "machine": { "cpus": 2, "memoryBytes": 4294967296 },
+  "reproduction": {
+    "run": "packaged-space-vm-uZL0lX",
+    "resultSha256": "44214f7a80df04c1d29d90304edf046b5684f5d7007cb316fa12392d878de755",
+    "failure": "First background document textarea executeJavaScript call times out after 30 seconds, after all 16 interaction cycles and eight chat draft/output checks.",
+    "nativeState": "Immediately preceding metadata query succeeds: running, protected by form interactions and unsaved edits. No pending host activity/replies at that preceding snapshot.",
+    "media": "Final stats and subsequent direct renderer evaluation succeed, with continuing decode progress. Distinct from the old PiP renderer stall.",
+    "cleanupVerified": true
+  },
+  "scrollMeasurementCorrection": {
+    "run": "packaged-space-vm-mElZ89",
+    "resultSha256": "4c281bcdccbdf5221f6f064878dfa9362a5d6cd5964b9517dc8c39dfa5d1e3ed",
+    "reachedDocumentVerification": false,
+    "classification": "Fixture false rejection, not proof of input loss: trusted upward wheel delivered; three subsequent scroll steps moved the same message upward through the transcript.",
+    "observed": "A 38.5-pixel message-origin reflow between wheel dispatch and first scroll observation invalidated the fixed wheel-origin comparison. The next pair has 200-pixel upward scroll and 199.75-pixel matching anchor movement.",
+    "fixCommit": "29f388d8b89e8d7091ec96da8fc3a0dbc6f9cd9f",
+    "fix": "Compare consecutive post-gesture observations of the original message. Still require trusted upward input, positive content movement and matching scroll movement within the unchanged two-pixel tolerance. No application scroll mutation, relaxed tolerance or policy override.",
+    "verification": "Regression reproduces recorded values, rejects reflow-only/no-scroll cases; complete focused suite 121/121 passes and focused ESLint passes.",
+    "cleanupVerified": true
+  },
+  "nativeCapture": {
+    "run": "packaged-space-vm-praDnU",
+    "resultSha256": "d6609319e7eb751eb227aabb6b79cd24f34e7a809632e0a5900144f142da9e8b",
+    "result": "Ordinary 30-second read and direct two-second renderer evaluation both time out. Native graph remains running, form-protected and not loading. Base process priority best-effort, no fork override, hidden cap apply count zero.",
+    "sampleSha256": "9e7cc902aa17122a2c0499f8c8a19fd4b10b0cf2a3bb72c49479eae74d6f6180",
+    "symbolicatedSha256": "daa408191e56af8aad994d1b7bb738dfabf3df24cfb1eb5797cad720d2a63375",
+    "frameworkUUID": "4C4C4441-5555-3144-A148-919CD0597A34",
+    "stack": "Pre-debugger sample reaches Blink task completion/microtasks, PausableScriptExecutor result delivery and Electron ReplyWithScriptResult/SerializeV8Value. All 56 framework addresses resolve against exact-source UUID-matched symbols; JIT frames remain unnamed. Not proof of a permanent deadlock or specific kernel scheduling mechanism.",
+    "cleanupVerified": true
+  },
+  "causalProbe": {
+    "run": "packaged-space-vm-vwR2vG",
+    "resultSha256": "3324bdb00af114fc2870fb363c20edcd04edc02b763c1fb9f63c366634a9aff6",
+    "originalRunPassed": false,
+    "intervention": "After both execution deadlines fail, acquire the existing native background-rendering lease, repeat the same read, and release in finally. No selection or fake user gesture.",
+    "responseMs": 286,
+    "valueMatchesExpected": true,
+    "leaseReleased": true,
+    "vmSwapUsedMiB": { "initial": 0, "prepared": 385.12, "streaming": 671.56, "streamsFinished": 983.38, "failure": 1604.44 },
+    "interpretation": "Single recovery intervention supports document-scoped native request execution protection. It is never accepted as a passing fallback. OS measurements establish real VM pressure; process RSS sums are not unique physical memory.",
+    "cleanupVerified": true
+  },
+  "fix": {
+    "electronSource": "228c5b41f9b5b559c45eb3d77b159708a6e2058b",
+    "candidateId": "candidate_rcCP4Ju6aGaoljRYIblcJQmY",
+    "implementation": "Coalesce explicit renderer requests per document; hold native execution protection through reply delivery or document disposal. Compose with independent background-rendering protection, prevent freeze/discard/priority caps during the request, and leave one-way output unprotected. Report resource budget freshness honestly without changing its sampling or reclamation policy.",
+    "nativeCompile": "pending",
+    "nativeRuntime": "pending",
+    "combinedAfterFix": "pending"
+  },
+  "fixtureChecks": { "chatStreaming": "122/122 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
+  "sourceObservations": [
+    "webContents.executeJavaScript waits for main-frame load, then dispatches ElectronFrame ExecuteJavaScript through RunMainFrameOperation.",
+    "Before the fix, ProtectRestorableHostCallback acquires activity only for file-host frame trees; ordinary website requests do not take that lease.",
+    "Hidden priority eligibility currently checks the holder freeze vote, not Chromium's acknowledged page-frozen state, with a specific PiP guard.",
+    "Native runtime evidence rules out the earlier fork-owned PiP priority cap as this document timeout's cause. A single capture does not identify every contributor under pressure."
+  ],
+  "openAcceptance": "All three full profiles, shared renderer and protected work continuity, calibrated input/media quality and repeated lifecycle memory settlement remain required."
+}
