@@ -1,17 +1,21 @@
-/** Instrument existing shared memory requests without scheduling extra dumps. */
-export function memorySamplingTraceConfig() {
+import assert from 'node:assert/strict'
+
+/** The memory coordinator runs on the browser's dump thread. */
+export function memorySamplingTraceConfig(processId) {
+  assert(Number.isSafeInteger(processId) && processId > 0)
   return {
     recording_mode: 'record-until-full',
     trace_buffer_size_in_kb: 16384,
     included_categories: ['disabled-by-default-memory-infra', 'electron'],
     excluded_categories: ['*'],
+    included_process_ids: [processId],
     memory_dump_config: { triggers: [] },
   }
 }
 
-export async function startMemorySamplingTrace({ start, stop, publish, now = () => new Date().toISOString() }) {
+export async function startMemorySamplingTrace({ processId, start, stop, publish, now = () => new Date().toISOString() }) {
   const record = {
-    status: 'starting', config: memorySamplingTraceConfig(), startedAt: now(),
+    status: 'starting', config: memorySamplingTraceConfig(processId), startedAt: now(),
     scope: 'Instrumented diagnostic, not latency acceptance. No explicit memory dump, GC, discard or resource-policy change.',
   }
   publish(record)
