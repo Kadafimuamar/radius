@@ -98,13 +98,15 @@ export async function installChatHeapProbe(contents, directory, fs, createHash, 
   }
 }
 
-export function createChatHeapAllocationProbe({ evaluate, report, save, directory }) {
+export function createChatHeapAllocationProbe({ evaluate, report, save, directory, snapshotAfterMs = 300000 }) {
   assert.equal(report.manifest.longChatOnly, true)
   assert.equal(report.manifest.combinedChatProbe, false)
+  assert([180000, 300000].includes(snapshotAfterMs), 'Only the bounded three/five-minute capture windows are supported')
   const record = report.chatHeapAllocation = { status: 'created', samples: [], completed: false,
+    snapshotAfterMs, maximumSnapshotBytes: 512 * 1024 ** 2,
     scope: 'Intrusive diagnostic only: host debugger allocation sampling plus one heap snapshot. Snapshotting may collect/pause the heap. Not latency, retirement, memory-settlement or full workload acceptance.' }
   const main = (body, timeout) => evaluate(`(async()=>{const {w}=globalThis.__memoryFixture;${body}})()`, timeout)
-  const milestones = [60000, 180000, 300000]
+  const milestones = [60000, 180000, 300000].filter(ms => ms <= snapshotAfterMs)
   return {
     async start() {
       const value = await main(`globalThis.__chatHeapProbe=await (${installChatHeapProbe.toString()})(w.webContents,${JSON.stringify(directory)},process.mainModule.require('node:fs'),process.mainModule.require('node:crypto').createHash);return {pid:__chatHeapProbe.pid};`)
@@ -117,7 +119,11 @@ export function createChatHeapAllocationProbe({ evaluate, report, save, director
       record.samples.push({ targetMs, elapsedMs, ...sample }); save()
       if (milestones.length) return false
       record.status = 'snapshotting'; save()
-      record.snapshot = await main(`return __chatHeapProbe.snapshot('at-300s');`, 150000)
+      try {
+        record.snapshot = await main(`return __chatHeapProbe.snapshot(${JSON.stringify('at-' + snapshotAfterMs / 1000 + 's')});`, 150000)
+      } catch (error) {
+        record.status = 'failed'; record.error = String(error); save(); throw error
+      }
       record.completed = true; record.status = 'captured'; save()
       return true
     },

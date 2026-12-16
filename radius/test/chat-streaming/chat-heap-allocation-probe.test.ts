@@ -104,6 +104,27 @@ test('snapshot timeout releases the owned debugger and preserves only a partial 
   } finally { fs.rmSync(directory, { recursive: true }) }
 })
 
+test('earlier retaining-path capture keeps the same cap and reports snapshot failure explicitly', async () => {
+  const report: { manifest: { longChatOnly: boolean; combinedChatProbe: boolean }; chatHeapAllocation?: {
+    samples: unknown[]; completed: boolean; maximumSnapshotBytes: number; status: string; error?: string
+  } } = { manifest: { longChatOnly: true, combinedChatProbe: false } }
+  const calls: string[] = []
+  const probe = createChatHeapAllocationProbe({ report, directory: '/owned', snapshotAfterMs: 180000, save() {}, async evaluate(code: string) {
+    calls.push(code)
+    if (code.includes(".snapshot(")) throw Error('capture cap')
+    return { file: '/owned/capture', bytes: 10, pid: 42 }
+  } })
+  await probe.start()
+  assert.equal(await probe.observe(60000), false)
+  await assert.rejects(probe.observe(180000), /capture cap/)
+  assert.equal(report.chatHeapAllocation!.samples.length, 2)
+  assert.equal(report.chatHeapAllocation!.maximumSnapshotBytes, 512 * 1024 ** 2)
+  assert.equal(report.chatHeapAllocation!.completed, false)
+  assert.equal(report.chatHeapAllocation!.status, 'failed')
+  assert(calls.at(-1)?.includes('at-180s'))
+  assert.throws(() => createChatHeapAllocationProbe({ report, snapshotAfterMs: 1000 }), /bounded/)
+})
+
 test('capture abort marker and invalid file labels cannot produce completed evidence', async () => {
   const directory = fs.mkdtempSync(join(tmpdir(), 'chat-heap-probe-')), client = new Client()
   try {
