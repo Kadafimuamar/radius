@@ -3,6 +3,7 @@ import console from 'node:console'
 import process from 'node:process'
 import { clearTimeout, setTimeout } from 'node:timers'
 
+app.commandLine.appendSwitch('use-mock-keychain')
 app.setPath('userData', process.argv[3])
 const timeout = setTimeout(() => {
   console.error('Timed out loading the reconnect geometry fixture')

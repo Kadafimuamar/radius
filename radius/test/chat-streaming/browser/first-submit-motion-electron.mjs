@@ -4,19 +4,22 @@ import console from 'node:console'
 import process from 'node:process'
 import { clearTimeout, setTimeout } from 'node:timers'
 
+app.commandLine.appendSwitch('use-mock-keychain')
 app.setPath('userData', process.argv[3])
 const timeout = setTimeout(() => app.exit(1), 30000)
+app.on('window-all-closed', () => {})
 app.whenReady().then(async () => {
   app.dock?.hide()
-  const window = new BrowserWindow({
-    show: false, width: 900, height: 700,
-    webPreferences: { backgroundThrottling: false, offscreen: true },
-  })
-  await window.loadURL(process.argv[2])
-  window.webContents.debugger.attach('1.3')
   const results = []
   for (const height of [700, 1200]) {
-    window.setSize(900, height)
+    // Start each viewport at its measured size. Reusing an offscreen surface
+    // across two sizes trips Chromium's same-surface frame-size invariant.
+    const window = new BrowserWindow({
+      show: false, width: 900, height,
+      webPreferences: { backgroundThrottling: false, offscreen: true },
+    })
+    await window.loadURL(process.argv[2])
+    window.webContents.debugger.attach('1.3')
     for (const reduced of [false, true]) {
       await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
         features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }],
@@ -92,6 +95,7 @@ app.whenReady().then(async () => {
         if (!reduced) assert.match(sample.transition, /^bottom 0\.18s/, 'Preserve bottom adjustment timing')
       }
     }
+    window.destroy()
   }
   clearTimeout(timeout)
   process.stdout.write(`FIRST_SUBMIT_MOTION=${JSON.stringify(results)}\n`, () => app.exit(0))
