@@ -19,6 +19,8 @@ export function assertOwnedRenderer(identity, { appPid, appRoot, url, uid }, exp
   assert.equal(identity.type, 'remote')
   assert.equal(identity.processType, 'Tab')
   assert.equal(identity.nativeTabOwned, true)
+  assert.equal(identity.resourceState?.pageType, 'tab', 'Target must participate in the performance graph')
+  assert.equal(identity.resourceState?.hasLifecycleUnit, true)
   assert.equal(identity.active, false, 'The stopped renderer must be a background tab')
   assert.equal(identity.contentsSharingPid, 1, 'Never suspend a process shared with another surface')
   assert(identity.executable.startsWith(appRoot + '/'), 'Process executable must belong to the exact staged app')
@@ -106,7 +108,7 @@ export async function exerciseStoppedRendererMemory({ evaluate, until, pause, ur
   })()`))
   await evaluate(`(()=>{
     const {w}=globalThis.__stoppedMemoryFixture;
-    const control=w.createBrowserTab({url:'about:blank',partition:'persist:profile-default',active:true});
+    const control=w.createBrowserTab({url:${JSON.stringify(url + '?memory-control=1')},partition:'persist:profile-default',active:true});
     if(!control||w.getActiveBrowserTabId()!==control.id)throw Error('Native control tab creation failed');
     globalThis.__stoppedMemoryFixture.controlId=control.id;
   })()`)
@@ -121,7 +123,8 @@ export async function exerciseStoppedRendererMemory({ evaluate, until, pause, ur
       const pid=c.getOSProcessId(),metric=e.app.getAppMetrics().find(m=>m.pid===pid);
       return {appPid:process.pid,contentsId:c.id,pid,creationTime:metric?.creationTime,windowId:w.id,
         url:c.getURL(),type:c.getType(),processType:metric?.type,nativeTabOwned:Boolean(w.getBrowserTab(c.id)),active:w.getActiveBrowserTabId()===c.id,
-        contentsSharingPid:e.webContents.getAllWebContents().filter(x=>x.getOSProcessId()===pid).length};
+        contentsSharingPid:e.webContents.getAllWebContents().filter(x=>x.getOSProcessId()===pid).length,
+        resourceState:c.getBrowserResourceState()};
     })()`)
     const os = osProcess(native.pid)
     assert.equal(os.pid, native.pid)

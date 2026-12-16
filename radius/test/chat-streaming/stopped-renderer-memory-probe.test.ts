@@ -5,6 +5,7 @@ import { assertOwnedRenderer, waitForFreshMemorySample, withStoppedRenderer } fr
 const ownership = { appPid: 123, appRoot: '/fixture/Radius.app', uid: 501, url: 'http://127.0.0.1:12345/' }
 const identity = { ...ownership, pid: 456, contentsId: 78, creationTime: 1000, windowId: 10,
   type: 'remote', processType: 'Tab', nativeTabOwned: true, active: false, contentsSharingPid: 1,
+  resourceState: { pageType: 'tab', hasLifecycleUnit: true },
   executable: '/fixture/Radius.app/Contents/Frameworks/Radius Helper (Renderer).app/Contents/MacOS/Radius Helper (Renderer)',
   parentPid: 123, started: 'Tue Dec 15 21:00:00 2026', state: 'S' }
 
@@ -15,7 +16,9 @@ test('requires an exclusive background renderer in the exact staged app and nati
     { appPid: 124 }, { parentPid: 124 }, { uid: 502 }, { url: 'http://example.test/' },
     { type: 'window' }, { processType: 'Browser' }, { nativeTabOwned: false },
     { active: true }, { contentsSharingPid: 2 }, { executable: '/fixture/Radius.app-other/helper' },
-    { started: '' },
+    { started: '' }, { resourceState: undefined },
+    { resourceState: { pageType: 'unknown', hasLifecycleUnit: true } },
+    { resourceState: { pageType: 'tab', hasLifecycleUnit: false } },
   ]) assert.throws(() => assertOwnedRenderer({ ...identity, ...change }, ownership), JSON.stringify(change))
 })
 
