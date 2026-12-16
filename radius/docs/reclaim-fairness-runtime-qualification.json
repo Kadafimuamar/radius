@@ -1,0 +1,1684 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "focused-automatic-host-retirement-passed",
+  "releaseReady": false,
+  "primaryCombinedAcceptance": false,
+  "performanceImprovementQualified": false,
+  "run": "packaged-space-vm-6w9Bet",
+  "resultSha256": "c1a1493999e082e57e68bd8f6ad17d8cd1cdbee5a82d0707212b50b21846f349",
+  "startedAt": "2026-12-16T11:43:42.954Z",
+  "finishedAt": "2026-12-16T11:59:05.410Z",
+  "package": {
+    "schemaVersion": 1,
+    "status": "reclaim-fairness-built-runtime-pending",
+    "checkoutCommit": "4ccfb7be7cbb1335df1d239a5e06f3b0345700fc",
+    "productionImplementationCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "electronSourceCommit": "abcb84632dffde8b3336de7224b20a1077020983",
+    "electronCandidateId": "candidate_uxoWVQ2Lu-aAmtBCxI60jmW2",
+    "architecture": "arm64",
+    "packagePathRelativeToCheckout": "tmp/performance-packaged-reclaim-fairness/mac-arm64/Radius.app",
+    "artifactIdentity": {
+      "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "frameworkSha256": "393822adc756c465eeeb1593344ac405c39de781289ef35e3b2a09edb33633e8",
+      "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+    },
+    "hostedBuildConfiguration": {
+      "apiBaseURL": "https://radius.computer",
+      "requiredHostedBuildEnvironment": true,
+      "publicClientIdSource": "Installed application public OAuth client ID; no credentials or user profile copied."
+    },
+    "expectSeedDecodeSuccess": true,
+    "expectInitialChatTitle": true,
+    "expectHostRetirementRegistration": true,
+    "productionSigning": false,
+    "notarization": false,
+    "published": false,
+    "limitations": [
+      "Exact-source locally packaged Preview, not a production signed Radius release.",
+      "Full performance, production login and bounded visited-Space qualification remain open."
+    ],
+    "fullCanonicalAppBuild": false,
+    "reusedByteIdenticalRadiusBundle": true,
+    "completePackageVerifier": "passed",
+    "createdAt": "2026-12-16T11:42:54.800Z",
+    "temporaryRuntimeExtractionRemoved": true,
+    "nativeResourcesInputsUnchanged": true,
+    "previousNativeResourcesSource": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "rebuiltMainPreloadRendererAndInternalResources": false
+  },
+  "fixtureHashes": {
+    "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+    "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "393822adc756c465eeeb1593344ac405c39de781289ef35e3b2a09edb33633e8",
+    "product-retirement-probe.mjs": "fdf57aa43da739c6e9fefec671006bb8c8ce44410394ed8679973957a12709af",
+    "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+    "guest.mjs": "aeb865c3940c2912f59ad5517b305e5f9ced391ba28f00de4b336eb65b1d2177",
+    "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+    "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+  },
+  "cpus": 2,
+  "memoryBytes": 4294967296,
+  "mode": "automatic-budget",
+  "testSoftBudgetMiB": 32,
+  "productionVisibilityGraceUnchanged": true,
+  "targetWindowIds": [
+    607716252,
+    607716247
+  ],
+  "rawPassed": true,
+  "focusedPassed": true,
+  "initialBudget": {
+    "previous": {
+      "automatic": true,
+      "enabled": true,
+      "evaluations": 0,
+      "lastReclaimTargetMB": 0,
+      "measuredRendererMemoryMB": 0,
+      "memoryLimitMB": 1024,
+      "metricsFresh": false,
+      "reclaimAttempts": 0,
+      "sampleAgeMs": null,
+      "samples": 0,
+      "status": "waiting-for-metrics",
+      "successfulPasses": 0
+    },
+    "current": {
+      "automatic": false,
+      "enabled": true,
+      "evaluations": 0,
+      "lastReclaimTargetMB": 0,
+      "measuredRendererMemoryMB": 0,
+      "memoryLimitMB": 32,
+      "metricsFresh": false,
+      "reclaimAttempts": 0,
+      "sampleAgeMs": null,
+      "samples": 0,
+      "status": "waiting-for-metrics",
+      "successfulPasses": 0
+    }
+  },
+  "observations": [
+    {
+      "at": "2026-12-16T11:43:52.028Z",
+      "budget": {
+        "automatic": true,
+        "enabled": true,
+        "evaluations": 0,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 0,
+        "memoryLimitMB": 1024,
+        "metricsFresh": false,
+        "reclaimAttempts": 0,
+        "sampleAgeMs": null,
+        "samples": 0,
+        "status": "waiting-for-metrics",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:43:52.044Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 0,
+        "lastReclaimTargetMB": 0,
+        "measuredRendererMemoryMB": 0,
+        "memoryLimitMB": 32,
+        "metricsFresh": false,
+        "reclaimAttempts": 0,
+        "sampleAgeMs": null,
+        "samples": 0,
+        "status": "waiting-for-metrics",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:44:52.285Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 1,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 302.304443359375,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 1,
+        "sampleAgeMs": 7205.655,
+        "samples": 1,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:45:52.691Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 3,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 293.5230712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 3,
+        "sampleAgeMs": 7602.576,
+        "samples": 3,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:46:53.148Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 4,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 293.6324462890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 4,
+        "sampleAgeMs": 8056.785,
+        "samples": 4,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:47:53.626Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 6,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 290.7105712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 6,
+        "sampleAgeMs": 8494.107,
+        "samples": 6,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:48:54.204Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 7,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 290.8668212890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 7,
+        "sampleAgeMs": 9070.827,
+        "samples": 7,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:49:54.747Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 8,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 290.9605712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 8,
+        "sampleAgeMs": 9504.097,
+        "samples": 9,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:50:55.252Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 9,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 291.0543212890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 9,
+        "sampleAgeMs": 9955.124,
+        "samples": 10,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:51:55.800Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 11,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 291.1480712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 11,
+        "sampleAgeMs": 10472.061,
+        "samples": 12,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:52:56.325Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 12,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 291.2261962890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 12,
+        "sampleAgeMs": 10925.119,
+        "samples": 13,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [
+              "Tab is recently visible"
+            ],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "discard-policy"
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:53:56.844Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 14,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 291.3980712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 14,
+        "sampleAgeMs": 11444.401,
+        "samples": 15,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 0
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:54:57.374Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 15,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 290.6949462890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 15,
+        "sampleAgeMs": 11915.195,
+        "samples": 16,
+        "status": "reclaim-requested",
+        "successfulPasses": 1
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:55:57.910Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 17,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 292.4918212890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 17,
+        "sampleAgeMs": 12451.557,
+        "samples": 18,
+        "status": "reclaim-requested",
+        "successfulPasses": 2
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:56:58.449Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 18,
+        "lastReclaimTargetMB": 256,
+        "measuredRendererMemoryMB": 294.0230712890625,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 18,
+        "sampleAgeMs": 12905.913,
+        "samples": 19,
+        "status": "host-checkpoint-requested",
+        "successfulPasses": 2
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 1040,
+            "phase": "checkpointed",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "phase-not-ready"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T11:57:59.036Z",
+      "budget": {
+        "automatic": false,
+        "enabled": true,
+        "evaluations": 20,
+        "lastReclaimTargetMB": 216.4073362350464,
+        "measuredRendererMemoryMB": 245.20733642578125,
+        "memoryLimitMB": 32,
+        "metricsFresh": true,
+        "reclaimAttempts": 20,
+        "sampleAgeMs": 13461.177,
+        "samples": 21,
+        "status": "protected-or-unavailable",
+        "successfulPasses": 3
+      },
+      "hosts": [
+        {
+          "windowId": 607716256,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "active-presentation"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716252,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 1040,
+            "phase": "checkpointed",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": "phase-not-ready"
+          },
+          "hasPendingHostActivity": false
+        },
+        {
+          "windowId": 607716247,
+          "state": {
+            "cannotDiscardReasons": [],
+            "checkpointBytes": 0,
+            "phase": "ready",
+            "queuedBytes": 0,
+            "queuedOperations": 0,
+            "queuedPorts": 0,
+            "registered": true,
+            "retirementBlocker": ""
+          },
+          "hasPendingHostActivity": false
+        }
+      ]
+    }
+  ],
+  "progress": {
+    "complete": true,
+    "checkpointedWindowIds": [
+      607716252,
+      607716247
+    ],
+    "eligibleAt": 1797422031799,
+    "samples": 22,
+    "evaluations": 21,
+    "deadline": 1797422571799
+  },
+  "checkpoint": {
+    "budget": {
+      "automatic": false,
+      "enabled": true,
+      "evaluations": 21,
+      "lastReclaimTargetMB": 216.6573362350464,
+      "measuredRendererMemoryMB": 245.45733642578125,
+      "memoryLimitMB": 32,
+      "metricsFresh": true,
+      "reclaimAttempts": 21,
+      "sampleAgeMs": 734.141,
+      "samples": 22,
+      "status": "host-checkpoint-requested",
+      "successfulPasses": 3
+    },
+    "hosts": [
+      {
+        "windowId": 607716256,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 0,
+          "phase": "ready",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "active-presentation"
+        },
+        "hasPendingHostActivity": false
+      },
+      {
+        "windowId": 607716252,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 1040,
+          "phase": "checkpointed",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "phase-not-ready"
+        },
+        "hasPendingHostActivity": false
+      },
+      {
+        "windowId": 607716247,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 690,
+          "phase": "checkpointed",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "phase-not-ready"
+        },
+        "hasPendingHostActivity": false
+      }
+    ]
+  },
+  "stableCheckpoint": {
+    "budget": {
+      "automatic": false,
+      "enabled": true,
+      "evaluations": 21,
+      "lastReclaimTargetMB": 216.6573362350464,
+      "measuredRendererMemoryMB": 245.45733642578125,
+      "memoryLimitMB": 32,
+      "metricsFresh": true,
+      "reclaimAttempts": 21,
+      "sampleAgeMs": 1746.02,
+      "samples": 22,
+      "status": "host-checkpoint-requested",
+      "successfulPasses": 3
+    },
+    "hosts": [
+      {
+        "windowId": 607716256,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 0,
+          "phase": "ready",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "active-presentation"
+        },
+        "hasPendingHostActivity": false
+      },
+      {
+        "windowId": 607716252,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 1040,
+          "phase": "checkpointed",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "phase-not-ready"
+        },
+        "hasPendingHostActivity": false
+      },
+      {
+        "windowId": 607716247,
+        "state": {
+          "cannotDiscardReasons": [],
+          "checkpointBytes": 690,
+          "phase": "checkpointed",
+          "queuedBytes": 0,
+          "queuedOperations": 0,
+          "queuedPorts": 0,
+          "registered": true,
+          "retirementBlocker": "phase-not-ready"
+        },
+        "hasPendingHostActivity": false
+      }
+    ]
+  },
+  "before": {
+    "guestId": 607716255,
+    "draft": {
+      "draft": "retained guest draft",
+      "origin": 1797421430681.5
+    },
+    "host": {
+      "origin": 1797421429161.6,
+      "draft": {
+        "scopeId": "no-project:default:607716255",
+        "conversationId": "chat:passive-retirement-fixture",
+        "inputState": {
+          "inputValue": "passive host draft 🌍",
+          "inputHtmlValue": "<b>passive host draft 🌍</b>"
+        },
+        "pendingCommandCount": 0
+      },
+      "scope": {
+        "windowId": 607716252,
+        "spaceId": "space-b4220978-002f-4755-be3c-9a78dbe16fd0",
+        "profileId": "default",
+        "partition": "persist:profile-default",
+        "private": false
+      },
+      "recovery": false,
+      "mounted": true
+    },
+    "tabIds": [
+      607716254,
+      607716255
+    ],
+    "guestResource": {
+      "cannotDiscardReasons": [
+        "Tab is currently visible",
+        "Tab is currently active",
+        "Tab has form interactions",
+        "The user has edited the tab's content"
+      ],
+      "discardEligibility": "protected",
+      "hasLifecycleUnit": true,
+      "hasPendingHostActivity": false,
+      "hasPendingHostIpcReplies": false,
+      "hasPendingRendererRequests": false,
+      "hostRendererActivity": [],
+      "lifecycleState": "running",
+      "pageType": "tab",
+      "pendingHostActivities": []
+    },
+    "notifications": {
+      "separateSessions": true,
+      "hostPermission": "denied",
+      "hostDefaults": {
+        "cookies": "allow",
+        "images": "allow",
+        "javascript": "allow",
+        "location": "ask",
+        "media-stream-camera": "ask",
+        "media-stream-mic": "ask",
+        "mixed-script": "block",
+        "multiple-automatic-downloads": "ask",
+        "notifications": "block",
+        "popups": "block",
+        "sound": "allow"
+      },
+      "websitePrefs": {
+        "contentSettingTypes": [
+          "notifications",
+          "media-stream-camera",
+          "media-stream-mic",
+          "location",
+          "cookies",
+          "images",
+          "javascript",
+          "sound",
+          "popups",
+          "multiple-automatic-downloads",
+          "mixed-script"
+        ],
+        "defaults": {
+          "cookies": "allow",
+          "images": "allow",
+          "javascript": "allow",
+          "location": "ask",
+          "media-stream-camera": "ask",
+          "media-stream-mic": "ask",
+          "mixed-script": "block",
+          "multiple-automatic-downloads": "ask",
+          "notifications": "ask",
+          "popups": "block",
+          "sound": "allow"
+        },
+        "exceptions": {
+          "cookies": [],
+          "images": [],
+          "javascript": [],
+          "location": [],
+          "media-stream-camera": [],
+          "media-stream-mic": [],
+          "mixed-script": [],
+          "multiple-automatic-downloads": [],
+          "notifications": [],
+          "popups": [],
+          "sound": []
+        },
+        "metadata": {
+          "cookies": {
+            "contentSettingType": "cookies",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Cookies",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "images": {
+            "contentSettingType": "images",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Images",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "javascript": {
+            "contentSettingType": "javascript",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "JavaScript",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "location": {
+            "contentSettingType": "location",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Location",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "media-stream-camera": {
+            "contentSettingType": "media-stream-camera",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Camera",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "media-stream-mic": {
+            "contentSettingType": "media-stream-mic",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Microphone",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "mixed-script": {
+            "contentSettingType": "mixed-script",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Insecure content",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "multiple-automatic-downloads": {
+            "contentSettingType": "multiple-automatic-downloads",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Automatic downloads",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "notifications": {
+            "contentSettingType": "notifications",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Notifications",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "popups": {
+            "contentSettingType": "popups",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Pop-ups and redirects",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "sound": {
+            "contentSettingType": "sound",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Sound",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "host": {
+      "origin": 1797422327466.9,
+      "draft": {
+        "scopeId": "no-project:default:607716255",
+        "conversationId": "chat:passive-retirement-fixture",
+        "inputState": {
+          "inputValue": "passive host draft 🌍",
+          "inputHtmlValue": "<b>passive host draft 🌍</b>"
+        },
+        "pendingCommandCount": 0
+      },
+      "scope": {
+        "windowId": 607716252,
+        "spaceId": "space-b4220978-002f-4755-be3c-9a78dbe16fd0",
+        "profileId": "default",
+        "partition": "persist:profile-default",
+        "private": false
+      },
+      "recovery": true,
+      "mounted": true
+    },
+    "state": {
+      "cannotDiscardReasons": [],
+      "checkpointBytes": 0,
+      "phase": "ready",
+      "queuedBytes": 0,
+      "queuedOperations": 0,
+      "queuedPorts": 0,
+      "registered": true,
+      "retirementBlocker": "pending-native-activity"
+    },
+    "guestId": 607716255,
+    "tabIds": [
+      607716254,
+      607716255
+    ],
+    "notifications": {
+      "hostPermission": "denied",
+      "websitePrefs": {
+        "contentSettingTypes": [
+          "notifications",
+          "media-stream-camera",
+          "media-stream-mic",
+          "location",
+          "cookies",
+          "images",
+          "javascript",
+          "sound",
+          "popups",
+          "multiple-automatic-downloads",
+          "mixed-script"
+        ],
+        "defaults": {
+          "cookies": "allow",
+          "images": "allow",
+          "javascript": "allow",
+          "location": "ask",
+          "media-stream-camera": "ask",
+          "media-stream-mic": "ask",
+          "mixed-script": "block",
+          "multiple-automatic-downloads": "ask",
+          "notifications": "ask",
+          "popups": "block",
+          "sound": "allow"
+        },
+        "exceptions": {
+          "cookies": [],
+          "images": [],
+          "javascript": [],
+          "location": [],
+          "media-stream-camera": [],
+          "media-stream-mic": [],
+          "mixed-script": [],
+          "multiple-automatic-downloads": [],
+          "notifications": [],
+          "popups": [],
+          "sound": []
+        },
+        "metadata": {
+          "cookies": {
+            "contentSettingType": "cookies",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Cookies",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "images": {
+            "contentSettingType": "images",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Images",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "javascript": {
+            "contentSettingType": "javascript",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "JavaScript",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "location": {
+            "contentSettingType": "location",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Location",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "media-stream-camera": {
+            "contentSettingType": "media-stream-camera",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Camera",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "media-stream-mic": {
+            "contentSettingType": "media-stream-mic",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Microphone",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "mixed-script": {
+            "contentSettingType": "mixed-script",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Insecure content",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "multiple-automatic-downloads": {
+            "contentSettingType": "multiple-automatic-downloads",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Automatic downloads",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "notifications": {
+            "contentSettingType": "notifications",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Notifications",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "popups": {
+            "contentSettingType": "popups",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Pop-ups and redirects",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          },
+          "sound": {
+            "contentSettingType": "sound",
+            "controlState": "user-controlled",
+            "extensionControlled": false,
+            "label": "Sound",
+            "managed": false,
+            "source": "default",
+            "userModifiable": true
+          }
+        }
+      }
+    },
+    "draft": {
+      "draft": "retained guest draft",
+      "origin": 1797421430681.5
+    }
+  },
+  "wake": {
+    "settled": true,
+    "success": true
+  },
+  "restoredBudget": {
+    "automatic": true,
+    "enabled": true,
+    "evaluations": 21,
+    "lastReclaimTargetMB": 216.6573362350464,
+    "measuredRendererMemoryMB": 245.45733642578125,
+    "memoryLimitMB": 1024,
+    "metricsFresh": true,
+    "reclaimAttempts": 21,
+    "sampleAgeMs": 4703.273,
+    "samples": 22,
+    "status": "host-checkpoint-requested",
+    "successfulPasses": 3
+  },
+  "cleanup": {
+    "removed": "/Users/admin/radius-package-test-imWvUi",
+    "verifiedAbsent": true,
+    "synchronized": true,
+    "completedAt": "2026-12-16T11:59:06.712Z"
+  },
+  "vmStoppedVerified": true,
+  "limitations": [
+    "One focused functional run, not repeated before/after performance comparison.",
+    "Explicit test-only 32 MiB soft budget, not the default budget or physical memory pressure.",
+    "Passive host draft and native user-edited guest, not retirement of actively streaming chat.",
+    "Simultaneous cold-state stability checked for one second before explicit wake; longer settlement remains open.",
+    "Automatic background-tab reload reproduction remains unresolved; successful budget passes are not sustained memory savings.",
+    "Heavy chat, heavy multitasking, combined stress, attachment/selection/scroll restoration and whole-process settlement remain separate gates."
+  ]
+}
