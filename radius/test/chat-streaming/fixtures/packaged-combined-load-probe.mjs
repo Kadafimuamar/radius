@@ -91,11 +91,13 @@ export async function startLocalStunFixture(address) {
 }
 
 /** Observer failures must fail the test, never escape an EventEmitter callback. */
-export function collectDownloadEvidence(item, status, expectedPath, readFile, hashBytes) {
-  const result = { done: true, status }
+export function collectDownloadEvidence(snapshot, expectedPath, readFile, hashBytes) {
+  const status = snapshot.state
+  const result = { done: status !== 'active' && status !== 'paused', status }
   try {
     if (status !== 'completed') return result
-    if (item.getSavePath() !== expectedPath) throw Error('Unexpected download path')
+    const savePath = snapshot.file?.savePath ?? snapshot.savePath ?? ''
+    if (savePath !== expectedPath) return { ...result, error: 'Unexpected native snapshot download path', actualPath: savePath }
     const bytes = readFile(expectedPath)
     return { ...result, bytes: bytes.length, sha256: hashBytes(bytes) }
   } catch (error) { return { ...result, error: String(error) } }
@@ -162,6 +164,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const page = (id, script, gesture = false) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(script)},${gesture});`)
   let current, source, mediaPage, startedAt, downloadURL
+  const operation = name => { result.operation = { name, at: new Date().toISOString() }; save() }
   const select = async target => {
     if (current.windowId === target.windowId) return
     const before = performance.now()
@@ -172,13 +175,15 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     result.switches.push({ spaceId: target.spaceId, automationRoundTripMs: performance.now() - before })
   }
   const readMedia = async () => {
+    const resource = await main(`return e.webContents.fromId(${mediaPage}).getBrowserResourceState();`)
+    result.pendingMediaRead = { at: new Date().toISOString(), pageId: mediaPage, resource }; save()
     const value = await page(mediaPage, `(${readLoopbackMedia.toString()})()`)
     assert.equal(value.connection, 'connected'); assert.equal(value.audioContext, 'running')
     assert.equal(value.pip, true); assert.equal(value.paused, false); assert.deepEqual(value.errors, [])
-    const resource = await main(`return e.webContents.fromId(${mediaPage}).getBrowserResourceState();`)
     assert(!resource.cannotDiscardReasons.includes("The user has edited the tab's content"), 'Media protection must not be confounded by an unsaved edit')
     assert(resource.cannotDiscardReasons.some(reason => /webrtc|picture.in.picture|playing|captur/i.test(reason)), 'Actual native media protection is required')
     value.nativeResource = resource
+    delete result.pendingMediaRead
     for (const kind of ['audio', 'video']) assert(value.inbound.some(s => s.kind === kind && s.bytesReceived > 0), kind + ' must actually arrive')
     result.mediaSamples.push({ at: new Date().toISOString(), ...value }); save(); return value
   }
@@ -272,11 +277,13 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         const directory=p.join(process.cwd(),'downloads');fs.mkdirSync(directory,{recursive:true});
         const previous=page.session.getDownloadPrefs();
         if(!page.session.setDownloadPrefs({defaultDirectory:directory,promptForDownload:false}))throw Error('Native download preferences rejected isolated directory');
-        const state=globalThis.__combinedDownload={url,done:false,previous};
-        state.session=page.session;state.listener=(event,item)=>{if(item.getURL()!==url)return;
-          item.once('done',(_event,status)=>Object.assign(state,(${collectDownloadEvidence.toString()})(item,status,
-            p.join(directory,'combined-download.bin'),fs.readFileSync,bytes=>process.mainModule.require('node:crypto').createHash('sha256').update(bytes).digest('hex'))));};
-        page.session.on('will-download',state.listener);return true;`)
+        const state=globalThis.__combinedDownload={url,done:false,previous,snapshotSource:'native-session-snapshot'};
+        if(typeof page.session.getDownloadSnapshots!=='function')throw Error('Required native download snapshots unavailable');
+        state.session=page.session;state.listener=(_event,snapshot)=>{if(snapshot?.url!==url)return;
+          Object.assign(state,(${collectDownloadEvidence.toString()})(snapshot,
+            p.join(directory,'combined-download.bin'),fs.readFileSync,bytes=>process.mainModule.require('node:crypto').createHash('sha256').update(bytes).digest('hex')));};
+        state.refresh=async()=>{for(const snapshot of await page.session.getDownloadSnapshots({rich:true}))state.listener(null,snapshot);};
+        page.session.on('download-snapshot-updated',state.listener);return true;`)
       await select(source); await sample('combined-prepared'); log('combined: browser load prepared')
     },
     async interleave(iteration) {
@@ -286,11 +293,15 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
       }
       const remaining = startedAt + iteration * 2000 - performance.now()
       if (remaining > 0) await pause(remaining)
+      operation('interleave-' + iteration + ':select-space')
       await select(result.spaces[(iteration % 6) + 1])
       const document = result.documents.find(d => d.windowId === current.windowId)
+      operation('interleave-' + iteration + ':document-read')
       assert.equal(await page(document.pageId, 'document.querySelector("#document").value'), document.draft)
-      if (iteration % 4 === 0) await readMedia()
+      if (iteration % 4 === 0) { operation('interleave-' + iteration + ':media-read'); await readMedia() }
+      operation('interleave-' + iteration + ':return-to-chat-space')
       await select(source)
+      operation('interleave-' + iteration + ':complete')
     },
     async verify() {
       const last = await readMedia(), first = result.mediaSamples[0]
@@ -301,7 +312,7 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
         document.resource = await main(`return e.webContents.fromId(${document.pageId}).getBrowserResourceState();`)
         assert(document.resource.cannotDiscardReasons.includes("The user has edited the tab's content"))
       }
-      result.download = await until('real native download completed', () => main(`const d=globalThis.__combinedDownload;return d.done&&{status:d.status,error:d.error,bytes:d.bytes,sha256:d.sha256};`))
+      result.download = await until('real native download completed', () => main(`const d=globalThis.__combinedDownload;await d.refresh();return d.done&&{status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource};`))
       assert.equal(result.download.status, 'completed'); assert.equal(result.download.error, undefined)
       assert.equal(result.download.bytes, 4 * 1024 * 1024)
       const expected = await main(`return process.mainModule.require('node:crypto').createHash('sha256').update(Buffer.alloc(4*1024*1024,37)).digest('hex');`)
@@ -313,13 +324,14 @@ export function createCombinedBrowserLoad({ evaluate, until, pause, url, report,
     },
     async diagnose() {
       result.preparationTrace = await main('return globalThis.__combinedPreparationObserver?.records;').catch(error => ({ error: String(error) }))
-      result.download = await main(`const d=globalThis.__combinedDownload;return d?{done:d.done,status:d.status,error:d.error,bytes:d.bytes,sha256:d.sha256}:null;`).catch(error => ({ error: String(error) }))
+      result.download = await main(`const d=globalThis.__combinedDownload;if(d)await d.refresh();return d?{done:d.done,status:d.status,error:d.error,actualPath:d.actualPath,bytes:d.bytes,sha256:d.sha256,snapshotSource:d.snapshotSource}:null;`).catch(error => ({ error: String(error) }))
+      if (mediaPage) result.mediaFailureState = await main(`const c=e.webContents.fromId(${mediaPage});return c?{pid:c.getOSProcessId(),loading:c.isLoading(),resource:c.getBrowserResourceState()}:null;`).catch(error => ({ error: String(error) }))
       save()
     },
     async cleanup() {
       await main('globalThis.__combinedPreparationObserver?.dispose();return true;').catch(error => { result.cleanupError = String(error) })
       if (mediaPage) await page(mediaPage, `(${stopLoopbackMedia.toString()})()`).catch(error => { result.cleanupError = String(error) })
-      await main(`const d=globalThis.__combinedDownload;if(d){d.session.removeListener('will-download',d.listener);
+      await main(`const d=globalThis.__combinedDownload;if(d){d.session.removeListener('download-snapshot-updated',d.listener);
         if(!d.session.setDownloadPrefs({defaultDirectory:d.previous.defaultDirectory,promptForDownload:d.previous.promptForDownload}))throw Error('Could not restore fixture download preferences');}
         delete globalThis.__combinedDownload;return true;`).catch(error => { result.cleanupError = String(error) })
       save()

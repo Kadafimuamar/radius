@@ -28,16 +28,18 @@ test('preparation observer retains native promise identity and does not turn can
 })
 
 test('native download observer records failures instead of opening an uncaught-exception modal', () => {
-  const expected = '/isolated/download.bin', item = { getSavePath: () => expected }
-  assert.deepEqual(collectDownloadEvidence(item, 'completed', expected, () => Buffer.alloc(4), () => 'hash'),
+  const expected = '/isolated/download.bin', snapshot = { state: 'completed', file: { savePath: expected } }
+  assert.deepEqual(collectDownloadEvidence(snapshot, expected, () => Buffer.alloc(4), () => 'hash'),
     { done: true, status: 'completed', bytes: 4, sha256: 'hash' })
-  assert.match(collectDownloadEvidence(item, 'completed', expected, () => { throw Error('missing file') }, () => 'hash').error!, /missing file/)
+  assert.match(collectDownloadEvidence(snapshot, expected, () => { throw Error('missing file') }, () => 'hash').error!, /missing file/)
   let reads = 0
-  assert.match(collectDownloadEvidence({ getSavePath: () => '/foreign/file' }, 'completed', expected,
-    () => { reads++; return Buffer.alloc(1) }, () => 'hash').error!, /Unexpected download path/)
+  assert.match(collectDownloadEvidence({ state: 'completed', file: { savePath: '/foreign/file' } }, expected,
+    () => { reads++; return Buffer.alloc(1) }, () => 'hash').error!, /Unexpected native snapshot download path/)
   assert.equal(reads, 0)
-  assert.deepEqual(collectDownloadEvidence(item, 'cancelled', expected, () => { throw Error('must not read') }, () => 'hash'),
+  assert.deepEqual(collectDownloadEvidence({ state: 'cancelled' }, expected, () => { throw Error('must not read') }, () => 'hash'),
     { done: true, status: 'cancelled' })
+  assert.deepEqual(collectDownloadEvidence({ state: 'active' }, expected, () => { throw Error('must not read') }, () => 'hash'),
+    { done: false, status: 'active' })
 })
 
 test('local STUN fixture echoes transaction identity and encodes the actual mapped endpoint', () => {
