@@ -1369,6 +1369,25 @@ async function streamAndEndLiveTurn(api: FakeChatTurnApi, runtime: SurfaceChatTu
   await flush()
 }
 
+test('Stop clears the host hint before the terminal notice reaches the surface', async t => {
+  const api = new FakeChatTurnApi()
+  const runtime = new SurfaceChatTurnRuntime(() => api)
+  t.after(() => runtime.endConversation())
+  runtime.beginConversation('conversation-1')
+  runtime.setVolatileInputs('turn-live', 'session-1', 0)
+  await flush()
+  api.emitEvents('turn-live', [event('turn-live', 1, 'turn.started')])
+  runtime.setVolatileInputs(null, 'session-1', null)
+  api.emitEvents('turn-live', [event('turn-live', 2, 'system.notice', {
+    message: 'You stopped', display: 'status', presentation: 'stopped',
+  })])
+  api.emitEnd('turn-live', { ok: false, reason: 'aborted' })
+  await flush()
+  assert.equal(runtime.getSnapshot().isStreaming, false)
+  assert.equal(runtime.getSnapshot().end?.reason, 'aborted')
+  assert.match(JSON.stringify(runtime.getSnapshot().agentRuns), /You stopped/)
+})
+
 test('keeps the finished turn when the host clears both hints at turn end', async () => {
   // The snapshot sequence the (gated) host emits across an ordinary turn's
   // lifetime: (turn-live, 1) while streaming, then (null, null) once the radius

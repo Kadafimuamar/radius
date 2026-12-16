@@ -572,6 +572,12 @@ export class SurfaceChatTurnRuntime {
     ) {
       return
     }
+    // The sending session clears its hint immediately on Stop. Main can still
+    // be finalizing the turn. Keep the same conversation's subscription until
+    // its canonical end (or a replacement) so we also drain the stop notice.
+    if (!activeTurnIdHint && normalizedTurnIndex === null && this.activeTurnIdHint === this.activeTurnId) {
+      this.discoveredTurnId ??= this.activeTurnId
+    }
     this.activeTurnIdHint = activeTurnIdHint
     this.activeTurnIndexHint = normalizedTurnIndex
     if (normalizedTurnIndex !== null) {
