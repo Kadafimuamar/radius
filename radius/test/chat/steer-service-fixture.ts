@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import type { ChatMessage } from '@inspector/contracts'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
@@ -38,7 +40,7 @@ export function steerServiceFixture(options: {
     endTurn(active: unknown, payload: { ok: boolean; reason: string }): void
   }; createSteerReadiness: () => { promise: Promise<void>; resolve: () => void } }
   vm.runInNewContext(compiled, {
-    exports, Error, parseAsyncQuestionReplies, clearInterval, clearTimeout,
+    exports, Error, randomUUID, parseAsyncQuestionReplies, clearInterval, clearTimeout,
     logChatSendDebug() {}, warnChatSendDebug() {},
     blockedWorkspaceActivity: () => false,
     hideBrowserHarnessCursorForLease() {}, cancelPermissionsForRequest() {}, abortActiveRuntimeRun() {}, reportHarnessFailureToSentry() {},
@@ -55,6 +57,7 @@ export function steerServiceFixture(options: {
   })
   const active = { requestId: 'request', turnId: 'turn', cwd: '/test', phase: options.starting ? 'starting' : 'running',
     request: { context: { runtime: { provider: 'codex-bridge', model: 'test' } } },
+    acceptedSteers: [] as ChatMessage[],
     startedAt: Date.now(), pendingPermissions: new Map(), subscribers: new Map(),
     observerAttachments: new Map(), controlAttachments: new Map(),
     worktreeBaselinePromise: options.worktreeBaseline ?? Promise.resolve(null),

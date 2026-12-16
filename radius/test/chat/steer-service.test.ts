@@ -28,6 +28,8 @@ test('an immediate steer waits through startup and dispatches once after native 
   assert.ok((await duplicate).ok)
   assert.equal(f.deliveries.length, 1)
   assert.equal(f.notices.length, 1)
+  assert.equal(f.active.acceptedSteers.length, 1)
+  assert.equal(f.active.acceptedSteers[0].metadata?.clientMessageId, 'immediate')
 })
 
 for (const phase of ['canceling', 'ended', 'replaced']) {

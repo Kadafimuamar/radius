@@ -1091,8 +1091,13 @@ export function installChatCommandBridge(
         .filter((image): image is { type: 'image'; data: string; mimeType: string } => Boolean(image))
       const imageAttachmentMetadata = stripTransientAttachmentData(command.imageAttachments ?? [])
       const attachments = chatSteerFileAttachments({ imageAttachments: command.imageAttachments })
+      const historyMetadata = {
+        ...(command.htmlContent ? { htmlContent: command.htmlContent } : {}),
+        ...(imageAttachmentMetadata.length ? { imageAttachments: imageAttachmentMetadata } : {}),
+        ...(command.quoteAttachments?.length ? { quoteAttachments: command.quoteAttachments } : {}),
+      }
       await window.browserShell.chatTurnSteer({
-        historyMetadata: pendingMessage.metadata,
+        ...(Object.keys(historyMetadata).length ? { historyMetadata } : {}),
         turnId: activeTurnId,
         requestId: activeRequestId,
         message: trimmed,
@@ -1132,9 +1137,7 @@ export function installChatCommandBridge(
             // membership from a fragile non-steer message counter, which desynced
             // and produced stacked "Steered conversation" / "Worked" blocks.
             turnId: activeTurnId,
-            ...(command.htmlContent ? { htmlContent: command.htmlContent } : {}),
-            ...(imageAttachmentMetadata.length ? { imageAttachments: imageAttachmentMetadata } : {}),
-            ...(command.quoteAttachments?.length ? { quoteAttachments: command.quoteAttachments } : {}),
+            ...historyMetadata,
           },
         })
         settleQueueSteerReservation()
