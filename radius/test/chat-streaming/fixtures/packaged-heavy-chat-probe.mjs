@@ -5,6 +5,20 @@ import { performance } from 'node:perf_hooks'
 import { clearTimeout, setImmediate, setTimeout } from 'node:timers'
 /* global window, document, getComputedStyle */
 
+export function transcriptWheelResponse(wheel, events) {
+  if (!wheel?.trusted || wheel.deltaY >= 0) return null
+  for (const event of events ?? []) {
+    if (event.time < wheel.time || !wheel.anchor || event.anchor?.key !== wheel.anchor.key) continue
+    const topDelta = event.anchor.top - wheel.anchor.top
+    const bottomDelta = event.anchor.bottom - wheel.anchor.bottom
+    // A stable row moving down means the reader moved upward. Require rigid
+    // translation, not row expansion or a stale pre-input absolute offset.
+    if (topDelta > 20 && Math.abs(topDelta - bottomDelta) < 2)
+      return { top: event.top, wheel, event, anchorDisplacement: topDelta }
+  }
+  return null
+}
+
 /** Observe the real event target and virtualized layout; never change scroll. */
 export function installTranscriptWheelProbe() {
   window.__heavyStopScrollProbe?.()
@@ -216,7 +230,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
   const config = { conversationIds: Array.from({ length: 8 }, (_, i) => `heavy-fixture-${i}`),
     historyTurnsPerConversation: 625, hz: 60, durationSeconds: browserLoad ? 60 : 30 }
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
-    inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'CDP Input.dispatchMouseEvent; debugger detached after each check' },
+    inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
     scope: 'Synthetic runtime lifecycle IPC; actual packaged journal, resume/hydration, streaming service, chat pages and native tab activation. Not a live provider, physical-input/presented-frame measurement, retirement or combined browser qualification.' }
   const step = name => { result.steps.push({ name, at: new Date().toISOString() }); save(); log('heavy-chat:', name) }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
@@ -286,9 +300,12 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       assert(scroll.top > 50, 'Need room to scroll upward before the wheel check')
       await main(`const d=e.webContents.fromId(${tab.pageId}).debugger;if(d.isAttached())throw Error('Unexpected existing debugger');d.attach('1.3');return true;`)
       attachedDebuggers.add(tab.pageId)
-      await main(`await e.webContents.fromId(${tab.pageId}).debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseWheel',x:${scroll.x},y:${scroll.y},deltaX:0,deltaY:-600});return true;`)
-      const scrolled = await until('trusted wheel moves upward during streaming', () => page(tab.pageId,
-        `(()=>{const top=document.querySelector('[data-streaming-style-part="chat-scroll-container"]').scrollTop;return window.__heavyWheel?.trusted&&top<${scroll.top}-20&&{top,wheel:window.__heavyWheel}})()`))
+      for (let packet = 0; packet < 3; packet++) {
+        await main(`await e.webContents.fromId(${tab.pageId}).debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseWheel',x:${scroll.x},y:${scroll.y},deltaX:0,deltaY:-200});return true;`)
+        if (packet < 2) await pause(100)
+      }
+      const scrolled = await until('trusted upward gesture moves a stable message anchor', () => page(tab.pageId,
+        `(${transcriptWheelResponse.toString()})(window.__heavyWheel,window.__heavyScrollEvents)`), 5000)
       await main(`e.webContents.fromId(${tab.pageId}).debugger.detach();return true;`)
       attachedDebuggers.delete(tab.pageId)
       const scrollEvents = await page(tab.pageId, 'window.__heavyStopScrollProbe();window.__heavyScrollEvents')

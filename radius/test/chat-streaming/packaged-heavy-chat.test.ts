@@ -9,7 +9,19 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile } from './fixtures/packaged-heavy-chat-probe.mjs'
+
+test('wheel response uses same-row rigid displacement rather than a stale absolute scroll offset', () => {
+  const wheel = { trusted: true, deltaY: -200, time: 10, top: 560000, anchor: { key: 'row', top: -871, bottom: 25 } }
+  const event = { time: 11, top: 559819, anchor: { key: 'row', top: -690, bottom: 206 } }
+  assert.equal(transcriptWheelResponse(wheel, [event])?.anchorDisplacement, 181)
+  assert.equal(transcriptWheelResponse({ ...wheel, trusted: false }, [event]), null)
+  assert.equal(transcriptWheelResponse({ ...wheel, deltaY: 200 }, [event]), null)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, time: 9 }]), null)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, anchor: { ...event.anchor, key: 'other' } }]), null)
+  assert.equal(transcriptWheelResponse(wheel, [{ ...event, anchor: { ...event.anchor, bottom: 400 } }]), null)
+  assert.equal(transcriptWheelResponse(wheel, []), null)
+})
 
 test('serialized wheel diagnostics identify nested scrolling without moving the transcript', () => {
   const handlers = new Map<string, (event: unknown) => void>()
