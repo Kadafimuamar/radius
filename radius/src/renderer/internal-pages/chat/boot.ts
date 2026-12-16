@@ -3,6 +3,7 @@
 // adopts. Editor, settings, tools and telemetry belong to the app import.
 import { chatCreationSeed } from './creation-bootstrap'
 import '@renderer/shared/styles/browser-shell.css'
+import '@renderer/features/chat/inspector/chat-inspector.css'
 
 import {
   hasInitialChatComposerFocus,

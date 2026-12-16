@@ -105,6 +105,9 @@ function preloadOpeningView(): Plugin {
       }
       if (preloadFiles.length === 0) return
 
+      // Fetch the shared renderer before the tiny dynamic entry. Its compile
+      // can then overlap the boot shell's synchronous layout and focus work.
+      if (PAGE === 'chat') preloadFiles.reverse()
       const links = [
         ...preloadFiles.map(
           (fileName) => `    <link rel="modulepreload" crossorigin href="./${fileName}">`,
@@ -113,7 +116,9 @@ function preloadOpeningView(): Plugin {
           (fileName) => `    <link rel="preload" as="style" crossorigin href="./${fileName}">`,
         ),
       ].join('\n')
-      html.source = html.source.replace('</head>', `${links}\n  </head>`)
+      html.source = PAGE === 'chat'
+        ? html.source.replace('<script type="module"', `${links}\n    <script type="module"`)
+        : html.source.replace('</head>', `${links}\n  </head>`)
     },
   }
 }

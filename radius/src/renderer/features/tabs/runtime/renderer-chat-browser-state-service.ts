@@ -115,7 +115,7 @@ export class RendererChatBrowserStateService {
     private readonly host: RendererChatBrowserStateHost = {
       registerTabDestroyedCleanup,
       setWindowTitle: (title) => {
-        if (typeof document !== 'undefined') document.title = title
+        if (typeof document !== 'undefined' && document.title !== title) document.title = title
       },
     },
   ) {}

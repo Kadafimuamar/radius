@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { projectFolderIconDataUri } from '@inspector/brand-icons/project-folder'
 import { projectLabelForRootPath } from '@shared/workspaces/project-record'
-import './chat-inspector.css'
+
 
 export function ChatInspectorHeader(props: {
   chatTitle?: string
