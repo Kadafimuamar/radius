@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "retaining-path-identified-fork-fix-awaiting-packaged-repeat",
+  "releaseReady": false,
+  "baseline": {
+    "electronCommit": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
+    "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+    "radiusAsarSha256": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+    "electronFrameworkSha256": "cbb32990ca272fe275c84536ff2a65598e449d6af357e5f2b0b7ea64e8313786",
+    "cpuCount": 2,
+    "memoryBytes": 4294967296,
+    "historyTurns": 5000,
+    "streams": 8,
+    "streamHz": 60,
+    "additionalMultitasking": false,
+    "previousFullRun": "packaged-space-vm-wPwaSz: explicit host V8 OOM around 750 seconds"
+  },
+  "fiveMinuteDiagnostic": {
+    "run": "packaged-space-vm-XVc7AC",
+    "fixtureSource": "cb24606c9f922bdb7e40196a56de096ca1eb385d",
+    "outcome": "Three allocation samples succeeded; heap snapshot exceeded unchanged 512-MiB capture cap",
+    "heapUsedBytesAt60s180s300s": [133343148, 224150428, 469829364],
+    "snapshotComplete": false,
+    "partialSnapshotIsNotValidHeapEvidence": true,
+    "debuggerCleanupSucceeded": true,
+    "guestCleanupVerifiedAt": "2026-12-16T08:28:29.627Z"
+  },
+  "threeMinuteDiagnostic": {
+    "run": "packaged-space-vm-AHmkJ6",
+    "fixtureSource": "5424e9921acddcd15bf7475e3251b1fe5ccdba50",
+    "diagnosticCompleted": true,
+    "acceptancePassed": false,
+    "heapUsedBytesAt60s180s": [102275680, 215203368],
+    "completedTypingAndScrollInteractions": 78,
+    "snapshotBytes": 279794825,
+    "snapshotSha256": "b2d7ffd3406a81dcec6d91c6646a9ee5a52cc1a480228edf6defbd51c5c6f970",
+    "snapshotMaximumBytes": 536870912,
+    "nodes": 2719529,
+    "edges": 12829704,
+    "promiseObjects": 56233,
+    "promiseReactionObjects": 56164,
+    "queuedSendContexts": 28052,
+    "retainingPaths": [
+      { "contextNodeIndex": 134052, "channel": "radius-api:event", "strongPathDepth": 13589, "persistentPromiseHandleNodeIndex": 2702473 },
+      { "contextNodeIndex": 134302, "channel": "chat:snapshot", "strongPathDepth": 12061, "persistentPromiseHandleNodeIndex": 2702471 }
+    ],
+    "interpretation": "Queued payload/dispatcher/state contexts are reachable through long Promise/PromiseReaction chains rooted in native Electron / PromiseHandle persistent roots. The actual packaged isolated bundle includes and uses the structured native adapter, but serializes every send behind the previous acknowledgement. This is retaining-path evidence beyond the earlier emit(payload) allocation safe point.",
+    "limitations": "Snapshot capture is intrusive, may collect and pause, and ends this diagnostic before the nominal 900-second workload completes. Strong path analysis excludes weak edges but does not compute dominator retained bytes. No full output/lifecycle/latency/memory-settlement pass.",
+    "debuggerCleanupSucceeded": true,
+    "guestCleanupVerifiedAt": "2026-12-16T08:34:16.562Z",
+    "vmStoppedVerified": true
+  },
+  "candidateFix": {
+    "repository": "sandbox-technologies/electron",
+    "branch": "codex/browser-prewarm-budget",
+    "commit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+    "pullRequest": 284,
+    "previewCandidate": "candidate_PJZ2umxsUnhRXJ-vdlCuMM7P",
+    "previewJob": "job_3-g3F-xC3YzuvdLVRz7c_INp",
+    "scope": "Bypass serial acknowledgement waiting only for native transport that already enqueues in order with a document activation fence; use the same path when flushing pre-ready messages. Preserve legacy async serialization, allowlists, failures and every permitted payload.",
+    "baselineRegression": { "passed": 26, "failed": 3 },
+    "changedFocusedForkTests": { "passed": 81, "failed": 0 },
+    "stalledAckBurst": { "messages": 10000, "baselineDispatched": 1, "changedDispatched": 10000, "fifoVerified": true },
+    "productionRendererBundlesCompiled": true,
+    "packagedMemoryResult": "pending",
+    "typecheckAndLintLimitations": "Full fork typecheck has ten missing Node internal source imports; full changed-file lint has one pre-existing unused directive. See fork qualification record."
+  },
+  "harnessVerification": {
+    "runner": "tsx --tsconfig tsconfig.test.json --test",
+    "focusedTestsPassed": 51,
+    "initialWrongRunnerAttempt": "Vitest does not register these node:test suites and fails their alias setup. Re-run under the repository's intended tsx/Node runner passed all 51; wrong-runner result is not a product failure."
+  },
+  "remaining": [
+    "Verify exact-source Preview and byte-identical Radius package",
+    "Repeat three-minute diagnostic to measure queue retention",
+    "Complete full 900-second chat-only and primary combined tests without the intrusive profiler",
+    "Prove lossless output, state restoration, agent continuity, protected media and repeated memory settlement",
+    "Keep both PRs draft; do not publish a release based on diagnostics"
+  ]
+}
