@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "native-request-lifetime-passes-combined-reaches-inactive-host-timeout",
+  "status": "inactive-registered-host-lease-recovery-measured-native-extension-build-pending",
   "releaseReady": false,
   "parentInvestigation": "pip-priority-protection-investigation.json",
   "electronSource": "c9405168ddcb8a162efca7d287d471b257d7c664",
@@ -75,7 +75,18 @@
     "nextCapture": "Preserve target identity before the host policy await; record host native lifecycle and exact-PID stack, then retry the same diagnostic under a failure-only native lease. Original failure remains failed.",
     "cleanupVerified": true
   },
-  "fixtureChecks": { "chatStreaming": "122/122 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
+  "hostCapture": {
+    "run": "packaged-space-vm-m2iPzi",
+    "resultSha256": "c0755e4515041e0ddd5ad0b7fb57bb1dd0e07a0f8b7d944305c02fe306d372d3",
+    "passed": false,
+    "host": "PID895 is registered, ready, not loading, graph running and inactive, with zero queued operations and pending-native-activity. A restore queue is not blocking the diagnostic request.",
+    "sampleSha256": "bde980dd239387d4faf37bbb2de78e8d13679071481debe022237a2d8302b31d",
+    "sampleFrameworkUUID": "4C4C442F-5555-3144-A1F1-DCCD36B124FC",
+    "recovery": "Failure-only background-rendering lease returns the same native-state query in 281ms, then releases. No debugger, selection, gesture or acceptance fallback.",
+    "nativeFollowUp": "Per-document execution protection extended to registered file-based application hosts, with unregistered-window and one-way exclusions. Build and runtime qualification pending; no general scheduler or automatic memory-management claim.",
+    "cleanupVerified": true
+  },
+  "fixtureChecks": { "chatStreaming": "124/124 pass", "resourceBudgetMath": "Standalone C++20 compile/run passes", "nativeFixtureLint": "Focused oxlint passes" },
   "standaloneChatControl": {
     "run": "packaged-space-vm-ogXo9l",
     "resultSha256": "5253a93538b0898e1ef97c5ce3803a19ceb87efc927dcd4e6a5bd33e5334dd7b",
