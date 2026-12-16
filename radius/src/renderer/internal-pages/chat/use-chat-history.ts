@@ -328,7 +328,13 @@ export function useChatHistory({ bridge, composerState }: {
   // hero; it would briefly replace the chat on every reload. A chat with no id
   // yet is a genuine new chat and should show the start surface immediately.
   const isFreshPageChat = pageContextBootstrap.fresh && pageContextBootstrap.seed?.chatId === resolvedChatId
-  const isResolvingExistingChat = snapshot === null && Boolean(resolvedChatId) && !isFreshPageChat
+  // A saved rich tail is incomplete until the journal supplies its rows.
+  // Commit the messages and their steering boundaries together. Older turns
+  // still use viewport hydration and never hold up a displayable tail.
+  const awaitingTail = surfaceTurns.awaitingHistory && !isStreaming && !visibleError
+    && masked.at(-1)?.items.some(item => item.kind === 'system' && item.details?.projectionPending === true)
+  const isResolvingExistingChat = Boolean(resolvedChatId) && !isFreshPageChat
+    && (snapshot === null || awaitingTail === true)
   const isStartSurface = (
     !isResolvingExistingChat
     && state?.exists !== false

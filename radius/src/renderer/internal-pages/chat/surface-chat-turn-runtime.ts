@@ -393,6 +393,11 @@ export class SurfaceChatTurnRuntime {
   readonly subscribe = this.store.subscribe
   readonly getSnapshot = this.store.getSnapshot
 
+  // An empty hydrate must preserve the identity of the transcript snapshot.
+  private readonly awaitingHistory = createExternalStore<boolean>({ initial: true })
+  readonly subscribeToHistoryRead = this.awaitingHistory.subscribe
+  readonly isAwaitingHistory = this.awaitingHistory.getSnapshot
+
   // Inputs, forwarded from React.
   private chatId: string | null = null
   private activeTurnIdHint: string | null = null
@@ -473,6 +478,7 @@ export class SurfaceChatTurnRuntime {
    */
   beginConversation(chatId: string | null): void {
     this.endConversation()
+    this.awaitingHistory.setState(chatId !== null)
     this.chatId = chatId
     this.reducer = new RadiusAgentEventReducer()
     this.turnIndexByTurnId.clear()
@@ -594,9 +600,9 @@ export class SurfaceChatTurnRuntime {
   }
 
   private async hydrate(chatId: string, token: number): Promise<void> {
-    const api = this.resolveApi()
-    if (!api) return
     try {
+      const api = this.resolveApi()
+      if (!api) return
       const response = (await api.hydrateConversation({
         conversationId: chatId,
         recentTurnLimit: CHAT_TURN_HYDRATE_MAX_RECENT_TURNS,
@@ -651,6 +657,8 @@ export class SurfaceChatTurnRuntime {
         this.updateAgentRunsFromReducer(this.reducer.applyRetained(events, { isStreaming: false }))
         this.commit()
       }
+      if (this.isStale(token)) return
+      this.awaitingHistory.setState(false)
 
       // Discover the live turn to attach to from this surface's own session,
       // so we never render another session's run for the same conversation.
@@ -692,6 +700,10 @@ export class SurfaceChatTurnRuntime {
         })
       }
       // Hydration is best-effort; live subscription still recovers state.
+    } finally {
+      // A rejected or unavailable journal must still allow the existing
+      // message and viewport recovery paths. Never release a newer session.
+      if (!this.isStale(token)) this.awaitingHistory.setState(false)
     }
   }
 

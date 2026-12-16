@@ -1455,3 +1455,20 @@ test('clearing layout interest drops queued projections after the in-flight turn
   assert.deepEqual(api.hydrateCalls.filter(call => call.projectionOnly).map(call => call.turnIndex), [1])
   runtime.endConversation()
 })
+
+test('opening history resolves on the current journal response, including an unavailable journal', async () => {
+  const api = new FakeChatTurnApi()
+  const reads: Array<(value: unknown) => void> = []
+  api.hydrateConversation = () => new Promise(resolve => reads.push(resolve))
+  const runtime = new SurfaceChatTurnRuntime(() => api)
+  runtime.beginConversation('previous')
+  runtime.beginConversation('current')
+  assert.equal(runtime.isAwaitingHistory(), true)
+  reads[0]({ ok: true, turns: [] })
+  await flush()
+  assert.equal(runtime.isAwaitingHistory(), true)
+  reads[1]({ ok: false })
+  await flush()
+  assert.equal(runtime.isAwaitingHistory(), false)
+  runtime.endConversation()
+})
