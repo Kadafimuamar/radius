@@ -264,7 +264,8 @@ export function readHeavyChatHost(electron, window) {
 export function isHeavyChatAcceptance(report) {
   return report.heavyChat?.passed === true && report.heavyChat?.diagnosticOnly !== true &&
     report.diagnosticOnly !== true && report.manifest?.heapAllocationDiagnostic !== true &&
-    report.manifest?.nativeMemoryDiagnostic !== true && report.manifest?.nativeHeapProfile !== true
+    report.manifest?.nativeMemoryDiagnostic !== true && report.manifest?.nativeHeapProfile !== true &&
+    report.manifest?.chatTransportVolume !== true
 }
 
 export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe }) {

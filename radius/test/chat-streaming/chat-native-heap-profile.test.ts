@@ -77,3 +77,33 @@ test('native allocation diagnostic exports once and remains unqualified until de
     assert.equal(report.chatNativeHeap!.trace.bytes, 16)
   } finally { fs.rmSync(directory, { recursive: true }) }
 })
+
+test('trace export failure is recorded immediately without losing profile evidence or counter cleanup', async () => {
+  const report: { manifest: { longChatOnly: boolean; combinedChatProbe: boolean; nativeHeapProfile: boolean };
+    chatNativeHeap?: { status: string; profile: { sha256: string }; completed: boolean; cleanupSucceeded: boolean };
+    chatNativeMemory?: { cleanupSucceeded: boolean } } = {
+    manifest: { longChatOnly: true, combinedChatProbe: false, nativeHeapProfile: true },
+  }
+  let stops = 0
+  const probe = createChatNativeHeapProfile({ report, directory: '/evidence', localDirectory: '/local', save() {},
+    async evaluate(code: string) {
+      if (code === 'process.pid') return 99
+      if (code.includes('startRecording')) return undefined
+      if (code.includes('readChatMemoryTargets')) return { hostPid: 42, selectedPid: 42, tabs: [{ id: 1, pid: 42 }], processes: [{ pid: 42, type: 'Tab' }] }
+      if (code.includes('getTraceBufferUsage')) return { percentage: 0.01 }
+      if (code.includes('Memory.getBrowserSamplingProfile')) return { sha256: 'saved-profile', samples: 10 }
+      if (code.includes('stopRecording')) { stops++; throw Error('Inspector timeout') }
+      throw Error('Unexpected request')
+    },
+    execute() { return { status: 0, stdout: JSON.stringify({ schemaVersion: 1, processes: [{ pid: 42, startAbsTime: '123',
+      physicalFootprintBytes: 100, residentBytes: 50, wiredBytes: 0, lifetimePeakFootprintBytes: 100 }] }) } },
+  })
+  await probe.start({})
+  await assert.rejects(probe.observe(180000), /Inspector timeout/)
+  assert.equal(report.chatNativeHeap!.status, 'trace-export-failed')
+  assert.equal(report.chatNativeHeap!.profile.sha256, 'saved-profile')
+  assert.equal(report.chatNativeHeap!.completed, false)
+  await assert.rejects(probe.cleanup(), /Inspector timeout/)
+  assert.equal(stops, 1); assert.equal(report.chatNativeHeap!.cleanupSucceeded, false)
+  assert.equal(report.chatNativeMemory!.cleanupSucceeded, true)
+})

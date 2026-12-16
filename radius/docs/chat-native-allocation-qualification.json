@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "allocation-profile-symbolized-trace-export-failed",
+  "releaseReady": false,
+  "acceptancePassed": false,
+  "run": "packaged-space-vm-Ki5WUU",
+  "resultSha256": "d356c5ad9a5ae190c878c1c5bbf276e52f1758a882889f50ba7fe04045d6b8a7",
+  "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+  "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+  "fixtureCommit": "d8c45ac2eb56190a48db64ab79d3432a67c6a755",
+  "workload": {
+    "cpus": 2, "memoryBytes": 4294967296, "historyTurns": 5000,
+    "conversationsAndStreams": 8, "streamHz": 60,
+    "nominalReplaySeconds": 900, "diagnosticEndpointElapsedMs": 186244.876125,
+    "completedSwitchTypingScrollCycles": 62,
+    "productionPackageOrPolicyChanged": false
+  },
+  "nativeAllocationProfile": {
+    "file": "browser-native-profile.json", "bytes": 652161,
+    "sha256": "ace2ee99174cc45261987ad06a39da1128a0fa840b05d15aece539d75f06de19",
+    "samples": 1687, "uniqueStacks": 62, "modules": 13,
+    "estimatedLiveBytes": 2906390528,
+    "dominantStackEstimatedLiveBytes": 2866020352,
+    "dominantStackFraction": 0.9861098583927121,
+    "dominantStackSamples": 1545,
+    "dominantStackSampledAllocationBytes": 2845382616,
+    "dominantFrames": [
+      "mojo::core::Channel::WriteNextIpczMessage (channel.cc:1058)",
+      "mojo::core::ipcz_driver::Transport::Transmit (transport.cc:445)",
+      "ipcz::RemoteRouterLink::AcceptParcel (remote_router_link.cc:358)",
+      "ipcz::Router::Put (router.cc:409)",
+      "MojoWriteMessageIpcz (core_ipcz.cc:197)",
+      "IPC::ChannelAssociatedGroupController::SendMessageOnSequenceViaTask (ipc_mojo_bootstrap.cc:926)",
+      "content::BrowserProcessIOThread::IOThreadRun (browser_process_io_thread.cc:104)"
+    ],
+    "interpretation": "The dominant sampled live native allocations originate in the browser IO thread outgoing IPC path. This identifies allocation provenance, not the exact message channel, destination, retaining owner, leak lifetime or a validated fix.",
+    "limitations": "Statistical sampling, not exact total retained bytes. Memory.getBrowserSamplingProfile includes any other active sampling sessions. Only exact-matching Electron Framework addresses were symbolized; guest system and private Radius modules remain module offsets."
+  },
+  "symbols": {
+    "frameworkUUID": "4C4C4481-5555-3144-A178-A32A7BEFF826",
+    "profileModuleId": "4C4C448155553144A178A32A7BEFF8260",
+    "archiveSha256": "f10c8c3193343167fb15b661c61d86e553c1b156d2ec11998af974fa5f29a28d",
+    "candidateId": "candidate_PJZ2umxsUnhRXJ-vdlCuMM7P",
+    "sourceCommitAndUUIDVerified": true,
+    "frameworkAddressesSymbolized": 249,
+    "unresolvedFrameworkAddresses": 0,
+    "analysisFile": "browser-native-profile-analysis.json"
+  },
+  "osCounters": {
+    "initialAllProcessFootprintBytes": 1530712832,
+    "endpointAllProcessFootprintBytes": 11807817664,
+    "initialBrowserFootprintBytes": 292591872,
+    "endpointBrowserFootprintBytes": 4523967744,
+    "initialBrowserJsHeapUsedBytes": 61314484,
+    "endpointBrowserJsHeapUsedBytes": 50768496,
+    "endpointBrowserResidentBytes": 210173952,
+    "scope": "macOS proc_pid_rusage physical footprint; distinct from resident memory and JS heap. Not directly interchangeable with sampled allocation totals."
+  },
+  "traceExport": {
+    "succeeded": false,
+    "failure": "contentTracing.stopRecording exceeded the 90-second Inspector request timeout; subsequent Inspector observations also timed out.",
+    "maximumObservedBufferFraction": 0.0035870622377842665,
+    "profileSavedBeforeFailure": true,
+    "rawRecordCorrection": "Raw chatNativeHeap.status remains stopping because failure recording was incomplete. Do not treat it as an active trace or complete diagnostic. The probe now records trace-export-failed immediately and still cleans up counters."
+  },
+  "safety": {
+    "minimumHostFreeBytes": 14064545792, "storageAborted": false,
+    "guestCleanupVerifiedAt": "2026-12-16T10:09:05.575Z",
+    "vmStoppedVerified": true,
+    "profilerCleanupSucceeded": false,
+    "scope": "Guest process shutdown and owned directory cleanup succeeded; in-process trace export/cleanup did not."
+  },
+  "next": "Measure owned chat native-transport calls, sampled payload sizes and enqueue acknowledgements alongside OS counters on the same package, without heap tracing. Determine whether full snapshots, patches or event traffic explain the outgoing allocation pressure before changing production semantics."
+}

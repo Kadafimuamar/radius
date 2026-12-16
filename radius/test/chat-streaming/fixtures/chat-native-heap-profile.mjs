@@ -59,7 +59,10 @@ export function createChatNativeHeapProfile(options) {
     copyFileSync(file, destination, 1)
     record.trace = { file: destination, bytes: size, sha256: createHash('sha256').update(readFileSync(destination)).digest('hex') }
     record.traceExported = true; save()
-  })()
+  })().catch(error => {
+    record.status = 'trace-export-failed'; record.traceExported = false
+    record.traceExportError = String(error); save(); throw error
+  })
   return {
     async start(args) {
       const pid = await evaluate('process.pid')
@@ -83,9 +86,9 @@ export function createChatNativeHeapProfile(options) {
       record.completed = true; record.status = 'captured-not-yet-symbolized'; save(); return true
     },
     async cleanup() {
-      try { await stop(); await counters.cleanup(); record.cleanupSucceeded = true }
+      try { await stop(); record.cleanupSucceeded = true }
       catch (error) { record.cleanupSucceeded = false; record.cleanupError = String(error); throw error }
-      finally { save() }
+      finally { await counters.cleanup(); save() }
     },
   }
 }

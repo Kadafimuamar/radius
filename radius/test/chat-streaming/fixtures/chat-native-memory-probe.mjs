@@ -48,7 +48,7 @@ export function createChatNativeMemoryProbe({ evaluate, report, save, directory,
   assert([180000, 300000].includes(endpointMs)); assert.equal(typeof captureRegions, 'boolean')
   const record = report.chatNativeMemory = { status: 'created', completed: false, samples: [], regions: [],
     targetSeconds: endpointMs / 1000, captureRegions, sampleIntervalSeconds: 15,
-    scope: 'Diagnostic: per-process OS counters during unchanged long replay, then bounded vmmap summaries. No heap snapshots, renderer execution, focus changes, forced GC or memory-policy changes. Not latency, output integrity, retirement or memory-settlement acceptance.' }
+    scope: `Diagnostic: per-process OS counters during unchanged long replay${captureRegions ? ', then bounded vmmap summaries' : ', without vmmap inspection'}. This OS-counter probe adds no heap snapshots, renderer execution, focus changes, forced GC or memory-policy changes. Not latency, output integrity, retirement or memory-settlement acceptance.` }
   let nextSampleMs = 0
   const collect = async elapsedMs => {
     const started = now()

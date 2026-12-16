@@ -22,7 +22,7 @@ test('completed diagnostic capture cannot pass a full workload gate even if a ca
   assert(!isHeavyChatAcceptance({ heavyChat: { passed: false } }))
   assert(!isHeavyChatAcceptance({ diagnosticCompleted: true, diagnosticOnly: true, heavyChat: { passed: true } }))
   assert(!isHeavyChatAcceptance({ heavyChat: { passed: true, diagnosticOnly: true } }))
-  for (const key of ['heapAllocationDiagnostic', 'nativeMemoryDiagnostic', 'nativeHeapProfile'])
+  for (const key of ['heapAllocationDiagnostic', 'nativeMemoryDiagnostic', 'nativeHeapProfile', 'chatTransportVolume'])
     assert(!isHeavyChatAcceptance({ manifest: { [key]: true }, heavyChat: { passed: true } }))
 })
 

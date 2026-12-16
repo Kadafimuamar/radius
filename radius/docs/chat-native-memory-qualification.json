@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "status": "five-minute-native-attribution-complete-allocation-callstacks-needed",
+  "status": "five-minute-native-attribution-complete-followed-by-symbolized-allocation-profile",
+  "followupRecord": "radius/docs/chat-native-allocation-qualification.json",
   "releaseReady": false,
   "run": "packaged-space-vm-2qcqDG",
   "resultSha256": "956c3c5772e847c559b3cb3806aa5088c03c99706219a240cb6da70cfefeb4c3",
@@ -102,7 +103,7 @@
     "heapLimitRaised": false
   },
   "remaining": [
-    "Capture and symbolize native allocation stacks for the main/browser process; distinguish live allocations from allocator retention and identify the exact owning code.",
+    "Follow the symbolized native allocation profile in chat-native-allocation-qualification.json with message-channel and payload-volume attribution; distinguish allocation provenance from retaining ownership.",
     "Inspect later selected-page V8 retaining paths separately from native browser allocations.",
     "Implement proven fixes and compare matched packages, then complete full 900-second chat-only and primary combined stress acceptance with lossless output, protected activity, restored surface state and memory-settlement cycles."
   ]
