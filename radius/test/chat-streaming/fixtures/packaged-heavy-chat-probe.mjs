@@ -261,7 +261,7 @@ export function readHeavyChatHost(electron, window) {
 }
 
 export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe }) {
-  assert(!allocationProbe || longChatOnly, 'Heap attribution must run as an explicit chat-only diagnostic')
+  assert(!allocationProbe || longChatOnly, 'Memory attribution must run as an explicit chat-only diagnostic')
   const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
@@ -326,7 +326,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     for (let iteration = 0; iteration < config.interactionCount; iteration++) {
       if (allocationProbe && await allocationProbe.observe(performance.now() - replayStarted, { chatPageId: selectedTab?.pageId })) {
         result.diagnosticOnly = true
-        step('heap-diagnostic-captured-not-a-workload-pass')
+        step('memory-diagnostic-captured-not-a-workload-pass')
         return
       }
       if (longChatOnly) {
