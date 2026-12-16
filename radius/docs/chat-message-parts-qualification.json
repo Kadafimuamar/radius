@@ -191,7 +191,7 @@
     "Probe exits early: no full 900-second output/state, retirement, combined multitasking or settlement acceptance."
   ],
   "next": [
-    "Primary combined lifecycle on the same package (AIWRP1 running); full unprofiled 900-second chat-only functional subset completed.",
+    "Investigate combined AIWRP1's workload deadline failure and absent observed reclamation: see chat-message-parts-combined-lifecycle.json. Chat-only functional subset passed, but combined and memory acceptance remain open.",
     "Matched repeats, whole-process settlement and physical input/frame distributions.",
     "Investigate generic fork-owned byte-bounded transport control without guessing which application messages may be coalesced."
   ]
