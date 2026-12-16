@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "long-combined-harness-implemented-first-attempt-safety-aborted",
+  "releaseReady": false,
+  "sourceIdentity": {
+    "electronCommit": "295d8cb8b9b48902f11c36df1a886c844aa22f7d",
+    "radiusProductionBundle": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+    "fixtureCommit": "7e4143328286e86fd8dd66ae6b768b41ae03a2fa",
+    "heavyFixtureSha256": "2bf3eaf656535c55cddf16fcb053886dd06d8a01dece823b97ead4d9c359b864",
+    "combinedFixtureSha256": "d56a1f66e3c2db215128540c3131a4b79099e7a5c18a62b0818d62e3d590a0d8",
+    "guestFixtureSha256": "1775209d59a7ea7ef24a99541f333935973726f6bcfb590f887e04292079ef0d"
+  },
+  "profile": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "spaces": 7,
+    "materializedTabs": 70,
+    "historyTurnsTotal": 5000,
+    "concurrentStreams": 8,
+    "updatesPerSecondPerStream": 60,
+    "durationSeconds": 900,
+    "interactionCount": 421,
+    "lastScheduledInteractionSeconds": 840,
+    "spaceSchedule": "Cycle all six non-chat Spaces for the first 30 interactions, then alternate the first two and the chat/media Space. Four Spaces remain untouched beyond the normal 600-second grace.",
+    "policyModified": false
+  },
+  "requiredRuntimeChecks": [
+    "All eight streams remain active beyond 660 seconds.",
+    "Observe an actual native tab discard, not just a reclaim attempt.",
+    "Observe a nonempty host checkpoint remaining cold across observations at least 15 seconds apart while output continues.",
+    "No observed unsolicited return of an untouched checkpointed host.",
+    "Verify journal output hashes, final chat UI, drafts, edited documents, media/PiP and download; activate cold Spaces normally before reading restored host diagnostics."
+  ],
+  "firstAttempt": {
+    "run": "packaged-space-vm-c5JvMR",
+    "resultSha256": "7920a1e0a10119a3a60e56ae8791ac012a0f87984540897442907f3f77ff7e72",
+    "startedAt": "2026-12-16T05:52:30.175Z",
+    "finishedAt": "2026-12-16T05:53:49.857Z",
+    "status": "aborted-for-host-storage-safety",
+    "typingInteractions": 10,
+    "scrollInteractions": 10,
+    "streams": "Eight started and active at the last lifecycle observation; full output completion not reached.",
+    "lastObservationElapsedMs": 25181.440958000007,
+    "hostFreeBytesAtAbort": 8679170048,
+    "stopThresholdBytes": 8724152320,
+    "reserveFloorBytes": 8589934592,
+    "interpretation": "Environment stop before retirement grace, not a collector/UX/reclamation pass or failure. Do not rerun unchanged on equivalent disk headroom.",
+    "cleanup": {
+      "verifiedAbsent": true,
+      "synchronized": true,
+      "completedAt": "2026-12-16T05:53:52.843Z",
+      "dedicatedVmVerifiedStopped": true
+    }
+  },
+  "safetyAndCleanup": {
+    "transport": "For long runs, gzip the immutable snapshot and remove its redundant staging extraction before boot. Retain the archive during the run and verify the same payload hashes in the guest.",
+    "guard": "Read host free storage every five seconds. Below 8GiB plus 128MiB, record an abort file; the guest aborts only its owned workload and normal app/group cleanup runs. Production memory limits/grace/timeouts remain unchanged.",
+    "removed": "Four obsolete downloadable test archives (588989985 bytes), verified against remote inventory and actual ranged downloads; reinstallable dependencies from clean merged Radius PR413; ignored downloaded Rust/Clang toolchains in the inactive PR268 validation lane.",
+    "preserved": "Current package, current/baseline archives, all source including dirty Chromium changes, lockfiles, profiles and raw evidence.",
+    "spaceCaveat": "Dependency hardlinks and cloned compiler files do not reclaim their full apparent sizes. Compiler-cache removal produced no material free-space gain. Actual free space, not du totals, controls admission."
+  },
+  "localVerification": {
+    "chatStreamingTestsPassed": 145,
+    "newLifecycleContractTests": 3,
+    "focusedEslint": "passed",
+    "harnessSyntax": "passed",
+    "diffCheck": "passed"
+  },
+  "limits": [
+    "No long runtime acceptance yet; first attempt did not reach the normal grace.",
+    "This initial long control uses continuous turns. Repeated uniquely identified turns and three complete load/close/settle cycles remain required.",
+    "Full attachment ownership, same-conversation multiple-surface drafts, selection/scroll restoration and active-agent UI retirement remain separate uncompleted gates.",
+    "Physical-frame/typing/media-quality acceptance, normal-host controls, bounded live-agent validation and release qualification remain open."
+  ]
+}
