@@ -4,7 +4,7 @@ Agent harnesses can declare settings-page metadata with a `config.toml` file nex
 their `manifest.yaml`.
 
 The manifest still declares the runtime contract: extension id, runtime provider,
-raw adapter, capabilities, and packaged binaries. Pi/Radius is the harness host, not
+raw adapter, capabilities, and packaged binaries. Radius is the harness host, not
 the agent: it launches harnesses, routes events, exposes browser tools, and shows
 permission UI. `config.toml` declares the settings UI contract: the harness row,
 harness-owned config/auth affordances, and any advanced setup file shown in

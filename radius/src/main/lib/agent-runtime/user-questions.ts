@@ -8,7 +8,7 @@
 // router with an `answers` map (or as a deny whose guidance is the
 // user's free-text "chat about it" message).
 //
-// Any harness (Claude Code today, pi-extension harnesses later) reuses
+// Any harness can reuse
 // this by: generating a permissionId, calling
 // `buildQuestionPermissionRequest`, emitting the request through its
 // turn sink, awaiting `awaitPermissionDecision` with

@@ -71,7 +71,7 @@ export type NewtabArchivedProject = NewtabRecentProject & {
 
 /**
  * Runtime selection the newtab card hands the chat host when it seeds
- * a conversation. Pi owns execution; the chat host re-validates these
+ * a conversation. The chat host re-validates these
  * plain strings before applying them.
  */
 export interface NewtabStartChatRuntime {

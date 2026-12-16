@@ -302,7 +302,7 @@ export class CodexAppServerClient extends EventEmitter<CodexAppServerClientEvent
     const result = await this.request('initialize', {
       clientInfo: {
         name: 'radius_pi_codex_bridge',
-        title: 'Radius Pi Codex Bridge',
+        title: 'Radius Codex Bridge',
         version,
       },
       capabilities: {

@@ -5,7 +5,7 @@ import { stallPhase, type TurnStallReport } from './agent-turn-stall-monitor'
 export function buildTurnStallEvent(report: TurnStallReport) {
   const { state, context, at } = report
   const phase = state.episode?.phase ?? stallPhase(state)
-  const provider = ['claude-code', 'codex', 'codex-bridge', 'cursor', 'pi'].includes(context.provider) ? context.provider : 'other'
+  const provider = ['claude-code', 'codex', 'codex-bridge', 'cursor'].includes(context.provider) ? context.provider : 'other'
   const classification = state.episode?.classification ?? 'unknown'
   const toolName = state.episode?.toolName ?? 'none'
   const outcome = report.outcome ?? 'pending'

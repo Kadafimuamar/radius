@@ -243,16 +243,16 @@ test('the account is read from the access token the backend will verify', () => 
   }
 })
 
-test('Pi turns are reported through the same recorder as every other harness', async () => {
+test('Codex turns are reported through the same recorder as every other harness', async () => {
   const { recorder, requests } = createRecorder()
-  recorder.beginTurn({ ...baseStart, provider: 'pi', modelId: 'azure-openai/gpt-5.6-sol', harnessLabel: undefined })
+  recorder.beginTurn({ ...baseStart, provider: 'codex-bridge', modelId: 'codex-bridge/gpt-5.5', harnessLabel: undefined })
   recorder.recordEvents(TURN_ID, [
     turnEvent({ seq: 1, kind: 'message.completed', payload: { itemId: 'msg-1', text: 'Done.' } }),
   ])
   await finishCompleted(recorder)
 
-  assert.equal(requests[0].turn.provider, 'pi')
-  assert.equal(requests[0].turn.modelId, 'azure-openai/gpt-5.6-sol')
+  assert.equal(requests[0].turn.provider, 'codex-bridge')
+  assert.equal(requests[0].turn.modelId, 'codex-bridge/gpt-5.5')
   assert.equal(requests[0].turn.response, 'Done.')
 })
 
@@ -283,12 +283,11 @@ test('a failed turn reports its error and its failed tool calls', async () => {
   assert.equal(requests[0].turn.tools[0].status, 'failed')
 })
 
-test('a Pi tool call that returned an error is reported as failed, not cancelled', async () => {
+test('tool telemetry preserves failure and cancellation as distinct outcomes', async () => {
   const { recorder, requests } = createRecorder()
-  recorder.beginTurn({ ...baseStart, provider: 'pi' })
+  recorder.beginTurn({ ...baseStart, provider: 'codex-bridge' })
   recorder.recordEvents(TURN_ID, [
-    // Pi ends a tool call that errored as cancelled, with the error as its result.
-    turnEvent({ seq: 1, kind: 'tool.completed', status: 'cancelled', payload: { toolId: 'tool-1', toolName: 'bash', result: { error: 'exit code 1' } } }),
+    turnEvent({ seq: 1, kind: 'tool.completed', status: 'failed', payload: { toolId: 'tool-1', toolName: 'bash', result: { error: 'exit code 1' } } }),
     turnEvent({ seq: 2, kind: 'tool.completed', status: 'cancelled', payload: { toolId: 'tool-2', toolName: 'bash' } }),
     turnEvent({ seq: 3, kind: 'tool.completed', status: 'cancelled', payload: { toolId: 'tool-3', toolName: 'bash', result: { success: 'partial', error: undefined } } }),
     turnEvent({ seq: 4, kind: 'tool.completed', status: 'completed', payload: { toolId: 'tool-4', toolName: 'read', result: { success: 'ok' } } }),

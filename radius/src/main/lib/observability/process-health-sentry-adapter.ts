@@ -5,10 +5,9 @@ import { withSentryMain } from './sentry-runtime'
 
 export type ProcessHealthDiagnosticKind =
   | 'fatal-signal-listener-blocked'
-  | 'pi-exited-abnormally'
   | 'agent-host-exited-abnormally'
 
-export type ProcessHealthProcessName = 'main' | 'agent-host' | 'pi'
+export type ProcessHealthProcessName = 'main' | 'agent-host'
 
 export type ProcessHealthDiagnostic = {
   kind: ProcessHealthDiagnosticKind

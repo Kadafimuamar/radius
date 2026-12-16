@@ -37,7 +37,7 @@ export const RUNTIME_SPEED_OPTIONS: readonly RuntimeSpeedOption[] = [
   },
 ] as const
 
-// `max` and `ultra` are harness-specific levels, not generic Pi/Codex menu
+// `max` and `ultra` are harness-specific levels, not generic menu
 // options. Keep them parseable in the shared runtime contract while individual
 // model catalogs decide whether to advertise them.
 const RUNTIME_INTELLIGENCE_LEVEL_IDS = new Set<RuntimeIntelligenceLevel>([

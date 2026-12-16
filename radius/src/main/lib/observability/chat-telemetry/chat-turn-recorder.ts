@@ -23,8 +23,8 @@ import {
 import { getActiveDomainSkillVersion } from './domain-skill-versions'
 
 /**
- * Chat telemetry, recorded at the chat-turn service: every harness (Pi,
- * bundled runtime extensions, external-process extensions) sends its canonical
+ * Chat telemetry, recorded at the chat-turn service: every runtime
+ * extension sends its canonical
  * events through the turn service, so one recorder here covers them all and a
  * new harness is recorded without wiring of its own.
  *
@@ -40,7 +40,7 @@ export type ChatTurnTelemetryStart = {
   chatSessionId: string
   conversationId: string
   runId: string
-  /** Runtime provider / harness id, e.g. 'pi', 'claude-code', 'codex', 'cursor'. */
+  /** Runtime provider / harness id, e.g. 'claude-code', 'codex-bridge', 'cursor'. */
   provider: string
   modelId: string
   harnessLabel?: string
@@ -135,26 +135,6 @@ function senderForTurn(current: ChatTelemetrySender, startedBy: string | undefin
   return sameAccount
     ? { installId: current.installId, accessToken: current.accessToken, userId: current.userId }
     : { installId: current.installId }
-}
-
-// Pi's tool events have no failed state: a call that returned an error ends
-// as cancelled, with the error as its result.
-const PI_PROVIDER = 'pi'
-
-function isErrorResult(result: unknown): boolean {
-  return typeof result === 'object' && result !== null && !Array.isArray(result)
-    && (result as { error?: unknown }).error !== undefined
-    && (result as { success?: unknown }).success === undefined
-}
-
-function toolCallStatus(
-  provider: string,
-  status: CanonicalRadiusAgentEvent['status'],
-  result: unknown,
-): ChatTurnTelemetryTool['status'] {
-  if (status === 'failed') return 'failed'
-  if (status !== 'cancelled') return 'completed'
-  return provider === PI_PROVIDER && isErrorResult(result) ? 'failed' : 'cancelled'
 }
 
 function tokenCount(value: unknown): number | undefined {
@@ -404,7 +384,7 @@ export class ChatTurnTelemetryRecorder {
             name: stringPayload(event.payload.toolName) || 'tool',
             startedAt: startedAt ?? event.createdAt,
             completedAt: event.createdAt,
-            status: toolCallStatus(record.context.provider, event.status, event.payload.result),
+            status: event.status === 'failed' || event.status === 'cancelled' ? event.status : 'completed',
             ...optionalToolPayload(record, 'input', event.payload.args),
             ...optionalToolPayload(record, 'output', event.payload.result),
           })

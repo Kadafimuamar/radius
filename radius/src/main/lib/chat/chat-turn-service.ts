@@ -440,7 +440,7 @@ function eventUsesProjectWorktree(kind: RadiusAgentEventKind): boolean {
 }
 
 /**
- * The harness provider that owns a runtime model id, or undefined for a plain Pi
+ * The harness provider that owns a runtime model id, or undefined for an unknown
  * model. The model id is authoritative: it is minted by the model catalog and
  * cannot disagree with itself, whereas `runtime.provider` is a separate piece of
  * state that a renderer surface can leave stale (see the newtab/chat "two sources
@@ -2096,8 +2096,7 @@ export class ChatTurnService {
 
   /**
    * Chat telemetry is a host concern recorded here, at the one point every
-   * harness's turns flow through, so Pi and every runtime extension are
-   * covered by default (see chat-telemetry/chat-turn-recorder.ts).
+   * harness's turns flow through, so every runtime extension is covered.
    */
   private beginTurnTelemetry(active: ActiveTurn, origin: 'user' | 'agent'): void {
     chatTurnSentryRecorder.start({ turnId: active.turnId, conversationId: active.conversationId, requestId: active.requestId, provider: active.source, model: active.modelId, startedAt: active.startedAt, trace: active.request.trace })
