@@ -92,7 +92,7 @@ test('chat turn service collapses all steer failures into one honest result', as
   // end-of-turn race falls through to a fresh turn so the send still lands.
   assert.match(serviceSource, /await this\.steerActiveTurnFromStartRequest\(existingActive, request\)/)
   assert.match(serviceSource, /steerResponse\.ok \|\| this\.activeByTurnId\.has\(existingActive\.turnId\)/)
-  assert.match(serviceSource, /chat-turn-service:start-turn-steer-fallback/)
+  assert.match(serviceSource, /if \(steerResponse\.ok \|\| this\.activeByTurnId\.has\(existingActive\.turnId\)\)/)
 })
 
 test('renderer policy points re-deliver a refused steer instead of dropping it', async () => {

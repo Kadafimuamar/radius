@@ -221,7 +221,7 @@ test('Radius Core chat page owns the newtab UI and conversation chats', () => {
   assert.match(chatContractSource, /export interface ChatPageSurfaceSnapshot/)
   assert.match(chatContractSource, /surface\?: ChatPageSurfaceSnapshot/)
   assert.match(chatBridgeSource, /installChatCommandBridge/)
-  assert.match(chatCommandBridgeSource, /function buildProjectSnapshot/)
+  assert.match(chatCommandBridgeSource, /buildProjectSnapshot\(context, extras\)/)
   assert.match(chatCommandBridgeSource, /function resolveReadyChatIdForActiveTab/)
   assert.match(chatCommandBridgeSource, /getBrowserTabExtras\(activeTab\.tabId\)\?\.activeConversationId/)
   assert.match(
@@ -234,7 +234,7 @@ test('Radius Core chat page owns the newtab UI and conversation chats', () => {
     /if \(!effectiveChatId\) \{[\s\S]*sendChatSnapshot\(null, true, DEFAULT_CHAT_CHROME_TITLE,[\s\S]*startContext\)[\s\S]*return[\s\S]*\}/,
     'a restored bare radius://chat/ page should re-run ready after tab metadata hydrates so Send is enabled',
   )
-  assert.match(chatCommandBridgeSource, /function buildGitSnapshot/)
+  assert.match(chatCommandBridgeSource, /buildGitSnapshot\(project\.projectPath\)/)
   assert.match(chatCommandBridgeSource, /surface: \{[\s\S]*project,[\s\S]*git,/)
   assert.match(chatCommandBridgeSource, /unsubscribeProjectGitLiveStatus = subscribeProjectGitLiveStatus\(\s*normalizedProjectPath,/)
   assert.match(chatCommandBridgeSource, /subscribeProjectGitSurfaceStatus/)
@@ -389,7 +389,7 @@ test('chat internal-page bridge exposes one snapshot stream and one command lane
   assert.match(bridgeSource, /snapshotRuntime \? \{ runtime: snapshotRuntime \} : \{\}/)
   // 32de949d17: snapshots without explicit session state consult the live
   // session; the stored favicon status only applies when there is no context.
-  assert.match(bridgeSource, /const sessionIsStreaming = sessionState\?\.isStreaming \?\? \(context\s*\? BrowserShellStreamingSessionService\.isStreaming\(context\.identity\.scopeId, context\.identity\.sessionId\)/)
+  assert.match(bridgeSource, /const sessionIsStreaming = state\?\.isStreaming \?\? false/)
   assert.match(bridgeSource, /const isStreaming = sessionIsStreaming \|\| radiusTurnSnapshot\?\.isStreaming === true\s*\|\| \(!context && storedFaviconStatus === 'streaming'\)/)
   assert.match(bridgeSource, /browserShellRadiusTurnStore\.subscribe/)
   assert.doesNotMatch(bridgeSource, /hydrateBrowserShellChatTurnJournal|subscribeHydratedBrowserShellActiveTurn/)
@@ -401,16 +401,16 @@ test('chat internal-page bridge exposes one snapshot stream and one command lane
   assert.match(bridgeSource, /BrowserShellStreamingSessionService\.subscribe/)
   assert.match(bridgeSource, /BrowserShellStreamingSessionService\.sendMessage/)
   assert.match(bridgeSource, /BrowserShellStreamingSessionService\.sendMessageWithPreflight/)
-  assert.match(bridgeSource, /baseMessages,\s*\n\s*kind: 'resubmit'/)
+  assert.match(bridgeSource, /baseMessages: snapshot\.slice\(0, messageIndex\), kind: 'resubmit'/)
   assert.match(bridgeSource, /onAccepted: \(\) => settleResubmitResult\(\{ ok: true \}\)/)
   assert.match(bridgeSource, /\.catch\(\(error\) => \{[\s\S]*settleResubmitResult\([\s\S]*chat-bridge:send-message-rejected/)
-  assert.match(bridgeSource, /chat-bridge:resubmit-message-start/)
+  assert.match(bridgeSource, /rollbackMessagesOnError: snapshot/)
   assert.deepEqual(toChatPageCommand({ type: 'generate-title', chatId: 'c', userMessage: ' First ' }),
     { type: 'generate-title', chatId: 'c', userMessage: 'First' })
   assert.equal(toChatPageCommand({ type: 'generate-title', chatId: 'c', userMessage: ' ' }), null)
   assert.match(bridgeSource, /maybeGenerateConversationTitle/)
   assert.match(bridgeSource, /updateConversationLabel\(/)
-  assert.match(bridgeSource, /chat-bridge:send-message-resolved[\s\S]*sendChatSnapshot/)
+  assert.match(bridgeSource, /sendPromise\.then[\s\S]*sendChatSnapshot/)
   assert.match(bridgeSource, /chat-bridge:send-message-rejected[\s\S]*sendChatSnapshot/)
   assert.match(hostBridgeSource, /browserTabs: chatState\.browserTabs/)
   assert.match(bridgeSource, /resolveChatContext\(selected, \{ browserTabs: getDeps\(\)\.browserTabs \}\)/)

@@ -59,7 +59,7 @@ function fixture() {
     buildGitSnapshot: () => ({ currentBranch: `branch-${branch}`, status: 'ready' }),
     debugProjectGitBranchSync: noop, resolvePendingReplacementIndex: () => 0, getSurfaceBinding: () => null,
     toConversationSnapshot: (value: unknown) => value,
-    browserShellPendingSteersStore: { project: (_scope: string, _session: string, rows: unknown) => rows },
+    browserShellPendingSteersStore: { unconfirmed: () => [] },
     rendererChatRuntimeService: { getDraftSeededRuntimeForTab: noop },
     browserShellQueuedMessagesStore: { getQueue: () => [] },
     computeChatSnapshotSignature, sameChatSnapshot, deliveredSnapshot: {},

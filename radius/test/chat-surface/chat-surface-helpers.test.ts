@@ -525,9 +525,8 @@ test('buildModelChangeEvents marks top-level user messages that switch models', 
   ])
 })
 
-test('buildProviderConnectionStatus keeps Pi provider auth and Codex harness setup independent', () => {
+test('buildProviderConnectionStatus keeps historical provider auth and Codex harness setup independent', () => {
   assert.deepEqual(buildProviderConnectionStatus(null), {
-    pi: true,
     [CODEX_BRIDGE_PROVIDER_ID]: true,
     [CURSOR_AGENT_PROVIDER_ID]: true,
   })

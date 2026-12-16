@@ -38,14 +38,17 @@ test('page context survives the optimistic-to-confirmed message handoff as one r
   assert.deepEqual(buildUserMessageEntries([confirmed])[0].pageReferences, entry.pageReferences)
 })
 
+const queue = source('renderer/features/chat/host/browser-shell-queued-messages-store.ts')
+const prepare = find(queue, node => ts.isFunctionDeclaration(node) && node.name?.text === 'preparePageChatMessage')!.getText(queue)
+
 test('ordinary page sends save references in transcript metadata while keeping agent attachments separate', () => {
   const bridge = source('renderer/features/tabs/hooks/chat-command-bridge.ts')
   const handler = find(bridge, node => ts.isVariableDeclaration(node) && node.name.getText(bridge) === 'handleSendCommand')!
   const input = find(handler, node => ts.isVariableDeclaration(node) && node.name.getText(bridge) === 'input') as ts.VariableDeclaration
   const command = { clientMessageId: 'send', htmlContent: '<p>Question</p>', tabAttachments,
     mentionContexts: [page], quoteAttachments: [{ id: 'quote', text: 'Selection' }] }
-  const value = plain(evaluate(`(${input.initializer!.getText(bridge)})`, {
-    command, trimmed: 'Question', pageReferencesFromTabAttachments, imageAttachmentMetadata: [],
+  const value = plain(evaluate(`${prepare}; const prepared = preparePageChatMessage(command); (${input.initializer!.getText(bridge)})`, {
+    command, trimmed: 'Question', pageReferencesFromTabAttachments, stripTransientAttachmentData: (items: unknown) => items,
     session: { context: { runtime: { provider: 'pi', model: 'fixture' } } },
   }))
   assert.deepEqual(value.metadata.pageReferences, references)
@@ -55,11 +58,10 @@ test('ordinary page sends save references in transcript metadata while keeping a
 })
 
 test('queued and first-message page ingress retain the same durable reference metadata', () => {
-  const queue = source('renderer/features/chat/host/browser-shell-queued-messages-store.ts')
   const ingress = find(queue, node => ts.isFunctionDeclaration(node) && node.name?.text === 'enqueuePageChatMessage')!
   const message = { clientMessageId: 'queued', text: 'Question', displayText: 'Question',
     tabAttachments, mentionContexts: [page] }
-  const value = plain(evaluate(`${ingress.getText(queue)}; enqueuePageChatMessage(context, message)`, {
+  const value = plain(evaluate(`${prepare}; ${ingress.getText(queue)}; enqueuePageChatMessage(context, message)`, {
     context: { identity: { scopeId: 'scope', sessionId: 'chat', conversationId: 'chat' } }, message,
     pageReferencesFromTabAttachments, stripTransientAttachmentData: (value: unknown) => value,
     browserShellQueuedMessagesStore: { enqueue: (value: unknown) => value },

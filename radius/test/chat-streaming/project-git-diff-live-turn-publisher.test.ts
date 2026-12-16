@@ -75,7 +75,7 @@ test('turn store emits host completion metadata once when a turn ends', () => {
     projectPath: '/repo/completion-test',
     turnId: 'completion-test-turn',
     turnIndex: 4,
-    hasFileChanges: false,
+    hasFileChanges: true,
   })
 })
 

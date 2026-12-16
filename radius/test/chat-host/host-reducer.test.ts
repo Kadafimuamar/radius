@@ -412,21 +412,13 @@ test('setup changes apply to new chats while a scoped chat keeps its credential 
   assert.equal(existingUpdated.runtimeByConversationId.new.credentialSource, 'codex-config')
 })
 
-test('setRuntimeSelection clears stale credential source for Pi runtime state', () => {
-  const next = chatHostReducer(
-    makeBaseState(),
-    {
-      kind: 'setRuntimeSelection',
-      conversationId: 'c1',
-      patch: {
-        provider: 'pi',
-        model: 'openai-codex/gpt-5.5',
-        credentialSource: 'codex-config',
-      },
-    },
-    deps,
-  )
-  assert.equal(next.runtimeByConversationId.c1.provider, 'pi')
+test('changing harnesses clears the previous credential source', () => {
+  const state = makeBaseState()
+  state.runtimeByConversationId.c1 = { provider: 'codex-bridge', model: 'codex-bridge/gpt-5.5', credentialSource: 'codex-config' }
+  const next = chatHostReducer(state, {
+    kind: 'setRuntimeSelection', conversationId: 'c1', patch: { provider: 'claude-code' },
+  }, deps)
+  assert.equal(next.runtimeByConversationId.c1.provider, 'claude-code')
   assert.equal(next.runtimeByConversationId.c1.credentialSource, undefined)
 })
 
@@ -485,13 +477,13 @@ test('setRuntimeSelection stores a chat-mode tweak partially until a harness is 
   assert.equal(next.runtimeByConversationId.c1.chatMode, 'plan')
 
   // Once a provider is picked, the full normalize path applies: plan mode
-  // survives for Pi, which supports it.
+  // survives for Codex, which supports it.
   const picked = chatHostReducer(
     next,
-    { kind: 'setRuntimeSelection', conversationId: 'c1', patch: { provider: 'pi' } },
+    { kind: 'setRuntimeSelection', conversationId: 'c1', patch: { provider: 'codex-bridge' } },
     deps,
   )
-  assert.equal(picked.runtimeByConversationId.c1.provider, 'pi')
+  assert.equal(picked.runtimeByConversationId.c1.provider, 'codex-bridge')
   assert.equal(picked.runtimeByConversationId.c1.chatMode, 'plan')
 })
 

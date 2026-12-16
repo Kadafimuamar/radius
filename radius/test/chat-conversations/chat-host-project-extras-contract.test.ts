@@ -149,7 +149,7 @@ test('chat tab restore metadata carries workspace identity', () => {
 test('chat context identity carries workspace metadata for URL-only restores', () => {
   const contextServiceSource = readRadiusSource('src/renderer/features/chat/host/renderer-chat-context-service.ts')
   const sharedChatContractSource = readRadiusSource('src/shared/chat/contracts.ts')
-  const bridgeSource = readRadiusSource('src/renderer/features/tabs/hooks/chat-command-bridge.ts')
+  const bridgeSource = readRadiusSource('src/renderer/features/tabs/hooks/chat-snapshot-context.ts')
   const hostIdentityTypeSource = sourceBetween(
     contextServiceSource,
     'export interface BrowserShellChatIdentity',

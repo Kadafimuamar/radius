@@ -748,7 +748,7 @@ export class ChatTurnService {
     this.activeByTurnId.set(turnId, active)
     this.beginTurnTelemetry(active, webContents ? 'user' : 'agent')
     if (webContents) this.activateBrowserControl(active, webContents)
-    else this.holdBrowserControlWhileDetached(active, 'agent-initiated')
+    else this.holdBrowserControlWhileDetached(active)
 
     const transcript = transcriptCapabilitiesForSource(source)
     const initial = this.appendServiceEvent(active, 'turn.started', {
@@ -1210,7 +1210,7 @@ export class ChatTurnService {
 
   private async runAgentTurn(active: ActiveTurn, request: BrowserShellChatTurnStartRequest, cwd: string): Promise<void> {
     await active.worktreeBaselinePromise
-    if (!this.activeByTurnId.has(active.turnId) || active.phase !== 'running') return
+    if (!this.activeByTurnId.has(active.turnId) || !isTurnSteerable(active)) return
     const mentionContexts = await resolveSkillMentionPaths(request.request.mentionContexts)
     const resolvedRequest = mentionContexts
       ? {
@@ -1748,7 +1748,7 @@ export class ChatTurnService {
    * connection". A surface re-attaching, the turn ending, a heartbeat timeout,
    * or the host window going away all end the hold.
    */
-  private holdBrowserControlWhileDetached(active: ActiveTurn, reason: string): void {
+  private holdBrowserControlWhileDetached(active: ActiveTurn): void {
     this.stopDetachedBrowserControlHold(active)
     const refresh = (): boolean => {
       if (!this.activeByTurnId.has(active.turnId) || !this.isTurnHostAlive(active)) {
@@ -1799,8 +1799,7 @@ export class ChatTurnService {
     registerBrowserHarnessCursorTurn(active.controlLease, webContents)
     this.scheduleBrowserControlExpiry(active)
     const context = browserHarnessContextForTurn(active.request, active.controlLease)
-    void agentTabsController.setControlState(context, 'active').then((responses) => {
-    }).catch((error) => {
+    void agentTabsController.setControlState(context, 'active').catch((error) => {
       warnChatSendDebug('chat-turn-service:browser-control-active-dispatch-failed', {
         requestId: active.requestId,
         turnId: active.turnId,
@@ -1822,8 +1821,7 @@ export class ChatTurnService {
     const leaseChanged = deactivateBrowserHarnessControlLease(active.controlLease)
     if (!leaseChanged) return
     const context = browserHarnessContextForTurn(active.request, active.controlLease)
-    void agentTabsController.setControlState(context, 'stale').then((responses) => {
-    }).catch((error) => {
+    void agentTabsController.setControlState(context, 'stale').catch((error) => {
       warnChatSendDebug('chat-turn-service:browser-control-stale-dispatch-failed', {
         requestId: active.requestId,
         turnId: active.turnId,
@@ -2014,7 +2012,7 @@ export class ChatTurnService {
       hostAlive: this.isTurnHostAlive(active),
     })
     if (outcome === 'reactivate-remaining' && remaining) this.activateBrowserControl(active, remaining.webContents)
-    else if (outcome === 'hold-detached') this.holdBrowserControlWhileDetached(active, staleReason)
+    else if (outcome === 'hold-detached') this.holdBrowserControlWhileDetached(active)
     else this.deactivateBrowserControl(active, staleReason)
   }
 

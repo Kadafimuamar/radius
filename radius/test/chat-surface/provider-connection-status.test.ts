@@ -17,7 +17,6 @@ function statusesFor(entries: Record<string, boolean>): BrowserShellAgentAuthSta
 
 test('null statuses stay optimistic before the first auth payload arrives', () => {
   assert.deepEqual(buildProviderConnectionStatus(null), {
-    'pi': true,
     'codex-bridge': true,
     'cursor': true,
   })

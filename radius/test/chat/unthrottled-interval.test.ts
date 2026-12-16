@@ -116,6 +116,6 @@ test('falls back to setInterval when Worker is unavailable', async () => {
 
 test('transport resume polls are worker-driven so hidden-window timer throttling cannot starve the lease', async () => {
   const transport = await readFile(join(rendererRoot, 'transport/browser-shell-chat-transport.ts'), 'utf8')
-  assert.match(transport, /stopResumePoll = setUnthrottledInterval\(\(\) => \{\s*void resumeFromJournal\(\)/)
+  assert.match(transport, /stopPoll = setUnthrottledInterval\(\(\) => \{\s*void pollCompletion\(\)/)
   assert.doesNotMatch(transport, /resumePollTimer = setInterval/)
 })

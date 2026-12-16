@@ -20,7 +20,7 @@ test('restricted internal pages keep the presentation seed when settings IPC is 
   const unsubscribe = settingsPreferencesStore.subscribe(() => {})
   await Promise.resolve()
 
-  assert.equal(asyncReadCount, 0)
+  assert.equal(asyncReadCount, 1, 'the desktop bridge can be async-only')
   assert.equal(settingsPreferencesStore.getSnapshot().hydrated, false)
   assert.equal(settingsPreferencesStore.getSnapshot().declaredChatDefaults, null)
   unsubscribe()

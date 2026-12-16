@@ -11,7 +11,7 @@ const source = ts.createSourceFile('chat-turn-service.ts', readFileSync(new URL(
 ), 'utf8'), ts.ScriptTarget.Latest, true)
 const service = source.statements.find((node): node is ts.ClassDeclaration =>
   ts.isClassDeclaration(node) && node.name?.text === 'ChatTurnService')!
-const members = ['steerAttempts', 'steerTurn', 'deliverSteer', 'buildRuntimeExtensionSink', 'cancelActiveTurn', 'cancelActiveTurnForReplacement', 'disposeActiveTurn', 'runAgentTurn', 'endTurn'].map(name =>
+const members = ['steerAttempts', 'steerTurn', 'deliverSteer', 'buildRuntimeExtensionSink', 'cancelActiveTurn', 'cancelActiveTurnForReplacement', 'completeTurn', 'disposeActiveTurn', 'runAgentTurn', 'endTurn'].map(name =>
   service.members.find(node => node.name?.getText(source) === name)!.getText(source))
 const helpers = source.statements.filter(node => ts.isFunctionDeclaration(node)
   && ['isTurnSteerable', 'createSteerReadiness'].includes(node.name?.text ?? ''))
@@ -42,6 +42,7 @@ export function steerServiceFixture(options: {
     logChatSendDebug() {}, warnChatSendDebug() {},
     blockedWorkspaceActivity: () => false,
     hideBrowserHarnessCursorForLease() {}, cancelPermissionsForRequest() {}, abortActiveRuntimeRun() {}, reportHarnessFailureToSentry() {},
+    turnStatusFromEnd: () => 'cancelled', browserTraceMetaForTurn: () => null,
     buildStoppedChatStatusNoticePayload: () => ({ presentation: 'stopped' }),
     getStoppedChatStatusEventId: () => 'stopped', activeTurnIndexForRequest: () => 0,
     endTurnStall() {}, turnStallContext: () => ({}), reportTurnStallToSentry() {},

@@ -66,6 +66,7 @@ export function createChatTurnRuntime(load: () => Promise<ChatTurnService>,
       },
       unsubscribeTurn: (...args: Parameters<ChatTurnService['unsubscribeTurn']>) => ifStarted(current => current.unsubscribeTurn(...args)),
       detachBrowserControl: (...args: Parameters<ChatTurnService['detachBrowserControl']>) => ifStarted(current => current.detachBrowserControl(...args)),
+      hasActiveTurns: () => starts.size > 0 || (service?.hasActiveTurns() ?? false),
       hasActiveProject: (projectPath: string) => [...starts].some(start => isPathWithinWorkspace(start.cwd, projectPath))
         || (service?.hasActiveProject(projectPath) ?? false),
       stopProject: async (projectPath: string) => {

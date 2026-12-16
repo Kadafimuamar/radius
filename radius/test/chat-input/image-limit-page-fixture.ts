@@ -25,6 +25,8 @@ function declaration(path: string, name: string): string {
 const pagePath = '../../src/renderer/internal-pages/chat/use-chat-recovery.ts'
 const bridgePath = '../../src/renderer/features/tabs/hooks/chat-command-bridge.ts'
 const declarations = [
+  ...['bodyWithChatContext', 'preparePageChatMessage'].map(name =>
+    declaration('../../src/renderer/features/chat/host/browser-shell-queued-messages-store.ts', name).replace(/^export /, '')),
   ...['isDuplicateMessage', 'handleSendCommand'].map(name => declaration(bridgePath, name)),
   declaration(pagePath, 'handleErrorRetry'),
   'globalThis.retry = handleErrorRetry; globalThis.parse = toChatPageCommand;',
@@ -47,7 +49,7 @@ export function harness() {
   let firstRetries = 0
   const runtime = { provider: 'codex-bridge', model: 'test' }
   const identity = { scopeId: 'worktree', sessionId: 'chat', conversation: { id: 'chat' } }
-  const session = { identity, context: { identity, runtime } }
+  const session = { identity, context: { identity, runtime, openBrowserTabs: [] } }
   const sandbox = {
     toChatPageCommand,
     React: { useCallback: (callback: unknown) => callback, useMemo: (callback: () => unknown) => callback() },

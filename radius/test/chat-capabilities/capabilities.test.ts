@@ -7,8 +7,10 @@ import {
 } from '../../src/shared/chat/capabilities.ts'
 
 test('browser-shell runtime capabilities are honest for current runtimes', () => {
-  assert.deepEqual(getBrowserShellRuntimeCapabilities('pi'), {
+  assert.deepEqual(getBrowserShellRuntimeCapabilities('codex-bridge'), {
     images: true,
+    attachments: true,
+    pdfs: true,
     mcp: false,
     skills: true,
     checkpoints: false,
@@ -16,8 +18,8 @@ test('browser-shell runtime capabilities are honest for current runtimes', () =>
 })
 
 test('supportsVision mirrors the per-provider images capability', () => {
-  assert.equal(supportsVision('pi'), true)
-  assert.equal(supportsVision('pi', 'some-model-id'), true)
+  assert.equal(supportsVision('pi'), false)
+  assert.equal(supportsVision('codex-bridge', 'some-model-id'), true)
   assert.equal(supportsVision(null), false)
   assert.equal(supportsVision(undefined), false)
 })

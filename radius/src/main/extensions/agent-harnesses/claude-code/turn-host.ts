@@ -14,5 +14,6 @@ export const claudeTurnHost: HarnessTurnHost = {
     if (request.request.restartPolicy === 'replace-active') {
       return claudeSessionRuntime.run(value => value.prepareRefusalRetry(request))
     }
+    return undefined
   },
 }

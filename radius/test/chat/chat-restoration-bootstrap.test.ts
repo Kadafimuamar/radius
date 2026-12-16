@@ -152,11 +152,16 @@ test('only a validated single last-message replacement preserves the history pre
   const prefix = () => messagePrefix(inbox.read('chat')!.session!.messages!)
   const original = prefix()
   const replace = (baseRevision: string, messageRevision: string, start: number) => {
-    receive({ route, session: { messageRevision, messageCount: 2, messagePatch: {
+    receive({ route, session: { messageRevision, pendingSteers, messageCount: 2, messagePatch: {
       baseRevision, start, messages: messages.slice(start),
     } } })
     return prefix()
   }
+  const pendingSteers = [{ id: 'queued', role: 'user', metadata: { delivery: 'steer' } }]
+  receive({ route, session: { pendingSteers, messageRevision: 'a', messageCount: 2,
+    messagePatch: { baseRevision: 'a', start: 2, messages: [] } } })
+  assert.equal(inbox.read('chat')!.session!.messages, messages)
+  assert.equal(inbox.read('chat')!.session!.pendingSteers, pendingSteers)
   assert.equal(replace('a', 'b', 1), original)
   assert.equal(replace('b', 'c', 1), original)
   assert.notEqual(replace('c', 'd', 0), original)

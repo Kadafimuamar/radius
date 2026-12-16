@@ -165,7 +165,7 @@ test('chat pages queue through the bridge and render chips from the snapshot pro
   // onto the entry and the projection exposes it, and the page restores it on
   // edit and re-stamps it on steer.
   assert.match(contractsSource, /runtime\?: BrowserShellRuntimeSelection\s*\n\}\s*\n\s*export interface ChatPageComposerSnapshot/)
-  assert.match(bridgeSource, /\.\.\.\(command\.runtime \? \{ runtime: session\.context\.runtime \} : \{\}\)/)
+  assert.match(bridgeSource, /runtime: command\.runtime \? session\.context\.runtime : undefined/)
   assert.match(bridgeSource, /\.\.\.\(entry\.prepared\.runtime \? \{ runtime: entry\.prepared\.runtime \} : \{\}\)/)
   assert.match(pageSource, /\.\.\.\(queued\.modelSelection\s*\n\s*\? \{ runtime: runtimeCommandSnapshot\(runtimeForModelSelection\(queued\.modelSelection\)\) \}/)
   assert.match(pageSource, /if \('runtime' in queued && queued\.runtime\) \{[\s\S]*?handleModelChange\(queued\.runtime\.model/)

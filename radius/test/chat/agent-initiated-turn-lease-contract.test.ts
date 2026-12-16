@@ -15,7 +15,7 @@ test('agent-initiated turns hold the browser-control lease instead of scheduling
   const end = source.indexOf('private broadcastConversationTurnStarted(')
   const block = source.slice(start, end)
   assert.ok(block.length > 0, 'located startAgentInitiatedTurn')
-  assert.match(block, /this\.holdBrowserControlWhileDetached\(active, 'agent-initiated'\)/,
+  assert.match(block, /this\.holdBrowserControlWhileDetached\(active\)/,
     'agent-initiated turns must hold the lease like a detached surface')
   assert.doesNotMatch(block, /this\.scheduleBrowserControlExpiry\(active\)/,
     'the bare expiry timer would stale the lease with nothing to refresh it')
@@ -35,7 +35,7 @@ test('the agent-turn handle carries its lease and the Claude Code session hands 
   const source = await readFile(servicePath, 'utf8')
   const start = source.indexOf('startAgentInitiatedTurn(args: {')
   const end = source.indexOf('private broadcastConversationTurnStarted(')
-  assert.match(source.slice(start, end), /return \{ requestId, turnId, runId, controlLease, sink:/,
+  assert.match(source.slice(start, end), /return \{ requestId, turnId, runId, controlLease: active\.controlLease, sink:/,
     'startAgentInitiatedTurn must return the lease the tools have to present')
   const sessionManager = await readFile(new URL('../../src/main/lib/claude-code/session-manager.ts', import.meta.url), 'utf8')
   const begin = sessionManager.indexOf('private async beginAgentInitiatedTurn(')

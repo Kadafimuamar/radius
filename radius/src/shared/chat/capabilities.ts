@@ -48,7 +48,7 @@ export function getBrowserShellRuntimeCapabilities(
  * Returns true when the given (provider, model) pair is expected to
  * accept image input. Today this delegates to the runtime-level
  * capability flag, but the signature accepts a model id so callers can
- * be retrofitted once Pi exposes per-model vision metadata.
+ * be retrofitted when a harness exposes per-model vision metadata.
  */
 export function supportsVision(
   provider?: BrowserShellRuntimeProvider | null,

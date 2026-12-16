@@ -34,14 +34,15 @@ test('application menu exposes recent chat history from durable metadata only', 
 })
 
 test('main process backs the native chat menu with the shared SQLite index', () => {
-  assert.match(MAIN_SOURCE, /applicationMenuChatConversationIndex\.listRecent\(45\)/)
+  assert.match(MAIN_SOURCE, /chatStorage\.listRecent\(45\)/)
   assert.match(MAIN_SOURCE, /openRecentChat:\s*openRecentChatFromApplicationMenu/)
   assert.match(MAIN_SOURCE, /CHAT_CONVERSATION_OPEN_FROM_HISTORY_EVENT/)
   assert.match(MAIN_SOURCE, /sendOpenChatFromHistory/)
-  assert.match(MAIN_SOURCE, /const chatDatabase = openAgentChatDatabase\(\)/)
-  assert.match(MAIN_SOURCE, /new SqliteChatConversationIndexStore\(chatDatabase\)/)
-  assert.match(MAIN_SOURCE, /new SqliteChatHistoryStore\(chatDatabase,\s*chatConversationIndex\)/)
-  assert.match(MAIN_SOURCE, /onConversationIndexChanged:\s*refreshApplicationMenu/)
+  const storage = source('src/main/lib/chat/chat-storage-service.ts')
+  assert.match(storage, /const db = openAgentChatDatabase\(\{ dbPath \}\)/)
+  assert.match(storage, /new SqliteChatConversationIndexStore\(db\)/)
+  assert.match(storage, /new SqliteChatHistoryStore\(db,\s*index\)/)
+  assert.match(MAIN_SOURCE, /recentChatMenu\.refresh\(\)/)
 })
 
 test('renderer publishes chat metadata and opens native history selections', () => {

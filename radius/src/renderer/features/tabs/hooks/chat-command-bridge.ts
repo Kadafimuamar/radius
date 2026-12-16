@@ -359,7 +359,7 @@ export function installChatCommandBridge(
   // Both IPC paths can deliver an in-flight command across bridge setup.
   // A queued steer explicitly releases its id when the user retries.
   const isDuplicateMessage = (command: Extract<ChatPageCommand, { type: 'send' | 'steer' | 'queue' }>) => {
-    const { chatId, clientMessageId } = command
+    const { clientMessageId } = command
     if (!clientMessageId) return false
     if (handledClientMessageIds.has(clientMessageId)) {
       return true

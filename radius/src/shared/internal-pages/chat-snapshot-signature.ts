@@ -138,7 +138,7 @@ export function computeChatSnapshotSignature(payload: ChatPageSnapshot, previous
   }
   fields.push(s?.pendingSteers?.length)
   for (const steer of s?.pendingSteers ?? []) {
-    fields.push(steer.id, steer.metadata?.clientMessageId, steer.metadata?.turnId)
+    fields.push(steer.id, steer.metadata?.clientMessageId, typeof steer.metadata?.turnId === 'string' ? steer.metadata.turnId : undefined)
   }
   fields.push(payload.composer?.queuedMessages?.length)
   for (const entry of payload.composer?.queuedMessages ?? []) {
