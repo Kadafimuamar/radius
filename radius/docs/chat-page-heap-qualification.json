@@ -3,6 +3,7 @@
   "date": "2026-12-16",
   "status": "selected-page-capture-complete-whole-app-memory-unqualified",
   "releaseReady": false,
+  "subsequentNativeAttribution": "radius/docs/chat-native-memory-qualification.json: five-minute process-level data identifies major main/browser PartitionAlloc growth, alongside later chat-renderer V8 growth. Full acceptance remains open.",
   "package": {
     "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
     "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",

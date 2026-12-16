@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "five-minute-native-attribution-complete-allocation-callstacks-needed",
+  "releaseReady": false,
+  "run": "packaged-space-vm-2qcqDG",
+  "resultSha256": "956c3c5772e847c559b3cb3806aa5088c03c99706219a240cb6da70cfefeb4c3",
+  "fixtureCommit": "a9ad8d8addc69e2b8528d0925dde126d854043c0",
+  "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+  "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+  "startedAt": "2026-12-16T09:45:17.699Z",
+  "finishedAt": "2026-12-16T09:51:00.814Z",
+  "workload": {
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "historyTurns": 5000,
+    "conversationsAndStreams": 8,
+    "streamHz": 60,
+    "nominalReplaySeconds": 900,
+    "earlyDiagnosticEndpointSeconds": 300,
+    "additionalBrowserMultitasking": false,
+    "externalModelCalls": false,
+    "completedSwitchTypingScrollCycles": 76
+  },
+  "diagnostic": {
+    "counterSource": "proc_pid_rusage RUSAGE_INFO_V4",
+    "helperSourceSha256": "0846263ac48c10a171101f69fa24f4e9db3fe9bebcedd62b89a50d4f23a12f56",
+    "helperBinarySha256": "c6b1e65e62f63d51546738b06b2771a46aba26d7d9de96400cee3077c486126a",
+    "samples": 20,
+    "targetIntervalSeconds": 15,
+    "timingLimit": "Sampling is checked between interaction cycles, so slow interactions can delay observations. Recorded elapsed times and collection durations are authoritative, not an assumed exact 15-second cadence.",
+    "pidIdentity": "Each process is counted once, executable constrained to the owned app bundle, process birth stamp retained as a string. No renderer evaluation, GC or lifecycle-policy changes for OS counter collection.",
+    "rawResultPassed": true,
+    "rawResultDiagnosticOnly": true,
+    "rawResultDiagnosticCompleted": true,
+    "acceptancePassed": false,
+    "rawPassFlagIsHarnessBug": "The wrapper originally excluded only heapAllocationDiagnostic from its generic passed flag. This native diagnostic also stopped early. Raw evidence remains unmodified; passed=true must not be interpreted as workload acceptance.",
+    "gateCorrectionCommit": "55a0519a",
+    "gateCorrection": "Reject all diagnostic-only reports, explicit native/heap diagnostic flags, and any heavy-chat result without heavyChat.passed===true. Regression tests cover each route. The temporary VM wrapper was corrected too.",
+    "focusedTestsAfterCorrection": { "passed": 60, "failed": 0 },
+    "focusedLintPassed": true
+  },
+  "physicalFootprintTimeSeries": [
+    { "elapsedMs": 4.497040999998717, "allProcessesBytes": 1441024192, "renderersBytes": 973429632, "mainBrowserBytes": 289822976, "hostRendererBytes": 178313408, "gpuBytes": 168774336 },
+    { "elapsedMs": 45609.94575, "allProcessesBytes": 4293078080, "renderersBytes": 3746626560, "mainBrowserBytes": 322526080, "hostRendererBytes": 285039296, "gpuBytes": 212749120 },
+    { "elapsedMs": 92345.133, "allProcessesBytes": 6175098944, "renderersBytes": 3726045120, "mainBrowserBytes": 2185429760, "hostRendererBytes": 358472576, "gpuBytes": 254544896 },
+    { "elapsedMs": 182175.654, "allProcessesBytes": 9961936512, "renderersBytes": 6023565760, "mainBrowserBytes": 3710578688, "hostRendererBytes": 432118784, "gpuBytes": 218778432 },
+    { "elapsedMs": 300360.805125, "allProcessesBytes": 18882864640, "renderersBytes": 12137576000, "mainBrowserBytes": 6533126912, "hostRendererBytes": 484695360, "gpuBytes": 203148096 }
+  ],
+  "endpoint": {
+    "mainBrowserPid": 656,
+    "mainBrowserResidentBytes": 226099200,
+    "hostRendererPid": 674,
+    "hostRendererResidentBytes": 179388416,
+    "selectedChatRendererPid": 885,
+    "selectedChatPhysicalFootprintBytes": 1929312960,
+    "selectedChatResidentBytes": 297189376,
+    "guestSwapUsedMBAfterDiagnosticCleanupAnd15SecondObservation": 4111.62,
+    "nativeBudgetCounterRendererOnlyBytesScope": "GetPrivateFootprint summed across renderer processes; excludes the separate 6.5-billion-byte browser process measured here.",
+    "reclaimAttempts": 7,
+    "successfulReclaimPasses": 0,
+    "reclaimStatus": "protected-or-unavailable"
+  },
+  "regionSummaries": {
+    "command": "/usr/bin/vmmap -summary -wide PID",
+    "mainBrowser": { "file": "chat-native-regions-656.json", "sha256": "24e26135916d9d91041c774f432486e30287270014af0f9c2d88d4025ada16ec", "tag253Resident": "33.1M", "tag253Swapped": "6.0G", "tag255Resident": "7632K", "tag255Swapped": "118.0M" },
+    "hostRenderer": { "file": "chat-native-regions-674.json", "sha256": "c9a7525ced2f2d9717fa4e87dee62bafdb5e327ac51b941364b7fefac63ce016", "tag253Resident": "44.0M", "tag253Swapped": "62.3M", "tag255Resident": "102.1M", "tag255Swapped": "245.3M" },
+    "selectedChatRenderer": { "file": "chat-native-regions-885.json", "sha256": "e727c3b327fea4a54eb3de0dd3179f2f9d556e70908caaed16ccbd5615cd094e", "tag253Resident": "23.7M", "tag253Swapped": "109.5M", "tag255Resident": "115.5M", "tag255Swapped": "1.6G" },
+    "allocatorDetailsComplete": false,
+    "warning": "All vmmap calls returned status 0 but warned that PartitionAlloc's malloc zone could not be inspected because the system tool wanted arm64e and Electron Framework is arm64. VM-region totals are available; allocator object counts/fragmentation/ownership are not qualified. Warning text is preserved in raw files and now surfaced in probe metadata.",
+    "virtualReservationsAreNotPhysicalMemory": true,
+    "supplementalIntervention": {
+      "request": "supplemental-native-request.json",
+      "result": "supplemental-native-result.json",
+      "reason": "A slow interaction was pending around the four-minute observation; additional bounded OS summaries were captured before a possible timeout. The interaction subsequently completed. This does not prove native tab selection caused the slowdown.",
+      "mainBrowserFile": "chat-native-stall-regions-656.json",
+      "mainBrowserSha256": "c326326ddf2ba11f0bbf1c2e53eb76534c17637d7fcbc2d530c82abbdc6f60ef",
+      "rendererFile": "chat-native-stall-regions-881.json",
+      "rendererSha256": "52ff31c1073e8b3b5dc470d0fbc5faf89c2006e78e326461935d3923eec3f87f",
+      "hostFile": "chat-native-stall-regions-674.json",
+      "hostSha256": "21dc7afd9580f5c066765a4e0507b00d99695043349a1dec4ad492d7f74472e1",
+      "overlapsWorkload": true,
+      "pidBirthVerifiedBeforeAndAfter": true
+    }
+  },
+  "sourceAttribution": {
+    "chromiumVersionFromExactForkDEPS": "156.0.8078.129",
+    "source": "https://chromium.googlesource.com/chromium/src/+/156.0.8078.129/base/allocator/partition_allocator/src/partition_alloc/page_allocator.h",
+    "sourceSha256": "2ef57bd01707f69865a055297e6d9ef3c7f1d111d2867c9d04fcfddaf077ec99",
+    "tag253": "PageTag::kPartitionAlloc",
+    "tag255": "PageTag::kV8",
+    "conclusion": "The main/browser growth is overwhelmingly in PartitionAlloc-tagged native pages, not its V8 heap. The selected chat renderer has substantial V8-tagged growth as well. These are distinct attribution targets, not a single proven root cause.",
+    "nextAvailableProfiler": "The exact built fork already supports contentTracing.startRecording({nativeHeapProfiling:{samplingInterval,dumpInterval},included_process_ids:[browserPid]}). Native sampled allocation stacks can identify owners without another Electron rebuild; matching symbols and trace completeness still must be verified."
+  },
+  "safety": {
+    "storageAborted": false,
+    "minimumHostFreeBytes": 15304290304,
+    "guestCleanupVerifiedAt": "2026-12-16T09:51:03.469Z",
+    "vmStoppedVerified": true,
+    "productionCodeOrPolicyChanged": false,
+    "forcedGc": false,
+    "heapLimitRaised": false
+  },
+  "remaining": [
+    "Capture and symbolize native allocation stacks for the main/browser process; distinguish live allocations from allocator retention and identify the exact owning code.",
+    "Inspect later selected-page V8 retaining paths separately from native browser allocations.",
+    "Implement proven fixes and compare matched packages, then complete full 900-second chat-only and primary combined stress acceptance with lossless output, protected activity, restored surface state and memory-settlement cycles."
+  ]
+}
