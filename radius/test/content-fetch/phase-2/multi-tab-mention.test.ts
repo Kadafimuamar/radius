@@ -121,18 +121,15 @@ async function resolveMentionPrompt(
   }
 }
 
-test('syntheticMentionsForTabs emits "All open tabs" when there are 2+ tabs', () => {
+test('syntheticMentionsForTabs keeps the legacy all-tabs chip out of suggestions', () => {
   const tabs = [
     { tabId: 1, title: 'A', url: 'https://a', favicon: undefined, active: true },
     { tabId: 2, title: 'B', url: 'https://b', favicon: undefined, active: false },
   ]
-  const synthetic = syntheticMentionsForTabs(tabs)
-  assert.equal(synthetic.length, 1)
-  assert.equal(synthetic[0].kind, 'all-tabs')
-  if (synthetic[0].kind === 'all-tabs') {
-    assert.deepEqual(synthetic[0].tabIds, [1, 2])
-    assert.deepEqual(synthetic[0].tabs?.map((tab) => tab.url), ['https://a', 'https://b'])
-  }
+  assert.deepEqual(syntheticMentionsForTabs(tabs), [])
+  const chip = buildAllTabsMentionContent({ kind: 'all-tabs', label: 'All', tabIds: [1, 2], tabs })
+  assert.equal(chip.attrs.tabIds, 'tab:1,tab:2')
+  assert.deepEqual(JSON.parse(chip.attrs.tabContexts).map((tab: { url: string }) => tab.url), ['https://a', 'https://b'])
 })
 
 test('syntheticMentionsForTabs adds "This split" when split has multiple tabs', () => {
