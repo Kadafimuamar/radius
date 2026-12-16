@@ -137,7 +137,8 @@ async function waitFor(check, label) {
 function distribution(values) {
   values.sort((a, b) => a - b)
   const at = q => Math.round(values[Math.ceil(values.length * q) - 1] * 10) / 10
-  return { samples: values.length, medianMs: at(0.5), p95Ms: at(0.95) }
+  return { samples: values.length, medianMs: at(0.5), p95Ms: at(0.95),
+    ...(process.env.RADIUS_CHAT_BENCH_RAW === '1' ? { values } : {}) }
 }
 
 async function run() {
