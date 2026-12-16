@@ -430,7 +430,7 @@ export interface ChatTransport<
   TMessage = ChatMessage,
   TMetadata = ChatMessageMetadata,
 > {
-  send(request: TRequest, options?: { signal?: AbortSignal }): Promise<Response>
+  send?(request: TRequest, options?: { signal?: AbortSignal }): Promise<Response>
   sendEvents?(
     request: TRequest,
     options?: {

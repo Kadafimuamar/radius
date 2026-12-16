@@ -331,7 +331,7 @@ function shouldReuseUserMessageEntry(
     && JSON.stringify(previousEntry.questionReplies) === JSON.stringify(parseAsyncQuestionReplies(extractTextFromParts(message.parts)) ?? undefined)
 }
 
-function createUserMessageEntry(
+export function createUserMessageEntry(
   message: ChatMessage,
   messageIndex: number,
   turnIndex: number,

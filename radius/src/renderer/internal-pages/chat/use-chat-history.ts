@@ -10,7 +10,7 @@ import { useSurfaceChatTurns } from './use-surface-chat-turns'
 import { derivePlanProgressState } from '@renderer/features/chat/plan-progress/plan-progress-model'
 import {
   buildChatInputPromptHistoryEntries, buildModelChangeEvents, buildPendingPermissionSurface,
-  buildUserMessageEntryRecords, canSteerActiveAgentRuns, filterReplacedAgentRuns,
+  buildUserMessageEntryRecords, createUserMessageEntry, canSteerActiveAgentRuns, filterReplacedAgentRuns,
   type UserMessageEntryRecord,
 } from '@renderer/features/chat/components/chat-surface.helpers'
 import { useConversationSources } from '@renderer/features/chat/components/use-conversation-sources'
@@ -175,17 +175,30 @@ export function useChatHistory({ bridge, composerState }: {
   React.useLayoutEffect(() => {
     previousUsers.current = { inputs: userInputs, records: userMessageEntryRecords }
   }, [userInputs, userMessageEntryRecords])
+  const pendingSteers = snapshot?.session?.pendingSteers
   const userMessageEntries = React.useMemo(() => {
     const entries = userMessageEntryRecords.map(record => record.entry)
+    // A pending steer can change without touching the confirmed history or
+    // invalidating its prefix. Keep its local echo key until injection.
+    const shownSteers = new Set<string>()
+    for (const steer of pendingSteers ?? []) {
+      const id = steer.metadata?.clientMessageId
+      if (!id || confirmedClientMessageIds.has(id) || shownSteers.has(id)) continue
+      const turnId = steer.metadata?.turnId
+      const turnIndex = activeTurnIndex ?? entries.at(-1)?.turnIndex ?? 0
+      entries.push(createUserMessageEntry(steer, confirmedMessages.length + shownSteers.size,
+        turnIndex, typeof turnId === 'string' ? turnId : activeTurnId ?? undefined))
+      shownSteers.add(id)
+    }
     const confirmedCount = entries.length
     for (const message of pendingUserMessages) {
-      if (isPendingUserMessageConfirmed(message, confirmedClientMessageIds)) continue
+      if (shownSteers.has(message.clientMessageId) || isPendingUserMessageConfirmed(message, confirmedClientMessageIds)) continue
       entries.push(pendingMessageToEntry(
-        message, entries.length - confirmedCount, confirmedMessages.length, confirmedCount,
+        message, entries.length - confirmedCount, confirmedMessages.length + shownSteers.size, confirmedCount,
       ))
     }
     return entries
-  }, [confirmedClientMessageIds, confirmedMessages.length, pendingUserMessages, userMessageEntryRecords])
+  }, [activeTurnId, activeTurnIndex, confirmedClientMessageIds, confirmedMessages.length, pendingSteers, pendingUserMessages, userMessageEntryRecords])
   React.useLayoutEffect(() => {
     const sourceTop = firstMessageSourceTopRef.current
     if (sourceTop === null) return

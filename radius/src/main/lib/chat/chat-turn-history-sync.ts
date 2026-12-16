@@ -71,6 +71,13 @@ function finalAssistantSegmentFromEvents(events: CanonicalRadiusAgentEvent[]): {
   return null
 }
 
+export function chatTurnCompletion(events: CanonicalRadiusAgentEvent[]): NonNullable<BrowserShellChatEndPayload['completion']> {
+  return {
+    reply: finalAssistantSegmentFromEvents(events),
+    hasFileChanges: events.some(event => event.kind === 'file.patch.updated'),
+  }
+}
+
 function sanitizeAgentEventForHistory(event: AgentEvent): AgentEvent | null {
   if (event.type === 'thinking' || event.type === 'context' || event.type === 'assistant') return null
   const copy = cloneJson(event)
@@ -222,7 +229,7 @@ function completedAssistantMessage(
   events: CanonicalRadiusAgentEvent[],
   end: BrowserShellChatEndPayload,
 ): ChatMessage | null {
-  const segment = finalAssistantSegmentFromEvents(events)
+  const segment = end.completion ? end.completion.reply : finalAssistantSegmentFromEvents(events)
   const parts: ChatMessagePart[] = []
   if (segment) parts.push({ type: 'text', text: segment.text })
   parts.push(...eventPartsFromCanonicalEvents(events))

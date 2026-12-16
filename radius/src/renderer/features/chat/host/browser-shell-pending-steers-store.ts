@@ -21,14 +21,13 @@ export class BrowserShellPendingSteersStore {
 
   // Both the session watcher and the page bridge reconcile the same batch.
   // Cache by pending list so dismissed steers cannot retain session histories.
-  private projections = new WeakMap<readonly ChatMessage[], {
+  private confirmations = new WeakMap<readonly ChatMessage[], {
     revision: number
     remaining: readonly ChatMessage[]
-    messages: ChatMessage[]
   }>()
 
   private reconcile(pending: readonly ChatMessage[], confirmed: ChatMessage[], change?: StreamingSessionState['messageChange']) {
-    const previous = this.projections.get(pending)
+    const previous = this.confirmations.get(pending)
     if (previous && previous.revision === change?.revision) return previous
     // The previous confirmation pass found no match before this suffix.
     const start = previous && previous.remaining.length === pending.length && previous.revision === change?.previous
@@ -44,16 +43,15 @@ export class BrowserShellPendingSteersStore {
     })
     const result = {
       revision: change?.revision ?? 0, remaining,
-      messages: remaining.length ? confirmed.concat(remaining) : confirmed,
     }
-    if (change) this.projections.set(pending, result)
+    if (change) this.confirmations.set(pending, result)
     return result
   }
 
-  project(scopeId: string, sessionId: string, confirmed: ChatMessage[], change?: StreamingSessionState['messageChange']): ChatMessage[] {
+  unconfirmed(scopeId: string, sessionId: string, confirmed: ChatMessage[], change?: StreamingSessionState['messageChange']): readonly ChatMessage[] {
     const pending = this.getSnapshot(scopeId, sessionId)
-    if (!pending.length) return confirmed
-    return this.reconcile(pending, confirmed, change).messages
+    if (!pending.length) return EMPTY
+    return this.reconcile(pending, confirmed, change).remaining
   }
 
   put(scopeId: string, sessionId: string, message: ChatMessage): void {

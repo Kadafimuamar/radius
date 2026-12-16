@@ -5,9 +5,6 @@ interface MessageSource {
   revision: number
   previous?: number
   start: number
-  confirmed: number
-  // Only a pending steer has a projection, cached until its inputs change.
-  projection?: readonly unknown[]
 }
 
 export interface ChatSnapshotSignature {
@@ -22,8 +19,7 @@ function sameFields(left: readonly Field[], right: readonly Field[]): boolean {
 }
 
 export function sameChatSnapshot(previous: ChatSnapshotSignature | undefined, next: ChatSnapshotSignature): boolean {
-  return !!previous && previous.source?.projection === next.source?.projection
-    && sameFields(previous.fields, next.fields) && sameFields(previous.messages, next.messages)
+  return !!previous && sameFields(previous.fields, next.fields) && sameFields(previous.messages, next.messages)
 }
 
 const OBJECT = Symbol('object')
@@ -44,11 +40,10 @@ function messageSignature(payload: ChatPageSnapshot, prior?: ChatSnapshotSignatu
   if (source) {
     const before = prior?.source
     const bound = before && binding.every((value, i) => prior.messages[i] === value)
-    if (bound && before.revision === source.revision && before.projection === source.projection) {
+    if (bound && before.revision === source.revision) {
       return { source, messages: prior.messages, unchangedMessageCount: payload.session?.messages?.length ?? 0 }
     }
-    const start = bound && before.revision === source.revision ? source.confirmed
-      : bound && before.revision === source.previous ? source.start : 0
+    const start = bound && before.revision === source.previous ? source.start : 0
     return { source, messages: [...binding, source.revision], unchangedMessageCount: start }
   }
   const previous = prior && !prior.source ? prior.messages : []
@@ -140,6 +135,10 @@ export function computeChatSnapshotSignature(payload: ChatPageSnapshot, previous
   ]
   for (const tab of payload.context?.openBrowserTabs ?? []) {
     fields.push(tab.tabId, tab.browserTabId, tab.title, tab.url, tab.favicon)
+  }
+  fields.push(s?.pendingSteers?.length)
+  for (const steer of s?.pendingSteers ?? []) {
+    fields.push(steer.id, steer.metadata?.clientMessageId, steer.metadata?.turnId)
   }
   fields.push(payload.composer?.queuedMessages?.length)
   for (const entry of payload.composer?.queuedMessages ?? []) {

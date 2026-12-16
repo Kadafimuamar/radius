@@ -1,20 +1,4 @@
-import type { CanonicalRadiusAgentEvent } from '@inspector/chat-core'
-import * as canonicalRadiusEventsModule from '../../../../../../packages/chat-core/src/agent/canonical-radius-events.ts'
 import type { BrowserShellChatEndPayload } from '@shared/chat/contracts'
-import {
-  buildStoppedChatStatusNoticePayload,
-  getStoppedChatStatusEventId,
-} from '@shared/chat/stopped-turn'
-
-function resolveModuleNamespace<T extends object>(module: T): T {
-  const moduleExports = Reflect.get(module, 'module.exports')
-  if (moduleExports && typeof moduleExports === 'object') return moduleExports as T
-  const defaultExport = Reflect.get(module, 'default')
-  if (defaultExport && typeof defaultExport === 'object') return defaultExport as T
-  return module
-}
-
-const { createCanonicalRadiusAgentEvent } = resolveModuleNamespace(canonicalRadiusEventsModule)
 
 type Listener = () => void
 type TurnCompletedListener = (completion: BrowserShellRadiusTurnCompletion) => void
@@ -37,17 +21,13 @@ export interface BrowserShellRadiusTurnCompletion {
   projectPath: string | null
   turnId: string
   turnIndex: number
-  events: CanonicalRadiusAgentEvent[]
+  hasFileChanges: boolean
 }
 
-// The surface owns history. Keep the active events only until the project
-// change listeners receive the completed turn, even if its page detaches.
 interface StoredTurn {
   conversationId: string
   projectPath: string | null
   index: number
-  events: Map<string, CanonicalRadiusAgentEvent>
-  lastSeq: number
   startedAt: number
 }
 
@@ -67,13 +47,6 @@ export interface BeginBrowserShellRadiusTurnInput {
   projectPath: string | null
 }
 
-export interface ApplyBrowserShellRadiusTurnEventsInput {
-  scopeId: string
-  sessionId: string
-  turnId: string
-  events: CanonicalRadiusAgentEvent[]
-}
-
 export interface EndBrowserShellRadiusTurnInput {
   scopeId: string
   sessionId: string
@@ -85,14 +58,6 @@ function nowMs(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now()
     : Date.now()
-}
-
-function appendEvents(turn: StoredTurn, events: CanonicalRadiusAgentEvent[]) {
-  for (const event of events) {
-    if (turn.events.has(event.eventId)) continue
-    turn.events.set(event.eventId, event)
-    turn.lastSeq = Math.max(turn.lastSeq, event.seq)
-  }
 }
 
 function createEmptySnapshot(scopeId: string, sessionId: string): BrowserShellRadiusTurnSnapshot {
@@ -134,18 +99,12 @@ class BrowserShellRadiusTurnStore {
     const session = this.getOrCreateSession(input.scopeId, input.sessionId)
     session.turn = {
       conversationId: input.conversationId, projectPath: input.projectPath,
-      index: input.activeTurnIndex, events: new Map(), lastSeq: 0, startedAt: nowMs(),
+      index: input.activeTurnIndex, startedAt: nowMs(),
     }
     this.publish(session, {
       activeTurnId: input.turnId, activeRequestId: input.requestId, activeTurnIndex: input.activeTurnIndex,
       isStreaming: true, end: null,
     })
-  }
-
-  applyEvents(input: ApplyBrowserShellRadiusTurnEventsInput): void {
-    const session = this.sessions.get(this.getKey(input.scopeId, input.sessionId))
-    if (session?.snapshot.activeTurnId !== input.turnId) return
-    if (session.turn) appendEvents(session.turn, input.events)
   }
 
   endTurn(input: EndBrowserShellRadiusTurnInput): void {
@@ -156,13 +115,13 @@ class BrowserShellRadiusTurnStore {
     session.turn = null
     this.publish(session, {
       activeTurnId: null, activeRequestId: null, activeTurnIndex: null,
-      isStreaming: false, end,
+      isStreaming: false, end: { ...end, completion: undefined },
     })
     this.releaseIdleSession(session)
     if (!turn || !this.turnCompletedListeners.size) return
     const completion = {
       scopeId, sessionId, turnId, conversationId: turn.conversationId, projectPath: turn.projectPath,
-      turnIndex: turn.index, events: [...turn.events.values()].sort((a, b) => a.seq - b.seq),
+      turnIndex: turn.index, hasFileChanges: end.completion?.hasFileChanges ?? false,
     }
     for (const listener of this.turnCompletedListeners) {
       try {
@@ -180,12 +139,6 @@ class BrowserShellRadiusTurnStore {
     if (!session?.turn || !turnId) return
     const turn = session.turn
     const durationMs = Math.max(0, Math.round(nowMs() - turn.startedAt))
-    appendEvents(turn, [createCanonicalRadiusAgentEvent({
-      conversationId: turn.conversationId, turnId, seq: Math.max(2, turn.lastSeq + 1),
-      eventId: getStoppedChatStatusEventId(turnId), kind: 'system.notice', status: 'cancelled',
-      source: turn.events.values().next().value?.source ?? 'unknown', runId: turn.events.values().next().value?.runId ?? turnId,
-      payload: { ...buildStoppedChatStatusNoticePayload(durationMs) },
-    })])
     this.endTurn({ scopeId, sessionId, turnId, end: { ok: false, reason: 'aborted', durationMs } })
   }
 

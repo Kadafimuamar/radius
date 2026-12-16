@@ -1,9 +1,5 @@
 import { startChatSubmissionTrace } from '@renderer/lib/observability/chat-submission-trace'
 import type { ChatMessage, ChatRequest, ChatTransport, UIMessageChunk } from '@inspector/contracts'
-import {
-  radiusAgentEventObserverRegistry,
-  type CanonicalRadiusAgentEvent,
-} from '@inspector/chat-core'
 import type {
   BrowserShellChatEndPayload,
   BrowserShellRuntimeSelection,
@@ -11,7 +7,6 @@ import type {
 
 import { getBrowserShellChatContext } from '../host/browser-shell-chat-context-registry'
 import { browserShellRadiusTurnStore } from '../host/browser-shell-radius-turn-store'
-import { scheduleCoalesced } from '../lib/coalesced-schedule'
 import { setUnthrottledInterval } from '../lib/unthrottled-interval'
 import { debugChatSend, warnChatSend } from '../debug/chat-send-debug-log'
 import { debugHarnessSelection, warnHarnessSelection } from '../debug/harness-selection-debug-log'
@@ -23,85 +18,6 @@ import {
 } from '../runtime/browser-shell-runtime-selection'
 import { resolveChatRequestActiveTurnIndex } from './chat-turn-index'
 import { observeBrowserShellChatTurn } from './browser-shell-chat-turn-subscription'
-
-interface AsyncChunkQueue<T> {
-  push(chunk: T): void
-  finish(): void
-  fail(error: Error): void
-  iterable: AsyncIterable<T>
-}
-
-function createAsyncChunkQueue<T>(): AsyncChunkQueue<T> {
-  const chunks: T[] = []
-  const waiters: Array<() => void> = []
-  let readIndex = 0
-  let finished = false
-  let failure: Error | null = null
-
-  const wake = () => {
-    const pending = waiters.splice(0, waiters.length)
-    for (const waiter of pending) waiter()
-  }
-
-  return {
-    push(chunk) {
-      if (finished || failure) return
-      chunks.push(chunk)
-      wake()
-    },
-    finish() {
-      if (finished || failure) return
-      finished = true
-      wake()
-    },
-    fail(error) {
-      if (finished || failure) return
-      failure = error
-      wake()
-    },
-    iterable: {
-      async *[Symbol.asyncIterator]() {
-        while (true) {
-          if (readIndex < chunks.length) {
-            yield chunks[readIndex++] as T
-            if (readIndex > 512 && readIndex * 2 > chunks.length) {
-              chunks.splice(0, readIndex)
-              readIndex = 0
-            }
-            continue
-          }
-          if (failure) throw failure
-          if (finished) return
-          await new Promise<void>((resolve) => waiters.push(resolve))
-        }
-      },
-    },
-  }
-}
-
-function encodeSseChunk(chunk: UIMessageChunk<ChatMessage>): Uint8Array {
-  return new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`)
-}
-
-function buildResponseFromChunks(chunks: AsyncIterable<UIMessageChunk<ChatMessage>>): Response {
-  const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        for await (const chunk of chunks) {
-          controller.enqueue(encodeSseChunk(chunk))
-        }
-        controller.close()
-      } catch (error) {
-        controller.error(error)
-      }
-    },
-  })
-  return new Response(body, {
-    status: 200,
-    statusText: 'OK',
-    headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
-  })
-}
 
 function extractChatTitle(request: ChatRequest<ChatMessage>): string | undefined {
   for (const message of request.messages ?? []) {
@@ -142,15 +58,6 @@ function summarizeRequestMessages(request: ChatRequest<ChatMessage>): Record<str
     messageCount: messages.length,
     lastRole: lastMessage?.role ?? null,
     lastTextLength: textLength,
-  }
-}
-
-function summarizeEventBatch(events: CanonicalRadiusAgentEvent[]): Record<string, unknown> {
-  return {
-    eventCount: events.length,
-    firstSeq: events[0]?.seq ?? null,
-    lastSeq: events[events.length - 1]?.seq ?? null,
-    kinds: [...new Set(events.map((event) => event.kind))].slice(0, 8),
   }
 }
 
@@ -250,14 +157,6 @@ function withRuntimeRequestFields(
 }
 
 export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> = {
-  async send(request, options) {
-    const chunks = await this.sendEvents?.(request, options)
-    if (!chunks) {
-      return new Response(JSON.stringify({ error: { message: 'Missing direct chat event transport' } }), { status: 500 })
-    }
-    return buildResponseFromChunks(chunks)
-  },
-
   async sendEvents(request, options): Promise<AsyncIterable<UIMessageChunk<ChatMessage>>> {
     const sessionId = request.id
     debugChatSend('chat-transport:send-events-enter', {
@@ -288,531 +187,202 @@ export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> 
 
     const requestId = `chat-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const sendStartedAt = nowMs()
-    const queue = createAsyncChunkQueue<UIMessageChunk<ChatMessage>>()
-
-    let turnId: string | null = null
+    const scopeId = context.identity.scopeId
+    const conversationId = context.identity.conversationId
+    const signal = options?.signal
+    if (signal?.aborted) throw createAbortError()
+    let turnId: string | undefined
     let activeRequestId = requestId
-    let lastSeq = 0
-    const seenEventIds = new Set<string>()
-    const startedTextSegments = new Set<string>()
-    const deltaTextBySegment = new Map<string, string>()
-    const retractedTextSegments = new Set<string>()
-    let offEvents: (() => void) | undefined
+    let release: (() => void) | undefined
     let offEnd: (() => void) | undefined
-    let stopResumePoll: (() => void) | undefined
-    let resumeInFlight = false
-    let finished = false
-    let aborted = false
-    let processing = Promise.resolve()
-    let pendingEvents: CanonicalRadiusAgentEvent[] = []
-    let flushScheduled = false
-    let abortListener: (() => void) | undefined
-    let turnSubscription: ReturnType<typeof observeBrowserShellChatTurn> | null = null
+    let stopPoll: (() => void) | undefined
+    let settled = false
+    let polling = false
+    let resolveEnd!: (end: BrowserShellChatEndPayload) => void
+    const completion = new Promise<BrowserShellChatEndPayload>(resolve => { resolveEnd = resolve })
 
-    debugChatSend('chat-transport:context-resolved', {
-      requestId,
-      scopeId: context.identity.scopeId,
-      sessionId,
-      conversationId: context.identity.conversationId,
-      cwdPath: context.identity.cwdPath ?? null,
-      projectPath: context.identity.projectPath ?? null,
-      provider: context.runtime.provider,
-      model: context.runtime.model,
-      credentialSource: context.runtime.credentialSource ?? null,
-      intelligenceLevel: context.runtime.intelligenceLevel,
-      speed: context.runtime.speed,
-      agentExecutionMode: context.runtime.agentExecutionMode,
-      surfaceMode: context.surfaceMode ?? null,
-      openBrowserTabCount: context.openBrowserTabs?.length ?? 0,
-      hasCurrentBrowserTab: Boolean(context.currentBrowserTab),
-      hasBrowserUrl: Boolean(context.browserUrl),
-    })
-
-    const pushAssistantTextCompatibilityChunk = (event: CanonicalRadiusAgentEvent) => {
-      if (event.kind === 'transcript.retracted' && Array.isArray(event.payload.targets)) {
-        const ids = event.payload.targets.filter((target) => target?.kind === 'message' && typeof target.id === 'string').map((target) => target.id as string)
-        for (const id of ids) retractedTextSegments.add(id)
-        if (ids.length) queue.push({ type: 'data-retractedTextSegments', data: { ids } })
-        return
-      }
-      if (event.kind !== 'message.delta' && event.kind !== 'message.completed') return
-      const id = typeof event.payload.itemId === 'string'
-        ? event.payload.itemId
-        : event.parentId ?? event.eventId
-      const text = typeof event.payload.text === 'string' ? event.payload.text : ''
-      if (retractedTextSegments.has(id)) return
-      if (!startedTextSegments.has(id)) {
-        startedTextSegments.add(id)
-        queue.push({ type: 'text-start', id })
-      }
-      const pushedText = deltaTextBySegment.get(id) ?? ''
-      const nextDelta = text && text.startsWith(pushedText) ? text.slice(pushedText.length) : text
-      if (event.kind === 'message.delta') {
-        if (nextDelta) {
-          deltaTextBySegment.set(id, `${pushedText}${nextDelta}`)
-          queue.push({ type: 'text-delta', id, delta: nextDelta })
-        }
-        return
-      }
-      if (nextDelta) {
-        deltaTextBySegment.set(id, `${pushedText}${nextDelta}`)
-        queue.push({ type: 'text-delta', id, delta: nextDelta })
-      }
-      queue.push({ type: 'text-end', id })
-    }
-
-    const processCanonicalEvents = async (events: CanonicalRadiusAgentEvent[]): Promise<void> => {
-      if (aborted) return
-      const ordered = events.slice().sort((a, b) => a.seq - b.seq)
-      const acceptedEvents: CanonicalRadiusAgentEvent[] = []
-      for (const event of ordered) {
-        if (aborted) return
-        if (seenEventIds.has(event.eventId)) continue
-        if (event.seq > lastSeq + 1 && turnId) {
-          debugChatSend('chat-transport:sequence-gap-resume-request', {
-            requestId: activeRequestId,
-            turnId,
-            lastSeq,
-            incomingSeq: event.seq,
-          })
-          const replay = await window.browserShell.chatTurnResume({ turnId, afterSeq: lastSeq })
-          debugChatSend('chat-transport:sequence-gap-resume-response', {
-            requestId: activeRequestId,
-            turnId,
-            ok: replay.ok,
-            eventCount: replay.events.length,
-            hasEnd: Boolean(replay.end),
-            error: replay.error ?? null,
-          })
-          if (replay.ok && replay.events.length > 0) {
-            await processCanonicalEvents(replay.events)
-          }
-          if (aborted) return
-          if (event.seq <= lastSeq || seenEventIds.has(event.eventId)) continue
-        }
-
-        seenEventIds.add(event.eventId)
-        lastSeq = Math.max(lastSeq, event.seq)
-        acceptedEvents.push(event)
-        radiusAgentEventObserverRegistry.notify(event, { source: 'renderer' })
-        pushAssistantTextCompatibilityChunk(event)
-      }
-      if (acceptedEvents.length > 0 && turnId) {
-        debugChatSend('chat-transport:events-accepted', {
-          requestId: activeRequestId,
-          turnId,
-          lastSeq,
-          ...summarizeEventBatch(acceptedEvents),
-        })
-        browserShellRadiusTurnStore.applyEvents({
-          scopeId: context.identity.scopeId,
-          sessionId,
-          turnId,
-          events: acceptedEvents,
-        })
-      }
-    }
-
-    const enqueueCanonicalEvents = (events: CanonicalRadiusAgentEvent[]) => {
-      if (aborted || events.length === 0) return
-      processing = processing.then(() => processCanonicalEvents(events)).catch(failEventProcessing)
-    }
-
-    const flushPendingEvents = (all = false) => {
-      flushScheduled = false
-      if (pendingEvents.length === 0) return
-      do {
-        const chunk = pendingEvents.splice(0, 50)
-        enqueueCanonicalEvents(chunk)
-      } while (all && pendingEvents.length > 0)
-      if (!all && pendingEvents.length > 0) schedulePendingFlush()
-    }
-
-    const schedulePendingFlush = () => {
-      if (flushScheduled) return
-      if (pendingEvents.length >= 50) {
-        flushPendingEvents()
-        return
-      }
-      flushScheduled = true
-      // Paint-independent: streamed events must drain to the store even when
-      // this document is not painting (rAF would otherwise starve). See
-      // scheduleCoalesced for the rationale.
-      scheduleCoalesced(() => flushPendingEvents())
-    }
-
-    const queueCanonicalEvents = (events: CanonicalRadiusAgentEvent[]) => {
-      if (aborted || finished || events.length === 0) return
-      debugChatSend('chat-transport:events-queued', {
-        requestId: activeRequestId,
-        turnId,
-        ...summarizeEventBatch(events),
-      })
-      pendingEvents.push(...events)
-      schedulePendingFlush()
-    }
-
-    const clearResumePoll = () => {
-      if (!stopResumePoll) return
-      stopResumePoll()
-      stopResumePoll = undefined
-    }
-
-    const detachTurnListeners = () => {
-      clearResumePoll()
-      offEvents?.()
-      offEvents = undefined
+    const finish = (end: BrowserShellChatEndPayload) => {
+      if (settled) return
+      settled = true
+      resolveEnd(end)
+      signal?.removeEventListener('abort', abort)
+      stopPoll?.()
       offEnd?.()
-      offEnd = undefined
-      turnSubscription?.release()
-      turnSubscription = null
-      if (abortListener && options?.signal) {
-        options.signal.removeEventListener('abort', abortListener)
-        abortListener = undefined
-      }
-    }
-
-    const resumeFromJournal = async () => {
-      if (!turnId || finished || resumeInFlight) return
-      resumeInFlight = true
+      release?.()
       try {
-        debugChatSend('chat-transport:resume-poll-request', {
-          requestId: activeRequestId,
-          turnId,
-          lastSeq,
-        })
-        const replay = await window.browserShell.chatTurnResume({ turnId, afterSeq: lastSeq })
-        debugChatSend('chat-transport:resume-poll-response', {
-          requestId: activeRequestId,
-          turnId,
-          ok: replay.ok,
-          eventCount: replay.events.length,
-          hasEnd: Boolean(replay.end),
-          error: replay.error ?? null,
-        })
-        if (!replay.ok) return
-        if (replay.events.length > 0) queueCanonicalEvents(replay.events)
-        if (replay.end) finishFromPayload(replay.end)
+        if (turnId) browserShellRadiusTurnStore.endTurn({ scopeId, sessionId, turnId, end })
       } catch (error) {
-        warnChatSend('chat-transport:resume-poll-failed', {
-          requestId: activeRequestId,
-          turnId,
-          message: error instanceof Error ? error.message : String(error),
-        })
-      } finally {
-        resumeInFlight = false
+        warnChatSend('chat-transport:completion-listener-failed', { turnId, message: String(error) })
       }
     }
-
-    const startResumePoll = () => {
-      clearResumePoll()
-      // Worker-driven: the lease heartbeat must survive hidden-window timer throttling.
-      stopResumePoll = setUnthrottledInterval(() => {
-        void resumeFromJournal()
-      }, TURN_RESUME_POLL_INTERVAL_MS)
-    }
-
-    const finishFromPayload = (payload: BrowserShellChatEndPayload) => {
-      if (finished) return
-      finished = true
-      debugChatSend('chat-transport:finish-payload', {
-        requestId: activeRequestId,
-        turnId,
-        ok: payload.ok,
-        reason: payload.reason ?? null,
-        message: payload.message ?? null,
-        durationMs: payload.durationMs ?? null,
-        elapsedMs: elapsedSince(sendStartedAt),
-      })
-      detachTurnListeners()
-      flushPendingEvents(true)
-      void processing.then(() => {
-        // A queued batch can fail after the backend end arrived. Do not turn
-        // that failed stream back into a successful completion.
-        if (aborted) return
-        if (turnId) {
-          browserShellRadiusTurnStore.endTurn({
-            scopeId: context.identity.scopeId,
-            sessionId,
-            turnId,
-            end: payload,
-          })
-        }
-        if (payload.ok) {
-          queue.push({ type: 'finish' })
-          queue.finish()
-        } else {
-          const error = new Error(payload.message ?? `Chat run ${payload.reason ?? 'failed'}`)
-          if (payload.reportedRunId) Object.assign(error, { reportedRunId: payload.reportedRunId })
-          queue.fail(error)
-        }
-      }).catch(failEventProcessing)
-    }
-
-    const installTurnListeners = (id: string) => {
-      debugChatSend('chat-transport:install-turn-listeners', {
-        requestId: activeRequestId,
-        turnId: id,
-      })
-      offEvents = window.browserShell.onChatTurnEvents(id, (payload) => {
-        debugChatSend('chat-transport:ipc-events-received', {
-          requestId: activeRequestId,
-          turnId: id,
-          ...summarizeEventBatch(payload.events),
-        })
-        queueCanonicalEvents(payload.events)
-      })
-      offEnd = window.browserShell.onChatTurnEnd(id, (payload) => {
-        debugChatSend('chat-transport:ipc-end-received', {
-          requestId: activeRequestId,
-          turnId: id,
-          ok: payload.ok,
-          reason: payload.reason ?? null,
-          message: payload.message ?? null,
-        })
-        finishFromPayload(payload)
-      })
-    }
-
-    const cancelTurn = () => {
-      debugChatSend('chat-transport:cancel-turn', {
-        requestId: activeRequestId,
-        turnId,
-      })
-      if (turnId) window.browserShell.chatTurnCancel({ turnId, requestId: activeRequestId })
-      else window.browserShell.chatTurnCancel({ requestId: activeRequestId })
-    }
-
-    // A rejected gap replay (or reducer failure) must terminate the consumer,
-    // not poison `processing` forever. The streaming service then clears its
-    // busy state, surfaces the failure, and lets queued messages proceed.
-    // `finished` alone is not a guard: end delivery sets it before flushing
-    // the final batches, which can still reject.
-    function failEventProcessing(cause: unknown): void {
-      if (aborted) return
-      aborted = true
-      finished = true
-      pendingEvents = []
-      const error = cause instanceof Error ? cause : new Error(String(cause))
-      warnChatSend('chat-transport:event-processing-failed', {
-        requestId: activeRequestId,
-        turnId,
-        message: error.message,
-      })
+    const cancel = () => {
       try {
-        cancelTurn()
-      } catch (cancelError) {
-        warnChatSend('chat-transport:cancel-failed', {
-          requestId: activeRequestId,
-          turnId,
-          message: cancelError instanceof Error ? cancelError.message : String(cancelError),
-        })
-      }
-      try {
-        detachTurnListeners()
-        if (turnId && sessionId) {
-          browserShellRadiusTurnStore.endTurn({
-            scopeId: context.identity.scopeId,
-            sessionId,
-            turnId,
-            end: { ok: false, reason: 'error', message: error.message },
-          })
-        }
-      } catch (cleanupError) {
-        warnChatSend('chat-transport:event-processing-cleanup-failed', {
-          requestId: activeRequestId,
-          turnId,
-          message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
-        })
-      } finally {
-        queue.fail(error)
+        window.browserShell.chatTurnCancel({ turnId, requestId: activeRequestId })
+      } catch (error) {
+        warnChatSend('chat-transport:cancel-failed', { turnId, message: String(error) })
       }
     }
-
-    const endAbortedTurnInStore = () => {
-      if (!turnId) return
-      browserShellRadiusTurnStore.endTurn({
-        scopeId: context.identity.scopeId,
+    const abort = () => {
+      cancel()
+      finish({ ok: false, reason: 'aborted' })
+    }
+    // No live transcript or sequence cursor here. Only the page consumes events.
+    const pollCompletion = async () => {
+      if (polling || !turnId || settled) return
+      polling = true
+      try {
+        const resumed = await window.browserShell.chatTurnResume({
+          turnId, conversationId, afterSeq: 0, completionOnly: true,
+        })
+        if (resumed.ok && resumed.end) finish(resumed.end)
+      } catch (error) {
+        warnChatSend('chat-transport:resume-poll-failed', { turnId, message: String(error) })
+      } finally {
+        polling = false
+      }
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    try {
+      debugChatSend('chat-transport:turn-start-request', {
+        requestId,
+        conversationId: context.identity.conversationId,
         sessionId,
-        turnId,
-        end: { ok: false, reason: 'aborted' },
+        scopeId: context.identity.scopeId,
+        provider: context.runtime.provider,
+        model: context.runtime.model,
+        credentialSource: context.runtime.credentialSource ?? null,
+        restartPolicy: request.restartPolicy ?? null,
+        chatTitleLength: extractChatTitle(request)?.length ?? 0,
       })
-    }
-
-    const abortTurn = () => {
-      warnChatSend('chat-transport:abort-turn', {
-        requestId: activeRequestId,
-        turnId,
-      })
-      cancelTurn()
-      if (finished) return
-      aborted = true
-      finished = true
-      pendingEvents = []
-      endAbortedTurnInStore()
-      detachTurnListeners()
-      queue.fail(createAbortError())
-    }
-
-    if (options?.signal) {
-      if (options.signal.aborted) {
-        cancelTurn()
-        throw createAbortError()
-      }
-      abortListener = abortTurn
-      options.signal.addEventListener('abort', abortListener, { once: true })
-    }
-
-    debugChatSend('chat-transport:turn-start-request', {
-      requestId,
-      conversationId: context.identity.conversationId,
-      sessionId,
-      scopeId: context.identity.scopeId,
-      provider: context.runtime.provider,
-      model: context.runtime.model,
-      credentialSource: context.runtime.credentialSource ?? null,
-      restartPolicy: request.restartPolicy ?? null,
-      chatTitleLength: extractChatTitle(request)?.length ?? 0,
-    })
-    debugHarnessSelection('chat-transport:turn-start-request', {
-      requestId,
-      conversationId: context.identity.conversationId,
-      sessionId,
-      scopeId: context.identity.scopeId,
-      provider: context.runtime.provider,
-      model: context.runtime.model,
-      credentialSource: context.runtime.credentialSource ?? null,
-      chatMode: context.runtime.chatMode ?? 'agent',
-      revision: context.runtime.revision ?? null,
-      requestModel: request.model ?? null,
-      restartPolicy: request.restartPolicy ?? null,
-    })
-    const turnStartStartedAt = nowMs()
-    const submissionTrace = startChatSubmissionTrace(requestId)
-    const startResult = await window.browserShell.chatTurnStart({
-      trace: submissionTrace.trace,
-      requestId,
-      conversationId: context.identity.conversationId,
-      sessionId,
-      chatTitle: extractChatTitle(request),
-      context,
-      request: withRuntimeRequestFields(request, context),
-    }).then(result => { submissionTrace.finish(result.ok); return result }, error => { submissionTrace.finish(false); throw error })
-    debugChatSend('chat-transport:turn-start-response', {
-      requestId,
-      ok: startResult.ok,
-      turnId: startResult.turnId ?? null,
-      responseRequestId: startResult.requestId ?? null,
-      eventCount: startResult.events?.length ?? 0,
-      error: startResult.error ?? null,
-      elapsedMs: elapsedSince(turnStartStartedAt),
-    })
-    if (startResult.ok) {
-      debugHarnessSelection('chat-transport:turn-start-response', {
+      debugHarnessSelection('chat-transport:turn-start-request', {
         requestId,
-        ok: true,
+        conversationId: context.identity.conversationId,
+        sessionId,
+        scopeId: context.identity.scopeId,
+        provider: context.runtime.provider,
+        model: context.runtime.model,
+        credentialSource: context.runtime.credentialSource ?? null,
+        chatMode: context.runtime.chatMode ?? 'agent',
+        revision: context.runtime.revision ?? null,
+        requestModel: request.model ?? null,
+        restartPolicy: request.restartPolicy ?? null,
+      })
+      const turnStartStartedAt = nowMs()
+      const submissionTrace = startChatSubmissionTrace(requestId)
+      const startResult = await window.browserShell.chatTurnStart({
+        trace: submissionTrace.trace,
+        requestId,
+        conversationId: context.identity.conversationId,
+        sessionId,
+        chatTitle: extractChatTitle(request),
+        context,
+        request: withRuntimeRequestFields(request, context),
+      }).then(result => { submissionTrace.finish(result.ok); return result }, error => { submissionTrace.finish(false); throw error })
+      debugChatSend('chat-transport:turn-start-response', {
+        requestId,
+        ok: startResult.ok,
         turnId: startResult.turnId ?? null,
+        responseRequestId: startResult.requestId ?? null,
         eventCount: startResult.events?.length ?? 0,
-        elapsedMs: elapsedSince(turnStartStartedAt),
-      })
-    } else {
-      warnHarnessSelection('chat-transport:turn-start-response', {
-        requestId,
-        ok: false,
         error: startResult.error ?? null,
         elapsedMs: elapsedSince(turnStartStartedAt),
       })
-    }
-
-    if (!startResult.ok) {
-      detachTurnListeners()
-      if (finished || options?.signal?.aborted) {
-        throw createAbortError()
+      if (startResult.ok) {
+        debugHarnessSelection('chat-transport:turn-start-response', {
+          requestId,
+          ok: true,
+          turnId: startResult.turnId ?? null,
+          eventCount: startResult.events?.length ?? 0,
+          elapsedMs: elapsedSince(turnStartStartedAt),
+        })
+      } else {
+        warnHarnessSelection('chat-transport:turn-start-response', {
+          requestId,
+          ok: false,
+          error: startResult.error ?? null,
+          elapsedMs: elapsedSince(turnStartStartedAt),
+        })
       }
-      throw new Error(startResult.error ?? 'Failed to start chat runtime')
-    }
-    if (!startResult.turnId) {
-      detachTurnListeners()
-      if (finished || options?.signal?.aborted) {
-        throw createAbortError()
-      }
-      throw new Error('Chat turn did not return a turn id')
-    }
 
-    const activeTurnId = startResult.turnId
-    activeRequestId = startResult.requestId ?? requestId
-    turnId = activeTurnId
-    // Main is the authority for the turn index: it moves past indexes that
-    // agent-initiated turns took. Use its answer for the local turn (before
-    // any replace-boundary pruning) and stamp the message so the page numbers
-    // this entry from the same authority.
-    const assignedTurnIndex = typeof startResult.activeTurnIndex === 'number'
-      ? Math.max(0, Math.floor(startResult.activeTurnIndex))
-      : resolveChatRequestActiveTurnIndex(request)
-    if (assignedTurnIndex !== resolveChatRequestActiveTurnIndex(request)) {
-      request.activeTurnIndex = assignedTurnIndex
-      for (let index = request.messages.length - 1; index >= 0; index -= 1) {
-        const message = request.messages[index]
-        if (message.role !== 'user' || message.metadata?.delivery === 'steer') continue
-        // The continue handshake can fail before anyone receives the queue.
-        // Publish now when a session owns the request. Standalone consumers
-        // still receive the correction through the ordered stream.
-        if (options?.onTurnAssigned) options.onTurnAssigned(message.id, activeTurnId, assignedTurnIndex)
-        else queue.push({ type: 'update-message', message: {
-          id: message.id, metadata: { ...message.metadata, turnId: activeTurnId, activeTurnIndex: assignedTurnIndex },
-        } })
-        break
+      if (!startResult.ok || !startResult.turnId) {
+        throw new Error(startResult.error ?? 'Failed to start chat runtime')
       }
+      const activeTurnId = startResult.turnId
+      activeRequestId = startResult.requestId ?? requestId
+      turnId = activeTurnId
+      // Main is the authority for the turn index: it moves past indexes that
+      // agent-initiated turns took. Use its answer for the local turn (before
+      // any replace-boundary pruning) and stamp the message so the page numbers
+      // this entry from the same authority.
+      const assignedTurnIndex = typeof startResult.activeTurnIndex === 'number'
+        ? Math.max(0, Math.floor(startResult.activeTurnIndex))
+        : resolveChatRequestActiveTurnIndex(request)
+      if (assignedTurnIndex !== resolveChatRequestActiveTurnIndex(request)) {
+        request.activeTurnIndex = assignedTurnIndex
+        for (let index = request.messages.length - 1; index >= 0; index -= 1) {
+          const message = request.messages[index]
+          if (message.role !== 'user' || message.metadata?.delivery === 'steer') continue
+          options?.onTurnAssigned?.(message.id, activeTurnId, assignedTurnIndex)
+          break
+        }
+      }
+      if (signal?.aborted) throw createAbortError()
+      browserShellRadiusTurnStore.beginTurn({
+        scopeId: context.identity.scopeId,
+        sessionId,
+        turnId: activeTurnId,
+        requestId: activeRequestId,
+        activeTurnIndex: assignedTurnIndex,
+        conversationId: context.identity.conversationId,
+        projectPath: context.identity.projectPath ?? context.identity.cwdPath ?? null,
+      })
+      offEnd = window.browserShell.onChatTurnEnd(activeTurnId, finish)
+      release = observeBrowserShellChatTurn(activeTurnId, conversationId, 'transport').release
+      stopPoll = setUnthrottledInterval(() => { void pollCompletion() }, TURN_RESUME_POLL_INTERVAL_MS)
+      if (signal?.aborted) throw createAbortError()
+      debugChatSend('chat-transport:turn-continue-request', {
+        requestId: activeRequestId,
+        turnId,
+      })
+      const turnContinueStartedAt = nowMs()
+      const continued = await window.browserShell.chatTurnContinue({ turnId })
+      debugChatSend('chat-transport:turn-continue-response', {
+        requestId: activeRequestId,
+        turnId,
+        ok: continued.ok,
+        error: continued.error ?? null,
+        elapsedMs: elapsedSince(turnContinueStartedAt),
+        totalElapsedMs: elapsedSince(sendStartedAt),
+      })
+      if (!continued.ok && !settled) throw new Error(continued.error ?? 'Failed to continue chat runtime')
+      return completedSessionChunks(completion, activeTurnId)
+    } catch (error) {
+      if (!settled || signal?.aborted && turnId) cancel()
+      finish({ ok: false, reason: 'error', message: error instanceof Error ? error.message : String(error) })
+      if (signal?.aborted) throw createAbortError()
+      throw error
     }
-    if (finished || options?.signal?.aborted) {
-      cancelTurn()
-      throw createAbortError()
-    }
-    browserShellRadiusTurnStore.beginTurn({
-      scopeId: context.identity.scopeId,
-      sessionId,
-      turnId: activeTurnId,
-      requestId: activeRequestId,
-      activeTurnIndex: assignedTurnIndex,
-      conversationId: context.identity.conversationId,
-      projectPath: context.identity.projectPath ?? context.identity.cwdPath ?? null,
-    })
-    turnSubscription = observeBrowserShellChatTurn(
-      activeTurnId,
-      context.identity.conversationId,
-      'transport',
-    )
-    installTurnListeners(turnId)
-    startResumePoll()
-    if (finished || options?.signal?.aborted) {
-      throw createAbortError()
-    }
-    queueCanonicalEvents(startResult.events ?? [])
-    debugChatSend('chat-transport:turn-continue-request', {
-      requestId: activeRequestId,
-      turnId,
-    })
-    const turnContinueStartedAt = nowMs()
-    const continued = await window.browserShell.chatTurnContinue({ turnId })
-    debugChatSend('chat-transport:turn-continue-response', {
-      requestId: activeRequestId,
-      turnId,
-      ok: continued.ok,
-      error: continued.error ?? null,
-      elapsedMs: elapsedSince(turnContinueStartedAt),
-      totalElapsedMs: elapsedSince(sendStartedAt),
-    })
-    // A fast end (including a processing failure) may beat the continue ACK.
-    // Consume its terminal queue result instead of misclassifying completion
-    // as AbortError, which the session service deliberately ignores.
-    if (options?.signal?.aborted) {
-      throw createAbortError()
-    }
-    if (!continued.ok && !finished) {
-      detachTurnListeners()
-      throw new Error(continued.error ?? 'Failed to continue chat turn')
-    }
-
-    return queue.iterable
   },
+}
+
+// Commit only the durable reply to the session used to construct subsequent requests.
+// All intermediate text, tools and retractions are projected by the chat page.
+async function* completedSessionChunks(
+  result: Promise<BrowserShellChatEndPayload>,
+  turnId: string,
+): AsyncIterable<UIMessageChunk<ChatMessage>> {
+  const end = await result
+  const reply = end.completion?.reply
+  if (reply) {
+    yield { type: 'text-start', id: turnId }
+    yield { type: 'text-delta', id: turnId, delta: reply.text }
+    yield { type: 'text-end', id: turnId }
+  }
+  if (!end.ok) {
+    if (end.reason === 'aborted') throw createAbortError()
+    const error = new Error(end.message ?? `Chat run ${end.reason ?? 'failed'}`)
+    if (end.reportedRunId) Object.assign(error, { reportedRunId: end.reportedRunId })
+    throw error
+  }
+  yield { type: 'finish' }
 }

@@ -127,6 +127,8 @@ export interface ChatPageSessionSnapshot {
   faviconStatus?: 'streaming' | 'done' | null
   errorMessage?: string | null
   lastTurnEnd?: BrowserShellChatEndPayload | null
+  /** Optimistic steers are separate from the revisioned message history. */
+  pendingSteers?: readonly ChatMessage[]
   messageCount?: number
   messages?: ChatMessage[]
   /** Identifies the complete message list after this delivery. */

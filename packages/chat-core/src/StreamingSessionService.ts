@@ -1084,6 +1084,7 @@ class StreamingSessionServiceImpl<
           () => session.abortController === abortController,
         )
       } else {
+        if (!this.transport.send) throw new Error('Missing chat transport')
         const response = await this.transport.send(request, { signal: abortController.signal })
 
         if (!response.ok) {

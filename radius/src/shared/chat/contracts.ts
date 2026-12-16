@@ -323,6 +323,8 @@ export interface BrowserShellChatTurnEventsPayload {
 }
 
 export interface BrowserShellChatTurnResumeRequest {
+  /** The sending session needs a completion heartbeat only. The page owns event replay. */
+  completionOnly?: boolean
   turnId: string
   afterSeq: number
   /**
@@ -612,6 +614,11 @@ export type BrowserShellPickFilesResponse =
   | { success: false; paths: [] }
 
 export interface BrowserShellChatEndPayload {
+  /** Lightweight session history, projected once by the journal owner. */
+  completion?: {
+    reply: { text: string; runId: string } | null
+    hasFileChanges: boolean
+  }
   /** Set by main after capturing the terminal failure, never an SDK message. */
   reportedRunId?: string
   ok: boolean

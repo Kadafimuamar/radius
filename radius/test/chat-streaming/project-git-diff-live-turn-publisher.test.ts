@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { CanonicalRadiusAgentEvent } from '@inspector/chat-core'
 
 import {
   projectGitDiffLiveTurnUpdateFromCompletion,
@@ -12,28 +11,6 @@ import {
   type BrowserShellRadiusTurnCompletion,
 } from '../../src/renderer/features/chat/host/browser-shell-radius-turn-store.ts'
 
-function fileChangingEvent(turnId: string): CanonicalRadiusAgentEvent {
-  return {
-    protocol: 'radius.agent.event',
-    version: 1,
-    eventId: `file:${turnId}`,
-    conversationId: 'conversation-a',
-    turnId,
-    seq: 1,
-    createdAt: 1,
-    kind: 'file.patch.updated',
-    status: 'completed',
-    source: 'pi',
-    runId: `run:${turnId}`,
-    payload: {
-      file: {
-        path: 'src/app.ts',
-        patch: '@@ -1 +1 @@\n-old\n+new',
-      },
-    },
-  }
-}
-
 function completion(overrides: Partial<BrowserShellRadiusTurnCompletion> = {}): BrowserShellRadiusTurnCompletion {
   return {
     scopeId: 'scope-a',
@@ -42,7 +19,7 @@ function completion(overrides: Partial<BrowserShellRadiusTurnCompletion> = {}): 
     projectPath: '/repo/a',
     turnId: 'turn-2',
     turnIndex: 2,
-    events: [fileChangingEvent('turn-2')],
+    hasFileChanges: true,
     ...overrides,
   }
 }
@@ -55,7 +32,7 @@ test('host completion publisher emits only turns with file changes', () => {
     turnIndex: 2,
   })
   assert.equal(
-    projectGitDiffLiveTurnUpdateFromCompletion(completion({ turnId: 'turn-3', turnIndex: 3, events: [] })),
+    projectGitDiffLiveTurnUpdateFromCompletion(completion({ turnId: 'turn-3', turnIndex: 3, hasFileChanges: false })),
     null,
   )
 })
@@ -77,13 +54,13 @@ test('turn store emits host completion metadata once when a turn ends', () => {
       scopeId: 'completion-test-scope',
       sessionId: 'completion-test-session',
       turnId: 'completion-test-turn',
-      end: { ok: true },
+      end: { ok: true, completion: { hasFileChanges: true, reply: null } },
     })
     browserShellRadiusTurnStore.endTurn({
       scopeId: 'completion-test-scope',
       sessionId: 'completion-test-session',
       turnId: 'completion-test-turn',
-      end: { ok: true },
+      end: { ok: true, completion: { hasFileChanges: true, reply: null } },
     })
   } finally {
     off()
@@ -98,7 +75,7 @@ test('turn store emits host completion metadata once when a turn ends', () => {
     projectPath: '/repo/completion-test',
     turnId: 'completion-test-turn',
     turnIndex: 4,
-    events: [],
+    hasFileChanges: false,
   })
 })
 
@@ -117,17 +94,11 @@ test('host publisher replays the latest completion when a diff surface mounts la
       requestId: 'replay-test-request',
       activeTurnIndex: 5,
     })
-    browserShellRadiusTurnStore.applyEvents({
-      scopeId: 'replay-test-scope',
-      sessionId: 'replay-test-session',
-      turnId: 'replay-test-turn',
-      events: [fileChangingEvent('replay-test-turn')],
-    })
     browserShellRadiusTurnStore.endTurn({
       scopeId: 'replay-test-scope',
       sessionId: 'replay-test-session',
       turnId: 'replay-test-turn',
-      end: { ok: true },
+      end: { ok: true, completion: { hasFileChanges: true, reply: null } },
     })
   } finally {
     offInitial()

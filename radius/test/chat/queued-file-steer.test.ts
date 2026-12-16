@@ -112,7 +112,7 @@ test('a queued steer stays visible across startup and acknowledgement with one s
   f.click()
   await setImmediate()
   t.mock.timers.tick(1)
-  const pending = f.snapshots.at(-1)!.session!.messages.at(-1)!
+  const pending = f.snapshots.at(-1)!.session!.pendingSteers!.at(-1)!
   assert.equal(f.snapshots.at(-1)!.composer!.queuedMessages!.length, 0)
   assert.equal(pending.metadata?.delivery, 'steer')
   assert.equal(pending.metadata?.clientMessageId, `queue-steer-${f.queued.id}`)
@@ -122,8 +122,8 @@ test('a queued steer stays visible across startup and acknowledgement with one s
   f.start()
   await setImmediate()
   t.mock.timers.tick(1)
-  assert.equal(f.snapshots.at(-1)!.session!.messages.length, 2)
-  assert.equal(f.snapshots.at(-1)!.session!.messages.at(-1)!.metadata?.turnId, 'turn')
+  assert.equal(f.snapshots.at(-1)!.session!.messages.length, 1)
+  assert.equal(f.snapshots.at(-1)!.session!.pendingSteers!.at(-1)!.metadata?.turnId, 'turn')
   assert.equal(f.injected.length, 0)
   f.reply({ ok: true })
   await setImmediate()
@@ -162,11 +162,11 @@ test('a pending steer reuses its projection and reconciles only newly confirmed 
   pending.put('scope', 'session', message)
   const old = { ...message, id: 'old', metadata: { clientMessageId: 'old' } }
   const change = { revision: 1, start: 0 }
-  const first = pending.project('scope', 'session', [old], change)
-  assert.deepEqual(first, [old, message])
+  const first = pending.unconfirmed('scope', 'session', [old], change)
+  assert.deepEqual([...first], [message])
   const guarded = new Proxy(old, { get() { throw Error('revisited unchanged message') } })
-  assert.equal(pending.project('scope', 'session', [guarded], change), first)
+  assert.equal(pending.unconfirmed('scope', 'session', [guarded], change), first)
   const confirmed = [guarded, message]
-  assert.equal(pending.project('scope', 'session', confirmed, { revision: 2, previous: 1, start: 1 }), confirmed)
-  assert.deepEqual(pending.project('scope', 'session', [message], { revision: 4, previous: 3, start: 1 }), [message])
+  assert.equal(pending.unconfirmed('scope', 'session', confirmed, { revision: 2, previous: 1, start: 1 }).length, 0)
+  assert.equal(pending.unconfirmed('scope', 'session', [message], { revision: 4, previous: 3, start: 1 }).length, 0)
 })

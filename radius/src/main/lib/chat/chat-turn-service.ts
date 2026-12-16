@@ -161,6 +161,7 @@ import { eventForRenderers } from './live-event-payload'
 import { interceptTurn, stopReplayedTurn } from '@main/lib/agent-runtime/extensions/turn-recording'
 import { replayNormalizerFactory } from '@main/lib/agent-runtime/extensions/turn-replay-normalizers'
 import {
+  chatTurnCompletion,
   persistChatTurnCompletedHistory,
   persistChatTurnStartedHistory,
 } from './chat-turn-history-sync'
@@ -1115,8 +1116,12 @@ export class ChatTurnService {
     if (active) this.refreshBrowserControl(active, webContents)
     const response: BrowserShellChatTurnResumeResponse = {
       ok: true,
-      events: this.journal.getEventsAfter(request.turnId, request.afterSeq),
+      events: request.completionOnly ? [] : this.journal.getEventsAfter(request.turnId, request.afterSeq),
       end: this.journal.getEndPayload(request.turnId),
+    }
+    if (request.completionOnly && response.end) {
+      const completion = chatTurnCompletion(this.journal.getEventsAfter(request.turnId, 0))
+      response.end = { ...response.end, completion }
     }
     if (response.events.length > 0 || response.end || !active) {
       logChatSendDebug('chat-turn-service:resume-turn', {
@@ -2159,6 +2164,7 @@ export class ChatTurnService {
     // The live subscriber still needs its end before the turn is disposed.
     try {
       const events = this.journal.getEventsAfter(active.turnId, 0)
+      endPayload.completion = chatTurnCompletion(events)
       void persistChatTurnCompletedHistory(active.request, events, endPayload).catch((error) => {
         console.warn('[chat-turn-service] failed to persist completed chat history:', error instanceof Error ? error.message : String(error))
       })

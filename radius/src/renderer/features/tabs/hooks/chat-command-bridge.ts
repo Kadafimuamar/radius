@@ -537,10 +537,10 @@ export function installChatCommandBridge(
     const state = sessionState ?? (context
       ? BrowserShellStreamingSessionService.getSession(context.identity.scopeId, context.identity.sessionId)?.state
       : undefined)
-    const confirmedMessages = state?.messages ?? []
-    const messages = context
-      ? browserShellPendingSteersStore.project(context.identity.scopeId, context.identity.sessionId, confirmedMessages, state?.messageChange)
-      : confirmedMessages
+    const messages = state?.messages ?? []
+    const pendingSteers = context
+      ? browserShellPendingSteersStore.unconfirmed(context.identity.scopeId, context.identity.sessionId, messages, state?.messageChange)
+      : undefined
     if (context && messages.length === 0 && (
       pendingHistoryLoads.has(sessionKeyForContext(context)) || initializingHistorySessions.has(sessionKeyForContext(context))
     )) return
@@ -614,6 +614,7 @@ export function installChatCommandBridge(
         lastTurnEnd: radiusTurnSnapshot?.end ?? null,
         messageCount: messages.length,
         messages,
+        ...(pendingSteers?.length ? { pendingSteers } : {}),
         // The active turn id lets the surface attach its local reducer to the
         // raw event stream.
         activeTurnId: radiusTurnSnapshot?.activeTurnId ?? null,
@@ -656,12 +657,7 @@ export function installChatCommandBridge(
     }
     const baseSession = basePayload.session
     if (!baseSession) return
-    const snapshotSignature = computeChatSnapshotSignature(basePayload, deliveredSnapshot.signature,
-      state?.messageChange && {
-        ...state.messageChange,
-        confirmed: confirmedMessages.length,
-        projection: messages === confirmedMessages ? undefined : messages,
-      })
+    const snapshotSignature = computeChatSnapshotSignature(basePayload, deliveredSnapshot.signature, state?.messageChange)
     const sameMessages = deliveredSnapshot.signature?.messages === snapshotSignature.messages
     if (chatId && sameMessages && sameChatSnapshot(deliveredSnapshot.signature, snapshotSignature)) {
       debugProjectGitBranchSync('chat-host:snapshot-skipped-unchanged', {
