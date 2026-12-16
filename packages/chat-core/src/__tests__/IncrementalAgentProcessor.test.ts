@@ -1073,6 +1073,27 @@ describe('IncrementalAgentProcessor', () => {
       expect(second.items[0].kind).toBe('interleaved-explore')
     })
 
+    it('keeps sibling rows intact when a late Bash name hides only one placeholder', () => {
+      const processor = new IncrementalAgentProcessor()
+      const events: AgentEvent[] = []
+      const opts = { interleavedToolGrouping: 'explore-and-edits', isStreaming: true } as const
+      const append = (callId: string, toolName: string, args: Record<string, unknown>) => {
+        events.push({
+          type: 'tool_call', subtype: 'started', runId: 'run', callId, toolName,
+          args, timestampMs: 10 + events.length,
+        } as AgentToolCallEvent)
+        const snapshot = processor.processEvents(events.slice(), opts)
+        expect(snapshot.items).toEqual(new IncrementalAgentProcessor().processEvents(events, opts).items)
+        return snapshot.items
+      }
+      append('sibling', 'Bash', { command: 'pnpm lint' })
+      expect(append('late', 'tool', {})).toHaveLength(2)
+      const hidden = append('late', 'Bash', {})
+      expect(hidden).toMatchObject([{ kind: 'tool', callId: 'sibling' }])
+      expect(append('late', 'Bash', { command: 'pnpm test' })).toHaveLength(2)
+      expect(hidden).toHaveLength(1)
+    })
+
     it('falls back to full rebuild when a generic tool is renamed to a commandless Bash tool', () => {
       const processor = new IncrementalAgentProcessor()
       const step1: AgentEvent[] = [
