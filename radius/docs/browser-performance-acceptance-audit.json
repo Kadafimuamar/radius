@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "auditedOn": "2026-12-15",
   "followUpOn": "2026-12-16",
+  "currentTestBase": {
+    "updatedOn": "2026-12-16",
+    "radiusMainCommit": "4bfa320b194c9bcceee356dc360f2548325e9c01",
+    "electronStableCommit": "94edb8a1338472aecf323711db83bcd5d238fcd1",
+    "branches": "Radius 456 integrates main; Electron 284 integrates and targets stable now that 282 (including 283) merged.",
+    "historicalEvidence": "Existing receipts retain their original source/artifact identities; they do not qualify the current-main merge or the refreshed fork branch.",
+    "runtimeGate": "Fresh exact-source builds and combined stress requalification are required before any updated performance claim. Unmerged chat-stack PRs are not part of this baseline."
+  },
   "followUp": {
     "scope": "New exact-source test evidence and PR-stack recheck only; not a completed re-audit of every historical gate below.",
     "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
@@ -14,7 +22,7 @@
     "primaryCombinedProfile": "AIWRP1 failed interaction/replay overlap after 305/421 cycles. New-source zcfnHo was stopped by the host disk guard at 183 cycles before retirement grace; see discard-load-events-combined-storage-abort.json. Neither is a pass. The primary gate is not replaced by focused checks or censored timing comparisons.",
     "longChatOnly": "chat-message-parts-long-control.json: functional subset passed; memory settlement and calibrated UX remain unqualified.",
     "independentPackagedAxes": "packaged-chat-axis-matrix.json: fixture unit-tested; runtime matrix remains open.",
-    "prStackRechecked": "Electron 282 and 284 remain open drafts. 283 is merged only into the incremental feature branch. Radius 456 remains an open draft against main. No stable publication."
+    "prStackRechecked": "Superseded by currentTestBase above: Electron 282, including 283, has merged to stable; 284 and Radius 456 remain draft. No new production release is asserted."
   },
   "status": "implementation-and-scoped-runtime-verified-full-acceptance-open",
   "releaseReady": false,

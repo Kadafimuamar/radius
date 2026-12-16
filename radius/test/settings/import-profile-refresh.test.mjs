@@ -28,6 +28,7 @@ function declaration(file, name) {
 const code = ts.transpileModule([
   ...['harnessExtensionAuthKey', 'isHarnessExtensionSettingsLane', 'getHarnessExtensionAuthSnapshots', 'buildNativeProfilesPane', 'buildNativeToolbarItems', 'buildNativeSettingsSnapshot']
     .map(name => declaration('snapshot', name)),
+  declaration('presenter', 'describeSettingsError'),
   declaration('presenter', 'MacNativeSettingsPresenter'),
   ...['getMacPresenter', 'refreshSettingsWindow', 'scheduleMacPresenterRefresh', 'shouldPreserveSettingsFocusAfterAction', 'handleMacNativeAction', 'handleMacNativeActionImpl']
     .map(name => declaration('router', name)),
@@ -78,11 +79,12 @@ function harness({ count = 5, cancelled = false, focusedProfileId = 'default' } 
     getSpaceRegistry: () => ({ list: () => profiles.map(p => ({ id: `space-${p.id}`, profileId: p.id, name: p.name })) }),
     resolveProfileColor: () => ({ hex: '#000000', id: 'blue' }), PROFILE_COLOR_PALETTE: [],
     infoRow: (id, label, rest) => ({ id, label, ...rest }),
-    generalDownloadSession: () => ({ getDownloadPrefs: () => ({}) }), buildGeneralSettingsRows: () => [],
+    generalDownloadSession: () => ({ getDownloadPrefs: () => ({}), storagePath: '/synthetic/profile' }), buildGeneralSettingsRows: () => [],
     // The real snapshot now also includes site-search settings. Keep that
     // unrelated pane synthetic without loading profile storage or user files.
-    builtInSites: [], siteSearchStore: () => ({ space: true, sites: [] }),
+    builtInSites: [], siteSearchStore: () => ({ space: null, sites: [] }),
     siteKeywords: () => assert.fail('The synthetic site catalog is empty'),
+    resolveBrowserShellAssetPath: path => path,
     arrangeNativeSettingsPanes() {}, buildSavedDataPane: id => ({ id }), getSavedDataLibrarySnapshot: () => ({}),
     arrangeSettingsImports() {}, getSettingsImportFlow: () => ({}), buildSettingsImportPane: () => ({}),
     removeUnavailableSettingsPanes: (_panes, selected) => selected,
@@ -305,8 +307,8 @@ test('current credential rejection clears cached protection and later direct ref
   const credentials = deferred(), auth = deferred()
   h.setCredentials(() => credentials.promise)
   await h.importProfiles(); await h.fire()
-  credentials.reject(new Error('Current credential read')); await tick()
-  assert.deepEqual(h.errors, ['bridge-unavailable']); assert.equal(h.updates.length, 0)
+  credentials.reject(new Error('Current credential read /Users/synthetic/.radius/config.toml')); await tick()
+  assert.deepEqual(h.errors, [['[settings] Failed to refresh the native settings window:', 'Error: Current credential read <path>'], 'bridge-unavailable']); assert.equal(h.updates.length, 0)
   h.setCredentials(async () => ({})); h.setProbe(() => auth.promise)
   h.refreshDirect(); await tick()
   assert.equal(h.updates.length, 0, 'No pending cached publication: full refresh still waits for auth')
@@ -318,8 +320,8 @@ test('failed owner releases protection before an unavailable callback can start 
   h.setCredentials(() => credentials.promise); h.setProbe(() => auth.promise)
   h.setOnUnavailable(() => { h.setCredentials(async () => ({})); h.refreshDirect() })
   await h.importProfiles(); await h.fire()
-  credentials.reject(new Error('Current credential read')); await tick()
-  assert.deepEqual(h.errors, ['bridge-unavailable']); assert.equal(h.updates.length, 0)
+  credentials.reject(new Error('Current credential read /Users/synthetic/.radius/config.toml')); await tick()
+  assert.deepEqual(h.errors, [['[settings] Failed to refresh the native settings window:', 'Error: Current credential read <path>'], 'bridge-unavailable']); assert.equal(h.updates.length, 0)
   auth.resolve(connected); await tick(); assert.equal(h.updates.length, 1)
 })
 
@@ -377,4 +379,15 @@ test('late background auth from a prior generation cannot overwrite a newer cach
   old.resolve(connected); await tick(); assert.equal(h.updates.length, 2)
   next.resolve(disconnected); await tick(); assert.equal(h.updates.length, 3)
   assert.equal(h.updates[2].panes.profiles.profiles.items.find(p => p.isSelected).id, 'import-5')
+})
+
+test('settings error descriptions redact POSIX, home and Windows paths', () => {
+  const context = vm.createContext({})
+  vm.runInContext(ts.transpileModule(declaration('presenter', 'describeSettingsError'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context)
+  const describe = message => context.describeSettingsError(new TypeError(message))
+  assert.equal(describe('bad /Users/a/.radius/config.toml line 3'), 'TypeError: bad <path> line 3')
+  assert.equal(describe('see ~/x/y.toml'), 'TypeError: see <path>')
+  assert.equal(describe("open 'C:\\Users\\a\\config.toml'"), "TypeError: open '<path>'")
+  assert.equal(describe('and/or 1/2'), 'TypeError: and/or 1/2')
+  assert.equal(context.describeSettingsError('plain'), 'string: plain')
 })

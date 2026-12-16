@@ -1,10 +1,36 @@
 # Browser performance follow-up — implementation checkpoint
 
+## Current test base — December 16, 2026
+
+Radius #456 now integrates `main` at
+`4bfa320b194c9bcceee356dc360f2548325e9c01` (0.1.109-nightly.30), including
+the merged streaming-reducer, workspace-file-search, chat rendering and instant
+native tab-selection improvements. The Antigravity merge preserves initial
+packet ordering and the latest handler rebinding; its deterministic test and
+the updated settings harness pass. Unmerged chat-stack PRs are not included.
+
+Electron #282 merged into `stable` at
+`94edb8a1338472aecf323711db83bcd5d238fcd1`; this includes #283's resource-budget
+work. #284 integrates that stable commit and targets `stable` directly. Its
+Greptile callback-retention fix is therefore included in the next test source.
+
+Revalidation on the merged source: 243 Radius streaming/Antigravity/navigation
+tests, 27 settings tests, 219 shared chat-core/markdown tests, and 61 chat-UI
+tests pass. Targeted conflict-file ESLint passes. Native compilation/runtime
+and the full combined-profile acceptance remain separate gates.
+
+All receipts and timings below remain tied to their original commits. In
+particular, the packaged Radius `9b382834` / Electron `a338f373` runs and the
+locally patched header-snapshot app do **not** validate this new source pair.
+Future comparisons must rebuild from the merged commits, record fresh artifact
+hashes, and compare the updated baseline and candidate under the same workload.
+Do not reuse old benchmark numbers as evidence for current-main chat behavior.
+
 For the current requirement-by-requirement status, see
 `browser-performance-acceptance-audit.json`. The sections below are historical
 checkpoints: their source identities and limitations remain applicable, but
 statements that a later-implemented mechanism is still pending are not current
-release status. Electron #283 merged into the performance branch, not stable.
+release status. Historical stack descriptions below predate #282's stable merge.
 
 This is part of the five-workstream performance effort, not its completion report.
 The remaining work and runtime gates must not be inferred from passing unit tests.

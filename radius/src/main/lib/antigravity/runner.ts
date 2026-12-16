@@ -157,8 +157,9 @@ function parkAntigravitySession(
     const permission: BackgroundTurn['permission'] = params => params.sessionId === sessionId && !ended
       ? requestAntigravityPermission(params, input, transcript, permissions, () => !ended)
       : Promise.resolve({ outcome: { outcome: 'cancelled' } })
-    peer.sessionUpdate = updateSession
-    peer.requestPermission = permission
+    // attach() clears the parked handlers. Keep every packet behind the same
+    // startup promise so a usage_update cannot overtake the chunk that woke us.
+    bindHandlers()
     activeRuns.set(handle.requestId, {
       permissions,
       abort() {
@@ -194,7 +195,7 @@ function parkAntigravitySession(
   }
   async function deliverPending(turn: BackgroundTurn | undefined, notification: SessionNotification) {
     if (!turn || sessions.get(key) !== peer) return
-    if (peer.sessionUpdate === turn.update) turn.update(notification)
+    if (peer.sessionUpdate === receive || peer.sessionUpdate === turn.update) turn.update(notification)
     else if (peer.sessionUpdate && peer.sessionUpdate !== receive) {
       // Several packets may arrive while the dynamic service import is held.
       // If a usage packet has already ended that turn, retain wire order by
@@ -204,26 +205,20 @@ function parkAntigravitySession(
   }
   async function receive(notification: SessionNotification) {
     if (notification.sessionId !== sessionId) return
-    switch (notification.update.sessionUpdate) {
-      case 'agent_message_chunk':
-      case 'agent_thought_chunk':
-      case 'tool_call':
-      case 'tool_call_update': {
-        if (!starting) await wake(notification)
-        else await deliverPending(await starting, notification)
-        break
-      }
-      case 'usage_update': {
-        await deliverPending(await starting, notification)
-        break
-      }
+    const kind = notification.update.sessionUpdate
+    const canWake = kind === 'agent_message_chunk' || kind === 'agent_thought_chunk'
+      || kind === 'tool_call' || kind === 'tool_call_update'
+    if (canWake && !starting) await wake(notification)
+    else await deliverPending(await starting, notification)
+  }
+  function bindHandlers() {
+    peer.sessionUpdate = receive
+    peer.requestPermission = async params => {
+      const turn = params.sessionId === sessionId ? await wake() : undefined
+      return turn?.permission(params) ?? { outcome: { outcome: 'cancelled' } }
     }
   }
-  peer.sessionUpdate = receive
-  peer.requestPermission = async params => {
-    const turn = params.sessionId === sessionId ? await wake() : undefined
-    return turn?.permission(params) ?? { outcome: { outcome: 'cancelled' } }
-  }
+  bindHandlers()
 }
 
 type AntigravityTurnOptions = {
