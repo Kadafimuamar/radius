@@ -10,28 +10,28 @@
     "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
     "electron": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
     "preview": "candidate_Tj8Nj-Ov4G4MDOPHyW6cPRF8",
-    "canonicalRadiusBuildAndPackageVerifier": "Radius build and package with compiled lifecycle fix passed; refreshed Electron release-tooling recipe compiled successfully; new runtime repackage pending storage reserve"
+    "canonicalRadiusBuildAndPackageVerifier": "Passed. Canonical Radius resources retained; refreshed Electron framework verified against the new distribution and full packaged-runtime verifier rerun."
   },
   "baseline": {
     "radiusProduction": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
     "electron": "bf9d34804733211fced0767528cfcff0948894f4",
     "preview": "candidate_7oNkd3hOskuLkNLDQj3-L1PS",
     "validationBranch": "codex/validate-performance-baseline-20261216",
-    "canonicalRadiusBuild": "passed with matching hosted public configuration; package verifier passed with a7723fe7; new bf9d3480 toolchain-recipe package pending",
+    "canonicalRadiusBuild": "Passed with matching hosted public configuration. Refreshed bf9d3480 framework and crashpad helper verified against the new distribution; all other native files identical; full packaged-runtime verifier rerun.",
     "shortChatFunctionalSmoke": "passed: packaged-space-vm-4KC2zK on Radius 5bf0c8f3/Electron a7723fe7; exact output and all eight drafts verified; guest cleanup verified. Not an alternating comparison trial."
   },
   "lastBuiltPair": {
     "baseline": {
       "radius": "5bf0c8f3ce6c8b6bede8bfc54b9ec3835efb5277",
-      "electron": "a7723fe76a3eea503d7df97e2ba5a29adf0dd5df",
-      "packageReceiptSha256": "a8aa37db89ad6f4a887e0e0d5df7363c09c127e36c8ae285d94015aeab26eb2b"
+      "electron": "bf9d34804733211fced0767528cfcff0948894f4",
+      "packageReceiptSha256": "e5311fdd63e78a5064b19e3c41232807928830f2b5e8162c502a491ae84c11c2"
     },
     "candidate": {
       "radius": "70923e1310051b561b976e02466797ea6dd57460",
-      "electron": "2c728f28e190b06b9350e156b5acef59699682b4",
-      "packageReceiptSha256": "c528e0da9c733d9472060b933bee0827d2fe3258113fb19c30680e2f2cdd15f1"
+      "electron": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
+      "packageReceiptSha256": "acafe3175af4a5062547c7dff68b723e4b866bc8687840ceb9d3d5c8e78b0f8f"
     },
-    "scope": "Native production code is unchanged by the latest stable merge; release-tooling changed. Preserve exact artifact provenance and validate the new build recipe separately."
+    "scope": "Both current-toolchain packages passed full verification after exhaustive native archive path/content/mode comparison. Original packages and receipts preserved. Runtime qualification remains separate."
   },
   "comparisonContract": {
     "environment": "Same dedicated 2-vCPU/4-GiB macOS Tart VM; fresh disposable profiles; serial measured workloads",
@@ -46,9 +46,9 @@
     "pairedCommonOperations": "pending",
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
-    "checkpointAbortRecovery": "Reproduced under combined load; temporary execution lease recovered the host in 2835 ms. Fork fix passed three selected native runtime regressions in candidate-tart-N8Ylpn after normal visibility grace. Packaged combined-after mTkBwc was safety-aborted for host storage after 85/421 cycles; inconclusive, not an app regression or pass.",
+    "checkpointAbortRecovery": "Three native regressions passed. Current-toolchain combined run Z569pi reached natural retirement: three checkpointed hosts, two observed stably checkpointed, 24 discarded tabs, no sampled aborting hosts or unexpected cold-host wakes. Overall run failed the interaction deadline; retirement observations do not qualify the complete workload.",
     "repeatedCloseAndMemorySettlement": "Three distinct-history normal-close cycles implemented; packaged execution pending",
-    "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
+    "draftAttachmentSelectionScrollAndExactOutput": "Passed warm switching in packaged-space-vm-qTn1Rn on the refreshed candidate: three distinct surfaces, 12 switches, drafts/attachment hashes/backward selections/historical scroll anchors preserved, two exact replay streams. Not retirement or combined-load state preservation.",
     "finalCommitCIAndPackage": "pending"
   },
   "focusedChecks": {
@@ -69,6 +69,62 @@
     "cleanupVerified": true,
     "guardsWeakened": false,
     "next": "Restore sufficient storage reserve, finish current-toolchain package refresh, then rerun the complete profile without intervention. Do not count the aborted trial in paired speedup statistics."
+  },
+  "currentToolchainCombinedRetry": {
+    "run": "packaged-space-vm-kDsduc",
+    "outcome": "inconclusive-storage-safety-abort",
+    "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
+    "electronSource": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
+    "interactionCyclesCompleted": 207,
+    "interactionCyclesRequired": 421,
+    "freeBytesAtAbort": 7347867648,
+    "resultSha256": "8db2fdca9d43ca7fbd00dd0c368da4b448f409c8f062b64e6f1016f4ffa3397e",
+    "cleanupSha256": "af88c2a51bab5d6c56b414875473e0caed63850537269774d2d1856041192386",
+    "hostReserveSha256": "eca38bedaf6b1c6bdca9abd52caef8955a760db027538167921a7c4521322d71",
+    "cleanupVerified": true,
+    "recoveryInterventionEnabled": false,
+    "interpretation": "Host space dropped despite initial cleanup. Latest sampled hosts were ready with empty queues but the complete post-grace scenario was not reached. Not an application regression, acceptance result or paired performance trial. Preserve the abort and restore substantially more headroom before retrying."
+  },
+  "currentToolchainChatSurfaceState": {
+    "run": "packaged-space-vm-qTn1Rn",
+    "chatSurfaceStatePassed": true,
+    "surfaces": 3,
+    "switches": 12,
+    "streams": 2,
+    "ticks": 1200,
+    "resultSha256": "9476524204f1ff00f1a3f70881b80bc746a337383a0854f3131433298b096f0f",
+    "cleanupSha256": "18de8fbe83770ef637e0f079f34694e245edca698ac944eecbc51328176e397a",
+    "cleanupVerified": true,
+    "scope": "Dedicated diagnostic completed with all warm surface-state assertions passing. Top-level performance passed remains false by design for diagnostic-only runs; no memory-bound, retirement or performance acceptance is implied."
+  },
+  "currentToolchainCombinedWithHeadroom": {
+    "run": "packaged-space-vm-Z569pi",
+    "outcome": "failed-interaction-deadline-not-storage",
+    "radiusProduction": "70923e1310051b561b976e02466797ea6dd57460",
+    "electronSource": "10ad46a4f8c29e0b1fd345f4c5f3a1639d64172d",
+    "resultSha256": "effda3c5face742034f09dcb51a740419a2dbf66bd5a8d60b9d12e87e50f3a3a",
+    "cleanupSha256": "e67592126089363af504df90b3349a17ec9e29c9709fc98eae008cd4312134b2",
+    "hostReserveSha256": "456b76e1d6c6082bb36243d576d36be50761096060c86b3be40017a2ca83a644",
+    "typingCyclesCompleted": 249,
+    "typingCyclesRequired": 421,
+    "switchesCompleted": 250,
+    "primaryFailure": "Typing must overlap every configured stream: the finite 900-second replay ended before all required interactions.",
+    "minimumHostFreeBytes": 23543947264,
+    "storageAborted": false,
+    "nativePolicyModified": false,
+    "recoveryInterventionEnabled": false,
+    "retirementObservations": {
+      "streamsActiveAfterGrace": 8,
+      "checkpointedHosts": 3,
+      "hostsObservedStablyCheckpointed": 2,
+      "stableObservationSpansMs": [214411.97425, 138037.216041],
+      "discardedTabs": 24,
+      "sampledAbortingHosts": 0,
+      "unexpectedColdHostWakes": 0
+    },
+    "cleanupVerified": true,
+    "interpretation": "Storage no longer blocks this scenario. Natural retirement was observed during streaming without the prior stuck-abort symptom. The complete workload remains a failure; end-of-workload exact output and final-state acceptance were not reached. No paired speedup, regression attribution or memory-bound claim.",
+    "next": "Compare the identical refreshed stable baseline and attribute time spent in the failed interaction loop before changing workload thresholds or declaring a regression."
   },
   "idleRetirementControl": {
     "run": "packaged-space-vm-4xAFxr",
