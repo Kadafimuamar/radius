@@ -71,5 +71,6 @@
     "profilerCleanupSucceeded": false,
     "scope": "Guest process shutdown and owned directory cleanup succeeded; in-process trace export/cleanup did not."
   },
-  "next": "Measure owned chat native-transport calls, sampled payload sizes and enqueue acknowledgements alongside OS counters on the same package, without heap tracing. Determine whether full snapshots, patches or event traffic explain the outgoing allocation pressure before changing production semantics."
+  "followupRecord": "radius/docs/chat-transport-volume-qualification.json",
+  "next": "Transport diagnostic lVcjMu completed: 22,634 single-message patches reached 2.16 MB sampled payload size, with few enqueue acknowledgements pending. Implement and validate a semantics-preserving reduction of redundant active-message traffic and investigate byte-bounded native flow control. Full acceptance remains open."
 }

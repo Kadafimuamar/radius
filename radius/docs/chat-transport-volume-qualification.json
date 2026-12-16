@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "three-minute-transport-attribution-complete",
+  "releaseReady": false,
+  "acceptancePassed": false,
+  "diagnosticCompleted": true,
+  "run": "packaged-space-vm-lVcjMu",
+  "resultSha256": "15fc6fc7ddd8ae557ee576d8d57887b79cbaa5d0071f529083d1f05278b197d0",
+  "startedAt": "2026-12-16T10:12:24.829Z",
+  "finishedAt": "2026-12-16T10:16:05.526Z",
+  "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+  "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+  "fixtureImplementationCommit": "83e16bdd6a858383f24629b3c2fcee54f82c6efb",
+  "fixtureIdentity": {
+    "checkoutAtStaging": "d8c45ac2eb56190a48db64ab79d3432a67c6a755",
+    "workingTreeChangesWereStagedByHash": true,
+    "transportProbeSha256": "6e8dd0d94efa2ad3d50c190aecfc7335e6857bf4d196819eb9ce04e5ce00770d",
+    "osProbeSha256": "7f455abe60e7c0af900669b2a9479e457481dd972ab566ba761471c96a182617",
+    "heavyChatProbeSha256": "37ee8ce9623f3402a330bcc6d90a82064249185e65cffec50a8392f306f82d26",
+    "guestWrapperSha256": "fabca462d2a984a634dba59e8696f3659fac5e40a26e1454bd1cddf3dc3b278e",
+    "note": "The transport and OS probes match the later committed source. The staged heavy-chat helper predates the additional chatTransportVolume-specific acceptance guard; nativeMemoryDiagnostic already rejects this run, and the actual result is correctly passed=false, diagnosticOnly=true."
+  },
+  "workload": {
+    "cpus": 2, "memoryBytes": 4294967296, "historyTurns": 5000,
+    "conversationsAndStreams": 8, "streamHz": 60,
+    "nominalReplaySeconds": 900, "diagnosticEndpointElapsedMs": 184932.379208,
+    "completedSwitchTypingScrollCycles": 64,
+    "productionPackageOrPolicyChanged": false,
+    "heapTracingOrSnapshots": false, "forcedGc": false, "externalModelCalls": false
+  },
+  "transportObservation": {
+    "boundary": "Owned host-renderer native binding postInternalPageMessage, restricted to the eight owned chat tab IDs",
+    "sampleEveryCallsPerChannelAndDestination": 64,
+    "observations": 12, "observerErrors": 0, "overflowCalls": 0,
+    "chatSnapshot": {
+      "calls": 22634, "fullMessageArraySnapshots": 0, "messagePatchSnapshots": 22634,
+      "maximumMessagesPerPatch": 1,
+      "jsonPayloadSizeSamples": 357, "sampledJsonBytesTotal": 316076990,
+      "maximumSampledJsonBytes": 2162099,
+      "enqueueAcknowledgementsResolved": 22631, "enqueueAcknowledgementsPendingAtEndpoint": 3,
+      "maximumPendingEnqueueAcknowledgementsPerDestination": 4,
+      "rejections": 0, "synchronousThrows": 0,
+      "sizeMeasurementTimeMs": 1783.1000000003842
+    },
+    "rawApiEvents": {
+      "calls": 89692, "jsonPayloadSizeSamples": 1404,
+      "sampledJsonBytesTotal": 1252259, "maximumSampledJsonBytes": 12736,
+      "enqueueAcknowledgementsPendingAtEndpoint": 1,
+      "rejections": 0, "synchronousThrows": 0
+    },
+    "sampledPatchGrowth": [
+      { "elapsedMs": 15047.265042, "maximumJsonBytes": 207036 },
+      { "elapsedMs": 31390.45175, "maximumJsonBytes": 395828 },
+      { "elapsedMs": 47627.679083, "maximumJsonBytes": 582369 },
+      { "elapsedMs": 98626.588375, "maximumJsonBytes": 1171956 },
+      { "elapsedMs": 114984.093958, "maximumJsonBytes": 1360544 },
+      { "elapsedMs": 132654.430917, "maximumJsonBytes": 1563508 },
+      { "elapsedMs": 184932.379208, "maximumJsonBytes": 2162099 }
+    ],
+    "limitations": "JSON UTF-8 size is sampled, not exact Mojo wire bytes. Sampled totals are not cumulative traffic totals and are not directly comparable across channels with different sample counts. Wrapping adds serialization and promise callbacks; this is not a latency benchmark. Enqueue acknowledgements do not prove guest receipt or processing; no payloads were retained by the observer."
+  },
+  "osCounters": {
+    "initialElapsedMs": 1.127042, "endpointElapsedMs": 184932.379208,
+    "initialAllProcessFootprintBytes": 1466026944, "endpointAllProcessFootprintBytes": 11822790720,
+    "initialBrowserFootprintBytes": 279746752, "endpointBrowserFootprintBytes": 4317413696,
+    "initialBrowserJsHeapUsedBytes": 54077112, "endpointBrowserJsHeapUsedBytes": 46987548,
+    "initialHostRendererFootprintBytes": 187881984, "endpointHostRendererFootprintBytes": 639197312,
+    "scope": "macOS physical footprint, not resident RAM, JS heap or virtual reservation. Main-process JS heap is a separate simultaneous observation."
+  },
+  "sourceAudit": {
+    "radiusProductionSourcesMatchPackagedCommit": true,
+    "snapshotPublisher": "radius/src/renderer/features/tabs/hooks/chat-command-bridge.ts:956",
+    "wholeTrailingMessagePatch": "radius/src/renderer/features/tabs/hooks/chat-command-bridge.ts:686",
+    "surfaceRawEventReducer": "radius/src/renderer/internal-pages/chat/surface-chat-turn-runtime.ts:51",
+    "nativeEnqueueAcknowledgement": "electron shell/browser/api/electron_api_web_contents_holder.cc:18079",
+    "finding": "The session subscription publishes snapshots on streaming state updates. The message-reference optimization skips unchanged message prefixes, but copies the complete changed trailing message. Surface-owned runtime also consumes raw agent events. The native holder acknowledges immediately after dispatching to the associated remote, without waiting for destination handling.",
+    "inference": "Growing complete-message replacements are a strong avoidable source of serialization and outgoing IPC pressure. Repeated O(current-message-size) publication can produce quadratic total work as a turn grows. Combined with the separately symbolized native profile, this identifies a concrete optimization target, not a causal before/after fix validation."
+  },
+  "safetyAndValidation": {
+    "focusedHarnessTestsPassed": 70, "focusedHarnessTestsFailed": 0, "focusedLintPassed": true,
+    "transportWrapperCleanupSucceeded": true, "nativeCounterCleanupSucceeded": true,
+    "guestCleanupVerifiedAt": "2026-12-16T10:16:08.618Z", "vmStoppedVerified": true,
+    "minimumHostFreeBytes": 15327805440, "storageAborted": false
+  },
+  "next": [
+    "Avoid repeatedly transporting the growing active message: preserve required metadata/lifecycle state and legacy fallback while using surface-owned raw events or validated part/text deltas for capable documents.",
+    "Evaluate generic byte-bounded transport flow control and destination acknowledgement in the fork. Do not infer that arbitrary application messages are safely coalescible; preserve lossless event ordering and document fences.",
+    "Use matched-package repeats to establish causation and improvement, then finish full chat-only and primary combined stress output/state/lifecycle/memory-settlement qualification."
+  ]
+}
