@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "date": "2026-12-16",
   "status": "three-minute-transport-attribution-complete",
+  "candidateFollowup": "radius/docs/chat-message-parts-qualification.json",
   "releaseReady": false,
   "acceptancePassed": false,
   "diagnosticCompleted": true,

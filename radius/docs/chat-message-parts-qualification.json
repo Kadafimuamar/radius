@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "sparse-message-part-candidate-bounded-comparison-complete",
+  "releaseReady": false,
+  "acceptancePassed": false,
+  "change": {
+    "commit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "scope": "Negotiated sparse part replacements/appends and text appends with exact writer revision provenance. Preserve all content, metadata, old-page protocol, full replay on gaps and immutable previous page snapshots.",
+    "doesNotClaim": "No generic native flow-control implementation, global memory cap or constant-time total rendering. Text-prefix checking and part-array copying still have size-dependent CPU work."
+  },
+  "workload": {
+    "conversationIds": [
+      "heavy-fixture-0",
+      "heavy-fixture-1",
+      "heavy-fixture-2",
+      "heavy-fixture-3",
+      "heavy-fixture-4",
+      "heavy-fixture-5",
+      "heavy-fixture-6",
+      "heavy-fixture-7"
+    ],
+    "historyTurnsPerConversation": 625,
+    "hz": 60,
+    "durationSeconds": 900,
+    "interactionCount": 421,
+    "cpus": 2,
+    "memoryBytes": 4294967296,
+    "diagnosticEndpointSeconds": 180
+  },
+  "baseline": {
+    "run": "packaged-space-vm-lVcjMu",
+    "resultSha256": "15fc6fc7ddd8ae557ee576d8d57887b79cbaa5d0071f529083d1f05278b197d0",
+    "startedAt": "2026-12-16T10:12:24.829Z",
+    "finishedAt": "2026-12-16T10:16:05.526Z",
+    "sourceCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+    "artifactIdentity": {
+      "asarSha256": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+      "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "mainSha256": "53290bc3264684eb2936f45624297a48c7a2d3974411ece6a866687769e42d8f",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "1e1b62936567c53f5107b4f5b0c7a0c19e9f8b87bb5c02aaac8ccf09d95da2e0"
+    },
+    "fixtureHashes": {
+      "Radius.app/Contents/Resources/app.asar": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+      "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "chat-native-memory-probe.mjs": "7f455abe60e7c0af900669b2a9479e457481dd972ab566ba761471c96a182617",
+      "mac-process-memory": "c6b1e65e62f63d51546738b06b2771a46aba26d7d9de96400cee3077c486126a",
+      "chat-transport-volume-probe.mjs": "6e8dd0d94efa2ad3d50c190aecfc7335e6857bf4d196819eb9ce04e5ce00770d",
+      "packaged-heavy-chat-probe.mjs": "37ee8ce9623f3402a330bcc6d90a82064249185e65cffec50a8392f306f82d26",
+      "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+      "guest.mjs": "fabca462d2a984a634dba59e8696f3659fac5e40a26e1454bd1cddf3dc3b278e",
+      "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+      "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+    },
+    "cycles": 64,
+    "observations": 12,
+    "snapshotCalls": 22634,
+    "fullSnapshots": 0,
+    "patches": 22634,
+    "maxSampledSnapshotJsonBytes": 2162099,
+    "sizeSamples": 357,
+    "sampledJsonBytes": 316076990,
+    "measurementMs": 1783.1000000003842,
+    "pendingEnqueueAcknowledgements": 3,
+    "maxPendingPerDestination": 4,
+    "rejected": 0,
+    "thrown": 0,
+    "observerErrors": 0,
+    "overflowCalls": 0,
+    "rawApiEventCalls": 89692,
+    "first": {
+      "elapsedMs": 1.127042000000074,
+      "allProcessFootprintBytes": 1466026944,
+      "browserFootprintBytes": 279746752,
+      "hostRendererFootprintBytes": 187881984,
+      "browserJsHeapUsedBytes": 54077112
+    },
+    "last": {
+      "elapsedMs": 184932.379208,
+      "allProcessFootprintBytes": 11822790720,
+      "browserFootprintBytes": 4317413696,
+      "hostRendererFootprintBytes": 639197312,
+      "browserJsHeapUsedBytes": 46987548
+    },
+    "minimumHostFreeBytes": 15327805440,
+    "guestCleanupAt": "2026-12-16T10:16:08.618Z",
+    "probeCleanupSucceeded": true,
+    "guestCleanupVerified": true
+  },
+  "candidate": {
+    "run": "packaged-space-vm-dduYuG",
+    "resultSha256": "9d3512f4a9cd9ea2d955faaa37ed22d7a667aebb5eeef37d2e3f248c050c4ca9",
+    "startedAt": "2026-12-16T10:28:06.028Z",
+    "finishedAt": "2026-12-16T10:31:39.792Z",
+    "sourceCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "artifactIdentity": {
+      "asarSha256": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "frameworkSha256": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "mainSha256": "1a88e4ca6338627a1577cfe938c60cdb35999679ea866e829f7de1720643ec10",
+      "preloadSha256": "abd4bc828b27697d0fbdf249765d1e7282499d2a0120f9e0648b39380ab71b14",
+      "webuiChatTreeSha256": "b26ef7226526ab4ef7c99939640c81d2977e4294af595a66d2b8b2f4707ff927"
+    },
+    "fixtureHashes": {
+      "Radius.app/Contents/Resources/app.asar": "44d00f509d1a2c73e8ac07b628e9aebc5a41b5fbd3a89d55aa8e655ba2f99ecb",
+      "Radius.app/Contents/Frameworks/Electron Framework.framework/Electron Framework": "a928f86e92e6e8c08965b6e80590dbe6db1c4b03d79d456513618299d25798fa",
+      "chat-native-memory-probe.mjs": "7f455abe60e7c0af900669b2a9479e457481dd972ab566ba761471c96a182617",
+      "mac-process-memory": "c6b1e65e62f63d51546738b06b2771a46aba26d7d9de96400cee3077c486126a",
+      "chat-transport-volume-probe.mjs": "6e8dd0d94efa2ad3d50c190aecfc7335e6857bf4d196819eb9ce04e5ce00770d",
+      "packaged-heavy-chat-probe.mjs": "41f333c1afa5375f82b45ce77c7a1ccd6191315f7a4a5bccd8d261f455121d86",
+      "node": "b3911933079d47099d909fc04c26e39160ab68fd0c29d3646642254c60b04c91",
+      "guest.mjs": "fabca462d2a984a634dba59e8696f3659fac5e40a26e1454bd1cddf3dc3b278e",
+      "artifact-tree.mjs": "16a9cf9d32545a14d0d362bcd1cd8cee61c539cea96c7383c0ec366f82cc1d92",
+      "observer.cjs": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d"
+    },
+    "cycles": 91,
+    "observations": 13,
+    "snapshotCalls": 37438,
+    "fullSnapshots": 0,
+    "patches": 37438,
+    "maxSampledSnapshotJsonBytes": 41105,
+    "sizeSamples": 589,
+    "sampledJsonBytes": 22585772,
+    "measurementMs": 109.50000000012369,
+    "pendingEnqueueAcknowledgements": 8,
+    "maxPendingPerDestination": 3,
+    "rejected": 0,
+    "thrown": 0,
+    "observerErrors": 0,
+    "overflowCalls": 0,
+    "rawApiEventCalls": 86022,
+    "first": {
+      "elapsedMs": 1.3008329999975103,
+      "allProcessFootprintBytes": 1461651648,
+      "browserFootprintBytes": 284153984,
+      "hostRendererFootprintBytes": 181770688,
+      "browserJsHeapUsedBytes": 54471088
+    },
+    "last": {
+      "elapsedMs": 180789.42825,
+      "allProcessFootprintBytes": 3538822272,
+      "browserFootprintBytes": 301013248,
+      "hostRendererFootprintBytes": 460577984,
+      "browserJsHeapUsedBytes": 38914112
+    },
+    "minimumHostFreeBytes": 16379895808,
+    "guestCleanupAt": "2026-12-16T10:31:41.937Z",
+    "probeCleanupSucceeded": true,
+    "guestCleanupVerified": true
+  },
+  "verification": {
+    "radiusFocusedTests": 95,
+    "streamingEngineTests": 19,
+    "harnessTests": 70,
+    "radiusTypecheckPassed": true,
+    "chatCoreTypecheckPassed": true,
+    "changedRadiusLintPassed": true,
+    "reactDoctor": {
+      "score": 78,
+      "warnings": 11,
+      "scope": "229 branch-changed files; warnings in existing sequential benchmark loops and test deep clones, none in files changed by this patch."
+    },
+    "completePackageVerifierPassed": true,
+    "exactElectronFrameworkUnchanged": true,
+    "nativeResourcesInputsUnchanged": true,
+    "signedOrNotarized": false,
+    "published": false,
+    "comparisonVmStoppedVerified": true
+  },
+  "longChatOnlyFollowup": {
+    "run": "packaged-space-vm-1YG0XM",
+    "status": "running-result-pending",
+    "startedAt": "2026-12-16T10:33:10.813Z",
+    "replayStartedAt": "2026-12-16T10:33:28.018Z",
+    "nativeMemoryDiagnostic": false,
+    "nativeHeapProfile": false,
+    "chatTransportVolume": false,
+    "nominalReplaySeconds": 900,
+    "acceptancePassed": false
+  },
+  "limitations": [
+    "One intrusive bounded pair, not repeated statistical performance acceptance.",
+    "JSON sizes are sampled, not exact cumulative Mojo wire bytes.",
+    "Physical footprint is not resident RAM or JS heap. Endpoint elapsed times and observed event counts differ; report them, do not imply identical delivered work.",
+    "Probe exits early: no full 900-second output/state, retirement, combined multitasking or settlement acceptance."
+  ],
+  "next": [
+    "Full unprofiled 900-second chat-only control, then primary combined stress.",
+    "Matched repeats, whole-process settlement and physical input/frame distributions.",
+    "Investigate generic fork-owned byte-bounded transport control without guessing which application messages may be coalesced."
+  ]
+}
