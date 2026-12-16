@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "combined-functional-pass-os-reply-timeouts-and-late-successes-attributed",
+  "releaseReady": false,
+  "run": "packaged-space-vm-qUDCt0",
+  "electronSource": "6d73963955780bbc423fff9740842ff52ef310dd",
+  "candidateId": "candidate_ZKzX0zmbmnt9Xq5VdXghUKw2",
+  "jobId": "job_zHXOwuDziupWuOyvdSxLMGH-",
+  "nativeCompile": "succeeded; artifact-only Preview, no publication",
+  "runtimeArchiveSha256": "f39e36aad736544b6c629043628c32821deb41997097f111e208020bced1cf5d",
+  "frameworkSha256": "d104979c022891dd4d922ab5c35c594223f3fa3e6ba4fe940a3928405fc0ad12",
+  "frameworkUuid": "4C4C444E-5555-3144-A101-4572A67A31C8",
+  "radiusBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "fixtureCommit": "241cca0b4cdf66ec1a428dc86a1df02237850001",
+  "resultSha256": "dc6a39bedb9835ede217f7253644d2541b8d7b2318dfea1f97ad70053474fbbf",
+  "traceSha256": "7fb8000752d08044327b72a95989f3f92d8183bbe7f3ed000ad738d4e250d498",
+  "analysisSha256": "6550a16bcfd2f0d413fe94dc5f35b6740240782fb7c46ddfa0b84a62d1e689da",
+  "traceBytes": 471439,
+  "browserPid": 656,
+  "machine": { "cpus": 2, "memoryBytes": 4294967296 },
+  "comparison": "All workload/helper hashes, app resource hashes and VM limits match knWhfp; only the Electron framework hash differs. Radius checkout changes between these runs are documentation only. Instrumented diagnostic, not a latency comparison.",
+  "functional": {
+    "passed": true,
+    "tabs": 70,
+    "spaces": 7,
+    "historyTurns": 5000,
+    "concurrentStreams": 8,
+    "updatesPerSecondPerStream": 60,
+    "streamDurationSeconds": 60,
+    "verifiedJournalEvents": 29288,
+    "interactions": 16,
+    "verifiedDrafts": 8,
+    "verifiedEditedDocuments": 7,
+    "downloadBytes": 4194304,
+    "scope": "Real packaged Radius with deterministic agent-output replay. Exact output/drafts, edited documents, download hash and loopback media checks pass. No live models or physical microphone/camera. Not a 900-second lifecycle acceptance run."
+  },
+  "capturedRequests": [
+    {
+      "guid": 2, "clientCount": 82, "footprintOnly": true,
+      "durationMs": 15091.144208, "success": false,
+      "currentSuccessfulOsReplies": 40, "pendingOsRepliesAtTimeout": 42,
+      "observedLateSuccessfulOsReplies": 20,
+      "missingClientClasses": { "heavyChat": 2, "defaultChat": 6, "webDocuments": 34, "spaceHosts": 0 }
+    },
+    {
+      "guid": 3, "clientCount": 82, "footprintOnly": true,
+      "durationMs": 15334.543625, "success": false,
+      "currentSuccessfulOsReplies": 12, "pendingOsRepliesAtTimeout": 70,
+      "observedLateSuccessfulOsReplies": 33,
+      "missingClientClasses": { "heavyChat": 3, "defaultChat": 6, "webDocuments": 55, "spaceHosts": 6 }
+    },
+    {
+      "guid": 4, "clientCount": 82, "footprintOnly": true,
+      "durationMs": 15072.268292, "success": false,
+      "currentSuccessfulOsReplies": 18, "pendingOsRepliesAtTimeout": 64,
+      "observedLateSuccessfulOsReplies": 14,
+      "missingClientClasses": { "heavyChat": 1, "defaultChat": 6, "webDocuments": 51, "spaceHosts": 6 }
+    }
+  ],
+  "attribution": {
+    "observedCoordinatorEvents": 319,
+    "observedOsReplies": 137,
+    "observedLateSuccessfulReplies": 67,
+    "lateDispatchToReplyMinMs": 15118.183208,
+    "lateDispatchToReplyMaxMs": 101903.561375,
+    "explicitFailureRepliesObserved": 0,
+    "disconnectionEventsObserved": 0,
+    "allPendingResponseTypes": "OS, not Chrome dump responses",
+    "accounting": "For each captured request, successful current OS replies plus the explicit pending-at-timeout count equal all 82 dispatched clients. Individual MissingReply event counts equal the timeout pending count. Late replies carry outcome=kSuccess (enum 0) and current=false and are ignored by the coordinator's request-GUID guard.",
+    "clientMapping": "Joined explicit PID events to sampled app metrics, WebContents URLs and Space host PIDs in result.json. Categories include ordinary synthetic web documents, heavy and default chat, and six Space hosts. Snapshots are not exact state-at-timeout evidence.",
+    "interpretation": "The coordinator's all-client collection deadline expires with many outstanding OS-footprint replies. Its unsuccessful global result becomes an empty attribution result, so the budget receives no new sample. This is broader than a single failed process. Successful late replies prove delayed responses for those clients; they do not distinguish Mojo delivery delay, a prior Chrome-dump dependency, or slow OS measurement. No claim of permanent deadlock or a confirmed scheduling root cause."
+  },
+  "finalBudget": { "samples": 2, "evaluations": 1, "sampleAgeMs": 160850.859, "metricsFresh": false, "measuredRendererMemoryMB": 0, "status": "waiting-for-metrics", "reclaimAttempts": 0 },
+  "finalSwapUsedMiB": 1481.56,
+  "diagnosticLatencyOnly": { "typingAutomationP95Ms": 203.525, "switchingAutomationP95Ms": 1745.730708, "mediaMaxFrameCallbackGapMs": 355.1 },
+  "traceQuality": "Parsed locally using checksum-verified Perfetto v59.1. traced_chunks_discarded=187; no exhaustive trace/absence claim. Positive events and per-request accounting are retained. Unknown-arm64 syscall warning is irrelevant to these track events; no syscall analysis used. Raw trace and full analysis JSON remain in owned run evidence.",
+  "cleanup": { "verifiedAbsent": true, "synchronized": true, "vmStopped": true, "completedAt": "2026-12-16T04:15:41.099Z" },
+  "startedAt": "2026-12-16T04:11:53.513Z",
+  "finishedAt": "2026-12-16T04:15:37.894Z",
+  "next": "Separate client receive/dependency/measurement delays, then qualify a fork-owned collection path that can measure inactive processes without requiring timely JS/UI execution. Evaluate direct browser-side OS footprint collection with exact process identity/lifetime and failure handling; do not substitute summed RSS, accept missing clients as zero, extend deadlines to conceal the failure, or relax protected-work rules. Remove temporary tracing after fix qualification."
+}

@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "global-memory-requests-fail-client-reply-attribution-pending",
+  "status": "global-os-memory-reply-timeouts-and-late-successes-attributed",
+  "latestClientAttribution": "memory-client-reply-qualification.json",
   "releaseReady": false,
   "parentControl": "memory-sampling-control-qualification.json",
   "electronSource": "e439e96393308c75cfeb02b822b2e147ff8235e5",
@@ -49,9 +50,9 @@
     "electronSource": "6d73963955780bbc423fff9740842ff52ef310dd",
     "candidateId": "candidate_ZKzX0zmbmnt9Xq5VdXghUKw2",
     "jobId": "job_zHXOwuDziupWuOyvdSxLMGH-",
-    "status": "artifact-only Preview leased/building; not yet compiled or runtime-qualified",
+    "status": "artifact-only Preview built; matched combined diagnostic qUDCt0 passes functional checks and attributes OS-reply timeouts and late successes. See memory-client-reply-qualification.json.",
     "scope": "Temporary disabled-category dispatch/reply/timeout trace events with PID/outcome correlation. No collection timing, scheduling, priority or memory-policy change.",
-    "checks": "759 configured patch metadata entries and 13 patch-tool tests pass; verbose applicability check passes on the exact pinned coordinator source. Native compile still pending."
+    "checks": "759 configured patch metadata entries and 13 patch-tool tests pass; verbose applicability check passes on the exact pinned coordinator source. Native compile, package verification and matched combined runtime diagnostic now pass. This does not qualify a memory-policy fix."
   },
-  "next": "Repeat the combined diagnostic on the exact new source to identify missing or failed client replies before choosing a memory-collection fix. No production memory policy changed yet."
+  "next": "Follow memory-client-reply-qualification.json: 42/70/64 pending OS replies and 67 late successes now identify the global timeout mechanism. Separate client receive/dependency/measurement delay before qualifying a collection fix. Historical knWhfp observations above remain unchanged; no production memory-policy fix yet."
 }
