@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { isDeepStrictEqual } from 'node:util'
 import { AGENT_TABS_CONNECT, AGENT_TABS_DISCONNECT, AGENT_TABS_PROJECTION } from '@shared/tabs/agent-tabs'
 import { agentTabsProjection, observeAgentTabsProjection } from './native-agent-tabs-registry'
 
@@ -13,9 +14,22 @@ export function registerAgentTabsProjectionIpc(trusted: (window: BrowserWindow, 
     if (typeof token !== 'string' || !token || token.length > 128) throw new Error('Invalid Agent Tabs subscription')
     clients.get(sender.id)?.dispose()
     const initial = agentTabsProjection(window)
+    let publishedTabs = initial.tabs
     const off = observeAgentTabsProjection(() => {
       if (!sender.isDestroyed() && !window.isDestroyed()) {
-        sender.send(AGENT_TABS_PROJECTION, { token, snapshot: agentTabsProjection(window) })
+        const snapshot = agentTabsProjection(window)
+        // This is a complete projection, not a sequential delta stream. A
+        // foreign window's revision does not change this subscriber's policy.
+        if (isDeepStrictEqual(snapshot.tabs, publishedTabs)) return
+        const previous = publishedTabs
+        publishedTabs = snapshot.tabs
+        try {
+          sender.send(AGENT_TABS_PROJECTION, { token, snapshot })
+        } catch (error) {
+          // Preserve a newer reentrant publication; otherwise allow retry.
+          if (publishedTabs === snapshot.tabs) publishedTabs = previous
+          throw error
+        }
       }
     })
     const dispose = () => {

@@ -48,16 +48,24 @@ function fixture() {
   return { api, window, guest, policy: api.nativeAgentTabOwnership }
 }
 
-test('empty agent policy keeps revisions and subscriptions without any full native reads', () => {
+test('ordinary tab changes leave empty agent policy quiet without native reads', () => {
   const f = fixture(), a = f.window([1]), b = f.window([2])
   let deliveries = 0
   const unsubscribe = f.api.observeAgentTabsProjection(() => { deliveries++; a.projection(); b.projection() })
   const initial = a.projection().revision
   for (let i = 0; i < 20; i++) a.change()
-  assert.equal(deliveries, 20)
-  assert.equal(a.projection().revision, initial + 20)
+  assert.equal(deliveries, 0)
+  assert.equal(a.projection().revision, initial)
   assert.equal(a.projection().tabs.length, 0)
   assert.equal(a.value.reads + b.value.reads, 0)
+  f.policy.set(1, { ownership: 'owned' }, 'owner')
+  assert.equal(deliveries, 1, 'first agent claim must still publish')
+  f.policy.deleteOwner('owner')
+  assert.equal(deliveries, 2, 'final release must publish the empty projection')
+  const reads = a.value.reads + b.value.reads
+  for (let i = 0; i < 20; i++) b.change()
+  assert.equal(deliveries, 2)
+  assert.equal(a.value.reads + b.value.reads, reads)
   unsubscribe(); a.off(); b.off()
   assert.throws(a.projection, /unavailable/)
 })

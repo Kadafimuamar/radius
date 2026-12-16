@@ -68,9 +68,10 @@ export function registerNativeAgentTabsWindow(window: NativeAgentWindow, service
   }
   windows.set(window, service)
   const modelChanged = () => {
-    // Ordinary browsing has no agent policy. Keep revision delivery, but avoid
-    // serializing every window merely to prune an empty ownership store.
-    if (nativeAgentTabOwnership.isEmpty()) { changed(); return }
+    // Native browsing cannot change an empty agent-policy projection. Ownership
+    // changes (including the final release) still notify through the store.
+    // Do not wake every hidden shell merely to advance an unrelated revision.
+    if (nativeAgentTabOwnership.isEmpty()) return
     // Prune against ALL windows together: a native transfer is not a close.
     const live = new Set([...windows.keys()].filter(window => !window.isDestroyed())
       .flatMap(window => window.getBrowserTabIds()))
