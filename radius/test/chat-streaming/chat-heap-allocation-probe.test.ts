@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { EventEmitter } from 'node:events'
+import * as fs from 'node:fs'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
+import { installChatHeapProbe, createChatHeapAllocationProbe } from './fixtures/chat-heap-allocation-probe.mjs'
+
+class Client extends EventEmitter {
+  attached = false
+  calls: string[] = []
+  fail = ''
+  chunks = ['{"snapshot":', '{"node_count":1}}']
+  isAttached() { return this.attached }
+  attach() { this.attached = true }
+  detach() { this.attached = false }
+  async sendCommand(name: string) {
+    this.calls.push(name)
+    if (name === this.fail) throw Error('injected failure')
+    if (name === 'Runtime.getHeapUsage') return { usedSize: 42 }
+    if (name === 'HeapProfiler.getSamplingProfile') return { profile: { head: { id: 1 }, samples: [] } }
+    if (name === 'HeapProfiler.takeHeapSnapshot') for (const chunk of this.chunks) this.emit('message', {}, 'HeapProfiler.addHeapSnapshotChunk', { chunk })
+    return {}
+  }
+}
+
+test('serialized heap probe saves profiles and streamed snapshots without collecting explicitly or returning heap objects', async () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'chat-heap-probe-')), client = new Client()
+  try {
+    const contents = { debugger: client, getOSProcessId: () => 42 }
+    const probe = await runInNewContext(`(${installChatHeapProbe.toString()})(contents,directory,fs,createHash)`, { contents, directory, fs, createHash, Buffer, setTimeout, clearTimeout })
+    const allocation = await probe.sample('at-60s'), snapshot = await probe.snapshot('at-300s')
+    assert.equal(allocation.heap.usedSize, 42)
+    assert(!('profile' in allocation))
+    assert.equal(JSON.parse(fs.readFileSync(snapshot.file, 'utf8')).snapshot.node_count, 1)
+    assert.equal(snapshot.sha256, createHash('sha256').update(fs.readFileSync(snapshot.file)).digest('hex'))
+    assert.equal(client.listenerCount('message'), 0)
+    assert(!client.calls.includes('HeapProfiler.collectGarbage'))
+    await probe.dispose(); await probe.dispose()
+    assert.equal(client.attached, false)
+    assert.equal(client.calls.filter(n => n === 'HeapProfiler.stopSampling').length, 1)
+    await assert.rejects(probe.sample('after-close'), /not active/)
+  } finally { fs.rmSync(directory, { recursive: true }) }
+})
+
+test('heap probe preserves another debugger and detaches its own failed start', async () => {
+  const client = new Client(), contents = { debugger: client, getOSProcessId: () => 42 }
+  client.attached = true
+  await assert.rejects(installChatHeapProbe(contents, '/unused', fs, createHash), /existing/)
+  assert.equal(client.attached, true)
+  client.attached = false; client.fail = 'HeapProfiler.startSampling'
+  await assert.rejects(installChatHeapProbe(contents, '/unused', fs, createHash), /injected/)
+  assert.equal(client.attached, false)
+})
+
+test('oversized or rejected heap snapshots stay partial, release listeners and detach', async () => {
+  for (const fail of ['', 'HeapProfiler.takeHeapSnapshot']) {
+    const directory = fs.mkdtempSync(join(tmpdir(), 'chat-heap-probe-')), client = new Client()
+    client.fail = fail
+    try {
+      const probe = await installChatHeapProbe({ debugger: client, getOSProcessId: () => 42 }, directory, fs, createHash, { maxSnapshotBytes: 10 })
+      await assert.rejects(probe.snapshot('cap'), /capture cap|injected/)
+      assert.equal(client.attached, false)
+      assert.equal(client.listenerCount('message'), 0)
+      assert.equal(fs.existsSync(join(directory, 'chat-host-cap.heapsnapshot')), false)
+      assert.equal(fs.existsSync(join(directory, 'chat-host-cap.heapsnapshot.partial')), true)
+      await probe.dispose()
+    } finally { fs.rmSync(directory, { recursive: true }) }
+  }
+})
+
+test('diagnostic schedule stops only after all three profiles and snapshot, and records cleanup', async () => {
+  const report: { manifest: { longChatOnly: boolean; combinedChatProbe: boolean }; chatHeapAllocation?: {
+    samples: unknown[]; completed: boolean; cleanupSucceeded?: boolean
+  } } = { manifest: { longChatOnly: true, combinedChatProbe: false } }
+  const calls: string[] = []
+  const probe = createChatHeapAllocationProbe({ report, directory: '/owned', save() {}, async evaluate(code: string) {
+    calls.push(code); return { file: '/owned/capture', bytes: 10, pid: 42 }
+  } })
+  await probe.start()
+  for (const [elapsed, done] of [[59999, false], [60000, false], [180000, false], [299999, false], [300000, true]] as const)
+    assert.equal(await probe.observe(elapsed), done)
+  assert.equal(report.chatHeapAllocation!.samples.length, 3)
+  assert.equal(report.chatHeapAllocation!.completed, true)
+  await probe.cleanup()
+  assert.equal(report.chatHeapAllocation!.cleanupSucceeded, true)
+  assert(calls.at(-1)?.includes('delete globalThis.__chatHeapProbe'))
+  assert.throws(() => createChatHeapAllocationProbe({ report: { manifest: { longChatOnly: false } } }), /Expected/)
+})
+
+test('snapshot timeout releases the owned debugger and preserves only a partial file', async () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'chat-heap-probe-')), client = new Client()
+  const send = client.sendCommand.bind(client)
+  client.sendCommand = async name => name === 'HeapProfiler.takeHeapSnapshot' ? new Promise<never>(() => {}) : send(name)
+  try {
+    const probe = await installChatHeapProbe({ debugger: client, getOSProcessId: () => 42 }, directory, fs, createHash, { timeoutMs: 5 })
+    await assert.rejects(probe.snapshot('timeout'), /capture timeout/)
+    assert.equal(client.attached, false)
+    assert.equal(client.listenerCount('message'), 0)
+    assert.equal(fs.existsSync(join(directory, 'chat-host-timeout.heapsnapshot')), false)
+    await probe.dispose()
+  } finally { fs.rmSync(directory, { recursive: true }) }
+})
+
+test('capture abort marker and invalid file labels cannot produce completed evidence', async () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'chat-heap-probe-')), client = new Client()
+  try {
+    const probe = await installChatHeapProbe({ debugger: client, getOSProcessId: () => 42 }, directory, fs, createHash)
+    await assert.rejects(probe.sample('../outside'), /Invalid owned capture label/)
+    fs.writeFileSync(join(directory, 'abort.json'), '{}')
+    await assert.rejects(probe.sample('abort'), /storage reserve abort/)
+    await assert.rejects(probe.snapshot('abort'), /storage reserve abort/)
+    await probe.dispose()
+    assert.equal(client.attached, false)
+    assert.deepEqual(fs.readdirSync(directory), ['abort.json'])
+  } finally { fs.rmSync(directory, { recursive: true }) }
+})

@@ -260,7 +260,8 @@ export function readHeavyChatHost(electron, window) {
       pid: tab.webContents?.getOSProcessId() ?? 0 })) }
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false }) {
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe }) {
+  assert(!allocationProbe || longChatOnly, 'Heap attribution must run as an explicit chat-only diagnostic')
   const config = packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
     inputPaths: { typing: 'webContents.sendInputEvent', scrolling: 'Three fixed -200px CDP wheel packets per gesture; trusted event-to-scroll anchor displacement; debugger detached after each check' },
@@ -318,10 +319,16 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
     for (const tab of tabs) await host(`(()=>{const h=window.__heavyHost;void h.service.sendMessage(${JSON.stringify(tab.scope)},${JSON.stringify(tab.conversationId)},
       {text:'Synthetic heavy replay: no external model call.'}).catch(error=>h.failures.push(String(error)));return true})()`)
     await until('eight attached streams', () => main('const s=__heavyRuntime.state();return s.count===8&&s.continued===8&&s;'))
+    await allocationProbe?.start()
     await main('__heavyRuntime.start();return true;')
     replayStarted = performance.now()
     step('eight-streams-running')
     for (let iteration = 0; iteration < config.interactionCount; iteration++) {
+      if (allocationProbe && await allocationProbe.observe(performance.now() - replayStarted)) {
+        result.diagnosticOnly = true
+        step('heap-diagnostic-captured-not-a-workload-pass')
+        return
+      }
       if (longChatOnly) {
         // Match the combined profile's absolute two-second schedule. A slow
         // interaction must not shift every subsequent deadline later.
@@ -419,6 +426,7 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       .catch(failure => ({ error: String(failure) }))
     throw error
   } finally {
+    await allocationProbe?.cleanup()
     await browserLoad?.cleanup()
     for (const id of attachedDebuggers) await main(`const d=e.webContents.fromId(${id})?.debugger;if(d?.isAttached())d.detach();return true;`).catch(() => {})
     await main('globalThis.__heavyRuntime?.cleanup();return true;').catch(() => {})
