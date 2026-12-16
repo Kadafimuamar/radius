@@ -9,6 +9,7 @@ import { getSubagentFaviconDataUri } from '@shared/tabs/page-favicon'
 import { useChatInspector } from './inspector-client'
 import { subscribeChatInspectorOpen } from './inspector-navigation'
 import { ChatInspectorHeader } from './chat-inspector-header'
+import './chat-inspector.css'
 
 export function InspectorPrIcon({ pr }: { pr: InspectorPullRequest }) {
   const status = pullRequestIndicator(pr)
