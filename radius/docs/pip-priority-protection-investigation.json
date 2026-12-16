@@ -66,6 +66,24 @@
     "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:46:41.583Z" },
     "after": "pending exact same fixture on fixed Preview"
   },
+  "matchedLoadBaseline": {
+    "run": "packaged-space-vm-vwKIad",
+    "fixtureCommit": "45f6e9f0ddcaf7972c35e6245684be5882bdbf4d",
+    "resultSha256": "5bf37de219966e06d9ddbf77df8eea66f9b89ef3f542af2b1f106cd5e513fa31",
+    "guestSha256": "a4a6dda6ed0cfac8ce431cb33c07ef9c7b48bc62ef0c898e64d8191822439ac5",
+    "observerSha256": "1d61d2433340f25cc5bd9c835b2e5f6ce64f4b7cf71ccf917b5d63f6d301080d",
+    "startedAt": "2026-12-16T01:52:00.918Z",
+    "finishedAt": "2026-12-16T01:55:06.096Z",
+    "passed": false,
+    "typingCycles": 16,
+    "scrollCycles": 16,
+    "streamsEnded": true,
+    "failure": "Final media read timed out after all streams ended; direct CDP evaluation also timed out. Native PiP protection coexisted with the fork best-effort override throughout the hidden interval.",
+    "timedSampleSha256": "a6284499e058e7e799ba6a92ac3b44213487f7b394798ede730dd2f3d3da4872",
+    "failureSampleSha256": "46b4da0d3dfe16c98be9dd42fdd9de810bb0b3db5dbf48e389b80a25fa26cb6e",
+    "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T01:55:08.251Z" },
+    "after": "pending unchanged harness and Radius bundle with rebuilt Electron only"
+  },
   "interpretation": "The fork priority violation is directly measured. Its causal contribution to the stalls still requires an after-fix comparison. Do not merge all observed stalls into one proven deadlock mechanism, or equate a freeze vote with a renderer that actually stopped running.",
   "remaining": [
     "Same-fixture chat/media and full combined workload on the rebuilt fork, with native priority and actual media progress assertions",
