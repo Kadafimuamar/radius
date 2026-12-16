@@ -5,7 +5,7 @@
   "latestComponentQualification": "heavy-chat-journal-v2-qualification.json",
   "latestPackagedChatSubsetQualification": "packaged-heavy-chat-qualification.json",
   "latestCombinedInvestigation": "combined-heavy-chat-investigation.json",
-  "combinedStatus": "Native first-registration preparation regression passes 12 cases; corrected-scroll combined rerun still stalls in the protected media renderer. Five short isolated media/PiP/Space controls pass, without qualifying combined load or playback quality. See combined-media-stall-investigation.json. No combined acceptance pass.",
+  "combinedStatus": "Native first-registration preparation regression passes 12 cases; combined run still stalls in protected media. Five small controls pass. Load subtraction shows severe disruption even with eight heavy chats and one media tab: 58.5-second callback gap, limited decode progress and high concealment, despite intact chat output/drafts. See combined-load-isolation-qualification.json and combined-media-stall-investigation.json. No combined or playback-quality acceptance pass.",
   "profileSource": "test/chat-streaming/performance/workloads.ts",
   "requiredProfiles": ["super-heavy-chatter", "heavy-multitasker", "combined-stress"],
   "combinedStressIsPrimaryAcceptance": true,

@@ -107,10 +107,16 @@
     "latestResult": "Nine media checks and 32 timed Space switches complete over 64 seconds; media stays hidden and protected. No packet loss reported, but 2180 concealed audio samples and a maximum frame-callback gap of about 800 ms are retained.",
     "scope": "Single runs without heavy chat, bulk tabs or downloads. No calibrated physical-frame or audio quality pass. The combined failure remains unresolved."
   },
+  "loadSubtractionControls": {
+    "qualification": "combined-load-isolation-qualification.json",
+    "browserOnly": "70 total materialized tabs, seven Spaces, edits and download complete without the persistent hang, but a 7.35-second video callback gap and 156602 concealed audio samples prevent a quality pass.",
+    "chatPlusMedia": "Eight heavy chats and one hidden media tab in one Space preserve all output and drafts and pass 16 typing/scroll/switch checks, but show a 58.5-second callback gap, only six additional decoded video frames over the final approximately 65 media seconds, and 750440 concealed audio samples. Bulk browser load is not required for severe disruption.",
+    "causality": "No timed stack captured during the smaller case yet; do not call it the same mutex mechanism or a proven permanent deadlock. No production media fix claimed."
+  },
   "interpretation": "The measured wait is in the renderer media pipeline, not merely a JavaScript loading gate, fixture getStats await, or a reported memory-policy retirement. A sample does not establish an infinite loop, exact lock ownership cycle, corruption, or the full causal mechanism. Do not remove locking or disable protection based only on this evidence.",
   "next": [
     "Completed: the exact first-registration fix passes its 12-case native control but the combined media stall repeats in Q6ag92. Keep investigating that separate failure.",
-    "Five short audio/video controls now pass. Next add browser-only and chat-only load separately to hidden media; retain the failing combined profile. Audio-only versus audio/video remains a separate useful control.",
+    "Five small controls and both load subtraction runs complete. Chat plus hidden media reproduces severe disruption without bulk browser load. Capture timed native stacks during that smaller case and compare exact-symbol traces with the combined failure. Audio-only versus audio/video remains a separate useful control.",
     "Capture progress/parameters around NetEq expansion and distinguish a long critical section, repeat expansion and corrupted or pathological input.",
     "Compare controlled regular-tone and recorded speech-like signals, and normal host versus constrained VM, without discarding the original failing case.",
     "Keep physical audio/microphone quality unqualified: the VM was launched without host audio, and the workload uses synthetic loopback tracks."
