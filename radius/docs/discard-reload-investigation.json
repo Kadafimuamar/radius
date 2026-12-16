@@ -1,10 +1,35 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "status": "manual-discard-reload-reproduced-automatic-control-pending",
+  "status": "manual-and-automatic-reload-reproduced-root-cause-unresolved",
   "automaticControl": {
     "run": "packaged-space-vm-JXS7X5",
-    "status": "running-result-pending",
+    "status": "diagnostic-completed-reload-reproduced",
+    "finishedAt": "2026-12-16T11:38:05.184Z",
+    "resultSha256": "5ebb3a3655c891161586779ecdffcb3e6c5245f25d5526e00bed1741c27bc2a7",
+    "diagnosticCompleted": true,
+    "rawPassed": false,
+    "radiusCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "electronCommit": "44c6fb2e1b29d97a1dff240d0ca26a02740b1dc2",
+    "events": [
+      { "at": 1797420934714, "event": "did-finish-load" },
+      { "at": 1797420934735, "event": "did-start-loading" },
+      { "at": 1797420934735, "event": "did-start-navigation" },
+      { "at": 1797420934890, "event": "did-finish-load" },
+      { "at": 1797420934890, "event": "did-stop-loading" }
+    ],
+    "finishToNavigationMs": 21,
+    "interceptedHostCalls": 0,
+    "interceptedMainCalls": 0,
+    "observerOverflow": false,
+    "budgetEvaluations": 19,
+    "reportedSuccessfulTabPasses": 4,
+    "finalCandidateDiscarded": false,
+    "selectedAnchorUnchanged": true,
+    "cleanupVerifiedAbsent": true,
+    "cleanupCompletedAt": "2026-12-16T11:38:07.175Z",
+    "vmStoppedVerified": true,
+    "interpretation": "Automatic tab reclamation also reproduces rapid background reload after the discard-related load event. Empty intercepted call lists do not exclude cached handles, other API objects or native calls. Four reported tab passes are not four verified sustained discards. This is not a memory-saving or performance pass.",
     "startedAt": "2026-12-16T11:24:32.017Z",
     "requestedAt": "2026-12-16T11:24:42.589Z",
     "observationSeconds": 780,
@@ -552,7 +577,7 @@
     }
   ],
   "limitations": [
-    "Manual discard differs from Chromium automatic reclamation, including preview/capture behavior. This does not establish the cause of AIWRP1.",
+    "Manual discard differs from Chromium automatic reclamation. JXS7X5 now reproduces automatic reload too, but neither control establishes the initiating call or the full cause of AIWRP1.",
     "Early controls start soon after tab creation. Follow-up fixture waits five seconds before observation.",
     "Renderer-side refreshInfo/postReady calls were observed after navigation began, not proven causal triggers.",
     "Third control observes events without native target-state polling; reload still occurs. Its main-process intercepted method list is empty.",
@@ -564,10 +589,10 @@
     "tests": "Local UBSan arbitration, ownership and 15 dispatcher checks passed. The bundle check was unavailable locally due to missing rolldown; exact-source CI run 49785876563 now passes all 17 host-lifecycle checks, including that bundle. See reclaim-fairness-ci-qualification.json. Full macOS runtime qualification remains open.",
     "previewCandidate": "candidate_uxoWVQ2Lu-aAmtBCxI60jmW2",
     "previewJob": "job_3VmOiqdHpCc7XpCWXFenp6Iv",
-    "status": "building-job-leased-not-build-qualified",
-    "observedAt": "2026-12-16T11:26:13.828Z",
+    "status": "preview-ready-archive-verified-runtime-qualification-pending",
+    "observedAt": "2026-12-16T11:33:13.831Z",
     "serverResolvedCommit": "abcb84632dffde8b3336de7224b20a1077020983",
-    "jobStatus": "leased",
-    "artifactsAvailable": 0
+    "jobStatus": "succeeded",
+    "arm64ArchiveSha256": "67e50ab7a1e3719ec5ca77db2f37faea0a2117567241f7136233eca59e449f88"
   }
 }
