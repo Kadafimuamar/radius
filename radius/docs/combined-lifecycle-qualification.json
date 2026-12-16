@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "two-long-attempts-safety-aborted-before-grace-protection-attribution-pending",
+  "status": "third-attempt-ui-timeout-with-reclaim-progress-full-lifecycle-unqualified",
   "releaseReady": false,
   "sourceIdentity": {
     "electronCommit": "295d8cb8b9b48902f11c36df1a886c844aa22f7d",
@@ -73,6 +73,54 @@
     "cleanup": { "verifiedAbsent": true, "synchronized": true, "completedAt": "2026-12-16T06:08:14.761Z", "dedicatedVmVerifiedStopped": true },
     "interpretation": "Fresh sampling progresses under sustained load, but this attempt again stops before normal eligibility grace. No normal-policy reclamation or full output/restore/settlement claim. Do not repeatedly retry the long profile on similar disk headroom."
   },
+  "thirdAttempt": {
+    "run": "packaged-space-vm-zSdV5j",
+    "resultSha256": "065ae34189cefeb8f725bdb9175be1d9aa3f4fd77351d23263d520e077d62df8",
+    "electronSource": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
+    "radiusBundleSource": "502314fede4bc99863f0d721429d87e172ac13c0",
+    "startedAt": "2026-12-16T07:19:04.565Z", "finishedAt": "2026-12-16T07:31:18.012Z",
+    "status": "failed-inspector-timeout-during-chat-switch",
+    "typingInteractions": 200, "scrollInteractions": 200, "spaceSwitches": 410,
+    "lastCompletedOperation": "interleave-200:complete",
+    "failureLocationLimit": "The next focusTab request or its native-selection confirmation timed out before switching evidence was appended. This fixture did not distinguish those two phases. No proven root cause yet.",
+    "lastLifecycleObservationElapsedMs": 586168.424083, "lifecycleObservations": 25,
+    "activeStreamsAtFailure": 8, "replayTickAtFailure": 38250,
+    "lastAutomaticBudget": { "samples": 18, "evaluations": 17, "reclaimAttempts": 17, "successfulPasses": 3,
+      "metricsFresh": true, "sampleAgeMs": 3998.894, "measuredRendererMemoryMB": 6747.299133300781, "status": "reclaim-requested" },
+    "reclamationEvidenceLimit": "The automatic budget reported three successful passes and the native log queued unprotected tab discards. The last per-tab/host lifecycle observation predates them; this is not yet direct qualification of actual discarded tabs plus a stable cold checkpoint.",
+    "lastColdHostObservation": "All four candidates have zero pending renderer activity and are protected as recently visible. Full normal-grace host retirement remains unverified.",
+    "lastSuccessfulMediaObservation": { "connection": "connected", "audioContext": "running", "pip": true, "paused": false,
+      "maxFrameCallbackGapMs": 416.6500000000233, "audioSamplesReceived": 31737600, "audioConcealedSamples": 15260,
+      "limit": "A failure-only media renderer query later timed out. This is not whole-run media-quality acceptance." },
+    "guestSwapUsedMiB": 2321.25,
+    "partialAutomationRoundTrips": { "typingP95Ms": 361.89112499996554, "conversationSwitchP95Ms": 2476.484541999991, "conversationSwitchMaxMs": 8688.246167000034,
+      "limit": "Partial instrumented run with a timer in the zero-settle helper, not physical-input latency or an app performance verdict." },
+    "hostReserveTriggered": false, "minimumHostFreeBytes": 11848282112,
+    "cleanupVerifiedAt": "2026-12-16T07:31:21.996Z", "vmStopped": true,
+    "fullOutputAndRestoreVerified": false
+  },
+  "diagnosticFollowUp": {
+    "source": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+    "status": "component-tested-and-packaged-repeat-pending",
+    "actualNativeSourceUnchanged": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
+    "changes": ["Explicit zero settling no longer schedules a renderer timer; positive delays retain their exact duration. The existing helper was executed with a fake scheduler to verify that zero previously scheduled one timer.", "Record whether an interaction is waiting for the focus command or native selection confirmation.", "Read native host checkpoint, tab-discard, activity and automatic-budget state immediately on failure, before renderer probes, debugger attachment, background leases or cleanup."],
+    "focusedTestsPassed": 26, "broaderOwnershipAndChatTestsPassed": 204, "focusedEslintPassed": true,
+    "completePackageVerifierPassed": true,
+    "asarSha256": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+    "frameworkSha256": "cbb32990ca272fe275c84536ff2a65598e449d6af357e5f2b0b7ea64e8313786",
+    "mainPreloadAndChatResourcesUnchanged": true,
+    "qualificationLimit": "No claim that the helper timer caused the timeout. Production scheduling, stream duration, workload size, memory protections, grace and timeout limits remain unchanged. Repeat runtime evidence is required."
+  },
+  "additionalStoragePreparation": {
+    "runtimeArchiveReceipt": "tmp/retired-test-runtime-archive-receipt.json",
+    "buildArchiveReceipt": "tmp/retired-build-tree-archive-receipt.json",
+    "runtimeTreesArchived": 5, "derivedBuildAndCompletedStagingTreesArchived": 7,
+    "observedFreeBytesBefore": 11893391360, "observedFreeBytesAfter": 15592099840,
+    "archiveBytesRetained": 2319639095,
+    "verification": "Every tree archived, extracted and content-checked before removal; active-process/open-file checks passed. Source, profile data, configuration, logs and recordings retained. One APFS Unicode filename normalization difference required collision-checked canonical filename comparison; raw original-tree hashes were rechecked before deletion.",
+    "longAdmissionReserveBytes": 15032385536,
+    "safetyFloorAndStopThresholdUnchanged": true
+  },
   "safetyAndCleanup": {
     "transport": "For long runs, gzip the immutable snapshot and remove its redundant staging extraction before boot. Retain the archive during the run and verify the same payload hashes in the guest.",
     "guard": "Read host free storage every five seconds. Below 8GiB plus 128MiB, record an abort file; the guest aborts only its owned workload and normal app/group cleanup runs. Production memory limits/grace/timeouts remain unchanged.",
@@ -88,7 +136,7 @@
     "diffCheck": "passed"
   },
   "limits": [
-    "No long runtime acceptance yet; neither attempt reached the normal grace. Substantially more host disk headroom is needed for another full attempt.",
+    "No long runtime acceptance yet. Two historical attempts were storage-aborted; the third had sufficient storage but timed out during chat switching. Automatic budget progress is not a complete lifecycle pass.",
     "This initial long control uses continuous turns. Repeated uniquely identified turns and three complete load/close/settle cycles remain required.",
     "Full attachment ownership, same-conversation multiple-surface drafts, selection/scroll restoration and active-agent UI retirement remain separate uncompleted gates.",
     "Physical-frame/typing/media-quality acceptance, normal-host controls, bounded live-agent validation and release qualification remain open."

@@ -13,6 +13,7 @@
   "latestMemoryCollectorQualification": "mac-memory-collector-qualification.json",
   "latestMemoryFaultQualification": "stopped-renderer-memory-qualification.json",
   "latestCombinedLifecycleQualification": "combined-lifecycle-qualification.json",
+  "latestCombinedLifecycleStatus": "Long run zSdV5j reached 200 typing/scroll interactions and 410 Space changes without a storage abort, then timed out during chat switching. Eight streams remained active; fresh automatic sampling reported three successful reclaim passes, but native per-tab/host observations stopped before those passes. Stable UI retirement, complete output/restore and 900-second acceptance remain unqualified. Radius f3349e2d corrects zero-settle timer scheduling and preserves failure-native observations; 204 tests pass and the package is rebuilt, with repeat pending.",
   "latestHostDeliveryQualification": "host-delivery-attribution-qualification.json",
   "latestHostWorkReductionQualification": "agent-tab-projection-work-qualification.json",
   "latestHostWorkReductionStatus": "Guarded 2-CPU/4-GiB combined run d0BFic passed with Radius 502314fe and Electron ea6c29dc (53 native tests). Same workload/observer hashes as KPDv22; redundant agent-tab projection sends fell from 1113 to zero. All pending renderer activity was attributed to message delivery and was zero for all seven hosts at final verification. Output, drafts, documents, download and synthetic call/PiP checks passed. No successful automatic reclaim; long normal-grace retirement, memory settlement and UX acceptance remain open.",
