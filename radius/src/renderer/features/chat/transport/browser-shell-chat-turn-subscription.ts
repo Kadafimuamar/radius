@@ -19,7 +19,7 @@ export function observeBrowserShellChatTurn(
   turnId: string,
   conversationId: string,
   source: BrowserShellChatTurnSubscriptionSource = 'unknown',
-): BrowserShellChatTurnSubscription {
+): BrowserShellChatTurnSubscription & { releaseActivity(): void } {
   let subscriptionId: string | null = null
   let disposed = false
   const releaseActiveTurn = retainActiveChatTurn(conversationId, turnId)
@@ -68,6 +68,9 @@ export function observeBrowserShellChatTurn(
     })
 
   return {
+    // A requesting session can stop showing activity before main delivers
+    // the final worktree metadata to this observer.
+    releaseActivity: releaseActiveTurn,
     release() {
       disposed = true
       releaseActiveTurn()

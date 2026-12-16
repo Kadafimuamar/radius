@@ -10,11 +10,12 @@ function updateKey(update: ProjectGitDiffLiveTurnMessage): string {
   return `${update.conversationId}\0${update.projectPath}`
 }
 
-function rememberLatestUpdate(update: ProjectGitDiffLiveTurnMessage): void {
+function rememberLatestUpdate(update: ProjectGitDiffLiveTurnMessage): boolean {
   const key = updateKey(update)
   const current = latestUpdateByConversationProject.get(key)
-  if (current && current.turnIndex > update.turnIndex) return
+  if (current && current.turnIndex > update.turnIndex) return false
   latestUpdateByConversationProject.set(key, update)
+  return true
 }
 
 export function projectGitDiffLiveTurnUpdateFromCompletion(
@@ -38,8 +39,6 @@ export function subscribeProjectGitDiffLiveTurnUpdates(
   for (const update of latestUpdateByConversationProject.values()) listener(update)
   return browserShellRadiusTurnStore.subscribeTurnCompleted((completion) => {
     const update = projectGitDiffLiveTurnUpdateFromCompletion(completion)
-    if (!update) return
-    rememberLatestUpdate(update)
-    listener(update)
+    if (update && rememberLatestUpdate(update)) listener(update)
   })
 }

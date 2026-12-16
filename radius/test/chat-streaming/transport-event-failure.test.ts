@@ -4,6 +4,9 @@ import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import { browserShellRadiusTurnStore as store } from '../../src/renderer/features/chat/host/browser-shell-radius-turn-store.ts'
+import { subscribeProjectGitDiffLiveTurnUpdates } from '../../src/renderer/features/chat/host/project-git-diff-live-turn-publisher.ts'
+import type { BrowserShellChatEndPayload as End } from '../../src/shared/chat/contracts.ts'
 
 // Execute the production transport, including completion recovery.
 // Only Electron IPC and the surrounding host services are substituted.
@@ -14,7 +17,6 @@ const compiled = ts.transpileModule(readFileSync(new URL(
 }).outputText
 
 type Event = { eventId: string; seq: number; kind: string; payload: Record<string, unknown> }
-type End = { reportedRunId?: string; ok: boolean; reason?: string; message?: string }
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -23,26 +25,30 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-async function fixture(options: { onTurnAssigned?: (id: string, turn: string, index: number) => void; assigned?: number; failCancel?: boolean; failEnd?: boolean; duringContinue?: 'complete' | 'fail' } = {}) {
+async function fixture(options: { realStore?: boolean; onTurnAssigned?: (id: string, turn: string, index: number) => void; assigned?: number; failCancel?: boolean; failEnd?: boolean; duringContinue?: 'complete' | 'fail' } = {}) {
   let onEnd!: (end: End) => void
   let resumeTick!: () => void
   let replayCount = 0
   let cancels = 0
   let detached = 0
+  let endDetached = 0
+  let released = 0
+  let activityReleased = false
   let state = 'idle'
   const ends: End[] = []
   const warnings: string[] = []
   const replay = deferred<{ ok: boolean; events: Event[]; end?: End }>()
   const context = {
-    identity: { scopeId: 'scope', sessionId: 'session', conversationId: 'chat' },
+    identity: { scopeId: 'scope', sessionId: 'session', conversationId: 'chat', projectPath: '/repo' },
     runtime: { provider: 'codex-bridge', model: 'test' }, openBrowserTabs: [],
   }
   const noop = () => {}
   const imports = {
     startChatSubmissionTrace: () => ({ trace: {}, finish: noop }),
     getBrowserShellChatContext: () => context,
-    browserShellRadiusTurnStore: {
+    browserShellRadiusTurnStore: options.realStore ? store : {
       beginTurn: () => { state = 'streaming' },
+      markActiveTurnStopped: () => { state = 'ended' },
       endTurn: ({ end }: { end: End }) => {
         state = 'ended'; ends.push(end)
         if (options.failEnd) throw new Error('Turn listener failed')
@@ -56,7 +62,10 @@ async function fixture(options: { onTurnAssigned?: (id: string, turn: string, in
     debugHarnessSelection: noop, warnHarnessSelection: noop,
     runtimeSelectionForProviderExecution: (value: unknown) => value,
     resolveChatRequestActiveTurnIndex: () => 0,
-    observeBrowserShellChatTurn: () => ({ release: noop }),
+    observeBrowserShellChatTurn: () => ({
+      releaseActivity: () => { activityReleased = true },
+      release: () => { released++ },
+    }),
   }
   const exports = {} as { browserShellChatTransport: {
     sendEvents: (request: unknown, options: { signal: AbortSignal; onTurnAssigned?: (id: string, turn: string, index: number) => void }) => Promise<AsyncIterable<unknown>>
@@ -74,7 +83,7 @@ async function fixture(options: { onTurnAssigned?: (id: string, turn: string, in
         return { ok: true }
       },
       onChatTurnEvents: () => { throw Error('Unexpected host event subscriber') },
-      onChatTurnEnd: (_id: string, callback: typeof onEnd) => { onEnd = callback; return noop },
+      onChatTurnEnd: (_id: string, callback: typeof onEnd) => { onEnd = callback; return () => { endDetached++ } },
       chatTurnResume: (request: { completionOnly?: boolean }) => { assert.equal(request.completionOnly, true); replayCount++; return replay.promise },
       chatTurnCancel: () => { cancels++; if (options.failCancel) throw new Error('IPC closed') },
     } },
@@ -94,7 +103,7 @@ async function fixture(options: { onTurnAssigned?: (id: string, turn: string, in
     end: (payload: End = { ok: true }) => onEnd(payload),
     poll: () => resumeTick(),
     controller, replay, consumed, chunks, ends, warnings,
-    snapshot: () => ({ state, settled, failure, replayCount, cancels, detached }),
+    snapshot: () => ({ state, settled, failure, replayCount, cancels, detached, endDetached, released, activityReleased }),
   }
 }
 
@@ -122,6 +131,77 @@ test('a missed end recovers without replaying the transcript', async () => {
   assert.equal(f.snapshot().replayCount, 1)
 })
 
+test('Stop clears activity immediately and delivers the final diff once without touching the next turn', async t => {
+  const updates: string[] = []
+  const off = subscribeProjectGitDiffLiveTurnUpdates(update => {
+    if (update.conversationId === 'chat') updates.push(update.turnId)
+  })
+  t.after(() => { off(); store.resetSession('scope', 'session') })
+  const f = await fixture({ realStore: true, assigned: 4 })
+  store.markActiveTurnStopped('scope', 'session')
+  f.controller.abort()
+  await f.consumed
+  assert.equal(f.snapshot().failure?.name, 'AbortError')
+  assert.equal(f.snapshot().activityReleased, true)
+  assert.equal(f.snapshot().released, 0)
+  assert.equal(f.snapshot().endDetached, 0)
+  assert.equal(f.snapshot().detached, 0)
+  assert.equal(store.getSnapshot('scope', 'session').end?.reason, 'aborted')
+  assert.deepEqual(updates, [])
+
+  store.beginTurn({
+    scopeId: 'scope', sessionId: 'session', conversationId: 'chat', projectPath: '/repo',
+    turnId: 'next', requestId: 'next', activeTurnIndex: 5,
+  })
+  const next = store.getSnapshot('scope', 'session')
+  const end: End = { ok: false, reason: 'aborted', completion: { hasFileChanges: true, reply: null } }
+  f.poll()
+  f.end(end)
+  f.replay.resolve({ ok: true, events: [], end })
+  await setImmediate()
+  assert.deepEqual(updates, ['turn'])
+  assert.equal(store.getSnapshot('scope', 'session'), next)
+  assert.deepEqual(f.chunks, [])
+  assert.equal(f.snapshot().detached, 1)
+  assert.equal(f.snapshot().endDetached, 1)
+  assert.equal(f.snapshot().released, 1)
+})
+
+test('a stopped sender recovers the diff from a missed end and never appends its late reply', async t => {
+  const completions: boolean[] = []
+  const off = store.subscribeTurnCompleted(turn => completions.push(turn.hasFileChanges))
+  t.after(() => { off(); store.resetSession('scope', 'session') })
+  const f = await fixture({ realStore: true })
+  f.controller.abort()
+  await f.consumed
+  assert.equal(f.snapshot().failure?.name, 'AbortError')
+  assert.equal(store.getSnapshot('scope', 'session').isStreaming, false)
+  assert.deepEqual(completions, [])
+  f.poll()
+  f.replay.resolve({ ok: true, events: [], end: { ok: false, reason: 'aborted',
+    completion: { hasFileChanges: true, reply: { text: 'late', runId: 'run' } },
+  } })
+  await setImmediate()
+  assert.deepEqual(completions, [true])
+  assert.deepEqual(f.chunks, [])
+  assert.equal(f.snapshot().released, 1)
+  assert.equal(store.getSnapshot('scope', 'session').version, 0)
+})
+
+test('a stopped sender releases observation when main has no active turn or durable end', async () => {
+  const f = await fixture()
+  f.controller.abort()
+  await f.consumed
+  f.poll()
+  f.replay.resolve({ ok: false, events: [] })
+  await setImmediate()
+  assert.equal(f.snapshot().released, 1)
+  assert.equal(f.snapshot().endDetached, 1)
+  assert.equal(f.snapshot().detached, 1)
+  assert.equal(f.ends.length, 1)
+  assert.equal(f.ends[0].reason, 'aborted')
+})
+
 test('a failed cancel still releases the session', async () => {
   const f = await fixture({ failCancel: true })
   f.controller.abort()
@@ -140,9 +220,10 @@ test('a replay rejection after explicit stop cannot settle a replacement turn', 
   await setImmediate()
   assert.equal(f.snapshot().settled, true)
   assert.equal(f.snapshot().failure?.name, 'AbortError')
-  assert.equal(f.ends.length, 1)
-  assert.equal(f.ends[0].reason, 'aborted')
+  assert.equal(f.ends.length, 0, 'a failed poll is not an authoritative end')
   assert.equal(f.snapshot().cancels, 1)
+  f.end({ ok: false, reason: 'aborted' })
+  assert.equal(f.ends.length, 1)
 })
 
 test('a periodic recovery-poll failure stays retryable while live delivery succeeds', async () => {

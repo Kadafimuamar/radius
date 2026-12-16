@@ -193,22 +193,22 @@ export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> 
     if (signal?.aborted) throw createAbortError()
     let turnId: string | undefined
     let activeRequestId = requestId
-    let release: (() => void) | undefined
+    let observer: ReturnType<typeof observeBrowserShellChatTurn> | undefined
     let offEnd: (() => void) | undefined
     let stopPoll: (() => void) | undefined
-    let settled = false
+    let finalized = false
     let polling = false
     let resolveEnd!: (end: BrowserShellChatEndPayload) => void
     const completion = new Promise<BrowserShellChatEndPayload>(resolve => { resolveEnd = resolve })
 
     const finish = (end: BrowserShellChatEndPayload) => {
-      if (settled) return
-      settled = true
+      if (finalized) return
+      finalized = true
       resolveEnd(end)
       signal?.removeEventListener('abort', abort)
       stopPoll?.()
       offEnd?.()
-      release?.()
+      observer?.release()
       try {
         if (turnId) browserShellRadiusTurnStore.endTurn({ scopeId, sessionId, turnId, end })
       } catch (error) {
@@ -223,18 +223,24 @@ export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> 
       }
     }
     const abort = () => {
+      // Stop the consumer immediately. Only main knows which files changed
+      // after worktree finalization, so keep the end listener and its existing
+      // completion-only recovery poll until the authoritative end arrives.
+      resolveEnd({ ok: false, reason: 'aborted' })
+      if (turnId) browserShellRadiusTurnStore.markActiveTurnStopped(scopeId, sessionId, turnId)
+      observer?.releaseActivity()
       cancel()
-      finish({ ok: false, reason: 'aborted' })
     }
     // No live transcript or sequence cursor here. Only the page consumes events.
     const pollCompletion = async () => {
-      if (polling || !turnId || settled) return
+      if (polling || !turnId || finalized) return
       polling = true
       try {
         const resumed = await window.browserShell.chatTurnResume({
           turnId, conversationId, afterSeq: 0, completionOnly: true,
         })
         if (resumed.ok && resumed.end) finish(resumed.end)
+        else if (!resumed.ok && signal?.aborted) finish({ ok: false, reason: 'aborted' })
       } catch (error) {
         warnChatSend('chat-transport:resume-poll-failed', { turnId, message: String(error) })
       } finally {
@@ -337,7 +343,7 @@ export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> 
         projectPath: context.identity.projectPath ?? context.identity.cwdPath ?? null,
       })
       offEnd = window.browserShell.onChatTurnEnd(activeTurnId, finish)
-      release = observeBrowserShellChatTurn(activeTurnId, conversationId, 'transport').release
+      observer = observeBrowserShellChatTurn(activeTurnId, conversationId, 'transport')
       stopPoll = setUnthrottledInterval(() => { void pollCompletion() }, TURN_RESUME_POLL_INTERVAL_MS)
       if (signal?.aborted) throw createAbortError()
       debugChatSend('chat-transport:turn-continue-request', {
@@ -354,10 +360,13 @@ export const browserShellChatTransport: ChatTransport<ChatRequest<ChatMessage>> 
         elapsedMs: elapsedSince(turnContinueStartedAt),
         totalElapsedMs: elapsedSince(sendStartedAt),
       })
-      if (!continued.ok && !settled) throw new Error(continued.error ?? 'Failed to continue chat runtime')
+      if (!continued.ok && !finalized && !signal?.aborted) throw new Error(continued.error ?? 'Failed to continue chat runtime')
       return completedSessionChunks(completion, activeTurnId)
     } catch (error) {
-      if (!settled || signal?.aborted && turnId) cancel()
+      // A rejected continue can race cancellation. If observation was
+      // installed, the end still belongs to main and can arrive later.
+      if (signal?.aborted && offEnd && stopPoll) throw createAbortError()
+      if (!finalized && (!signal?.aborted || turnId)) cancel()
       finish({ ok: false, reason: 'error', message: error instanceof Error ? error.message : String(error) })
       if (signal?.aborted) throw createAbortError()
       throw error

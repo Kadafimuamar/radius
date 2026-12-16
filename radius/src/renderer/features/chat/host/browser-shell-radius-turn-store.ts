@@ -34,7 +34,8 @@ interface StoredTurn {
 interface SessionStore {
   snapshot: BrowserShellRadiusTurnSnapshot
   listeners: Set<Listener>
-  turn: StoredTurn | null
+  // A local stop clears the visible slot while main finalizes its worktree diff.
+  turns: Map<string, StoredTurn>
 }
 
 export interface BeginBrowserShellRadiusTurnInput {
@@ -97,10 +98,12 @@ class BrowserShellRadiusTurnStore {
 
   beginTurn(input: BeginBrowserShellRadiusTurnInput): void {
     const session = this.getOrCreateSession(input.scopeId, input.sessionId)
-    session.turn = {
+    const superseded = session.snapshot.activeTurnId
+    if (superseded) session.turns.delete(superseded)
+    session.turns.set(input.turnId, {
       conversationId: input.conversationId, projectPath: input.projectPath,
       index: input.activeTurnIndex, startedAt: nowMs(),
-    }
+    })
     this.publish(session, {
       activeTurnId: input.turnId, activeRequestId: input.requestId, activeTurnIndex: input.activeTurnIndex,
       isStreaming: true, end: null,
@@ -110,15 +113,14 @@ class BrowserShellRadiusTurnStore {
   endTurn(input: EndBrowserShellRadiusTurnInput): void {
     const { scopeId, sessionId, turnId, end } = input
     const session = this.sessions.get(this.getKey(scopeId, sessionId))
-    if (session?.snapshot.activeTurnId !== turnId) return
-    const turn = session.turn
-    session.turn = null
-    this.publish(session, {
-      activeTurnId: null, activeRequestId: null, activeTurnIndex: null,
-      isStreaming: false, end: { ...end, completion: undefined },
-    })
+    const turn = session?.turns.get(turnId)
+    if (!session || !turn) return
+    session.turns.delete(turnId)
+    // Only the current turn can publish to the session. An earlier stopped
+    // turn still owns its completion, even after the next turn has started.
+    if (session.snapshot.activeTurnId === turnId) this.publishEnd(session, end)
     this.releaseIdleSession(session)
-    if (!turn || !this.turnCompletedListeners.size) return
+    if (!this.turnCompletedListeners.size) return
     const completion = {
       scopeId, sessionId, turnId, conversationId: turn.conversationId, projectPath: turn.projectPath,
       turnIndex: turn.index, hasFileChanges: end.completion?.hasFileChanges ?? false,
@@ -133,19 +135,27 @@ class BrowserShellRadiusTurnStore {
     }
   }
 
-  markActiveTurnStopped(scopeId: string, sessionId: string): void {
+  markActiveTurnStopped(scopeId: string, sessionId: string, expectedTurnId?: string): void {
     const session = this.sessions.get(this.getKey(scopeId, sessionId))
     const turnId = session?.snapshot.activeTurnId
-    if (!session?.turn || !turnId) return
-    const turn = session.turn
+    if (!session || !turnId || (expectedTurnId && expectedTurnId !== turnId)) return
+    const turn = session.turns.get(turnId)
+    if (!turn) return
     const durationMs = Math.max(0, Math.round(nowMs() - turn.startedAt))
-    this.endTurn({ scopeId, sessionId, turnId, end: { ok: false, reason: 'aborted', durationMs } })
+    this.publishEnd(session, { ok: false, reason: 'aborted', durationMs })
+  }
+
+  private publishEnd(session: SessionStore, end: BrowserShellChatEndPayload): void {
+    this.publish(session, {
+      activeTurnId: null, activeRequestId: null, activeTurnIndex: null,
+      isStreaming: false, end: { ...end, completion: undefined },
+    })
   }
 
   resetSession(scopeId: string, sessionId: string): void {
     const session = this.sessions.get(this.getKey(scopeId, sessionId))
     if (!session) return
-    session.turn = null
+    session.turns.clear()
     this.publish(session, createEmptySnapshot(scopeId, sessionId))
     this.releaseIdleSession(session)
   }
@@ -158,15 +168,15 @@ class BrowserShellRadiusTurnStore {
     const key = this.getKey(scopeId, sessionId)
     let session = this.sessions.get(key)
     if (!session) {
-      session = { snapshot: createEmptySnapshot(scopeId, sessionId), turn: null, listeners: new Set() }
+      session = { snapshot: createEmptySnapshot(scopeId, sessionId), turns: new Map(), listeners: new Set() }
       this.sessions.set(key, session)
     }
     return session
   }
 
   private releaseIdleSession(session: SessionStore): void {
-    const { activeTurnId, scopeId, sessionId } = session.snapshot
-    if (session.listeners.size || activeTurnId) return
+    const { scopeId, sessionId } = session.snapshot
+    if (session.listeners.size || session.turns.size) return
     const key = this.getKey(scopeId, sessionId)
     if (this.sessions.get(key) === session) this.sessions.delete(key)
   }

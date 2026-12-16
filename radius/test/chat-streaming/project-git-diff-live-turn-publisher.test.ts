@@ -114,3 +114,30 @@ test('host publisher replays the latest completion when a diff surface mounts la
   assert.deepEqual(initialUpdates.map((update) => update.turnId), ['replay-test-turn'])
   assert.deepEqual(replayedUpdates.map((update) => update.turnId), ['replay-test-turn'])
 })
+
+test('a slow stopped diff cannot roll back a newer live or replayed edit', () => {
+  const ref = { scopeId: 'scope', sessionId: 'stops', conversationId: 'stops', projectPath: '/repo' }
+  const received: string[] = []
+  const collect = (update: { conversationId: string; turnId: string }) => {
+    if (update.conversationId === ref.conversationId) received.push(update.turnId)
+  }
+  const unsubscribe = subscribeProjectGitDiffLiveTurnUpdates(collect)
+  try {
+    for (const index of [1, 2, 3]) {
+      const turnId = 'edit-' + index
+      browserShellRadiusTurnStore.beginTurn({ ...ref, turnId, requestId: turnId, activeTurnIndex: index })
+      browserShellRadiusTurnStore.markActiveTurnStopped(ref.scopeId, ref.sessionId)
+    }
+    for (const index of [2, 1, 3]) {
+      browserShellRadiusTurnStore.endTurn({ ...ref, turnId: 'edit-' + index,
+        end: { ok: false, reason: 'aborted', completion: { hasFileChanges: index !== 3, reply: null } },
+      })
+    }
+    assert.deepEqual(received, ['edit-2'])
+    subscribeProjectGitDiffLiveTurnUpdates(collect)()
+    assert.deepEqual(received, ['edit-2', 'edit-2'])
+  } finally {
+    unsubscribe()
+    browserShellRadiusTurnStore.resetSession(ref.scopeId, ref.sessionId)
+  }
+})

@@ -867,6 +867,11 @@ export class ChatTurnService {
       events: request.completionOnly ? [] : this.journal.getEventsAfter(request.turnId, request.afterSeq),
       end: this.journal.getEndPayload(request.turnId),
     }
+    // A missing journal record cannot recover an end after main has
+    // disposed the turn. Let the stopped sender release its observation.
+    if (request.completionOnly && !active && !response.end) {
+      return { ok: false, events: [], error: 'Chat turn no longer available.' }
+    }
     if (request.completionOnly && response.end) {
       const completion = chatTurnCompletion(this.journal.getEventsAfter(request.turnId, 0))
       response.end = { ...response.end, completion }
