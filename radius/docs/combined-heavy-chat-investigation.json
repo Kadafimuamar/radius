@@ -3,7 +3,7 @@
   "status": "combined-diagnostic-failing-investigation-open",
   "releaseReady": false,
   "latestFixtureSource": "c17f317c416ee4cd77e89c38e7d7c78f7836fcb3",
-  "latestFixtureRuntimeStatus": "Native-session download snapshot now passes with exact bytes/hash. Combined remains failing. Isolated cold/warm native registration controls reproduce a Space preparation/commit race; fork fix 5a237cf113 is building, runtime verification pending. Wheel response now measures same-row displacement at trusted event time; no combined runtime pass yet.",
+  "latestFixtureRuntimeStatus": "Native-session download snapshot passes with exact bytes/hash. Four event-time scroll cycles pass before a symbolicated media renderer stall. Fork fix 5a237cf113 passes all 12 same-fixture native registration controls in 9d3wuJ, compared with four baseline timing failures; combined rerun is in progress, not accepted.",
   "package": {
     "radiusBundle": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
     "electronSource": "c14514cb81a19b4c9563272875ce8541d5b34e3c",
@@ -179,8 +179,8 @@
   "findings": [
     {
       "item": "Space cancellation",
-      "status": "native-race-reproduced-fix-building",
-      "detail": "UyA2MA logs native preparation false with frame-or-ownership-invalidated as the same new host finishes loading. biUydu isolates first host registration during preparation: before/none controls pass, during fails. Expanded nuEB6B reproduces four cold/warm timing failures; all four before/none controls and four navigation/detach invalidation controls pass. Fork 5a237cf113 adopts the first same-document registration while retaining subsequent invalidation fences. Preview candidate_zPW8iH2JmNZhkfE_Ku6JhDBo is building; no app retry introduced."
+      "status": "native-race-fixed-same-fixture-vm-regression-passed",
+      "detail": "UyA2MA logs native preparation false with frame-or-ownership-invalidated as the same new host finishes loading. biUydu isolates registration timing; nuEB6B reproduces four cold/warm timing failures. Fork 5a237cf113 adopts and pins first registration with document/ownership fences intact. Preview candidate_zPW8iH2JmNZhkfE_Ku6JhDBo passes all 12 unchanged native cases in 9d3wuJ: eight valid prepare/commit cases and four navigation/detach rejections, with protection released. Radius resources are byte-identical. No app retry introduced. Combined acceptance remains open."
     },
     {
       "item": "Scrolling",
@@ -237,6 +237,9 @@
     }
   ],
   "sourceChecks": {
+    "latestChatStreamingPassed": 107,
+    "latestChatStreamingFailed": 0,
+    "latestChatStreamingSkipped": 0,
     "focusedPassed": 158,
     "focusedFailed": 0,
     "focusedLint": "passed",
@@ -253,11 +256,11 @@
     "The available local Electron dSYM UUID did not match this package; it was not used to attribute stripped Electron frames. The native modal was established by AppKit NSAlert.runModal and the captured screen."
   ],
   "next": [
-    "Finish exact-source native Preview and rerun the 12-case registration/preparation control; then rerun combined stress with byte-identical Radius resources.",
+    "Finish the combined rerun on the now-verified registration fix with byte-identical Radius resources.",
     "Attribute the media/browser interleave timeout and validate event-time wheel response plus stable scroll/anchor behavior without counting a retry as a pass.",
     "Separate website and chat cardinalities before final combined acceptance; this diagnostic used 70 total tabs, not 70 website tabs plus chat.",
     "Complete all three primary profiles, calibrated frame clocks, protected-work continuity, attachments/selection/scroll restoration, normal-grace retirement, repeated whole-process memory settlement, controlled physical pressure and bounded live-agent checks."
   ],
   "acceptanceContract": "heavy-chat-performance-acceptance.json",
-  "interpretation": "Fork correctness fix 5a237cf113 is pushed but runtime validation is pending. No completed combined acceptance or new measured performance improvement is claimed. Chat-only qualification remains valid in its separate pinned scope. No production release or dependency promotion."
+  "interpretation": "Fork correctness fix 5a237cf113 passes the 12-case before/after native regression. No completed combined acceptance or new measured performance improvement is claimed. Chat-only qualification remains valid in its separate pinned scope. No production release or dependency promotion."
 }
