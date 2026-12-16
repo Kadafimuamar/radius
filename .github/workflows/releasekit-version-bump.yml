@@ -67,4 +67,4 @@ jobs:
       runner: ${{ steps.t.outputs.runner }}
     steps:
       - id: t
-        uses: withturnstile/ci@v1
+        uses: withturnstile/ci@9dbdbbd9f9218bfa237fcd5ae09d02b4000db59e # v1
