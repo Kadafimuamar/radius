@@ -173,8 +173,12 @@ jobs:
           restore-keys: |
             radius-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.DEVELOPER_DIR }}-
 
+      # The Settings addon bundles the chat page for its onboarding preview;
+      # Node's default heap on this 7 GB runner (about 2 GB) is too small for it.
       - name: Build workspace dependencies, agent manifests & native addons
         timeout-minutes: 20
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
         run: |
           pnpm exec turbo run build --filter='radiusbrowser^...'
           pnpm --dir radius run generate:agent-harness-manifests
