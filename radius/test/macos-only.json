@@ -50,6 +50,7 @@
     "test/navigation/omnibox-group-split-electron.test.mjs",
     "test/navigation/omnibox-new-tab-placement-electron.test.mjs",
     "test/navigation/tab-search-shortcut-electron.test.mjs",
+    "test/observability/quit-sentry-electron.test.ts",
     "test/observability/sentry-profiling-electron.test.ts",
     "test/observability/sentry-replay-electron.test.ts",
     "test/observability/sentry-session-electron.test.ts",

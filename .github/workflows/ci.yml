@@ -79,16 +79,113 @@ jobs:
           pnpm build:pi-runtime-extension
           pnpm lint:release-packaging
 
+      # The observability and sync suites run in the test jobs below: their
+      # portable files in the Linux shards, the files that launch Electron in
+      # the macOS job. This job has no Electron binary to launch.
       - name: Unit & packaging tests
         working-directory: radius
         run: |
           node --test test/packaging/sandboxed-preload-bundles.test.mjs
-          pnpm test:observability
-          pnpm test:sync
           pnpm exec tsx --tsconfig tsconfig.test.json --test \
             test/oss/default-off.test.ts \
             test/workos-auth/callback-url.test.ts \
             test/tabs/tab-group-metadata*.test.ts
+
+  # The files in radius/test/macos-only.json: they launch the Electron fork,
+  # load the native addons or use macOS tools, so no Linux shard can run them.
+  radius-tests-macos:
+    name: Radius Tests (macOS)
+    if: >-
+      !(github.event_name == 'pull_request' &&
+        github.event.pull_request.user.login == 'releasekit-cloud[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.head_ref, 'release-kit/version/'))
+    # macOS 26 for the SDK the Swift addons build against (macos-15 lacks it).
+    # Standard hosted macOS runners are free for public repositories. To move
+    # this job to a larger runner, set the MACOS_TESTS_RUNNER repository
+    # variable to a JSON label or label array; no workflow change is needed.
+    runs-on: ${{ fromJSON(vars.MACOS_TESTS_RUNNER || '"macos-26"') }}
+    timeout-minutes: 30
+    env:
+      RADIUS_TELEMETRY_DISABLED: '1'
+      # Radius instances launched by tests must never wait on the quit warning.
+      BROWSER_SHELL_SKIP_QUIT_CONFIRMATION: '1'
+      # One Swift compiler mode for every native build in the job, and the
+      # same one the native cache was saved with.
+      RADIUS_SWIFT_INCREMENTAL: '0'
+    steps:
+      # Xcode 26.5 when the image has it, otherwise the newest Xcode 26.
+      - name: Select Xcode
+        run: |
+          xcode=/Applications/Xcode_26.5.app
+          [ -d "$xcode" ] || xcode=$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)
+          if [ ! -d "$xcode/Contents/Developer" ]; then
+            echo "::error::No Xcode 26 installation found under /Applications"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Once, before the parallel test files: the Electron package downloads
+      # its binary on first require, and concurrent first requires race. The
+      # native addon build reads its headers from the same binary.
+      - name: Download the Electron fork binary
+        working-directory: radius
+        run: |
+          node scripts/ensure-electron.cjs
+          echo "RADIUS_ELECTRON_EXEC_PATH=$(node -p "require('electron')")" >> "$GITHUB_ENV"
+
+      # The build script's own digest of every file an addon build reads, so
+      # the key changes exactly when an addon stamp would see new sources. The
+      # stamps compare source content, so a partial or older cache only
+      # rebuilds the addons whose sources changed.
+      - name: Digest native addon inputs
+        id: native-inputs
+        run: echo "digest=$(node radius/scripts/rebuild-native-addons.cjs --inputs-digest)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled native addons
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            radius/native/*/build
+            ~/Library/Caches/radius-electron-headers
+          key: >-
+            radius-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.DEVELOPER_DIR }}-${{ hashFiles('pnpm-lock.yaml', 'radius/scripts/rebuild-native-addons.cjs') }}-${{ steps.native-inputs.outputs.digest }}
+          restore-keys: |
+            radius-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.DEVELOPER_DIR }}-
+
+      - name: Build workspace dependencies, agent manifests & native addons
+        timeout-minutes: 20
+        run: |
+          pnpm exec turbo run build --filter='radiusbrowser^...'
+          pnpm --dir radius run generate:agent-harness-manifests
+          pnpm --dir radius run build:native:addons
+
+      - name: Run macOS test suites
+        timeout-minutes: 15
+        working-directory: radius
+        env:
+          RADIUS_TEST_SCOPE: macos
+        run: node scripts/run-test-suites.mjs
 
   # ESLint reads only source files, so it runs beside the build instead of after it.
   lint:
