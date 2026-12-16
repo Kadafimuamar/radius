@@ -4,8 +4,9 @@ import { performance } from 'node:perf_hooks'
 import { startLoopbackMedia, readLoopbackMedia, stopLoopbackMedia, installNativePreparationObserver } from './packaged-combined-load-probe.mjs'
 
 export function isolatedMediaProfile(name) {
-  assert(['foreground', 'pip', 'spaces'].includes(name), 'Explicit isolated media profile required')
-  return { name, pip: name !== 'foreground', switchSpaces: name === 'spaces',
+  assert(['foreground', 'pip', 'spaces', 'background', 'background-spaces'].includes(name), 'Explicit isolated media profile required')
+  return { name, pip: name !== 'foreground', switchSpaces: name === 'spaces' || name === 'background-spaces',
+    keepMediaBackgrounded: name === 'background' || name === 'background-spaces',
     durationMs: 64000, switchCadenceMs: 2000, sampleCadenceMs: 8000 }
 }
 
@@ -59,6 +60,7 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
     const value = await page(`(${readLoopbackMedia.toString()})()`)
     assertMediaSample(value, profile)
     if (profile.pip) assert(result.pendingRead.native.resource.cannotDiscardReasons.some(r => /picture.in.picture/i.test(r)))
+    if (profile.keepMediaBackgrounded) assert(!result.pendingRead.native.resource.cannotDiscardReasons.includes('Tab is currently visible'), 'Media must remain hidden even when its Space is selected')
     result.samples.push({ ...result.pendingRead, automationRoundTripMs: performance.now() - before, value })
     delete result.pendingRead; save(); return value
   }
@@ -93,6 +95,15 @@ export async function exerciseIsolatedMedia({ profile: profileName, evaluate, un
       result.pipStart = await click('#pip-start', `b.onclick=event=>{window.__pipStart={trusted:event.isTrusted};document.querySelector('video').requestPictureInPicture().then(()=>{window.__pipStart.done=true},error=>{window.__pipStart.error=String(error)});}`,
       'window.__pipStart?.done&&window.__pipStart')
       assert.equal(result.pipStart.trusted, true)
+    }
+    if (profile.keepMediaBackgrounded) {
+      operation('background-media-tab')
+      await until('product command subscription', () => main('return Boolean(globalThis.__commandObserver.token(w));'))
+      result.foregroundTab = await main(`return globalThis.__commandObserver.command(w,{type:'capability',capability:'tab-creation',command:'open',argument:{url:${JSON.stringify(url + '?foreground-control')},active:true,focus:'page'}});`)
+      assert(result.foregroundTab.tabId > 0)
+      await until('non-media native tab selected and loaded', () => main(`const t=w.getBrowserTab(${result.foregroundTab.tabId});return t&&!t.loading&&t.webContents?.getOSProcessId()>0&&w.getActiveBrowserTabId()===t.id;`))
+      result.mediaVisibility = await page('document.visibilityState')
+      assert.equal(result.mediaVisibility, 'hidden')
     }
     result.nativeBefore = await native()
     await sample('isolated-media-ready')
