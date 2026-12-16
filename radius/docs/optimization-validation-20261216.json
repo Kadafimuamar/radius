@@ -316,7 +316,7 @@
       "attachmentCardRestored": true,
       "interpretation": "Shared composer hydration dropped trailing whitespace despite exact persistent draft. Fixed in 47bd755a; five real-editor regressions fail before and pass after. Old renderer-only fixture history was not a valid cold-restore precondition; fb9410a2 persists and reloads real product history. Selection/scroll remain unqualified, not attributed to a product defect from the old fixture."
     },
-    "remaining": ["Latest-base native and packaged runtime", "Cold Undo drafts, file bytes, selection and historical scroll"],
+    "remaining": ["Cold Undo selection and historical scroll, then all-surface state retest", "Remaining combined/paired/frame qualification"],
     "upstreamRefreshObserved": {
       "radiusMain": "b5818004",
       "electronStable": "4170c7f8a0",
@@ -326,7 +326,13 @@
       "radiusCanonicalBuild": "fb9410a2a8a9cdbc154eebbb74599d6c35f5f826",
       "chatSurfaceTests": { "passed": 880, "failed": 0, "files": 61 },
       "streamingTests": { "passed": 217, "failed": 0 },
-      "scope": "Canonical Radius production-resource build, exact merged Electron preview and complete package verifier passed. Latest-base cold Undo reaches the view-state failure recorded below; native runtime rerun pending. Historical memory results above do not qualify all behavior of this latest-base pair."
+      "nativeRun": "candidate-tart-zXrkOa",
+      "nativeSelectedPassed": 14,
+      "nativeSelectedFailed": 0,
+      "nativeResultSha256": "85c181e7114aa87c791430fac6ce1896232f4f01e2de37b5a4f6d7406664a534",
+      "nativeCleanupSha256": "9f2f79733cace199cebbf3ab4b9472ba0315be1f519347d464403cd93e8cac0d",
+      "nativeCleanupVerified": true,
+      "scope": "Canonical Radius production-resource build, exact merged Electron preview, complete package verifier and all 14 selected native tests passed. Production thumbnail/switch consumers also passed. Latest-base cold Undo reaches the view-state failure recorded below. Historical memory results above do not qualify all behavior of this latest-base pair."
     }
   },
   "latestBaseColdUndo": {
