@@ -189,6 +189,13 @@ export async function exerciseStoppedRendererMemory({ evaluate, until, pause, ur
       const ready = await evaluate(`globalThis.__stoppedMemoryFixture.c.executeJavaScript(${JSON.stringify('document.readyState === "complete"')})`)
       return ready ? current : false
     }, 30000)
+    // As with SIGSTOP, exclude any still-valid in-flight pre-restart result
+    // before accepting a counter advance for the replacement process.
+    const restartDrainStarted = performance.now()
+    while (performance.now() - restartDrainStarted < 20000) {
+      assertOwnedRenderer(await inspect(), ownership, result.restarted)
+      await pause(1000)
+    }
     const afterRestart = await readAndRecord('restart-baseline')()
     console.log('memory-process: real crash/reload completed; awaiting a new periodic sample')
     result.afterRestart = await waitForFreshMemorySample({
