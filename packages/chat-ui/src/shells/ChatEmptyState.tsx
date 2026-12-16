@@ -1,6 +1,7 @@
+import { TranscriptMotion } from './TranscriptMotion'
 import * as React from 'react'
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { AnimatePresence } from 'framer-motion'
 import { AtSign, Camera, Sparkles, X, Globe } from 'lucide-react'
 
 const TabMention = () => (
@@ -206,7 +207,7 @@ export function ChatEmptyState({
           </button>
 
           <AnimatePresence mode="wait">
-            <motion.div
+            <TranscriptMotion
               key={currentCard.id}
               initial={{ opacity: 0, scale: 0.95, rotate: -6 }}
               animate={{
@@ -234,13 +235,13 @@ export function ChatEmptyState({
               <div className="h-[56px] px-3 py-2.5 text-sm leading-tight text-(--theme-fg-muted)">
                 {currentCard.question}
               </div>
-            </motion.div>
+            </TranscriptMotion>
           </AnimatePresence>
         </div>
 
         <div className="h-12 flex items-start justify-center pointer-events-none">
           <AnimatePresence mode="wait">
-            <motion.div
+            <TranscriptMotion
               key={`text-${currentCard.id}`}
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
@@ -254,7 +255,7 @@ export function ChatEmptyState({
               <span className="max-w-[240px] text-xs text-(--chat-tab-pill-inactive-text)">
                 {currentCard.subtitle}
               </span>
-            </motion.div>
+            </TranscriptMotion>
           </AnimatePresence>
         </div>
 

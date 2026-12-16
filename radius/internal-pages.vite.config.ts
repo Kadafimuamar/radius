@@ -66,16 +66,11 @@ const alias = buildRadiusViteAliases({
   includeChatUiSrcRegex: true,
 })
 
-/**
- * Pages that split a heavy `main` module behind a tiny boot entry (currently
- * the chat surface) get <link rel="modulepreload"> hints for the dynamic
- * main chunk and its static dependency chain, so the browser starts fetching
- * the app while the boot chunk is still parsing — hydration begins right
- * behind first paint without blocking it.
- */
-function preloadDynamicMainChunk(): Plugin {
+// Preload the opening view and its static imports. Fetching every dynamic
+// app dependency here would compete with the transcript for compile time.
+function preloadOpeningView(): Plugin {
   return {
-    name: 'radius:preload-dynamic-main-chunk',
+    name: 'radius:preload-opening-view',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
@@ -86,21 +81,16 @@ function preloadDynamicMainChunk(): Plugin {
       const entryFileNames = new Set(
         chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName),
       )
-      // Match by facade module (not chunk name): rollup can merge the app
-      // facade with another dynamic entry and name the chunk after it.
-      const mainChunk = chunks.find(
-        (chunk) =>
-          chunk.isDynamicEntry
-          && (chunk.facadeModuleId?.endsWith(`/internal-pages/${PAGE}/main.tsx`)
-            || chunk.moduleIds.some((id) => id.endsWith(`/internal-pages/${PAGE}/main.tsx`))),
-      )
-      if (!mainChunk) return
+      const openingModule = PAGE === 'chat' ? 'open-transcript.tsx' : 'main.tsx'
+      const suffix = `/internal-pages/${PAGE}/${openingModule}`
+      const openingChunk = chunks.find(chunk => chunk.isDynamicEntry
+        && (chunk.facadeModuleId?.endsWith(suffix) || chunk.moduleIds.some(id => id.endsWith(suffix))))
+      if (!openingChunk) return
 
       const byFileName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
       const preloadFiles: string[] = []
       const styleFiles: string[] = []
-      const transcript = chunks.find(chunk => chunk.facadeModuleId?.endsWith('/internal-pages/chat/open-transcript.tsx'))
-      const queue = transcript ? [transcript.fileName, mainChunk.fileName] : [mainChunk.fileName]
+      const queue = [openingChunk.fileName]
       const seen = new Set<string>()
       while (queue.length > 0) {
         const fileName = queue.shift() as string
@@ -145,7 +135,7 @@ export default defineConfig({
     initialPageLoading(),
     react(),
     tailwindcss(),
-    preloadDynamicMainChunk(),
+    preloadOpeningView(),
     createSentrySourceMapPlugin(packageVersion),
   ].filter(Boolean),
   worker: {

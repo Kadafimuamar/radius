@@ -290,7 +290,7 @@ function composerCardMarkup(presentationSeed?: BootRuntimePresentation | null, p
     + `<div data-radius-boot-composer-focus-hint="" aria-hidden="true" `
     + `class="pointer-events-none absolute right-1 top-2.5 z-10 select-none whitespace-nowrap text-[11px] leading-4 text-[var(--chat-input-placeholder)]">${COMPOSER_FOCUS_HINT}</div>`
     + `<textarea data-radius-boot-composer-input="" rows="1" class="${COMPOSER_EDITOR_CLASS}" `
-    + `style="min-height:${COMPOSER_BASE_HEIGHT_PX}px;max-height:${COMPOSER_MAX_HEIGHT_PX}px" `
+    + `style="field-sizing:content;width:100%;min-height:${COMPOSER_BASE_HEIGHT_PX}px;max-height:${COMPOSER_MAX_HEIGHT_PX}px" `
     + `placeholder="${COMPOSER_PLACEHOLDER}" aria-label="Message" autocomplete="off" spellcheck="true"></textarea>`
     + `</div></div>`
     + `<div class="overflow-visible transition-all duration-120 ease-in-out mt-1.5 max-h-10 opacity-100">`
@@ -402,9 +402,7 @@ function wireComposerTextarea(container: HTMLElement, initialComposerFocus: bool
   }
 
   const syncAffordances = () => {
-    // Auto-grow like the TipTap editor (base 32px, scrolls past the cap).
-    textarea.style.height = 'auto'
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, COMPOSER_BASE_HEIGHT_PX), COMPOSER_MAX_HEIGHT_PX)}px`
+    // Blink sizes the textarea to its content between the CSS height limits.
     if (sendButton) sendButton.disabled = textarea.value.trim().length === 0
     syncFocusHint()
   }
@@ -537,6 +535,7 @@ export function mountChatBootShell(options: {
       }))
     }
     window.addEventListener('resize', handleResize)
+    container.addEventListener('input', handleResize)
   }
 
   if (document.body) {
@@ -547,6 +546,7 @@ export function mountChatBootShell(options: {
 
   onPrelaunchBootShellDismiss(() => {
     window.removeEventListener('resize', handleResize)
+    container.removeEventListener('input', handleResize)
     container.remove()
   })
 }

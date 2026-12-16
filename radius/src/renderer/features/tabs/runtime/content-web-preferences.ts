@@ -1,4 +1,4 @@
-export const RADIUS_CONTENT_WEB_PREFERENCES = 'enableBlinkFeatures=WebBluetooth,AIPromptAPI,plugins=yes'
+export const RADIUS_CONTENT_WEB_PREFERENCES = 'plugins=yes'
 
 // Pre-paint background for every content tab: the fork plumbs
 // `backgroundColor` from the webPreferences feature string into each new

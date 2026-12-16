@@ -1,3 +1,4 @@
+import { ASSISTANT_TEXT_CLASS } from './AssistantParagraph'
 import * as React from 'react'
 import type { Components } from 'react-markdown'
 import { Streamdown } from 'streamdown'
@@ -49,9 +50,9 @@ function createDefaultComponents(variant: MarkdownMessageVariant): Components {
 
   return {
     img: MarkdownImage,
-    p({ node, children, ...props }: any) {
+    p({ node, children, ...props }) {
       const firstChild = node?.children?.[0]
-      if (firstChild && firstChild.tagName === 'code') {
+      if (firstChild?.type === 'element' && firstChild.tagName === 'code') {
         return <>{children}</>
       }
       return (
@@ -60,7 +61,7 @@ function createDefaultComponents(variant: MarkdownMessageVariant): Components {
         </p>
       )
     },
-    code(props: any) {
+    code(props) {
       const { className, children, ...rest } = props || {}
       const isInline = !className || !className.includes('language-')
 
@@ -78,19 +79,19 @@ function createDefaultComponents(variant: MarkdownMessageVariant): Components {
         </code>
       )
     },
-    pre(props: any) {
+    pre(props) {
       return <pre className={variant === 'thinking' ? 'my-1 overflow-x-auto' : 'my-2 overflow-x-auto'} {...props} />
     },
-    strong(props: any) {
+    strong(props) {
       return <strong className={variant === 'thinking' ? 'font-semibold not-italic' : 'font-semibold'} {...props} />
     },
-    em(props: any) {
+    em(props) {
       return <em className="italic" {...props} />
     },
-    del(props: any) {
+    del(props) {
       return <del className="line-through" {...props} />
     },
-    a(props: any) {
+    a(props) {
       const { href, children, ...rest } = props
       return (
         <a
@@ -104,7 +105,7 @@ function createDefaultComponents(variant: MarkdownMessageVariant): Components {
         </a>
       )
     },
-    blockquote(props: any) {
+    blockquote(props) {
       return (
         <blockquote
           className="border-l-2 border-neutral-300 dark:border-neutral-600 pl-3 my-1.5 text-neutral-600 dark:text-neutral-300"
@@ -112,16 +113,16 @@ function createDefaultComponents(variant: MarkdownMessageVariant): Components {
         />
       )
     },
-    hr(props: any) {
+    hr(props) {
       return <hr className="my-2 border-neutral-300 dark:border-neutral-600" {...props} />
     },
-    ul(props: any) {
+    ul(props) {
       return <ul className="list-disc list-outside my-1.5 ml-4 space-y-0.5" {...props} />
     },
-    ol(props: any) {
+    ol(props) {
       return <ol className="list-decimal list-outside my-1.5 ml-4 space-y-0.5" {...props} />
     },
-    li(props: any) {
+    li(props) {
       return <li {...props} />
     },
   }
@@ -168,7 +169,7 @@ export function MarkdownBody({
           ? 'text-sm leading-relaxed text-(--chat-message-text)'
           : variant === 'compact'
             ? 'text-xs leading-relaxed text-neutral-800 dark:text-neutral-200'
-            : 'text-sm leading-relaxed text-neutral-900 dark:text-neutral-100',
+            : ASSISTANT_TEXT_CLASS,
         className
       )}
     >

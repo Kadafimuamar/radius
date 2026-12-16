@@ -1,6 +1,6 @@
+import { TranscriptMotion } from './TranscriptMotion'
 import * as React from 'react'
 import clsx from 'clsx'
-import { motion } from 'framer-motion'
 import { ArrowUpRight, ChevronDown, FileDiff } from 'lucide-react'
 import type {
   AgentEventItem,
@@ -565,7 +565,7 @@ export const FileChangesSummaryCard: React.FC<{
           renderFileRow(file, hasOverflowFiles || index < visibleFiles.length - 1)
         ))}
         {isFileListExpanded && hasOverflowFiles ? (
-          <motion.div
+          <TranscriptMotion
             id={overflowListId}
             data-streaming-style-part="files-changed-overflow"
             initial={{ height: 0, opacity: 0 }}
@@ -574,7 +574,7 @@ export const FileChangesSummaryCard: React.FC<{
             style={{ overflow: 'hidden' }}
           >
             {overflowFiles.map((file) => renderFileRow(file, true))}
-          </motion.div>
+          </TranscriptMotion>
         ) : null}
         {hasOverflowFiles ? (
           <div>

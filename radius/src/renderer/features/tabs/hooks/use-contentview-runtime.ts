@@ -89,6 +89,7 @@ import {
 } from '@renderer/features/tabs/runtime/renderer-tab-close-service'
 import { navigationHistorySnapshotForWebContents } from '@renderer/features/tabs/runtime/tab-navigation-history'
 import {
+  ensureTabEventClientBinding,
   missingNativeVisibleTabHandleIds,
   reconcileNativeActivationHandles,
 } from '@renderer/features/tabs/runtime/renderer-native-tab-handle-reconciliation'
@@ -371,28 +372,6 @@ function webContentsRefIdForDebug(
   ref: BrowserShellElectronWebContentsRef | null | undefined,
 ): number | null {
   return typeof ref === 'number' ? ref : ref?.id ?? null
-}
-
-/**
- * Per-tab holder events (did-navigate, page-title-updated,
- * browser-tab-state-changed, omnibox session results) only flow over the
- * per-tab WebContentsClient pipe the renderer established at
- * create/adopt time. Tabs created by the main process (Cmd+T burst path,
- * session restore) or restored from native state can have no pipe in this
- * renderer, leaving that tab's title/url events and omnibox
- * suggestions dead. `ensureEventClientBinding` is the fork's
- * adopt-after-create rebind; it is idempotent and hydrates the handle from
- * authoritative native state on rebind. This is a required fork contract.
- */
-function ensureTabEventClientBinding(
-  handle: WebContentsHandle | null | undefined,
-): void {
-  if (!handle || handle.isDestroyed) return
-  try {
-    handle.ensureEventClientBinding()
-  } catch {
-    // Fork binding mid-teardown; the fork-side deferred rebinder retries.
-  }
 }
 
 function getCurrentWindowWebContentsHandles(

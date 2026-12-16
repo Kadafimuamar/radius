@@ -1254,6 +1254,7 @@ declare global {
      * live one. Idempotent; returns whether the pipe is live.
      */
     ensureEventClientBinding(): boolean
+    ensureEventClientBindingAsync?(): Promise<void>
     /** True when this renderer holds the live per-tab event pipe. */
     hasLiveEventClientBinding?(): boolean
     observeState(callback: (state: ElectronWebContentsObservedState) => void): () => void

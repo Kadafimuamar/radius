@@ -1,23 +1,7 @@
+// The shell accepts keystrokes immediately. Existing conversations also
+// stream the snapshot into a scrollable React root that the interactive app
+// adopts. Editor, settings, tools and telemetry belong to the app import.
 import { chatCreationSeed } from './creation-bootstrap'
-/**
- * Chat surface boot entry — the only JavaScript on the critical
- * first-paint path of the Radius newtab (the radius-core chat surface).
- *
- * Responsibilities, in order:
- *   1. Pull in the page stylesheet (extracted to CSS at build time, so it
- *      still loads as a <link> before first paint).
- *   2. Buffer any errors thrown before Sentry initializes in the app chunk.
- *   3. Paint the boot shell: canvas, glows, greeting logo and a real,
- *      focused composer placeholder that buffers keystrokes (see
- *      `boot-shell.ts` / `prelaunch-composer.ts`).
- *   4. Kick off the dynamic import of the full chat app (`./main`), which
- *      self-renders into #app and dismisses the shell once its TipTap
- *      composer has adopted the buffered input.
- *
- * Everything heavy (React, TipTap, chat-ui, xterm, Sentry, provider SDKs)
- * lives behind the `import('./main')` boundary.
- */
-
 import '@renderer/shared/styles/browser-shell.css'
 
 import {
@@ -172,6 +156,28 @@ function isChatRenderBenchmarkUrl(): boolean {
 
 // Child pages never mount a composer, including during the initial bundle load.
 const isSubagentPage = parseSubagentPageUrl(window.location.href) !== null
+const presentation = { accent: presentationSeed?.profile.colorHex ?? '#8ddfba', inSplitPane: false }
+const stopAccent = window.contentViewPage?.onMessage('profiles:updated', payload => {
+  const color = (payload as { colorHex?: string })?.colorHex
+  if (color) presentation.accent = color
+})
+const stopVisibility = window.contentViewPage?.onMessage('chat:visibility-state', payload => {
+  presentation.inSplitPane = (payload as { inSplitPane?: boolean })?.inSplitPane === true
+})
+const connectBootstrapSnapshot = () => chatBootstrapSnapshot.connect(
+  window.contentViewPage,
+  bootChatId,
+  presentationSeed?.generation ?? null,
+)
+if (!isSubagentPage) {
+  window.addEventListener('electron-contentview-page-ready', connectBootstrapSnapshot, { once: true })
+  connectBootstrapSnapshot()
+}
+
+const opening = bootChatId && !isSubagentPage && !isChatRenderBenchmarkUrl() && !chatPageContextBootstrap.read().fresh
+  ? import('./open-transcript')
+  : null
+
 if (isChatRenderBenchmarkUrl() || isSubagentPage) {
   dismissPrelaunchBootShell()
 } else {
@@ -192,25 +198,35 @@ if (isChatRenderBenchmarkUrl() || isSubagentPage) {
   })
 }
 
-const connectBootstrapSnapshot = () => chatBootstrapSnapshot.connect(
-  window.contentViewPage,
-  parseChatPageUrl(window.location.href),
-  presentationSeed?.generation ?? null,
-)
-if (!isSubagentPage) {
-  window.addEventListener('electron-contentview-page-ready', connectBootstrapSnapshot, { once: true })
-  connectBootstrapSnapshot()
+// Yield the first rendering opportunity to the opening transcript. Background
+// documents can have animation frames suspended and must still initialize.
+async function loadChatApp() {
+  if (opening && bootChatId) {
+    try {
+      const { openTranscript } = await opening
+      if (!openTranscript(bootChatId, presentation)) return import('./main')
+    } catch (error) {
+      console.error('[radius-chat-boot] could not open transcript', error)
+      return import('./main')
+    }
+  }
+  if (opening && !document.hidden) {
+    await new Promise<void>(resolve => {
+      const resume = () => {
+        document.removeEventListener('visibilitychange', resume)
+        resolve()
+      }
+      document.addEventListener('visibilitychange', resume)
+      requestAnimationFrame(() => requestAnimationFrame(resume))
+    })
+  }
+  return import('./main')
 }
 
-if (bootChatId && !isSubagentPage && !isChatRenderBenchmarkUrl() && !chatPageContextBootstrap.read().fresh) {
-  void import('./open-transcript').then(({ openTranscript }) => openTranscript(bootChatId))
-}
-
-// Start fetching/parsing the app immediately behind first paint. The build
-// also emits a <link rel="modulepreload"> for this chunk so the fetch begins
-// during HTML parse.
-import('./main')
+void loadChatApp()
   .then(() => {
+    stopAccent?.()
+    stopVisibility?.()
     window.setTimeout(() => {
       if (isPrelaunchBootShellDismissed()) return
       console.warn('[radius-chat-boot] composer handoff did not complete; force-dismissing boot shell')

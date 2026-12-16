@@ -146,9 +146,9 @@ async function run() {
   const manifest = createResourceBundleManifest()
   manifest.bundles = manifest.bundles.filter(bundle => bundle.name === 'chat')
   manifest.bundles[0].directory = 'chat'
-  // Vite preloads the chat main chunk and its static imports in the boot HTML.
+  // Vite preloads the opening transcript and its static imports in the boot HTML.
   // Count local JS bytes before timing so this also catches a dependency
-  // being merged back into a differently named main chunk.
+  // being merged back into a differently named entry chunk.
   const baseDirectory = resolve(import.meta.dirname, '../../../out/internal-pages')
   const chatDirectory = join(baseDirectory, 'chat')
   const html = readFileSync(join(chatDirectory, 'index.html'), 'utf8')
@@ -209,7 +209,7 @@ async function run() {
   console.log(JSON.stringify({ electron: process.versions.electron, startupJsBytes, turns, restoreMs, patches, stream, resume, historyRows }))
   win.destroy()
   // Local regression budgets. Exclude cold launch and provider latency.
-  assert.ok(scripts.size >= 2 && startupJsBytes <= 3_800_000, 'check chat entry and preloaded JS budget')
+  assert.ok(scripts.size >= 2 && startupJsBytes <= 650_000, 'check chat entry and preloaded JS budget')
   assert.ok(restoreMs <= 400, `${turns}-turn snapshot exceeded 400 ms`)
   assert.ok(patches.p95Ms <= 16.7, 'long history patch exceeded one 60 Hz frame')
   assert.ok(stream.p95Ms <= 16.7, 'live reply exceeded one 60 Hz frame')

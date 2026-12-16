@@ -10,7 +10,7 @@ function readSource(relativePath) {
 }
 
 test('content tabs enable the Chromium PDF viewer plugin', () => {
-  const tabManagerSource = readSource('src/renderer/features/tabs/runtime/tab-manager.ts')
+  const tabManagerSource = readSource('src/renderer/features/tabs/runtime/content-web-preferences.ts')
   const windowOptionsSource = readSource('src/main/windows/browser-window-options.ts')
 
   assert.match(
@@ -25,20 +25,17 @@ test('content tabs enable the Chromium PDF viewer plugin', () => {
   )
 })
 
-test('content tabs expose the Chromium Prompt API', () => {
-  const tabManagerSource = readSource('src/renderer/features/tabs/runtime/tab-manager.ts')
-  const windowOptionsSource = readSource('src/main/windows/browser-window-options.ts')
-
-  assert.match(
-    tabManagerSource,
-    /RADIUS_CONTENT_WEB_PREFERENCES\s*=\s*['"][^'"]*enableBlinkFeatures=[^'"]*AIPromptAPI/,
-    'Radius content tabs should enable the Prompt API Blink runtime feature',
-  )
-  assert.match(
-    windowOptionsSource,
-    /browserTabSessionOptions[\s\S]*webPreferences:\s*['"][^'"]*enableBlinkFeatures=[^'"]*AIPromptAPI/,
-    'restored Radius browser tabs should enable the Prompt API Blink runtime feature',
-  )
+test('fresh and restored tabs inherit Blink features from the shared renderer command line', () => {
+  const main = readSource('src/main/index.ts')
+  assert.match(main, /RADIUS_ENABLED_BLINK_FEATURES = \['WebBluetooth', 'AIPromptAPI'\]/)
+  assert.match(main, /appendUniqueCommaSeparatedSwitch\('enable-blink-features', RADIUS_ENABLED_BLINK_FEATURES\)/)
+  for (const source of [
+    main,
+    readSource('src/main/windows/browser-window-options.ts'),
+    readSource('src/renderer/features/tabs/runtime/content-web-preferences.ts'),
+  ]) {
+    assert.doesNotMatch(source, /enableBlinkFeatures=/)
+  }
 })
 
 test('restored content tabs retain the Radius shortcut preload', () => {

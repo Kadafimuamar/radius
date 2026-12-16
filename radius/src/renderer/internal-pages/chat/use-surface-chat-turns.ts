@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { openingTurns, adoptOpeningTurns } from './opening-turns'
 
 import {
   SurfaceChatTurnRuntime,
@@ -48,13 +49,13 @@ export function useSurfaceChatTurns(
   activeTurnIndexHint?: number | null | undefined,
 ): SurfaceChatTurnsController {
   const runtimeRef = React.useRef<SurfaceChatTurnRuntime | null>(null)
-  if (runtimeRef.current === null) runtimeRef.current = new SurfaceChatTurnRuntime()
+  if (runtimeRef.current === null) runtimeRef.current = openingTurns(chatId, sessionId) ?? new SurfaceChatTurnRuntime()
   const runtime = runtimeRef.current
 
   // Conversation lifetime: reset + hydrate on enter, tear down on leave. Keyed
   // on chatId alone — the imperative equivalent of remounting under a `key`.
   React.useEffect(() => {
-    runtime.beginConversation(chatId)
+    if (!adoptOpeningTurns(runtime, chatId)) runtime.beginConversation(chatId)
     return () => runtime.endConversation()
   }, [runtime, chatId])
 

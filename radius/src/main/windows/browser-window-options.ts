@@ -304,7 +304,7 @@ export function buildBrowserWindowOptions(
     // it, so restored tabs need the same shortcut preload as newly created
     // tabs. Without this, website-first shortcuts have no fallback channel.
     preloadPath: contentPreloadPath,
-    webPreferences: 'enableBlinkFeatures=WebBluetooth,AIPromptAPI,plugins=yes',
+    webPreferences: 'plugins=yes',
     maxTabs: isPagePopup
       ? 1
       : Math.max(resolvedBrowserTabSessionWindow?.tabs.length ?? 0, 1),

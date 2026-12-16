@@ -1,7 +1,8 @@
+import { TranscriptMotion } from './TranscriptMotion'
 import { isDocumentHidden } from '../helpers/isDocumentHidden'
 import * as React from 'react'
 import clsx from 'clsx'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import type { AgentEventItem } from '@inspector/chat-core'
 import { TranscriptPlaybackContext } from '../contexts/TranscriptPlaybackContext'
@@ -322,7 +323,7 @@ export const WorkedActivityDisclosure: React.FC<{
             onExitComplete={() => { collapsePendingRef.current = false }}
           >
             {bodyVisible && (
-              <motion.div
+              <TranscriptMotion
                 key="body"
                 data-streaming-style-part="worked-disclosure-body"
                 initial={{ height: reducedMotion ? 'auto' : 0, opacity: 0 }}
@@ -338,7 +339,7 @@ export const WorkedActivityDisclosure: React.FC<{
                 <div className={clsx('mt-2', bodyClassName)}>
                   <div className="space-y-1">{segment.node}</div>
                 </div>
-              </motion.div>
+              </TranscriptMotion>
             )}
           </AnimatePresence>
         ),

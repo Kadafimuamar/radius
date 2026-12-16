@@ -31,7 +31,7 @@ function sliceBetween(source: string, startMarker: string, endMarker: string): s
 // (did-navigate, page-title-updated, browser-tab-state-changed, omnibox
 // session results) flow over a per-tab WebContentsClient pipe that only
 // exists when the renderer passed a client remote to the browser — which
-// happens exclusively on create / createMany / adoptIntoCurrentWindow.
+// can happen at creation, adoption or explicit same-window subscription.
 // Tabs created by the MAIN process (Cmd+T burst via
 // BrowserWindow.createBrowserTabs, session restore, restored holder tabs) can
 // have no pipe in this renderer, so that one tab's title/url events AND
@@ -149,7 +149,7 @@ test('fork window-event folds re-arm the rebind for materialized tabs without a 
     'export type WebContentsRef',
   )
   assert.match(drain, /state\.materialized === false\) continue/)
-  assert.match(drain, /ensureEventClientBinding\(\)/)
+  assert.match(drain, /ensureEventClientBindingAsync\(\)/)
 })
 
 test('radius switchTab self-heals the per-tab event pipe and materializes stale targets', () => {
@@ -178,13 +178,13 @@ test('radius switchTab self-heals the per-tab event pipe and materializes stale 
   )
   assert.match(beforeNoopActive, /materializeTab\(tabId\)/)
 
-  // The fork API is mandatory; only teardown races are tolerated.
+  // Use the ordered subscription where available, retaining legacy adoption.
   const helper = sliceBetween(
-    source,
+    readRepoFile('src/renderer/features/tabs/runtime/renderer-native-tab-handle-reconciliation.ts'),
     'function ensureTabEventClientBinding(',
-    'function getCurrentWindowWebContentsHandles(',
+    'export interface RendererNativeTabHandleManager',
   )
-  assert.doesNotMatch(helper, /typeof handle\.ensureEventClientBinding/)
+  assert.match(helper, /handle\.ensureEventClientBindingAsync\(\)/)
   assert.match(helper, /handle\.ensureEventClientBinding\(\)/)
 })
 

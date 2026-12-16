@@ -23,6 +23,7 @@
     "./markdown": "./src/markdown/index.ts",
     "./agent-items": "./src/agent-items/index.ts",
     "./radius": "./src/radius/index.ts",
+    "./transcript": "./src/transcript.ts",
     "./shells": "./src/shells/index.ts",
     "./UserMessage": "./src/UserMessage/index.ts",
     "./styles/t3-picker.css": "./src/styles/t3-picker.css"

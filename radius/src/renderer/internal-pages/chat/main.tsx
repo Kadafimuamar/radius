@@ -16,6 +16,7 @@ import { BrowserShortcutsProvider } from '@renderer/lib/shortcuts/browser-shortc
 import { ChatSurfaceCore } from '@renderer/features/chat/components/chat-surface'
 import { BrowserShellChatErrorBanner } from '@renderer/features/chat/components/chat-error-banner'
 import { buildChatSurfaceAccentStyle } from '@renderer/features/chat/components/chat-surface.helpers'
+import { startInteractiveTurns } from './opening-turns'
 import { installRadiusCoreSurfaceBrowserShellShim } from '@renderer/features/radius-core-surfaces/browser-shell-shim'
 import { readInternalPageSubagents, readInternalPageInspector } from './chat-host-api'
 import { useChatFocus } from './use-chat-focus'
@@ -91,7 +92,7 @@ initSentryRenderer({ deferReplay: true })
 flushChatBootShellErrors()
 startChatReplayAfterHandoff(startSentryReplay)
 registerInternalPageThemeBootstrap()
-installRadiusCoreSurfaceBrowserShellShim()
+if (!startInteractiveTurns()) installRadiusCoreSurfaceBrowserShellShim()
 document.documentElement.dataset.page = 'chat'
 
 function ChatInternalPage({ chatId, surfaceId }: { chatId: string | null; surfaceId: string | null }) {

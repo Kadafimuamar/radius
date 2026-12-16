@@ -1,26 +1,54 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { SystemNoticeView } from '@inspector/chat-ui/components'
-import { MarkdownMessage } from '@inspector/chat-ui/markdown'
-import { ChatScrollableTranscript } from '@inspector/chat-ui/shells'
-import { buildUserMessageEntryRecords } from '@renderer/features/chat/components/chat-surface.helpers'
+import { ChatInspectorHeader } from '@renderer/features/chat/inspector/chat-inspector-header'
+import { requestChatInspectorOpen } from '@renderer/features/chat/inspector/inspector-navigation'
+import {
+  AssistantParagraph, ASSISTANT_TEXT_CLASS, ChatPageShell, ChatScrollableTranscript,
+  PlainSentMessage, SENT_BUBBLE_CLASS, SystemNoticeView,
+} from '@inspector/chat-ui/transcript'
+import { buildChatSurfaceAccentStyle, buildUserMessageEntryRecords } from '@renderer/features/chat/components/chat-surface.helpers'
 import { buildHistoricalMessageAgentRuns } from './historical-agent-runs'
 import { chatBootstrapSnapshot } from './bootstrap-snapshot'
 import { openingRoot, exportScroll, subscribeUntilInteractive } from './chat-root'
 
+// Only mounted rows can request Markdown. A normal paragraph needs neither
+// Streamdown nor its syntax, math and diagram integrations.
+const MarkdownMessage = React.lazy(async () => ({
+  default: (await import('@inspector/chat-ui/markdown')).MarkdownMessage,
+}))
+
+function OpeningReply({ text }: { text: string }) {
+  if (/[\n\r\t`*_~>&@\\]|^ *(?:#|---|[-+]\s|\d+[.)]\s)|^ {4}/.test(text)) {
+    return <MarkdownMessage text={text} />
+  }
+  return (
+    <div data-streaming="settled" className={`break-words ${ASSISTANT_TEXT_CLASS}`}>
+      <AssistantParagraph>{text}</AssistantParagraph>
+    </div>
+  )
+}
+
 // Start the real scrollable transcript independently of the host integrations,
 // tool renderers and editor. Only finalized text is self-contained. Rich turns
 // still need their layout plans, attachment URLs and interactive item adapters.
-export function openTranscript(chatId: string): void {
+export function openTranscript(chatId: string, presentation: { accent: string; inSplitPane: boolean }): boolean {
   const app = document.getElementById('app')
-  if (!app) return
+  if (!app) return false
+  let rendered = false
   const virtualize = { exportScroll: exportScroll.bind(null, chatId) }
-  subscribeUntilInteractive(() => chatBootstrapSnapshot.subscribe(({ route, session }) => {
+  subscribeUntilInteractive(() => chatBootstrapSnapshot.subscribe(({ route, session, conversation, context }) => {
     const messages = session?.messages
     if (!session || route.chatId !== chatId || !route.exists || !messages?.length
       || session.isStreaming || session.pendingSteers?.length) return
     const runs = buildHistoricalMessageAgentRuns(messages, false, { unmasked: new Set() })
+    if (runs.some(run => run.items.some(item => item.kind === 'system' && item.details?.projectionPending))) {
+      // Start the same journal reducer used by the interactive page while
+      // the editor and tool adapters are still downloading.
+      void import('./opening-turns').then(({ prepareOpeningTurns }) => prepareOpeningTurns(chatId))
+        .catch(error => console.error('[radius-chat-boot] could not prepare turns', error))
+      return
+    }
     if (!runs.length || runs.some(run => run.items.some(item =>
       item.kind === 'assistant'
         // Relative links and images need the host's workspace adapters.
@@ -31,33 +59,42 @@ export function openTranscript(chatId: string): void {
       || user.quoteAttachments?.length || user.imageAttachments?.length || user.pageReferences?.length)) return
     const inset = document.querySelector<HTMLElement>('[data-radius-boot-surface]')?.style
       .getPropertyValue('--chat-transcript-bottom-inset')
+    const { accent, inSplitPane } = presentation
     flushSync(() => openingRoot(() => createRoot(app)).render(
-      <div className="internal-chat-surface h-full" data-browser-shell-chat-presentation="fullscreen"
-        style={{ '--chat-transcript-bottom-inset': inset } as React.CSSProperties}>
-        <ChatScrollableTranscript
-          userMessageEntries={users}
-          agentRunEntries={runs}
-          visualStyle="inline-start"
-          scrollToBottomOnMount
-          containOffscreenTurnGroups={false}
-          virtualizeTurnGroups={virtualize}
-          renderUserMessage={user => (
-            <div className="group/user-message flex flex-col items-end">
-              <div className="relative rounded-2xl ml-auto w-fit max-w-[min(100%,36rem)] bg-[var(--chat-inline-bubble-read-bg)] px-4 py-2.5 text-left text-(--chat-inline-bubble-read-text) shadow-none">
-                <p className="m-0 min-h-6 w-full whitespace-break-spaces pt-[2px] text-[15px] leading-6 break-words">{user.text}</p>
-              </div>
-              <div className="h-6" />
+      <div className="codex-subagent-parent relative h-full" data-custom-summary="true">
+        <div className="codex-subagent-parent-content h-full min-w-0">
+          <ChatPageShell style={buildChatSurfaceAccentStyle(accent)} contentWidth="full">
+            <div className="internal-chat-surface h-full" data-browser-shell-chat-presentation="fullscreen"
+              style={{ '--chat-transcript-bottom-inset': inset } as React.CSSProperties}>
+              <ChatScrollableTranscript
+                userMessageEntries={users}
+                agentRunEntries={runs}
+                visualStyle="inline-start"
+                scrollToBottomOnMount
+                containOffscreenTurnGroups={false}
+                virtualizeTurnGroups={virtualize}
+                renderUserMessage={user => (
+                  <div className="group/user-message flex flex-col items-end">
+                    <div className={`relative rounded-2xl ${SENT_BUBBLE_CLASS}`}>
+                      <PlainSentMessage text={user.text} />
+                    </div>
+                    <div className="h-6" />
+                  </div>
+                )}
+                renderAgentItem={item => {
+                  if (item.kind === 'system') return <SystemNoticeView item={item} />
+                  if (item.kind === 'assistant') return <OpeningReply text={item.text} />
+                  return null
+                }}
+              />
             </div>
-          )}
-          renderAgentItem={item => {
-            if (item.kind === 'system') return <SystemNoticeView item={item} />
-            if (item.kind === 'assistant') {
-              return <MarkdownMessage text={item.text} className="break-words text-sm leading-relaxed text-neutral-900 dark:text-neutral-100" />
-            }
-            return null
-          }}
-        />
+          </ChatPageShell>
+        </div>
+        {!inSplitPane && <ChatInspectorHeader chatTitle={conversation?.label ?? route.label}
+          workspacePath={context?.identity.cwdPath} onToggle={() => requestChatInspectorOpen(chatId, 'toggle')} />}
       </div>
     ))
+    rendered = true
   }))
+  return rendered
 }

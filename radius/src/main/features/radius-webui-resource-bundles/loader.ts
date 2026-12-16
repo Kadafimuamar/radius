@@ -17,7 +17,7 @@ import {
 type RadiusWebUiContentViewPagesApi = {
   registerResourceBundleManifest: (
     manifest: RadiusWebUiResourceBundleManifest,
-    options: { baseDirectory: string },
+    options: { baseDirectory: string; preloadIndexes?: readonly string[] },
   ) => Promise<{
     scheme: string
     bundleCount: number
@@ -99,6 +99,7 @@ async function registerRadiusWebUiResourceBundles(
 
   const registration = await contentViewPages.registerResourceBundleManifest(manifest, {
     baseDirectory: resourcesPath,
+    preloadIndexes: ['chat'],
   })
 
   return {

@@ -101,7 +101,7 @@ export interface UserMessageState {
   setModel: (value: string) => void
 
   isEditing: boolean
-  handleStartEditing: (event?: React.MouseEvent<HTMLDivElement>) => void
+  handleStartEditing: (event?: React.SyntheticEvent<HTMLDivElement>) => void
 
   draftText: string
   setDraftText: (value: string) => void
@@ -380,8 +380,7 @@ export const useUserMessageState = (props: UserMessageProps): UserMessageState =
 
     const onPaste = (event: ClipboardEvent) => {
       const container = containerRef.current
-      const editorDom = (editorRef.current as unknown as { view?: { dom?: HTMLElement } } | null)
-        ?.view?.dom
+      const editorDom = editorRef.current?.view?.dom
       const targetInEditor =
         container?.contains(event.target as Node) ||
         editorDom?.contains(event.target as Node) ||
@@ -560,11 +559,11 @@ export const useUserMessageState = (props: UserMessageProps): UserMessageState =
   }, [enableEditing, setEditingState, messageKey, editingIndexContext, messageIndex])
 
   const handleStartEditing = React.useCallback(
-    (event?: React.MouseEvent<HTMLDivElement>) => {
+    (event?: React.SyntheticEvent<HTMLDivElement>) => {
       if (!enableEditing) return
 
-      const target = event?.target as HTMLElement | null
-      if (event && target && target.closest('[data-prevent-edit="true"]')) {
+      const target = event?.target
+      if (target instanceof Element && target.closest('[data-prevent-edit="true"]')) {
         return
       }
 
@@ -878,21 +877,18 @@ export const useUserMessageState = (props: UserMessageProps): UserMessageState =
   }, [
     isEditing,
     isSubmitting,
-    attachmentsFeature.hasPendingAttachments,
-    attachmentsFeature.readyAttachments,
+    attachmentsFeature,
     onResubmitMessage,
     historyIndex,
     canSubmitContent,
     draftHTML,
     draftText,
-    trimmedDraft,
     hasAlreadyReverted,
     resubmitSkipConfirmation,
     resubmitDefaultAction,
     isActiveTurnInFlight,
     submitWithAction,
     activeExistingAttachments,
-    attachmentsFeature.materializeAttachment,
     quoteAttachments,
     provider,
     model,

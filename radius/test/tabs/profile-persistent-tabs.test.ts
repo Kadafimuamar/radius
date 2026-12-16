@@ -37,7 +37,7 @@ test('normal windows configure the persistent restore partition without an initi
     allowChromeSettings: true,
     allowChromeWebUI: true,
     preloadPath: '/tmp/radius-content-preload.js',
-    webPreferences: 'enableBlinkFeatures=WebBluetooth,AIPromptAPI,plugins=yes',
+    webPreferences: 'plugins=yes',
     maxTabs: 1,
     partition: 'persist:radius-content',
   })
@@ -62,7 +62,7 @@ test('normal windows configure the persistent restore partition without an initi
     allowChromeSettings: true,
     allowChromeWebUI: true,
     preloadPath: '/tmp/radius-content-preload.js',
-    webPreferences: 'enableBlinkFeatures=WebBluetooth,AIPromptAPI,plugins=yes',
+    webPreferences: 'plugins=yes',
     maxTabs: 1,
     partition: 'persist:radius-content',
   })

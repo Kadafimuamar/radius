@@ -1,3 +1,4 @@
+import { AssistantParagraph } from './AssistantParagraph'
 import * as React from 'react'
 import type { Components } from 'react-markdown'
 
@@ -260,20 +261,20 @@ function AssistantFileLink({
 }
 
 export function createAssistantMarkdownComponents(options?: {
-  inlineCodeRenderer?: (props: any) => React.ReactNode
+  inlineCodeRenderer?: (props: React.ComponentPropsWithoutRef<'code'>) => React.ReactNode
   normalizeHref?: (href: string) => string
   fileLinkFromHref?: (href: string, normalizedHref: string) => AssistantMarkdownFileLink | null
   openFileHref?: (href: string) => boolean
 }): Partial<Components> {
   return {
-    p({ node, children, ...props }: any) {
+    p({ node, children, ...props }) {
       const firstChild = node?.children?.[0]
-      if (firstChild && firstChild.tagName === 'code') {
+      if (firstChild?.type === 'element' && firstChild.tagName === 'code') {
         return <>{children}</>
       }
-      return <p className="not-first:mt-2.5" {...props}>{children}</p>
+      return <AssistantParagraph {...props}>{children}</AssistantParagraph>
     },
-    code(props: any) {
+    code(props) {
       const { className, children, ...rest } = props || {}
       const isInline = !className || !className.includes('language-')
       const baseClassName = isInline
@@ -287,7 +288,7 @@ export function createAssistantMarkdownComponents(options?: {
 
       return <code className={combinedClassName} {...rest}>{children}</code>
     },
-    pre(props: any) {
+    pre(props) {
       const child = Array.isArray(props?.children) ? props.children[0] : props?.children
       const className: string | undefined = child?.props?.className
       const languageValue = className ? className.replace(/^language-/, '') : ''
@@ -333,16 +334,16 @@ export function createAssistantMarkdownComponents(options?: {
 
       return <pre className="my-2 overflow-x-auto" {...props} />
     },
-    strong(props: any) {
+    strong(props) {
       return <strong className="font-semibold" {...props} />
     },
-    em(props: any) {
+    em(props) {
       return <em className="italic" {...props} />
     },
-    del(props: any) {
+    del(props) {
       return <del className="line-through" {...props} />
     },
-    a(props: any) {
+    a(props) {
       const { href, children, ...rest } = props
       const normalizedHref = typeof href === 'string' && options?.normalizeHref
         ? options.normalizeHref(href)
@@ -374,7 +375,7 @@ export function createAssistantMarkdownComponents(options?: {
         </a>
       )
     },
-    blockquote(props: any) {
+    blockquote(props) {
       return (
         <blockquote
           className="my-2 border-l-4 border-neutral-300 pl-4 italic text-neutral-700 dark:border-neutral-700 dark:text-neutral-300"
@@ -382,13 +383,13 @@ export function createAssistantMarkdownComponents(options?: {
         />
       )
     },
-    hr(props: any) {
+    hr(props) {
       return <hr className="my-4 border-neutral-300 dark:border-neutral-700" {...props} />
     },
-    img(props: any) {
+    img(props) {
       return <MarkdownImage {...props} />
     },
-    table(props: any) {
+    table(props) {
       return (
         <div className="my-4 overflow-hidden rounded-md border-[0.5px] border-neutral-300 dark:border-neutral-700">
           <div className="overflow-x-auto">
@@ -397,16 +398,16 @@ export function createAssistantMarkdownComponents(options?: {
         </div>
       )
     },
-    thead(props: any) {
+    thead(props) {
       return <thead className="bg-neutral-100 dark:bg-neutral-800" {...props} />
     },
-    tbody(props: any) {
+    tbody(props) {
       return <tbody className="[&_tr:last-child_td]:border-b-0" {...props} />
     },
-    tr(props: any) {
+    tr(props) {
       return <tr {...props} />
     },
-    th(props: any) {
+    th(props) {
       return (
         <th
           className="border-b-[0.5px] border-r-[0.5px] border-neutral-300 px-4 py-2 text-left font-semibold first:border-l-0 last:border-r-0 dark:border-neutral-700"
@@ -414,7 +415,7 @@ export function createAssistantMarkdownComponents(options?: {
         />
       )
     },
-    td(props: any) {
+    td(props) {
       return (
         <td
           className="border-b-[0.5px] border-r-[0.5px] border-neutral-300 px-4 py-2 first:border-l-0 last:border-r-0 dark:border-neutral-700"
@@ -422,31 +423,31 @@ export function createAssistantMarkdownComponents(options?: {
         />
       )
     },
-    ul(props: any) {
+    ul(props) {
       return <ul className="my-1 ml-6 list-outside list-disc space-y-0.5" {...props} />
     },
-    ol(props: any) {
+    ol(props) {
       return <ol className="my-1 ml-6 list-outside list-decimal space-y-0.5" {...props} />
     },
-    li(props: any) {
+    li(props) {
       return <li {...props} />
     },
-    h1({ children, ...props }: any) {
+    h1({ children, ...props }) {
       return <h1 className="mb-2 text-lg font-semibold not-first:mt-4" {...props}>{children}</h1>
     },
-    h2({ children, ...props }: any) {
+    h2({ children, ...props }) {
       return <h2 className="mb-2 text-base font-semibold not-first:mt-4" {...props}>{children}</h2>
     },
-    h3({ children, ...props }: any) {
+    h3({ children, ...props }) {
       return <h3 className="mb-2 text-sm font-semibold not-first:mt-3" {...props}>{children}</h3>
     },
-    h4({ children, ...props }: any) {
+    h4({ children, ...props }) {
       return <h4 className="mb-1 text-xs font-semibold not-first:mt-3" {...props}>{children}</h4>
     },
-    h5({ children, ...props }: any) {
+    h5({ children, ...props }) {
       return <h5 className="mb-1 text-[11px] font-semibold not-first:mt-2" {...props}>{children}</h5>
     },
-    h6({ children, ...props }: any) {
+    h6({ children, ...props }) {
       return <h6 className="mb-1 text-[11px] font-semibold not-first:mt-2" {...props}>{children}</h6>
     },
   }

@@ -14,6 +14,23 @@ import { cloneNativeTabLayoutSnapshot } from '../lib/native-tab-layout'
 import type { WebContentsHandle, WebContentsObservedState } from './tab-manager'
 import { projectNativeLayoutWithStableSingleTabIdentity } from './renderer-native-tab-snapshot-policy'
 
+// The window snapshot already has the tab state. Queue the subscription on
+// the ordered service pipe before issuing any commands on the new handle.
+export function ensureTabEventClientBinding(handle: WebContentsHandle | null | undefined): void {
+  if (!handle || handle.isDestroyed) return
+  try {
+    if (handle.ensureEventClientBindingAsync) {
+      void handle.ensureEventClientBindingAsync().catch(() => {
+        // A subsequent window snapshot retries if teardown interrupted the bind.
+      })
+    } else {
+      handle.ensureEventClientBinding()
+    }
+  } catch {
+    // Older bindings throw synchronously during teardown.
+  }
+}
+
 export interface RendererNativeTabHandleManager {
   adopt: (handle: WebContentsHandle) => unknown
   foldNativeSnapshotOrder: (
@@ -223,9 +240,9 @@ export function reconcileNativeTabHandles(
   }
   for (const handle of nativeHandles) {
     if (!manager.has(handle)) {
-      // Installation sends the internal-page ready handshake. Establish the
+      // Installation sends the internal-page ready handshake. Enqueue the
       // event pipe first, for every visible sibling rather than just focus.
-      handle.ensureEventClientBinding()
+      ensureTabEventClientBinding(handle)
       manager.adopt(handle)
       changed = true
     }
