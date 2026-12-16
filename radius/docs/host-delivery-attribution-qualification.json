@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "status": "short-guarded-attribution-passed-full-memory-and-ux-acceptance-open",
+  "releaseReady": false,
+  "electronSourceCommit": "dc451a84d0220a7e81cbc23ccd5bf022fdfcd74b",
+  "electronCandidateId": "candidate_5iWoEgy4FW7O2FhFkFz9YsXU",
+  "radiusProductionBundleCommit": "70fbdf47a7f69027809f2f43e8c6ab3dd19a746f",
+  "radiusFixtureCommit": "c815d52ddcc29253a38593c16d7f3f66947b4934",
+  "frameworkSha256": "febc77a640bcc5214f4640bf4bbf7c6a31922ca7b4a508033244440e4bac942b",
+  "asarSha256": "0c09efbe09c9904669e07d2a9b59288590e0a2d55f4287c37f27f4e587ef4fcb",
+  "environment": { "cpuCount": 2, "memoryBytes": 4294967296, "syntheticLocalContent": true, "productionPolicyUnchanged": true },
+  "verification": { "actualNativeTestsPassed": 50, "chatStreamingTestsPassed": 152, "guestReserveGuardTestsPassed": 4, "completePackageVerifierPassed": true },
+  "firstAttempt": {
+    "run": "packaged-space-vm-3Jo7zY",
+    "resultSha256": "043b30cdc051ee37b65cf8adf42e025f2aaeb253e4581dc8628fc4d4007ea1fd",
+    "rawFunctionalPassed": true,
+    "cleanGuardedRun": false,
+    "reason": "Host wrote a reserve abort marker at 2026-12-16T06:36:40.643Z with 8595189760 bytes free, but the guest check only honored long combined mode. Added short diagnostic mode to the same check and tested both. Immutable first-run result remains unchanged; do not interpret its passed:true as guarded qualification.",
+    "midRunEnvironmentChange": "Removed the superseded local collector package after verifying its retained runtime archive and the replacement's byte-identical Radius bundle. Recovered about 720 MB; source and evidence preserved. Not a comparable latency benchmark.",
+    "cleanupVerifiedAt": "2026-12-16T06:37:34.632Z",
+    "vmStopped": true
+  },
+  "repeat": {
+    "run": "packaged-space-vm-KPDv22",
+    "resultSha256": "a5080aad3f5d5e02d47ee50a32c1937dd626b0821e9cc312a5e270f26dfe55c2",
+    "status": "short-functional-and-attribution-passed",
+    "startedAt": "2026-12-16T06:39:11.025Z",
+    "finishedAt": "2026-12-16T06:41:49.040Z",
+    "hostReserveTriggered": false,
+    "minimumHostFreeBytes": 8788197376,
+    "hostStopThresholdBytes": 8724152320,
+    "storageLimit": "Only about 64 MB separated the minimum observation from the stop threshold. Do not start a long combined run on the same headroom.",
+    "guestSha256": "cde63344dc2447e34e0d2d1b66f1c09f420c865a5fa7d9642184b611bfca3d66",
+    "tabs": 70, "spaces": 7, "spaceSwitches": 40,
+    "historyTurns": 5000, "streams": 8, "streamHz": 60, "streamSeconds": 60,
+    "typingInteractions": 16, "scrollInteractions": 16,
+    "functionalChecks": "Exact persisted output, completed streams, eight drafts, seven edited documents, local 4-MiB download and synthetic WebRTC/PiP verification passed.",
+    "nativeObservations": 49,
+    "rendererRequestKindObservations": 43,
+    "ipcReplyKindObservations": 1,
+    "retirementBlockers": { "pending-native-activity": 39, "active-presentation": 7, "discard-policy": 3 },
+    "deliveryCalls": {
+      "agentTabProjectionPerHost": 159,
+      "agentTabProjectionAllSevenHosts": 1113,
+      "downloadUpdatesAllSevenHosts": 238,
+      "downloadEventsAllSevenHosts": 119,
+      "chatEventCallsToChatHost": 29288,
+      "chatEventCallsToOtherSixHosts": 0,
+      "counterOverflowCalls": 0
+    },
+    "lastAutomaticBudget": { "samples": 3, "evaluations": 3, "reclaimAttempts": 3, "successfulPasses": 0,
+      "metricsFresh": true, "sampleAgeMs": 35661.441, "measuredRendererMemoryMB": 5338.748474121094, "status": "protected-or-unavailable" },
+    "instrumentedAutomationRoundTrips": { "typingP95Ms": 209.1278749999983, "conversationSwitchingP95Ms": 1359.076958000005,
+      "limit": "Single instrumented VM run; not physical-input latency, matched speedup or UX acceptance." },
+    "cleanupVerifiedAt": "2026-12-16T06:41:52.740Z",
+    "vmStopped": true
+  },
+  "sourceFindings": [
+    "Agent-tab registry increments a global revision on every native model change, including its empty-ownership fast path; each subscribed window recomputes and sends its projection.",
+    "Download updates and events are broadcast to windows matching the download scope. Counts alone do not prove that each payload is redundant.",
+    "Native renderer-request activity includes one-way message acknowledgements and preparation work. The separate hasPendingRendererRequests flag is an execution lease, not the entire activity category."
+  ],
+  "limits": [
+    "Bounded JS send/postMessage counters retain no payloads and do not associate individual native leases or acknowledgement ages with channels.",
+    "No permission, dialog, IPC or media protections were relaxed. A pending kind is not proof of a leak or unnecessary protection.",
+    "Short 60-second streaming diagnostic, not 900-second normal-grace retirement, repeated settlement, physical-input/frame latency or full combined acceptance."
+  ]
+}
