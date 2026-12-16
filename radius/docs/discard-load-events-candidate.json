@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "committed-preview-building-runtime-pending",
+  "releaseReady": false,
+  "electronSourceCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+  "candidateId": "candidate_7wIJ4thCr0lAxcG_ksvcvW6s",
+  "jobId": "job_UG_eup9zjdsVRFDlV0RxzKJ8",
+  "change": "Suppress DOM-ready and frame/page-finish notifications for Chromium's discarded replacement document in main WebContents and renderer-facing WebContentsHolder. Preserve normal restoration and navigation notifications; no application-side polling or site-search suppression.",
+  "evidence": "site-search-discard-attribution.json",
+  "validation": {
+    "forkLifecycleAndMaterializationUnitTests": 25,
+    "nativeSpecLint": "passed",
+    "radiusFixtureUnitTests": 22,
+    "nativeRuntimeSpec": "added-not-executed-yet",
+    "nativeBuild": "pending",
+    "manualDiscardAndRestoration": "pending",
+    "automaticDiscardAndRestoration": "pending",
+    "combinedHeavyChatMultitasking": "pending"
+  },
+  "plannedRadiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+  "limitations": [
+    "Previous automatic host-retirement qualification is for abcb84632d, not this candidate.",
+    "The controlled site-search attribution used manual discard; automatic correction still needs runtime verification.",
+    "No stable release, dependency bump or end-user performance claim."
+  ]
+}
