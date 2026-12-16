@@ -24,6 +24,7 @@ import type {
   NewtabTabSnapshot,
 } from '@shared/internal-pages/contracts/chat'
 
+type NativeTab = NativeBrowserShellTabsSourceSnapshot['tabs'][number]
 type NewtabSnapshotSource = Pick<NativeBrowserShellTabsSource, 'getSnapshot' | 'subscribe'>
 
 interface RendererNewtabSnapshotStateSource<T> {
@@ -239,7 +240,13 @@ export class RendererNewtabSnapshotService {
     return true
   }
 
-  private readonly reconcile = (): void => {
+  private readonly reconcile = (): void => this.syncDocuments()
+
+  private readonly handleReady = ({ browserTabId }: NewtabReadyRequest): void => {
+    this.syncDocuments(browserTabId)
+  }
+
+  private syncDocuments(readyTabId?: number): void {
     const source = this.source
     if (!this.owner || !source) return
     const sourceSnapshot = source.getSnapshot()
@@ -249,26 +256,35 @@ export class RendererNewtabSnapshotService {
       ?? null
     // Catalog and workspace delivery belong to a document, not the active
     // slot. A focus change alone must not bootstrap the page again.
-    for (const [tabId, record] of this.records) {
-      if (tabId === activeTabId) continue
-      const target = this.targetForTab(sourceSnapshot, tabId)
-      if (!target || target.webContents !== record.webContents || target.url !== record.url) {
-        this.releaseRecord(tabId)
-        continue
-      }
-      this.reconcileTarget(tabId, target, sourceSnapshot, global)
+    if (activeTabId === null && readyTabId === undefined && !this.records.size) return
+    // Visit each tab and group membership once, even with many ready chats.
+    const groups = new Map<number, string>()
+    for (const group of sourceSnapshot.tabGroups) {
+      for (const id of group.tabIds) if (!groups.has(id)) groups.set(id, group.id)
     }
-    if (activeTabId !== null) {
-      this.reconcileTarget(activeTabId, this.targetForTab(sourceSnapshot, activeTabId), sourceSnapshot, global)
+    const removed = new Set(this.records.keys())
+    for (const tab of sourceSnapshot.tabs) {
+      const id = tab.tabId
+      const previous = this.records.get(id)
+      const ready = readyTabId !== undefined && (id === readyTabId || previous?.webContents.id === readyTabId)
+      if (!ready && id !== activeTabId && !previous) continue
+      const target = this.targetForTab(sourceSnapshot, tab)
+      if (!target) continue
+      if (!ready && id !== activeTabId && previous &&
+          (target.webContents !== previous.webContents || target.url !== previous.url)) continue
+      // A ready signal may be a same-URL reload on the same native handle.
+      if (ready) this.releaseRecord(id)
+      removed.delete(id)
+      this.reconcileTarget(target, tab, groups.get(id) ?? null, global)
     }
+    for (const id of removed) this.releaseRecord(id)
   }
 
   private targetForTab(
     sourceSnapshot: NativeBrowserShellTabsSourceSnapshot,
-    browserTabId: number,
+    tab: NativeTab,
   ): NewtabSnapshotTarget | null {
-    const tab = sourceSnapshot.tabs.find((tab) => tab.tabId === browserTabId)
-    if (!tab) return null
+    const browserTabId = tab.tabId
     const webContents = sourceSnapshot.getWebContentsById(browserTabId) as NewtabHostWebContents | null
     if (!webContents || webContents.isDestroyed) return null
     // Native tab metadata can lag navigation. A known live URL must win;
@@ -334,24 +350,17 @@ export class RendererNewtabSnapshotService {
   }
 
   private reconcileTarget(
-    slot: number,
-    target: NewtabSnapshotTarget | null,
-    sourceSnapshot: NativeBrowserShellTabsSourceSnapshot,
+    target: NewtabSnapshotTarget,
+    nativeTab: NativeTab,
+    workspaceGroupId: string | null,
     global: Pick<GlobalSnapshotCache, 'revision' | 'snapshot'> | null,
   ): void {
-    if (!target) {
-      this.releaseRecord(slot)
-      return
-    }
+    const slot = target.browserTabId
     // Restored/newly attached native tabs already carry their workspace identity.
     // Do not first publish an empty project while the local projection hydrates.
-    const nativeTab = sourceSnapshot.tabs.find((tab) => tab.tabId === target.browserTabId)
     const extras = this.dependencies.tabExtras.getSnapshot()[target.browserTabId]
-      ?? browserShellTabExtrasFromMetadata(nativeTab?.metadata)
+      ?? browserShellTabExtrasFromMetadata(nativeTab.metadata)
       ?? null
-    const workspaceGroupId = sourceSnapshot.tabGroups.find((group) => (
-      group.tabIds.includes(target.browserTabId)
-    ))?.id ?? null
     const tabSnapshot = buildNewtabTabSnapshot(
       target.browserTabId,
       extras,
@@ -385,20 +394,6 @@ export class RendererNewtabSnapshotService {
       previous.tabSnapshot = tabSnapshot
       this.pushTab(previous, tabSnapshot, false)
     }
-  }
-
-  private readonly handleReady = ({ browserTabId }: NewtabReadyRequest): void => {
-    if (!this.owner || !this.source) return
-    this.reconcile()
-    const global = this.currentGlobalSnapshot()
-    for (const record of this.records.values()) {
-      if (record.webContents.id !== browserTabId || record.webContents.isDestroyed) continue
-      if (global) this.pushGlobal(record, global.snapshot, true)
-      this.pushTab(record, record.tabSnapshot, true)
-      return
-    }
-    const sourceSnapshot = this.source.getSnapshot()
-    this.reconcileTarget(browserTabId, this.targetForTab(sourceSnapshot, browserTabId), sourceSnapshot, global)
   }
 
   private pushGlobal(
@@ -438,7 +433,9 @@ export class RendererNewtabSnapshotService {
         if (this.records.get(slot) !== record) return
         // Re-read the live destination even if its source notification has
         // not arrived. Retries belong to one tab/URL, not just a JS handle.
-        const current = this.targetForTab(this.source.getSnapshot(), record.browserTabId)
+        const snapshot = this.source.getSnapshot()
+        const tab = snapshot.tabs.find(candidate => candidate.tabId === slot)
+        const current = tab && this.targetForTab(snapshot, tab)
         if (!current || current.webContents !== record.webContents || current.url !== record.url) {
           this.releaseRecord(slot)
           return
