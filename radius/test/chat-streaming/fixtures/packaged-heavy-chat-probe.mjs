@@ -253,6 +253,14 @@ export function packagedHeavyChatConfig(combined, lifecycle = false, longChatOnl
     interactionCount: lifecycle || longChatOnly ? 421 : 16 }
 }
 
+/** Distinct durable conversations per cycle: never erase history or reuse a
+ * previous journal merely to make the next open/stream/close cycle cheaper. */
+export function packagedChatCycleConfig(cycle) {
+  assert(Number.isSafeInteger(cycle) && cycle >= 0 && cycle < 3, 'Expected one of three bounded close cycles')
+  const config = packagedHeavyChatConfig(false)
+  return { ...config, cycle, conversationIds: config.conversationIds.map(id => `cycle-${cycle}-${id}`) }
+}
+
 /** Independent packaged comparisons, not replacements for the long primary
  * profiles. Conversation count, payload text, drafts, actions and duration stay
  * fixed; only the named axis changes relative to baseline. */
@@ -301,10 +309,12 @@ export function isHeavyChatAcceptance(report) {
     report.comparisonOnly !== true && !report.heavyChat?.config?.axisProfile
 }
 
-export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe, axisProfile }) {
+export async function exercisePackagedHeavyChat({ evaluate, until, pause, report, save, sample, browserLoad, combinedLifecycle = false, longChatOnly = false, allocationProbe, axisProfile, closeCycle }) {
   assert(!allocationProbe || longChatOnly, 'Memory attribution must run as an explicit chat-only diagnostic')
   assert(!axisProfile || (!browserLoad && !combinedLifecycle && !longChatOnly && !allocationProbe), 'Axis comparisons must be separate from primary lifecycle and memory diagnostics')
-  const config = axisProfile ? packagedChatAxisConfig(axisProfile) : packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
+  assert(closeCycle === undefined || (!browserLoad && !combinedLifecycle && !longChatOnly && !allocationProbe && !axisProfile), 'Close cycles require their own workload')
+  const config = closeCycle !== undefined ? packagedChatCycleConfig(closeCycle)
+    : axisProfile ? packagedChatAxisConfig(axisProfile) : packagedHeavyChatConfig(Boolean(browserLoad), combinedLifecycle, longChatOnly)
   const activeConversationIds = config.activeConversationIds ?? config.conversationIds
   const streamCount = activeConversationIds.length
   const result = report.heavyChat = { config, passed: false, steps: [], typing: [], switching: [], scrolling: [],
@@ -468,6 +478,29 @@ export async function exercisePackagedHeavyChat({ evaluate, until, pause, report
       switchingAutomationRoundTripP95Ms: percentile(result.switching.map(x=>x.automationRoundTripMs),0.95) }
     await browserLoad?.verify()
     if (combinedLifecycle) await browserLoad.verifyLifecycle()
+    if (closeCycle !== undefined) {
+      // Release only the test producer's handlers/references. Do not evict the
+      // real journal, clear product stores, request GC, or destroy renderers.
+      await main('globalThis.__heavyRuntime.cleanup();delete globalThis.__heavyRuntime;return true;')
+      await sample(`close-cycle-${closeCycle}-before-close`)
+      const ids = tabs.map(tab => tab.tabId), pageIds = tabs.map(tab => tab.pageId)
+      await host(`window.__browserShellBenchmark.closeTabs(${JSON.stringify(ids)})`)
+      await host('delete window.__heavyHost;true')
+      result.closeSettlement = await until('normal product close removes all replay tabs and guests', () => main(`
+        const ids=${JSON.stringify(ids)},pageIds=${JSON.stringify(pageIds)},remaining=w.getBrowserTabs().map(tab=>tab.id);
+        if(ids.some(id=>remaining.includes(id))||pageIds.some(id=>{const c=e.webContents.fromId(id);return c&&!c.isDestroyed()}))return false;
+        return {closedTabIds:ids,closedPageIds:pageIds,remainingTabIds:remaining};`))
+      result.closeSettlement.sampleLabels = []
+      result.closeSettlement.scope = 'Normal product close; distinct histories retained on disk; no forced GC. Observations, not a memory-bound pass.'
+      const closedAt = performance.now()
+      for (const targetMs of [0, 15000, 30000, 60000]) {
+        await pause(Math.max(0, closedAt + targetMs - performance.now()))
+        const label = `close-cycle-${closeCycle}-idle-${targetMs / 1000}s`
+        await sample(label)
+        result.closeSettlement.sampleLabels.push(label)
+        save()
+      }
+    }
     result.passed = true
     step('journal-output-ui-and-drafts-verified')
   } catch (error) {

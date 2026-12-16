@@ -32,15 +32,26 @@
     "pairedCombinedStress": "pending",
     "physicalFrameLatencyAndBlankFrames": "pending",
     "checkpointAbortRecovery": "investigating prior stuck-abort observation",
-    "repeatedCloseAndMemorySettlement": "pending",
+    "repeatedCloseAndMemorySettlement": "Three distinct-history normal-close cycles implemented; packaged execution pending",
     "draftAttachmentSelectionScrollAndExactOutput": "fresh exact-candidate validation pending",
     "finalCommitCIAndPackage": "pending"
   },
   "focusedChecks": {
     "checkpointAndNativeWindowSessionTests": { "passed": 81, "failed": 0 },
-    "heavyChatFixtureTests": { "passed": 14, "failed": 0 },
+    "heavyChatFixtureTests": { "passed": 15, "failed": 0 },
     "electronProjectionTests": { "passed": 30, "failed": 0 },
     "electronLifecycleLocal": { "passed": 16, "bundleUnavailableLocally": "rolldown missing; refreshed branch checkpoint-ownership CI passed" }
+  },
+  "idleRetirementControl": {
+    "run": "packaged-space-vm-4xAFxr",
+    "radiusProduction": "34a8c0bf35adecc0b376abbdc82fd836fb4c491e",
+    "electronSource": "413cb96cbba97b2c7c4dd1dfe7f2eb2873e04855",
+    "passed": true,
+    "scope": "Actual packaged product, native test-requested admission after untouched Chromium visibility grace; host checkpoint/restore, host draft and retained guest draft preserved. Not automatic pressure or combined-load acceptance.",
+    "resultSha256": "5f1616aa1c8eaadde0ed55677d254774afd28b4517c789f49a89cd72a6510425",
+    "cleanupSha256": "fa4e1372bc5f5820c6a425a2175c35f301c60dc21d230fa725e537604a7d7854",
+    "executionInterventionPerformed": false,
+    "cleanupVerified": true
   },
   "limitations": [
     "Previous 15-minute candidate-only results do not prove a whole-app speedup or establish whether stress failures are regressions.",

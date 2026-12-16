@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm'
 import { setTimeout as pause } from 'node:timers/promises'
 import { openChatTurnJournal } from '../../src/main/lib/chat/chat-turn-journal.ts'
 import { projectChatTurnForViewport } from '../../src/main/lib/chat/chat-turn-viewport-projection.ts'
-import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, packagedChatAxisConfig, packagedHistoryTurns, isHeavyChatAcceptance, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
+import { installScopedRuntimeHandler, installSyntheticRuntime, installTranscriptWheelProbe, transcriptWheelResponse, packagedExport, percentile, packagedHeavyChatConfig, packagedChatCycleConfig, packagedChatAxisConfig, packagedHistoryTurns, isHeavyChatAcceptance, readHeavyChatHost } from './fixtures/packaged-heavy-chat-probe.mjs'
 
 test('packaged axis profiles change one axis while preserving conversations, payloads, actions and duration', () => {
   const baseline = packagedChatAxisConfig('baseline')
@@ -36,6 +36,20 @@ test('packaged axis profiles change one axis while preserving conversations, pay
   assert(!isHeavyChatAcceptance({ heavyChat: { passed: true, config: baseline } }))
   assert.equal(packagedHeavyChatConfig(false, false, true).historyTurnsPerConversation, 625)
   assert.equal(packagedHeavyChatConfig(false, false, true).durationSeconds, 900)
+})
+
+test('close cycles retain equal workloads but never reuse a durable conversation identity', () => {
+  const cycles = [0, 1, 2].map(packagedChatCycleConfig)
+  assert.equal(new Set(cycles.flatMap(cycle => cycle.conversationIds)).size, 24)
+  for (const { cycle, conversationIds, ...workload } of cycles) {
+    assert.equal(conversationIds.length, 8)
+    assert.equal(workload.historyTurnsPerConversation * conversationIds.length, 5000)
+    const { conversationIds: baselineIds, ...expected } = packagedHeavyChatConfig(false)
+    assert.equal(conversationIds.length, baselineIds.length)
+    assert.deepEqual(workload, expected)
+    assert(conversationIds.every(id => id.startsWith(`cycle-${cycle}-`)))
+  }
+  for (const invalid of [-1, 3, 1.5, NaN, '0']) assert.throws(() => packagedChatCycleConfig(invalid))
 })
 
 test('long chat-only control matches the combined replay without silently adding browser load', () => {
