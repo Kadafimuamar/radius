@@ -22,6 +22,13 @@ test('closed-page observation is passive and does not mistake native removal for
   assert.deepEqual(JSON.parse(JSON.stringify(observed)), [{ pageId: 2, pid: 123, url: 'radius://chat/?id=fixture', resource: null }])
 })
 
+test('packaged export resolution accepts direct named exports but not private declarations or prefixes', () => {
+  assert.equal(packagedExport('function getMainWindowClient(){}; export { getMainWindowClient };', 'getMainWindowClient'), 'getMainWindowClient')
+  assert.equal(packagedExport('export { other, getMainWindowClient, end };', 'getMainWindowClient'), 'getMainWindowClient')
+  assert.throws(()=>packagedExport('function getMainWindowClient(){}; export { other };', 'getMainWindowClient'), /Missing packaged export/)
+  assert.throws(()=>packagedExport('export { getMainWindowClientPrivate };', 'getMainWindowClient'), /Missing packaged export/)
+})
+
 test('completed close observations cannot imply page reclamation or bypass all three cycles', () => {
   const settled = { passed: true, closeSettlement: { allObservedPagesDestroyed: true } }
   assert.equal(hasClosedChatPagesSettled([settled, settled, settled]), true)

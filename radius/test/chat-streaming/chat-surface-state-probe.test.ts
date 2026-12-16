@@ -3,7 +3,7 @@ import { createHash, webcrypto } from 'node:crypto'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { JSDOM } from 'jsdom'
-import { readChatSurfaceState, readChatAttachmentHashes, assertChatSurfaceRoundTrip, chatSurfaceStateSeed } from './fixtures/chat-surface-state-probe.mjs'
+import { readChatSurfaceState, readChatAttachmentHashes, assertChatSurfaceRoundTrip, assertChatSurfaceColdUndo, chatSurfaceStateSeed } from './fixtures/chat-surface-state-probe.mjs'
 
 test('the three runtime surfaces use distinct backward selections and historical scroll positions',()=>{
   const seeds=[0,1,2].map(chatSurfaceStateSeed)
@@ -107,6 +107,20 @@ test('attachment reader uses only a readonly transaction and verifies the actual
   const result=await runInNewContext(`(${readChatAttachmentHashes.toString()})(['file-a'])`,{indexedDB,crypto:webcrypto,setTimeout,clearTimeout})
   assert.deepEqual(structuredClone(result),[{id:'file-a',bytes:Buffer.byteLength(bytes),sha256:createHash('sha256').update(bytes).digest('hex')}])
   assert.deepEqual(reads,['file-a']);assert.equal(closed,1)
+})
+
+test('cold undo requires a new document without relaxing any draft, attachment, selection or scroll checks',()=>{
+  const f=surface()
+  try {
+    const before={...f.capture(),attachmentHashes:[{id:'file-a',bytes:7,sha256:'expected'}]}
+    const after={...structuredClone(before),origin:before.origin+1000}
+    assert.doesNotThrow(()=>assertChatSurfaceColdUndo(before,after))
+    assert.throws(()=>assertChatSurfaceColdUndo(before,before),/later document/)
+    assert.throws(()=>assertChatSurfaceColdUndo(before,{...after,draft:''}),/Surface state changed/)
+    assert.throws(()=>assertChatSurfaceColdUndo(before,{...after,selection:{anchor:null,focus:null}}),/Surface state changed/)
+    assert.throws(()=>assertChatSurfaceColdUndo(before,{...after,attachments:[]}),/Surface state changed/)
+    assert.throws(()=>assertChatSurfaceColdUndo(before,{...after,scroll:{...after.scroll,anchorOffset:99}}),/two CSS pixels/)
+  } finally {f.dom.window.close()}
 })
 
 test('attachment reader refuses to create a missing cache or fabricate an attachment',async()=>{

@@ -106,3 +106,11 @@ export function assertChatSurfaceRoundTrip(before, after) {
   assert(Math.abs(after.scroll.anchorOffset - before.scroll.anchorOffset) <= 2,
     'Transcript message moved by more than two CSS pixels after returning')
 }
+
+/** A cache miss must really create a new document, while retaining the same
+ * user-state requirements. Never weaken the warm checks to make cold pass. */
+export function assertChatSurfaceColdUndo(before, after) {
+  assert(Number.isFinite(after.origin) && after.origin > before.origin,
+    'Cold undo must create a later document, not reuse the live cache')
+  assertChatSurfaceRoundTrip({ ...before, origin: after.origin }, after)
+}

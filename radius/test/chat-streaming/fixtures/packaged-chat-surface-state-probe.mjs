@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { installSyntheticRuntime, installScopedRuntimeHandler, packagedExport } from './packaged-heavy-chat-probe.mjs'
-import { readChatSurfaceState, readChatAttachmentHashes, assertChatSurfaceRoundTrip, chatSurfaceStateSeed } from './chat-surface-state-probe.mjs'
+import { readChatSurfaceState, readChatAttachmentHashes, assertChatSurfaceRoundTrip, assertChatSurfaceColdUndo, chatSurfaceStateSeed } from './chat-surface-state-probe.mjs'
 
 /** Separate correctness experiment; never changes the hash-matched heavy workload. */
-export async function exercisePackagedChatSurfaceState({ evaluate, until, pause, report, save, sample }) {
+export async function exercisePackagedChatSurfaceState({ evaluate, until, pause, report, save, sample, coldUndo = false }) {
   const config = { conversationIds:['surface-state-a','surface-state-b'], historyTurnsPerConversation:64,
     hz:20, durationSeconds:60 }
   const result = report.chatSurfaceState = { passed:false, config, seeded:[], roundTrips:[],
     scope:'Three actual chat pages, two sharing a conversation, with distinct surface IDs, drafts, files, backward selections and historical scroll anchors during two synthetic streams. Warm tab switching only; no retirement, live provider, combined-load or physical-frame claim.' }
+  if (coldUndo) {
+    result.coldUndo = { passed:false, roundTrips:[], scope:'Normal product close and Undo command with native cache-pressure test request between them. No direct page destruction or DOM restoration. A focused cold-restore correctness test, not automatic memory-pressure qualification.' }
+    result.scope += ' Also checks cold Undo after streams finish; draft, file bytes, selection and historical scroll requirements are unchanged.'
+  }
   const main = body => evaluate(`(async()=>{const {e,w}=globalThis.__memoryFixture;${body}})()`)
   const host = code => main(`return w.webContents.executeJavaScript(${JSON.stringify(code)});`)
   const page = (id, code) => main(`return e.webContents.fromId(${id}).executeJavaScript(${JSON.stringify(code)});`)
@@ -26,7 +30,7 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
       const dir=p.join(e.app.getAppPath(),'out/renderer/assets');
       const select=(prefix,name)=>{const names=fs.readdirSync(dir).filter(n=>n.startsWith(prefix+'-')&&n.endsWith('.js'));
         if(names.length!==1)throw Error('Ambiguous '+prefix);return {file:names[0],exportName:(${packagedExport.toString()})(fs.readFileSync(p.join(dir,names[0]),'utf8'),name)}};
-      return {service:select('browser-shell-queued-messages-store','BrowserShellStreamingSessionService'),
+      return {${coldUndo ? "client:select('window-session','getMainWindowClient')," : ''}service:select('browser-shell-queued-messages-store','BrowserShellStreamingSessionService'),
         context:select('renderer-window-context-store','getBrowserShellChatContext'),store:select('renderer-chat-host-store','rendererChatHostStore')};`)
     await host(`(async()=>{window.__surfaceHost={failures:[]};for(const [key,value]of Object.entries(${JSON.stringify(modules)}))
       window.__surfaceHost[key]=(await import('./assets/'+value.file))[value.exportName];return true})()`)
@@ -40,7 +44,7 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
         window.__browserShellBenchmark.seedChatConversation({browserTabId:tab.id,conversationId:${JSON.stringify(conversationId)},label:'State fixture ${index}'});
         window.webContents.fromId(tab.id).loadURL(${JSON.stringify(url)});return tab.id})()`)
       const pageId = await until('state fixture page',()=>main(`return e.webContents.getAllWebContents().find(c=>c.getURL()===${JSON.stringify(url)})?.id;`))
-      const target = { tabId,pageId,conversationId,surfaceId,...chatSurfaceStateSeed(index) }
+      const target = { tabId,pageId,conversationId,surfaceId,url,...chatSurfaceStateSeed(index) }
       targets.push(target)
       await until('state fixture composer',()=>page(pageId,'Boolean(document.querySelector(\'[contenteditable="true"]\'))'))
       target.scope = await until('state fixture conversation context',()=>host(`(()=>{const h=window.__surfaceHost;
@@ -118,6 +122,27 @@ export async function exercisePackagedChatSurfaceState({ evaluate, until, pause,
     result.failures=await host('window.__surfaceHost.failures')
     assert.deepEqual(result.failures,[])
     await sample('surface-state-streams-finished')
+    if (coldUndo) {
+      for (const target of targets) {
+        const originalPageId=target.pageId, originalTabId=target.tabId
+        const closed=await host(`window.__surfaceHost.client().execute({type:'close',tabId:${originalTabId}})`)
+        assert.equal(closed.closed,true,'Normal close must be accepted')
+        await until('closed surface absent from native model',()=>main(`return !w.getBrowserTabs().some(tab=>tab.id===${originalTabId});`))
+        await main(`const request=process._linkedBinding('electron_browser_web_contents')._requestLiveRestoreCachePressureForTesting;
+          if(typeof request!=='function')throw Error('Compiled live undo pressure probe missing');request();return true;`)
+        await until('native pressure evicted the closed page',()=>main(`return !e.webContents.fromId(${originalPageId});`))
+        const restored=await host(`window.__surfaceHost.client().execute({type:'capability',capability:'recently-closed',command:'restore'})`)
+        assert.equal(restored.restored,true,'Product Undo must restore its saved ledger entry')
+        const identity=await until('cold undo creates the same routed surface',()=>main(`const tab=w.getBrowserTabs().find(tab=>tab.url===${JSON.stringify(target.url)});
+          return tab?.webContents&&!tab.webContents.isLoading()?{tabId:tab.id,pageId:tab.webContents.id}:false;`))
+        target.tabId=identity.tabId;target.pageId=identity.pageId
+        await until('cold undo composer hydrated',()=>page(target.pageId,'Boolean(document.querySelector(\'[contenteditable="true"]\'))'))
+        const after=await capture(target)
+        result.coldUndo.roundTrips.push({originalPageId,originalTabId,...identity,after});save()
+        assertChatSurfaceColdUndo(target.before,after)
+      }
+      result.coldUndo.passed=true
+    }
     result.passed=true
   } finally {
     for(const id of debuggers) await main(`const d=e.webContents.fromId(${id})?.debugger;if(d?.isAttached())d.detach();return true;`).catch(()=>{})

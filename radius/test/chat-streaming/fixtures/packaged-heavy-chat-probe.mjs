@@ -69,6 +69,7 @@ export function packagedExport(source, name) {
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) throw Error('Invalid export name')
   const block = source.slice(source.lastIndexOf('export {'))
   const match = block.match(new RegExp('\\b' + name + '\\s+as\\s+([\\w$]+)\\s*[,}]'))
+  if (!match && new RegExp('[{,]\\s*' + name + '\\s*[,}]').test(block)) return name
   if (!match) throw Error('Missing packaged export: ' + name)
   return match[1]
 }
