@@ -72,7 +72,15 @@
     apply(next);
   };
 
-  apply(Object.assign({}, readStored(), readQuery()));
+  const query = readQuery();
+  // Electron reflects the active appearance preference through matchMedia.
+  // A complete birth profile already supplies the remaining two fields.
+  if (query.colorHex && typeof query.offTheRecord === 'boolean') {
+    if (query.offTheRecord) query.theme = 'dark';
+    apply(query);
+  } else {
+    apply(Object.assign({}, readStored(), query));
+  }
   Object.defineProperty(window, '__radiusPersistInternalPageAppearance', {
     configurable: true,
     enumerable: false,

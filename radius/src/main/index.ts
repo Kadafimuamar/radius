@@ -736,7 +736,7 @@ import { registerAuthDialogHandlers } from '@main/features/auth/auth-dialogs'
 import { registerJavaScriptDialogHandlers } from '@main/features/dialogs/javascript-dialogs'
 import { registerDialogPlaygroundHandlers } from '@main/features/dialogs/dialog-playground'
 import { confirmInstallPwa, confirmOpenPwaAppWindow } from '@main/features/pwa/pwa-dialogs'
-import { registerChatStorageHistoryHandlers } from '@main/lib/chat/chat-history-ipc'
+import { lookupProfileConversation, registerChatStorageHistoryHandlers } from '@main/lib/chat/chat-history-ipc'
 import { chatStorage, closeChatStorage } from '@main/lib/chat/chat-storage-runtime'
 import { createRecentChatMenuCache } from '@main/lib/chat/recent-chat-menu-cache'
 import {
@@ -5304,6 +5304,7 @@ function startBrowserWindowRuntime(createdWindow: BrowserWindow, profileId: stri
         return new WindowTabCreationService({ window: nativeWindow, policy: { newTabOptions, confirmBeforeUnload },
           authorize: () => runtime.captureAuthorization(), profileId: () => currentProfile().id,
           seed: scope => newtabPresentationSeedForWindow(createdWindow, scope),
+          conversation: (id, profileId) => lookupProfileConversation(chatStorage, id, profileId),
           promoteWarm: url => {
             const service = nativeWindowNewtabServices.get(createdWindow.id)
             if (!service) return null

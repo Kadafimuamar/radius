@@ -50,10 +50,10 @@ export function persistInternalPageAppearance(patch: InternalPageStoredAppearanc
   }
 }
 
-export function applyInternalPageTheme(theme: InternalPageTheme): void {
+export function applyInternalPageTheme(theme: InternalPageTheme, persist = true): void {
   document.documentElement.dataset.theme = theme
   document.documentElement.classList.toggle('dark', theme === 'dark')
-  persistInternalPageAppearance({ theme })
+  if (persist) persistInternalPageAppearance({ theme })
 }
 
 export function applyInternalPageAppearance(value: unknown): boolean {
@@ -87,10 +87,10 @@ export function applyInternalPageAppearance(value: unknown): boolean {
   return true
 }
 
-export function applyInternalPagePrivateState(offTheRecord: boolean): void {
+export function applyInternalPagePrivateState(offTheRecord: boolean, persist = true): void {
   privateBrowsing = offTheRecord
   document.documentElement.dataset.privateBrowsing = offTheRecord ? 'true' : 'false'
-  persistInternalPageAppearance({ offTheRecord })
+  if (persist) persistInternalPageAppearance({ offTheRecord })
   const effectiveTheme = latestRequestedTheme
     ? resolveInternalPageTheme(latestRequestedTheme, offTheRecord)
     : offTheRecord
@@ -98,7 +98,7 @@ export function applyInternalPagePrivateState(offTheRecord: boolean): void {
       : null
   if (effectiveTheme && effectiveTheme !== latestInternalPageTheme) {
     latestInternalPageTheme = effectiveTheme
-    applyInternalPageTheme(effectiveTheme)
+    applyInternalPageTheme(effectiveTheme, persist)
   }
 }
 

@@ -230,3 +230,36 @@ test('terminal and diff automation destinations resolve explicit workspace scope
     assert.equal(f.calls.length, 1)
   }
 })
+
+test('a saved model reaches the destination before the chat page reads shared defaults', async () => {
+  const { buildNewtabPresentationSeed } = await import('@shared/internal-pages/newtab-presentation-policy')
+  const { readNewtabPresentationSeedFromUrl } = await import('@shared/internal-pages/newtab-presentation-seed')
+  const f = fixture()
+  f.port.seed = () => buildNewtabPresentationSeed(
+    { id: 'owned', name: 'Profile', colorId: 'blue', createdAt: 1, updatedAt: 1 },
+    { declaredChatDefaults: null },
+  )
+  f.port.conversation = async (conversationId, profileId) => ({
+    conversationId, profileId, scopeId: 'no-project:owned:1', sessionId: 'session',
+    label: 'Private title', persistenceRootPath: '/private/work',
+    createdAt: 1, updatedAt: 1, lastUsedAt: 1,
+    runtime: { status: 'conversation-scoped', selection: { provider: 'codex-bridge', model: 'codex-bridge/gpt-5.4' } },
+  })
+  await f.service.execute('open', { url: 'radius://chat/?id=saved' })
+  const destination = String(f.calls[0].options.url)
+  const seed = readNewtabPresentationSeedFromUrl(destination)
+  assert.equal(seed?.runtime.scope, 'tab')
+  assert.equal(seed.runtime.selection.model, 'codex-bridge/gpt-5.4')
+  assert.equal(seed.profile.id, 'owned')
+  assert.doesNotMatch(decodeURIComponent(destination), /Private title|private\/work/)
+})
+
+test('opening a saved conversation rechecks the window profile after the lookup', async () => {
+  const f = fixture()
+  f.port.conversation = async () => {
+    f.profile()
+    return null
+  }
+  await assert.rejects(f.service.execute('open', { url: 'radius://chat/?id=saved' }), /authorized/)
+  assert.equal(f.calls.length, 0)
+})

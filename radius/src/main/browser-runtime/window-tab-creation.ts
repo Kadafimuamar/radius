@@ -2,7 +2,10 @@ import { electronWindowDriver, type NativeSessionWindow, type WindowSessionPolic
 import { prepareWindowCreationUrl } from './split-url-policy'
 import { browserShellMetadataWithTabExtras, browserShellTabExtrasFromMetadata } from '@shared/tabs/tab-extras'
 import { isValidAddressBarUrl, normalizeAddressBarInput } from '@shared/navigation/omnibox/url'
-import { withInitialChatComposerFocus } from '@shared/chat/chat-url'
+import type { BrowserShellChatConversationIndexEntry } from '@shared/chat/history-contracts'
+import { newtabPresentationSeedWithRuntimePatch, tabScopedNewtabPresentationSeed } from '@shared/internal-pages/newtab-presentation-policy'
+import { readNewtabPresentationSeedFromUrl, withNewtabPresentationSeed } from '@shared/internal-pages/newtab-presentation-seed'
+import { parseChatPageUrl, withInitialChatComposerFocus } from '@shared/chat/chat-url'
 import { isChatComposerSurfaceUrl } from '@shared/tabs/chat-composer-surface'
 import type { NewtabSeedResolver } from './split-url-policy'
 import { workspaceTabExtras, type WorkspaceTabDescriptor } from '@shared/tabs/workspace-tab-descriptor'
@@ -17,6 +20,7 @@ export interface WindowTabCreationPort {
   authorize(): () => boolean
   profileId(): string
   seed: NewtabSeedResolver
+  conversation?(id: string, profileId: string): Promise<BrowserShellChatConversationIndexEntry | null>
   promoteWarm?(url: string): number | null
   workspace?(request: WorkspaceTabDescriptor): Promise<WorkspaceTabDescriptor>
   focus(tabId: number, mode: CreatedTabFocus): Promise<void>
@@ -47,6 +51,16 @@ export class WindowTabCreationService {
     const url = raw ? normalizeAddressBarInput(raw, isValidAddressBarUrl) : this.port.policy.newTabOptions().url
     if (typeof url !== 'string' || !url) throw Error('Invalid tab creation URL')
     const destinationPath = parseTerminalPopoutPageUrl(url)?.projectPath ?? parseProjectGitDiffPageUrl(url)?.projectPath
+    // Read the saved model before capturing the native anchor. Only the
+    // presentation travels to the tab, never journal or workspace data.
+    const chatId = parseChatPageUrl(url)
+    const entry = chatId && this.port.conversation && !readNewtabPresentationSeedFromUrl(url)
+      ? await this.port.conversation(chatId, profile).catch(error => {
+          this.port.report?.(error)
+          return null
+        })
+      : null
+    if (!current()) throw Error('Tab creation is no longer authorized')
     const before = this.port.window.getBrowserTabModelSnapshot()
     if (value.expectedRevision !== undefined && (!Number.isSafeInteger(value.expectedRevision) || value.expectedRevision !== before.revision)) {
       throw Error('The tab creation command is stale')
@@ -75,7 +89,14 @@ export class WindowTabCreationService {
     const prepared = prepareWindowCreationUrl(model, placement, url, value.tabExtras, profile, this.port.seed,
       workspace ? workspaceTabExtras(workspace) : undefined)
     if (prepared.transferUrl) throw Error('Terminal transfers require the scoped terminal creation command')
-    const destination = mode === 'chat-composer' ? withInitialChatComposerFocus(prepared.url) : prepared.url
+    let destination = mode === 'chat-composer' ? withInitialChatComposerFocus(prepared.url) : prepared.url
+    if (entry?.runtime?.status === 'conversation-scoped' && parseChatPageUrl(destination) === entry.conversationId) {
+      const defaults = this.port.seed()
+      if (defaults?.profile.id === profile) {
+        const { runtime } = newtabPresentationSeedWithRuntimePatch(defaults, entry.runtime.selection)
+        destination = withNewtabPresentationSeed(destination, tabScopedNewtabPresentationSeed(defaults, runtime.selection))
+      }
+    }
     const options = this.port.policy.newTabOptions(destination, placement)
     const driver = electronWindowDriver(this.port.window, { ...this.port.policy, newTabOptions: () => ({ ...options,
       metadata: browserShellMetadataWithTabExtras(options.metadata, browserShellTabExtrasFromMetadata(prepared.metadata), false),

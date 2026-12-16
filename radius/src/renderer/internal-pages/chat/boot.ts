@@ -76,17 +76,21 @@ window.addEventListener('unhandledrejection', (event) => {
 // this again; both are idempotent).
 document.documentElement.dataset.page = 'chat'
 
-let presentationSeedStorage: Storage | null = null
-try {
-  presentationSeedStorage = window.localStorage
-} catch {
-  presentationSeedStorage = null
-}
-
 const anyUrlPresentationSeed = readNewtabPresentationSeedFromUrl(window.location.href)
 // A tab-scoped seed is this chat's own runtime. It must not take part in the
 // shared new-chat default below, which is cached for the next new tab.
 const tabScopedUrlSeed = anyUrlPresentationSeed?.runtime.scope === 'tab' ? anyUrlPresentationSeed : null
+// A tab seed supplies both profile and model. Reading the shared new-chat
+// defaults here would synchronously fetch the entire storage area and
+// could let an unrelated staged selection win over this profile.
+let presentationSeedStorage: Storage | null = null
+if (!tabScopedUrlSeed) {
+  try {
+    presentationSeedStorage = window.localStorage
+  } catch {
+    // Storage is unavailable in some private contexts.
+  }
+}
 const urlPresentationSeed = tabScopedUrlSeed ? null : anyUrlPresentationSeed
 const initialComposerFocus = hasInitialChatComposerFocus(window.location.href)
 const stagedPresentationSeed = readStagedNewtabPresentationSeed(
@@ -125,7 +129,7 @@ const chatBootRuntime: ChatBootRuntime | null = (() => {
 })()
 ;(window as Window & { __radiusChatBootRuntime?: ChatBootRuntime })
   .__radiusChatBootRuntime = chatBootRuntime ?? undefined
-applyInternalPagePrivateState(presentationSeed?.profile.offTheRecord === true)
+applyInternalPagePrivateState(presentationSeed?.profile.offTheRecord === true, !tabScopedUrlSeed)
 
 if (anyUrlPresentationSeed || initialComposerFocus) {
   const cleanUrl = stripInitialChatComposerFocus(

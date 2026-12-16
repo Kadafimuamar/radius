@@ -6,6 +6,18 @@ import { CHAT_CONVERSATIONS_UPSERT_CHANNEL, CHAT_CONVERSATION_LOOKUP_CHANNEL,
   type ChatConversationLookupRequest } from '@shared/chat/history-contracts'
 import type { ChatStorage } from './chat-storage-contracts'
 
+export async function lookupProfileConversation(
+  storage: Pick<ChatStorage, 'lookupConversation'>,
+  conversationId: string,
+  profileId: string,
+) {
+  const entry = await storage.lookupConversation(conversationId)
+  if (!entry || (entry.profileId && entry.profileId !== profileId)) return null
+  if (!entry.profileId && entry.scopeId.startsWith('no-project:')
+    && !entry.scopeId.startsWith(`no-project:${profileId}:`)) return null
+  return entry
+}
+
 /** Register inexpensive routes; storage work starts only when dispatched. */
 export function registerChatStorageHistoryHandlers(storage: Pick<ChatStorage,
   'loadHistory' | 'saveHistory' | 'upsertConversations' | 'lookupConversation'>,
@@ -14,14 +26,11 @@ onConversationIndexChanged: () => void = () => {}): void {
     const window = BrowserWindow.fromWebContents(event.sender)
     const profileId = window && getProfileWindowManager().getWindowProfileId(window.id)
     if (!profileId || typeof request?.conversationId !== 'string') return null
-    const entry = await storage.lookupConversation(request.conversationId)
+    const entry = await lookupProfileConversation(storage, request.conversationId, profileId)
     // The asynchronous query cannot carry a prior profile's entry across a
     // window/profile handoff.
     if (!window || window.isDestroyed() || event.sender.isDestroyed()
       || getProfileWindowManager().getWindowProfileId(window.id) !== profileId) return null
-    if (!entry || (entry.profileId && entry.profileId !== profileId)) return null
-    if (!entry.profileId && entry.scopeId.startsWith('no-project:')
-      && !entry.scopeId.startsWith(`no-project:${profileId}:`)) return null
     return entry
   })
   ipcMain.handle(CHAT_HISTORY_LOAD_CHANNEL, (_event, request: ChatHistoryLoadRequest) => storage.loadHistory(request))
