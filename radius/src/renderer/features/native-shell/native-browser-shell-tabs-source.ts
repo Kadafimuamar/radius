@@ -325,6 +325,10 @@ function mergeDefinedObservedState(
   if (!managerState) return workspaceState
   const merged: Record<string, unknown> = { ...workspaceState }
   for (const [key, value] of Object.entries(managerState)) {
+    // Per-holder events may arrive before the window selection transaction.
+    // Publish its complete highlight set with the matching active tab, including
+    // any selected split siblings, instead of an intermediate mixed selection.
+    if (key === 'highlighted' && workspaceState.highlighted !== undefined) continue
     if (value !== undefined) merged[key] = value
   }
   return merged as WebContentsObservedState

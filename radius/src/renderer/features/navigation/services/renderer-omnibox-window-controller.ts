@@ -188,10 +188,15 @@ export class RendererOmniboxWindowController {
       !binding.enabled || binding.activeTabId !== entry.splitPicker.tabId
     )) this.finishSplitPicker(entry, entry.splitPicker, false)
 
-    this.searchProviders.update(owner, {
-      fallbackProvider: this.host.getFallbackSearchProvider(),
-      webContents: binding.webContents,
-    })
+    // The main-owned omnibox resolves its profile provider in WindowOmnibox.
+    // Only renderer-owned sessions need a per-WebContents engine listener.
+    // The split picker acquires its own source in activate().
+    if (!isMainOwnedWindow()) {
+      this.searchProviders.update(owner, {
+        fallbackProvider: this.host.getFallbackSearchProvider(),
+        webContents: binding.webContents,
+      })
+    }
 
     entry.focusedSession.update({
       acceptsFocusRequests: binding.acceptsFocusRequests,
@@ -382,12 +387,14 @@ export class RendererOmniboxWindowController {
     // tab strip. Keep its profile observation separate from surface updates.
     let autocompleteSource: OmniboxCapableWebContents | null = null
     const autocompleteOwner = {}
+    const transientProvider = splitPicker && isMainOwnedWindow()
     let submitting = false
     let cleanupRequested = false
     const releaseAutocomplete = () => {
       cleanupRequested = true
-      if (submitting || !autocompleteSource) return
-      this.searchProviders.release(autocompleteOwner)
+      if (submitting) return
+      if (autocompleteSource || transientProvider) this.searchProviders.release(autocompleteOwner)
+      if (!autocompleteSource) return
       const source = autocompleteSource
       autocompleteSource = null
       if (!source.isDestroyed) source.destroy()
@@ -438,7 +445,7 @@ export class RendererOmniboxWindowController {
         autocompleteSource = this.host.createAutocompleteSource()
       }
       const suggestionSource = binding.webContents ?? autocompleteSource
-      const searchProvider = this.searchProviders.update(autocompleteSource ? autocompleteOwner : entry.owner, {
+      const searchProvider = this.searchProviders.update(autocompleteSource || transientProvider ? autocompleteOwner : entry.owner, {
         fallbackProvider: this.host.getFallbackSearchProvider(),
         webContents: suggestionSource,
       })

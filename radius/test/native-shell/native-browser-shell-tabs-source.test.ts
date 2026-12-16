@@ -199,8 +199,8 @@ test('native tabs source follows workspace and manager authority without a React
     orderedTabIds: [1, 2],
     displayTabIds: [2, 1],
     statesById: new Map([
-      [1, { id: 1, title: 'One', url: 'https://one.test', pinned: false }],
-      [2, { id: 2, title: 'Two', url: 'https://two.test', pinned: true }],
+      [1, { id: 1, title: 'One', url: 'https://one.test', pinned: false, highlighted: false }],
+      [2, { id: 2, title: 'Two', url: 'https://two.test', pinned: true, highlighted: true }],
     ]),
     activeTabId: 2,
     groups: [],
@@ -280,8 +280,16 @@ test('native tabs source follows workspace and manager authority without a React
   assert.equal(source.getSnapshot().tabs, accepted.tabs)
   assert.equal(source.getSnapshot().tabSlots, accepted.tabSlots)
 
+  // Per-holder highlights arrive before the matching window selection.
+  managerSnapshot.observedStates.set(handleOne, { title: 'One observed', highlighted: true })
+  managerSnapshot.observedStates.set(handleTwo, { title: 'Two observed', canGoBack: true, highlighted: false })
+  for (const listener of managerListeners) listener()
+  assert.equal(publications, 0, 'pending highlights must not publish against the old active tab')
+  assert.deepEqual(source.getSnapshot().tabs.map(tab => tab.highlighted), [true, false])
+
   workspaceSnapshot = {
     ...workspaceSnapshot,
+    statesById: new Map([...workspaceSnapshot.statesById].map(([id, state]) => [id, { ...state, highlighted: id === 1 }])),
     workspaceRevision: 8,
     nativeRevision: 6,
     displayTabIds: [1, 2],
@@ -292,6 +300,7 @@ test('native tabs source follows workspace and manager authority without a React
   assert.deepEqual(source.getSnapshot().tabs.map((tab) => tab.tabId), [1, 2])
   assert.equal(source.getSnapshot().tabs[0]?.active, true)
 
+  assert.deepEqual(source.getSnapshot().tabs.map(tab => tab.highlighted), [true, false])
   const afterReorder = source.getSnapshot()
   managerSnapshot = {
     ...managerSnapshot,

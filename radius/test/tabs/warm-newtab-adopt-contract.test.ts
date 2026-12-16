@@ -426,7 +426,7 @@ test('fork BrowserWindow promotion shares the atomic promote + ACK + canonical h
     'v8::Local<v8::Value> BrowserWindow::MoveBrowserTab(',
   )
   assert.match(promote, /CommitPromoteDetachedCurrentWindowTab/)
-  assert.match(browserWindow, /\.SetMethod\("promoteDetachedWebContents"/)
+  assert.match(browserWindow, /\.SetMethod(?:<&BrowserWindow::PromoteDetachedWebContents>)?\(\s*"promoteDetachedWebContents"/)
 
   const service = readWorkspaceFile(
     'electron-dev/src/electron/shell/browser/api/electron_api_web_contents_service.cc',
