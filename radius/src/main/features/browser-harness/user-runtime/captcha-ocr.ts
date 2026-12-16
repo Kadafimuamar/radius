@@ -13,9 +13,9 @@
 import {
   readOpenAICodexCredential,
   resolveCodexResponsesUrl,
-} from '../../../lib/pi/runtime-extension/web-search/codex-auth.ts'
-import { extractSseDataBlocks } from '../../../lib/pi/runtime-extension/web-search/sse.ts'
-import { PI_CODEX_DEFAULT_MODEL_ID } from '../../../../shared/pi/model-defaults.ts'
+} from '../../../lib/web-search/codex-auth.ts'
+import { extractSseDataBlocks } from '../../../lib/web-search/sse.ts'
+import { CODEX_DEFAULT_MODEL_ID } from '../../../../shared/agent-runtime/model-defaults.ts'
 
 /** Verbatim Aside OCR prompt. */
 export const CAPTCHA_OCR_PROMPT =
@@ -35,7 +35,7 @@ const DEFAULT_TIMEOUT_MS = 30_000
 export function resolveVisualModel(): string {
   const override = process.env.INSPECTOR_CAPTCHA_VISUAL_MODEL?.trim()
   if (override) return override
-  return PI_CODEX_DEFAULT_MODEL_ID
+  return CODEX_DEFAULT_MODEL_ID
 }
 
 export type VisualOcrInput = {
@@ -121,8 +121,8 @@ export async function runVisualOcr(input: VisualOcrInput): Promise<string | null
       headers: {
         Authorization: 'Bearer ' + credential.accessToken,
         'chatgpt-account-id': credential.accountId,
-        originator: 'pi',
-        'User-Agent': 'pi (radius browser)',
+        originator: 'radius',
+        'User-Agent': 'Radius',
         'OpenAI-Beta': 'responses=experimental',
         accept: 'text/event-stream',
         'content-type': 'application/json',

@@ -1,7 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { recordChatLastUsedRuntime } from '@shared/chat/last-used-runtime'
 import { isAgentPermissionSetting, type AgentPermissionSetting } from '@shared/chat/agent-permission-settings'
-import { isPiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import { isRuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import { SETTINGS_PREFERENCES_UPDATED_EVENT } from '@shared/settings/channels'
 import { getNativeSettingsPreferences, updateNativeSettingsPreferences } from './settings-preferences-store'
 import { getSettingsPreferencesPayload } from './settings-preferences-payload'
@@ -59,7 +59,7 @@ export function setNativeDefaultChatModel(model: string): void {
 }
 
 export function setNativeDefaultChatEffort(effort: string): void {
-  if (!isPiCodexIntelligenceLevel(effort)) return
+  if (!isRuntimeIntelligenceLevel(effort)) return
   writeRadiusDeclaredChatDefaults({ intelligenceLevel: effort })
   alignLastUsedRuntimeWithDeclaredDefault({ intelligenceLevel: effort })
   broadcastSettingsPreferences()

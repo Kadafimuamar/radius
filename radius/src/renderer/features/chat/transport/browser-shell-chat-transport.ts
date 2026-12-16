@@ -16,7 +16,7 @@ import { setUnthrottledInterval } from '../lib/unthrottled-interval'
 import { debugChatSend, warnChatSend } from '../debug/chat-send-debug-log'
 import { debugHarnessSelection, warnHarnessSelection } from '../debug/harness-selection-debug-log'
 import { capabilitiesForRuntimeProvider } from '../runtime/browser-shell-runtime-provider-data'
-import { isPiCodexIntelligenceLevel, isPiCodexSpeed } from '@shared/pi/codex-runtime-settings'
+import { isRuntimeIntelligenceLevel, isRuntimeSpeed } from '@shared/agent-runtime/model-controls'
 import {
   resolveBrowserShellRuntimeSelection,
   runtimeSelectionForProviderExecution,
@@ -184,8 +184,8 @@ function effectiveRuntimeForRequest(
       ...(request.provider ? { provider: request.provider } : {}),
       ...(request.model ? { model: request.model } : {}),
       ...(request.credentialSource ? { credentialSource: request.credentialSource } : {}),
-      ...(isPiCodexIntelligenceLevel(request.intelligenceLevel) ? { intelligenceLevel: request.intelligenceLevel } : {}),
-      ...(isPiCodexSpeed(request.speed) ? { speed: request.speed } : {}),
+      ...(isRuntimeIntelligenceLevel(request.intelligenceLevel) ? { intelligenceLevel: request.intelligenceLevel } : {}),
+      ...(isRuntimeSpeed(request.speed) ? { speed: request.speed } : {}),
       ...(request.agentExecutionMode ? { agentExecutionMode: request.agentExecutionMode } : {}),
     },
   })

@@ -66,7 +66,7 @@ export interface CanonicalRadiusAgentEvent {
   createdAt: number
   kind: RadiusAgentEventKind
   status?: CanonicalRadiusEventStatus
-  source: 'pi' | (string & {})
+  source: string
   runId: string
   payload: Record<string, unknown>
   raw?: unknown
@@ -81,7 +81,7 @@ export interface CanonicalRadiusEventInput {
   createdAt?: number
   kind: RadiusAgentEventKind
   status?: CanonicalRadiusEventStatus
-  source?: 'pi' | (string & {})
+  source?: string
   runId: string
   payload?: Record<string, unknown>
   raw?: unknown
@@ -110,7 +110,7 @@ export function createCanonicalRadiusAgentEvent(input: CanonicalRadiusEventInput
     createdAt: input.createdAt ?? Date.now(),
     kind: input.kind,
     ...(input.status ? { status: input.status } : {}),
-    source: input.source ?? 'pi',
+    source: input.source ?? 'unknown',
     runId: input.runId,
     payload: input.payload ?? {},
     ...(input.raw !== undefined ? { raw: input.raw } : {}),
@@ -192,7 +192,7 @@ export type NormalizedFilePatch = {
 
 /**
  * Harness-agnostic description of a completed tool call, used to derive
- * `file.patch.updated` payloads. Every harness normalizer (pi, Claude Code,
+ * `file.patch.updated` payloads. Every harness normalizer (Claude Code,
  * Codex, the chat-turn journal's legacy scrape) funnels its own tool-completion
  * shape through this so the Last-turn diffs pipeline sees one patch format.
  */
@@ -892,7 +892,7 @@ export interface AgentEventToRadiusContext {
   conversationId: string
   turnId: string
   runId?: string
-  source?: 'pi' | (string & {})
+  source?: string
   nextSeq: () => number
 }
 
@@ -918,7 +918,7 @@ export function agentEventToCanonicalRadiusEvents(
 ): CanonicalRadiusAgentEvent[] {
   const runId = context.runId ?? event.runId
   const createdAt = event.timestampMs ?? Date.now()
-  const source = context.source ?? (event.__adapter as 'pi' | undefined) ?? 'pi'
+  const source = context.source ?? (event.__adapter as string | undefined) ?? 'unknown'
   const mk = (
     kind: RadiusAgentEventKind,
     payload: Record<string, unknown> = {},

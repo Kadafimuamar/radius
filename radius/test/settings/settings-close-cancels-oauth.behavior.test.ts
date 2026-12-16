@@ -28,13 +28,13 @@ function harness(options: { platform?: string; bridgeAvailable?: boolean; releas
 
   const router = loadSourceDeclarations('src/main/features/settings/settings-router.ts', [
     'macPresenter', 'latestMacOptions', 'macRefreshTimer', 'macRefreshPreserveFocus', 'macRefreshHarnessAuthMode',
-    'piConfigRefreshTimer', 'piConfigWatcher',
-    'PI_CONFIG_REFRESH_DEBOUNCE_MS', 'SETTINGS_AGENT_AUTH_OWNER', 'settingsWorkOSAuthController',
+    'providerConfigRefreshTimer', 'providerConfigWatcher',
+    'PROVIDER_CONFIG_REFRESH_DEBOUNCE_MS', 'SETTINGS_AGENT_AUTH_OWNER', 'settingsWorkOSAuthController',
     'settingsAgentAuthFlowVersions', 'settingsHarnessOAuthFlowVersions', 'settingsHarnessOAuthFlows',
     'nextSettingsAgentAuthFlowVersion', 'isCurrentSettingsAgentAuthFlow', 'harnessOAuthFlowKey',
     'nextHarnessOAuthFlowVersion', 'isCurrentHarnessOAuthFlow', 'cancelHarnessOAuthFlowsForHarness',
-    'cancelSettingsOAuthSignInFlows', 'getMacPresenter', 'isPiConfigFile', 'schedulePiConfigRefresh',
-    'startPiConfigRefreshWatcher', 'stopPiConfigRefreshWatcher', 'closeSettingsWindow', 'shutdownSettingsRouter',
+    'cancelSettingsOAuthSignInFlows', 'getMacPresenter', 'isProviderConfigFile', 'scheduleProviderConfigRefresh',
+    'startProviderConfigRefreshWatcher', 'stopProviderConfigRefreshWatcher', 'closeSettingsWindow', 'shutdownSettingsRouter',
   ], {
     process: { platform: options.platform ?? 'darwin', env: {} },
     basename,
@@ -53,8 +53,8 @@ function harness(options: { platform?: string; bridgeAvailable?: boolean; releas
     cancelAgentAuthForOwner: (owner: string) => { cancelOwners.push(owner); return options.releasedProviders ?? [] },
     claudeOtherMacsSignIn: () => ({ cancel: () => effects.push('claude-other-macs.cancel') }),
     codexOtherMacsSignIn: () => ({ cancel: () => effects.push('codex-other-macs.cancel') }),
-    getPiAuthPath: () => '/home/.pi/agent/auth.json',
-    getPiModelsPath: () => '/home/.pi/agent/models.json',
+    getAuthPath: () => '/home/.pi/agent/auth.json',
+    getModelsPath: () => '/home/.pi/agent/models.json',
     chokidar: {
       watch: (paths: string[], watchOptions: Record<string, unknown>) => {
         const watcher = {
@@ -163,10 +163,10 @@ test('switching a harness setup lane cancels only that harness’s other lane si
     [h.router.harnessOAuthFlowKey('claude-code', 'claude-cli'), h.router.harnessOAuthFlowKey('codex', 'codex-api-key')].sort())
 })
 
-test('Pi auth and model file edits repaint open Settings once, and closing Settings stops watching', async () => {
+test('provider auth and model file edits repaint open Settings once, and closing Settings stops watching', async () => {
   const h = harness()
-  h.router.startPiConfigRefreshWatcher()
-  h.router.startPiConfigRefreshWatcher()
+  h.router.startProviderConfigRefreshWatcher()
+  h.router.startProviderConfigRefreshWatcher()
   assert.equal(h.watchers.length, 1, 'one watcher per Settings session')
   const watcher = h.watchers[0]
   assert.deepEqual([...watcher.paths], ['/home/.pi/agent/auth.json', '/home/.pi/agent/models.json'])
@@ -184,6 +184,6 @@ test('Pi auth and model file edits repaint open Settings once, and closing Setti
   h.presenters[0].deps.onClose()
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(watcher.closed, true)
-  assert.equal(h.router.piConfigWatcher, null)
+  assert.equal(h.router.providerConfigWatcher, null)
   assert.equal(h.timers.size, 0, 'a pending repaint is cancelled with the watcher')
 })

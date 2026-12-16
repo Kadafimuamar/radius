@@ -4,7 +4,7 @@ import type {
   BrowserShellRuntimeSelection,
 } from '@shared/chat/contracts'
 import { isBrowserShellPermissionMode } from '@shared/chat/agent-permission-settings'
-import type { PiCodexIntelligenceLevel, PiCodexSpeed } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel, RuntimeSpeed } from '@shared/agent-runtime/model-controls'
 import type { BrandIconName } from '@inspector/brand-icons/glyphs'
 
 export const NEWTAB_PRESENTATION_SEED_QUERY_PARAM = 'radiusPresentationSeed'
@@ -101,8 +101,8 @@ export function normalizeRuntimeSelection(value: unknown): BrowserShellRuntimeSe
     provider: provider as BrowserShellRuntimeProvider,
     model,
     ...(credentialSource ? { credentialSource } : {}),
-    intelligenceLevel: intelligenceLevel as PiCodexIntelligenceLevel,
-    speed: speed as PiCodexSpeed,
+    intelligenceLevel: intelligenceLevel as RuntimeIntelligenceLevel,
+    speed: speed as RuntimeSpeed,
     agentExecutionMode,
     ...(chatMode ? { chatMode } : {}),
     ...(permissionMode ? { permissionMode } : {}),

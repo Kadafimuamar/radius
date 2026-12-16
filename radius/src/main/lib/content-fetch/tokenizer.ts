@@ -123,7 +123,6 @@ export function getTokenizerRegistry(): TokenizerReplacementRegistry {
     const heuristic = createHeuristicTokenizer()
     // Seed the Pi harness and common model families with the heuristic
     // tokenizer until a real backend is registered at boot.
-    singleton.registerProvider('pi', heuristic)
     singleton.registerProvider('gpt-4', heuristic)
     singleton.registerProvider('gpt-5', heuristic)
   }

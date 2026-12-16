@@ -1,14 +1,3 @@
-// Pi permission router.
-//
-// The Pi harness emits a synthetic pending `tool_call` with a
-// `permissionRequest` block when it gates a tool. The renderer replies
-// via a single IPC channel (`CHAT_PERMISSION_REPLY_CHANNEL`); this module
-// owns the waiter map keyed by `permissionId`.
-//
-// We key on `permissionId` rather than `(requestId, permissionId)`
-// because Pi generates globally unique ids. If that changes, thread the
-// requestId into the key.
-
 import type {
   AgentPermissionDecisionId,
   AgentPermissionDecisionOption,

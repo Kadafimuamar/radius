@@ -343,7 +343,7 @@ test('Codex harness settings config exposes CLI and API-key setup lanes', () => 
     'codex-config',
     'codex-api-key',
   ])
-  assert.equal(codex?.setupLanes[0]?.piProvider, undefined)
+  assert.equal(codex?.setupLanes[0]?.inferenceProvider, undefined)
   assert.equal(codex?.setupLanes[0]?.label, 'CLI')
   assert.equal(codex?.setupLanes[0]?.description, 'Use your existing Codex login, config.toml, and provider environment')
   assert.equal(codex?.setupLanes[0]?.credentialType, 'ambient')

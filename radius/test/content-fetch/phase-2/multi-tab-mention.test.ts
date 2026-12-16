@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { preparePiPrompt } from '../../../src/main/lib/pi/pi-prompt-builder.ts'
+import { safeBuildTabContextBlock } from '../../../src/main/lib/content-fetch/tab-context-prompt.ts'
 import {
   getEffectiveTabAttachmentDescriptors,
   resolveTabAttachments,
@@ -108,14 +108,12 @@ async function resolveMentionPrompt(
         resolvedTabAttachments,
       },
     }
-    const prepared = await preparePiPrompt(request, '/tmp/root')
+    const prepared = safeBuildTabContextBlock(request)
     assert.ok(prepared)
     return {
       attachment,
       calls,
-      prompt: prepared.parts
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join('\n'),
+      prompt: prepared,
       resolvedUrls: resolvedTabAttachments.map((resolved) => resolved.descriptor.url),
     }
   } finally {

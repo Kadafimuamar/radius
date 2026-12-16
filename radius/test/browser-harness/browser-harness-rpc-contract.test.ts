@@ -109,18 +109,6 @@ test('browser harness RPC transport sets timeout and propagates JSON-RPC errors'
   assert.match(source, /authorization: 'Bearer ' \+ endpointConfig\.token/)
 })
 
-test('Pi browser harness RPC client delegates to the shared transport with env endpoint', async () => {
-  const source = await readFile(
-    join(repoRoot, 'radius/src/main/lib/pi/runtime-extension/browser-harness/rpc-client.ts'),
-    'utf8',
-  )
-
-  assert.match(source, /INSPECTOR_BROWSER_HARNESS_RPC_URL/)
-  assert.match(source, /INSPECTOR_BROWSER_HARNESS_RPC_TOKEN/)
-  assert.match(source, /from '\.\.\/\.\.\/\.\.\/browser-use\/rpc\.ts'/)
-  assert.match(source, /readBrowserHarnessContext\(\)/)
-})
-
 test('geometry subscriptions require auth and release listeners on disconnect and server shutdown', async () => {
   let calls = 0, disposed = 0
   const server = new BrowserHarnessRpcServer(async () => null, (targetId, send) => {

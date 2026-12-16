@@ -10,7 +10,6 @@ export const browserHarnessExtensionManifest = defineRadiusExtensionManifest({
   version: '0.1.0',
   trustLevel: 'builtin',
   permissions: [
-    'agent.pi-extension',
     'agent.tools',
     'browser.tabs.read',
     'browser.tabs.write',
@@ -21,22 +20,6 @@ export const browserHarnessExtensionManifest = defineRadiusExtensionManifest({
     'filesystem.read',
     'filesystem.write',
   ],
-  agent: {
-    pi: {
-      entry: { path: './pi-browser-harness.cjs', exportName: 'activateBrowserHarness' },
-      permissions: [
-        'agent.tools',
-        'browser.tabs.read',
-        'browser.tabs.write',
-        'browser.page.read',
-        'browser.page.write',
-        'browser.page.inject',
-        'browser.navigation',
-        'filesystem.read',
-        'filesystem.write',
-      ],
-    },
-  },
   metadata: {
     builtIn: true,
     learnedArtifacts: ['helpers', 'domain-skills', 'interaction-skills', 'workflow-skills'],

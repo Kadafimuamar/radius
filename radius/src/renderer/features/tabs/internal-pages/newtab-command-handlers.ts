@@ -37,9 +37,9 @@ import type { BrowserShellWorkspaceKind } from '@shared/worktrees/contracts'
 import { isBrowserShellPermissionMode } from '@shared/chat/agent-permission-settings'
 import type { BrowserShellPermissionMode } from '@shared/chat/contracts'
 import {
-  isPiCodexIntelligenceLevel,
-  type PiCodexIntelligenceLevel,
-} from '@shared/pi/codex-runtime-settings'
+  isRuntimeIntelligenceLevel,
+  type RuntimeIntelligenceLevel,
+} from '@shared/agent-runtime/model-controls'
 import {
   recordBenchmarkDuration,
   recordBenchmarkEvent,
@@ -101,7 +101,7 @@ interface NewtabCommandCallbacks {
   }) => void
   onDefaultBrowserStatusRequest: () => Promise<DefaultBrowserStatus> | DefaultBrowserStatus
   onSetDefaultBrowser: () => Promise<SetDefaultBrowserResponse> | SetDefaultBrowserResponse
-  onSetDefaultChatEffort: (effort: PiCodexIntelligenceLevel) => Promise<unknown> | unknown
+  onSetDefaultChatEffort: (effort: RuntimeIntelligenceLevel) => Promise<unknown> | unknown
   onSetDefaultChatPermissions: (permissionMode: BrowserShellPermissionMode) => Promise<unknown> | unknown
   onReady: (request: { browserTabId: number }) => void
 }
@@ -728,7 +728,7 @@ export function createNewtabCommandHandlers(callbacks: NewtabCommandCallbacks) {
 
   const handleSetDefaultChatEffort = (rawPayload: unknown) => {
     const payload = toPageMessagePayload(rawPayload)
-    if (!isPiCodexIntelligenceLevel(payload.effort)) return
+    if (!isRuntimeIntelligenceLevel(payload.effort)) return
     if (shouldSkipDuplicateMessage('newtab:set-default-chat-effort', payload)) return
     void Promise.resolve(onSetDefaultChatEffort(payload.effort)).catch((error: unknown) => {
       console.warn('[browser-shell] failed to set default chat effort', error)

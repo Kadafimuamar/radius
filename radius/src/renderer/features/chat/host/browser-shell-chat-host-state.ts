@@ -4,11 +4,11 @@ import type {
   BrowserShellRuntimeSelection,
 } from '@shared/chat/contracts'
 import {
-  PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  PI_CODEX_DEFAULT_SPEED,
-  parsePiCodexIntelligenceLevel,
-  parsePiCodexSpeed,
-} from '@shared/pi/codex-runtime-settings'
+  RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  RUNTIME_DEFAULT_SPEED,
+  parseRuntimeIntelligenceLevel,
+  parseRuntimeSpeed,
+} from '@shared/agent-runtime/model-controls'
 import type { BrowserTabFaviconStatus } from '@renderer/features/tabs/lib/browser-tab-display-metadata'
 import {
   clampRuntimeIntelligenceLevelForRuntimeModel,
@@ -70,15 +70,15 @@ export const CHAT_HOST_REDUCER_DEPS: ChatHostReducerDeps = {
   normalizeRuntimeProvider: normalizeBrowserShellRuntimeProvider,
   defaultModelForProvider,
   credentialSourceForRuntimeModel,
-  defaultIntelligenceLevel: PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  defaultSpeed: PI_CODEX_DEFAULT_SPEED,
+  defaultIntelligenceLevel: RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  defaultSpeed: RUNTIME_DEFAULT_SPEED,
   normalizeIntelligenceLevel: (level, model) => (
     model
       ? clampRuntimeIntelligenceLevelForRuntimeModel(model, level)
-      : parsePiCodexIntelligenceLevel(level)
+      : parseRuntimeIntelligenceLevel(level)
   ),
   normalizeSpeed: (speed, model) => (
-    model ? clampRuntimeSpeedForRuntimeModel(model, speed) : parsePiCodexSpeed(speed)
+    model ? clampRuntimeSpeedForRuntimeModel(model, speed) : parseRuntimeSpeed(speed)
   ),
 }
 

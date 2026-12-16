@@ -11,7 +11,7 @@ import {
 } from '@renderer/shared/appearance/renderer-appearance-store'
 import type { BrowserShellPermissionMode } from '@shared/chat/contracts'
 import type { AppearanceSnapshot } from '@shared/appearance/contracts'
-import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import {
   type ChatCommandBridgeDeps,
 } from '../hooks/chat-command-bridge'
@@ -48,7 +48,7 @@ interface RendererChatInternalPageStateSource<T> {
 export interface RendererChatInternalPageRuntimeBinding {
   source: ChatInternalPageSource
   focusContentViewGuestForTab: (tabId: number) => boolean
-  setDefaultChatEffort: (effort: PiCodexIntelligenceLevel) => Promise<unknown>
+  setDefaultChatEffort: (effort: RuntimeIntelligenceLevel) => Promise<unknown>
   setDefaultChatPermissions: (permissionMode: BrowserShellPermissionMode) => Promise<unknown>
 }
 

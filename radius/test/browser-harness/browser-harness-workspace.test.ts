@@ -31,9 +31,6 @@ import { buildRadiusCoreChatPageUrl } from '../../src/shared/chat/chat-url.ts'
 import type { RadiusAgentHostBrowserHarnessContext } from '../../src/shared/agent-runtime/agent-host-contracts.ts'
 
 const repoRoot = join(import.meta.dirname, '../../..')
-const runtimeExtensionDir = join(repoRoot, 'radius/src/main/lib/pi/runtime-extension')
-// The harness-agnostic browser-use primitive (tool factory, schemas, redaction) lives
-// beside the pi extension and is bundled into it; the aggregate spans both trees.
 const browserUseDir = join(repoRoot, 'radius/src/main/lib/browser-use')
 
 async function walkRuntimeExtensionFiles(dir: string): Promise<string[]> {
@@ -48,7 +45,6 @@ async function walkRuntimeExtensionFiles(dir: string): Promise<string[]> {
 
 async function readRuntimeExtensionAggregate(): Promise<string> {
   const files = [
-    ...(await walkRuntimeExtensionFiles(runtimeExtensionDir)),
     ...(await walkRuntimeExtensionFiles(browserUseDir)),
   ]
   const sources = await Promise.all(files.map((file) => readFile(file, 'utf8')))
@@ -131,21 +127,14 @@ function makeContext(url = 'https://docs.example.com/guide/start'): RadiusAgentH
   }
 }
 
-test('browser harness built-in extension declares Pi and browser permissions', async () => {
+test('browser harness built-in extension declares browser permissions', async () => {
   const extensionSource = await readFile(
     join(repoRoot, 'radius/src/main/features/browser-harness/workspace/browser-harness-extension.ts'),
     'utf8',
   )
-  const chatCoreSource = await readFile(
-    join(repoRoot, 'packages/chat-core/src/agent/radius-extension.ts'),
-    'utf8',
-  )
-
   assert.match(extensionSource, /id: BROWSER_HARNESS_EXTENSION_ID/)
   assert.match(extensionSource, /trustLevel: 'builtin'/)
-  assert.match(extensionSource, /agent:\s*\{[\s\S]*pi:\s*\{[\s\S]*entry:/)
   for (const permission of [
-    'agent.pi-extension',
     'agent.tools',
     'browser.tabs.read',
     'browser.page.read',
@@ -156,8 +145,6 @@ test('browser harness built-in extension declares Pi and browser permissions', a
   ]) {
     assert.match(extensionSource, new RegExp(permission.replace('.', '\\.')))
   }
-  assert.match(chatCoreSource, /permissions\.add\('agent\.pi-extension'\)/)
-  assert.match(chatCoreSource, /manifest\.agent\.pi\.permissions/)
 })
 
 test('browser harness workspace keys are stable per profile/project identity', () => {
@@ -849,32 +836,7 @@ test('browser harness exposes the active native surface and keeps legacy RPC ren
     join(repoRoot, 'radius/assets/default-skills/radius-browser-harness/SKILL.md'),
     'utf8',
   )
-  const agentSystemPrompt = await readFile(
-    join(runtimeExtensionDir, 'agent-system-prompt.md'),
-    'utf8',
-  )
   const runtimeExtensionAggregate = await readRuntimeExtensionAggregate()
-  const toolNamesSource = await readFile(
-    join(runtimeExtensionDir, 'tools/tool-names.ts'),
-    'utf8',
-  )
-
-  const activeToolSource = toolNamesSource.slice(
-    toolNamesSource.indexOf('export const BROWSER_HARNESS_TOOL_NAMES = ['),
-    toolNamesSource.indexOf('] as const'),
-  )
-  assert.deepEqual(
-    Array.from(activeToolSource.matchAll(/'([^']+)'/g), (match) => match[1]),
-    [
-      'browser_observe',
-      'browser_navigate',
-      'browser_tabs',
-      'browser_claim_tab',
-      'browser_run',
-      'browser_save_skill',
-    ],
-  )
-
   for (const method of [
     'browser_observe',
     'browser_navigate',
@@ -925,8 +887,6 @@ test('browser harness exposes the active native surface and keeps legacy RPC ren
   assert.match(browserHarnessPrompt, /tools:\n {2}- browser_observe[\s\S]* {2}- figma_copy_svg/)
   assert.match(browserHarnessPrompt, /## Sharing progress updates/)
   assert.match(browserHarnessPrompt, /Use existing browser authentication when available/)
-  assert.match(agentSystemPrompt, /Follow the injected Browser Harness system skill/)
-  assert.doesNotMatch(agentSystemPrompt, /The efficient default path is browser_run/)
   assert.match(browserHarnessPrompt, /tab\.query\.searchPage/)
   assert.match(browserHarnessPrompt, /tab\.query\.findText/)
   assert.match(browserHarnessPrompt, /tab\.query\.findElements/)

@@ -12,19 +12,18 @@ import {
   type BrowserShellAgentHarnessConnectResponse,
 } from '@shared/agent-auth/contracts'
 import {
-  getPiInferenceProviderDefinition,
-  parsePiInferenceProviderId,
-  PI_DEFAULT_INFERENCE_PROVIDER_ID,
-  PI_INFERENCE_PROVIDERS,
-  type PiInferenceProviderId,
-} from '@shared/pi/inference-providers'
+  getInferenceProviderDefinition,
+  parseInferenceProviderId,
+  DEFAULT_INFERENCE_PROVIDER_ID,
+  INFERENCE_PROVIDERS,
+  type InferenceProviderId,
+} from '@shared/agent-auth/inference-providers'
 
 import {
-  clearPiOAuthProviderAuth,
-  getPiProviderAuthStatus,
-  loginToPiOAuthProvider,
-} from '@main/lib/pi/pi-auth'
-import { resetIdlePiSessions } from '@main/lib/pi/pi-runtime-lifecycle'
+  clearOAuthProviderAuth,
+  getProviderAuthStatus,
+  loginToOAuthProvider,
+} from '@main/lib/agent-auth/provider-auth'
 import { remoteProjectOf } from '@main/lib/remote-macs/remote-project'
 import {
   getRuntimeManagedAgentAuthStatus,
@@ -60,7 +59,7 @@ type AgentAuthSubscriberKey = AgentAuthFlowOwner | typeof UNOWNED_AGENT_AUTH_SUB
 type AgentAuthDeviceCodeState = {
   latest?: AgentAuthDeviceCodeInfo
 }
-const connectInFlightByProvider = new Map<PiInferenceProviderId, {
+const connectInFlightByProvider = new Map<InferenceProviderId, {
   controller: AbortController
   subscribers: Map<AgentAuthSubscriberKey, AgentAuthConnectOptions>
   deviceCodeState: AgentAuthDeviceCodeState
@@ -127,21 +126,16 @@ export async function getAgentAuthStatuses(
   options: { includeRuntimeManagedExtensions?: boolean } = {},
 ): Promise<BrowserShellAgentAuthStatuses> {
   const statuses = {} as BrowserShellAgentAuthStatuses
-  let firstConnectedProvider: PiInferenceProviderId | null = null
-  let firstError: string | undefined
 
-  for (const provider of PI_INFERENCE_PROVIDERS) {
+  for (const provider of INFERENCE_PROVIDERS) {
     try {
-      const authStatus = await getPiProviderAuthStatus(provider.id)
+      const authStatus = await getProviderAuthStatus(provider.id)
       const connected = authStatus.connected
       statuses[provider.id] = {
         connected,
         source: connected ? provider.id : 'none',
         credentialSource: authStatus.source,
         credentialType: authStatus.credentialType,
-      }
-      if (connected && !firstConnectedProvider) {
-        firstConnectedProvider = provider.id
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -152,20 +146,7 @@ export async function getAgentAuthStatuses(
         credentialType: 'none',
         error: message,
       }
-      firstError ??= message
     }
-  }
-
-  statuses.pi = {
-    connected: firstConnectedProvider !== null,
-    source: firstConnectedProvider ?? 'none',
-    credentialSource: firstConnectedProvider
-      ? statuses[firstConnectedProvider]?.credentialSource
-      : 'none',
-    credentialType: firstConnectedProvider
-      ? statuses[firstConnectedProvider]?.credentialType
-      : 'none',
-    error: firstConnectedProvider ? undefined : firstError,
   }
 
   if (options.includeRuntimeManagedExtensions !== false) {
@@ -206,33 +187,33 @@ function isAgentAuthCancellationError(error: unknown): boolean {
 }
 
 function notifyAgentAuthDeviceCodeSubscriber(
-  providerId: PiInferenceProviderId,
+  providerId: InferenceProviderId,
   subscriber: AgentAuthConnectOptions,
   info: AgentAuthDeviceCodeInfo,
 ): void {
   try {
     subscriber.onDeviceCode?.(info)
   } catch (error) {
-    console.warn(`[browser-shell:pi-auth:${providerId}] device code subscriber failed:`, error)
+    console.warn(`[browser-shell:provider-auth:${providerId}] device code subscriber failed:`, error)
   }
 }
 
 async function connectAgentAuthOnce(
-  providerId: PiInferenceProviderId,
+  providerId: InferenceProviderId,
   signal: AbortSignal,
   deviceCodeState: AgentAuthDeviceCodeState,
   getSubscribers: () => readonly AgentAuthConnectOptions[],
 ): Promise<AgentAuthResult> {
-  const provider = getPiInferenceProviderDefinition(providerId)
+  const provider = getInferenceProviderDefinition(providerId)
   if (provider.authKind !== 'oauth') {
     return {
       ok: false,
-      message: `${provider.label} is configured through Pi auth.json, environment variables, or models.json. Open Settings > Agents and use Configure instead of browser login.`,
+      message: `${provider.label} is configured through provider auth.json, environment variables, or models.json. Open Settings > Agents and use Configure instead of browser login.`,
     }
   }
 
   try {
-    await loginToPiOAuthProvider(providerId, {
+    await loginToOAuthProvider(providerId, {
       signal,
       openExternal: (url) => shell.openExternal(url),
       onAuth: (info) => {
@@ -257,7 +238,7 @@ async function connectAgentAuthOnce(
         getSubscribers().some((subscriber) => subscriber.openDeviceCodeInBrowser !== false)
       ),
       onProgress: (message) => {
-        console.info(`[browser-shell:pi-auth:${providerId}]`, message)
+        console.info(`[browser-shell:provider-auth:${providerId}]`, message)
       },
       onPrompt: (prompt) => {
         if (prompt.allowEmpty) return Promise.resolve('')
@@ -266,7 +247,6 @@ async function connectAgentAuthOnce(
         ))
       },
     })
-    resetIdlePiSessions()
     emitAgentAuthChanged()
     return {
       ok: true,
@@ -293,10 +273,10 @@ function agentAuthSubscriberKey(options: AgentAuthConnectOptions): AgentAuthSubs
 }
 
 export function connectAgentAuth(
-  provider: PiInferenceProviderId = PI_DEFAULT_INFERENCE_PROVIDER_ID,
+  provider: InferenceProviderId = DEFAULT_INFERENCE_PROVIDER_ID,
   options: AgentAuthConnectOptions = {},
 ): Promise<AgentAuthResult> {
-  const providerId = parsePiInferenceProviderId(provider)
+  const providerId = parseInferenceProviderId(provider)
   const existing = connectInFlightByProvider.get(providerId)
   if (existing && !existing.controller.signal.aborted) {
     existing.subscribers.set(agentAuthSubscriberKey(options), options)
@@ -331,10 +311,10 @@ export function connectAgentAuth(
 }
 
 export function cancelAgentAuth(
-  provider: PiInferenceProviderId = PI_DEFAULT_INFERENCE_PROVIDER_ID,
+  provider: InferenceProviderId = DEFAULT_INFERENCE_PROVIDER_ID,
   owner?: AgentAuthFlowOwner,
 ): boolean {
-  const providerId = parsePiInferenceProviderId(provider)
+  const providerId = parseInferenceProviderId(provider)
   const inFlight = connectInFlightByProvider.get(providerId)
   if (!inFlight) return false
 
@@ -348,8 +328,8 @@ export function cancelAgentAuth(
   return true
 }
 
-export function cancelAgentAuthForOwner(owner: AgentAuthFlowOwner): PiInferenceProviderId[] {
-  const releasedProviders: PiInferenceProviderId[] = []
+export function cancelAgentAuthForOwner(owner: AgentAuthFlowOwner): InferenceProviderId[] {
+  const releasedProviders: InferenceProviderId[] = []
   for (const providerId of connectInFlightByProvider.keys()) {
     if (cancelAgentAuth(providerId, owner)) {
       releasedProviders.push(providerId)
@@ -359,11 +339,10 @@ export function cancelAgentAuthForOwner(owner: AgentAuthFlowOwner): PiInferenceP
 }
 
 export async function disconnectAgentAuth(
-  provider: PiInferenceProviderId = PI_DEFAULT_INFERENCE_PROVIDER_ID,
+  provider: InferenceProviderId = DEFAULT_INFERENCE_PROVIDER_ID,
 ): Promise<void> {
   cancelAgentAuth(provider)
-  await clearPiOAuthProviderAuth(parsePiInferenceProviderId(provider))
-  resetIdlePiSessions()
+  await clearOAuthProviderAuth(parseInferenceProviderId(provider))
   emitAgentAuthChanged()
 }
 

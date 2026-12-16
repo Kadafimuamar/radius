@@ -1,9 +1,9 @@
 import {
-  PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  parsePiCodexIntelligenceLevel,
-  parsePiCodexSpeed,
-  type PiCodexIntelligenceLevel,
-} from '../pi/codex-runtime-settings.ts'
+  RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  parseRuntimeIntelligenceLevel,
+  parseRuntimeSpeed,
+  type RuntimeIntelligenceLevel,
+} from '../agent-runtime/model-controls.ts'
 
 export const CODEX_BRIDGE_PROVIDER_ID = 'codex-bridge' as const
 export const CODEX_BRIDGE_ASTRA_6_2_MODEL_ID = 'gpt-6.2-astra' as const
@@ -49,7 +49,7 @@ const CODEX_BRIDGE_LEGACY_CREDENTIAL_SEGMENTS = new Set([
   'azure-openai-responses',
   CODEX_BRIDGE_CONFIG_CREDENTIAL_SOURCE,
 ])
-const CODEX_BRIDGE_REASONING_LEVELS: readonly PiCodexIntelligenceLevel[] = [
+const CODEX_BRIDGE_REASONING_LEVELS: readonly RuntimeIntelligenceLevel[] = [
   'off',
   'low',
   'medium',
@@ -185,14 +185,14 @@ export function codexUsesNativeConfigurationDefaults(model?: string | null): boo
 
 function codexIntelligenceLevelFromInput(
   level?: string | null,
-): PiCodexIntelligenceLevel {
-  const parsed = parsePiCodexIntelligenceLevel(level ?? PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL)
+): RuntimeIntelligenceLevel {
+  const parsed = parseRuntimeIntelligenceLevel(level ?? RUNTIME_DEFAULT_INTELLIGENCE_LEVEL)
   return parsed === 'minimal' ? 'off' : parsed
 }
 
 export function codexReasoningEffortFromIntelligenceLevel(
   level?: string | null,
-): PiCodexIntelligenceLevel | null {
+): RuntimeIntelligenceLevel | null {
   const parsed = codexIntelligenceLevelFromInput(level)
   if (parsed === 'off') return null
   return parsed
@@ -200,8 +200,8 @@ export function codexReasoningEffortFromIntelligenceLevel(
 
 export function supportedIntelligenceLevelsForCodexBridgeRuntimeModel(
   runtimeModelId?: string | null,
-): readonly PiCodexIntelligenceLevel[] {
-  if (!isCodexBridgeRuntimeModel(runtimeModelId)) return [PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL]
+): readonly RuntimeIntelligenceLevel[] {
+  if (!isCodexBridgeRuntimeModel(runtimeModelId)) return [RUNTIME_DEFAULT_INTELLIGENCE_LEVEL]
   const modelId = codexModelFromRuntimeModel(runtimeModelId)
   // Match Codex's model catalog, including harness-level Ultra delegation.
   if (modelId === CODEX_BRIDGE_ASTRA_6_2_MODEL_ID || modelId === CODEX_BRIDGE_SOL_6_2_MODEL_ID
@@ -232,11 +232,11 @@ export function intelligenceOptionsForCodexBridgeRuntimeModel(runtimeModelId?: s
 export function clampCodexBridgeIntelligenceLevelForRuntimeModel(
   runtimeModelId: string | null | undefined,
   level?: string | null,
-): PiCodexIntelligenceLevel {
-  if (!isCodexBridgeRuntimeModel(runtimeModelId)) return parsePiCodexIntelligenceLevel(level)
+): RuntimeIntelligenceLevel {
+  if (!isCodexBridgeRuntimeModel(runtimeModelId)) return parseRuntimeIntelligenceLevel(level)
   const requested = codexIntelligenceLevelFromInput(level)
   const supported = supportedIntelligenceLevelsForCodexBridgeRuntimeModel(runtimeModelId)
-  return supported.includes(requested) ? requested : PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL
+  return supported.includes(requested) ? requested : RUNTIME_DEFAULT_INTELLIGENCE_LEVEL
 }
 
 export function supportsCodexBridgePrioritySpeedForRuntimeModel(runtimeModelId?: string | null): boolean {
@@ -245,5 +245,5 @@ export function supportsCodexBridgePrioritySpeedForRuntimeModel(runtimeModelId?:
 }
 
 export function codexServiceTierFromSpeed(speed?: string | null): string | undefined {
-  return parsePiCodexSpeed(speed) === 'fast' ? CODEX_BRIDGE_PRIORITY_SERVICE_TIER : undefined
+  return parseRuntimeSpeed(speed) === 'fast' ? CODEX_BRIDGE_PRIORITY_SERVICE_TIER : undefined
 }

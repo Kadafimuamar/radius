@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { CODEX_BRIDGE_API_KEY_CREDENTIAL_SOURCE } from '@shared/codex/codex-bridge-runtime'
 import type { ToolDefinition } from '@main/lib/browser-use/types.ts'
-import { HOSTED_WEB_SEARCH_TOOL_DEFINITION } from '@main/lib/pi/runtime-extension/tools/web-search-tool.ts'
+import { HOSTED_WEB_SEARCH_TOOL_DEFINITION } from '@main/lib/web-search/web-search-tool.ts'
 
 import type { CodexBridgeResolvedNativeConfig } from './native-config.ts'
 

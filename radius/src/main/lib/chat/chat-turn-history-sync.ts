@@ -243,7 +243,7 @@ function completedAssistantMessage(
     parts,
     metadata: {
       createdAt: Date.now(),
-      provider: 'pi',
+      provider: request.context.runtime.provider,
       model: request.context.runtime.model,
       ...(segment ? { runId: segment.runId } : {}),
       radiusTranscriptProjection: {

@@ -54,7 +54,6 @@ test('new tab keeps one permission override while switching providers', async ()
 test('new tab settings snapshot carries the raw shared permission value', () => {
   const snapshot = runtimeGlobalSnapshotFromSettings({
     preferences: {},
-    piRuntimeModelOverrides: {},
     agentHarnessRuntimeCatalogs: {},
     agentHarnessModelCatalogs: {},
     declaredChatDefaults: {
@@ -208,7 +207,7 @@ test('thinking picks stay local while explicit Settings defaults retain their pe
   assert.match(preloadSource, /ipcRenderer\.invoke\(\s*SETTINGS_SET_DEFAULT_CHAT_EFFORT_CHANNEL,/)
   assert.match(
     mainSource,
-    /isPiCodexIntelligenceLevel\(effort\)[\s\S]*setNativeDefaultChatEffort\(effort\)/,
+    /isRuntimeIntelligenceLevel\(effort\)[\s\S]*setNativeDefaultChatEffort\(effort\)/,
   )
   assert.match(
     settingsRouterSource,

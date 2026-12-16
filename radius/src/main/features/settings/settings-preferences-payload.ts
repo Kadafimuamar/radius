@@ -2,7 +2,6 @@ import { app } from 'electron'
 
 import { getSpaceRegistry } from '@main/features/profiles/registry/space-store'
 import { resolveRadiusLocale } from '@shared/i18n'
-import { getPiRuntimeModelOverrides } from '@main/lib/pi/pi-auth'
 import { listRuntimeManagedAgentRuntimeCatalogs } from '@main/lib/agent-runtime/extensions/service'
 import { debugHarnessRuntime } from '@main/lib/agent-runtime/harness-debug-log'
 import {
@@ -21,10 +20,8 @@ import { getBrowserKeybindingsSnapshot } from '@main/lib/keybindings/keybindings
 
 export function getSettingsPreferencesPayload(): Record<string, unknown> {
   const preferences = getNativeSettingsPreferences()
-  const piRuntimeModelOverrides = getPiRuntimeModelOverrides()
   const preferencesWithRuntimeModels = {
     ...preferences,
-    piRuntimeModelOverrides,
   }
   const agentHarnessRuntimeCatalogs = listRuntimeManagedAgentRuntimeCatalogs({
     preferences: preferencesWithRuntimeModels,

@@ -39,7 +39,7 @@ import type {
   BrowserShellWorktreeStatus,
 } from '@shared/worktrees/contracts'
 import type { ChatLinkNavigationTarget } from '@shared/chat/link-navigation'
-import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import type { BrowserFocusIntent } from '@shared/tabs/browser-focus-intent'
 import type { ChatPageContextSeed } from '@shared/chat/chat-page-context'
 
@@ -66,7 +66,6 @@ export interface NewtabGlobalSnapshot {
    * steers during a running turn (⌘Enter does the opposite). Absent → steer.
    */
   enterDuringTurn?: 'queue' | 'steer'
-  piRuntimeModelOverrides?: Record<string, unknown>
   agentHarnessRuntimeCatalogs?: AgentHarnessRuntimeCatalogsByProvider
   agentHarnessModelCatalogs?: AgentHarnessModelCatalogsByProvider
   /**
@@ -350,7 +349,7 @@ export type ChatPageCommand =
   | { type: 'select-runtime'; chatId: string; runtime: Partial<BrowserShellRuntimeSelection>; userPick?: boolean }
   | { type: 'update-runtime'; chatId: string; runtime: Partial<BrowserShellRuntimeSelection> }
   | { type: 'set-default-chat-model'; model: string }
-  | { type: 'set-default-chat-effort'; effort: PiCodexIntelligenceLevel }
+  | { type: 'set-default-chat-effort'; effort: RuntimeIntelligenceLevel }
   | { type: 'set-default-chat-permissions'; permissionMode: BrowserShellPermissionMode }
   | { type: 'generate-title'; chatId: string; userMessage: string }
   | { type: 'set-draft'; chatId: string; value: string }
@@ -419,7 +418,7 @@ export const CHAT_PAGE = defineInternalPage({
     'newtab:delete-archived-project': channel<{ path: string }>(),
     'newtab:default-browser-status-request': channel<Record<string, never>>(),
     'newtab:set-default-browser': channel<{ requestId: string }>(),
-    'newtab:set-default-chat-effort': channel<{ effort: PiCodexIntelligenceLevel }>(),
+    'newtab:set-default-chat-effort': channel<{ effort: RuntimeIntelligenceLevel }>(),
     'newtab:set-default-chat-permissions': channel<{ permissionMode: BrowserShellPermissionMode }>(),
     'chat:project-branches-refresh': channel<{ projectPath: string | null } & NewtabProjectGitRequestMetadata>(),
     'chat:project-branch-checkout': channel<{ projectPath: string | null; branchName: string } & NewtabProjectGitRequestMetadata>(),

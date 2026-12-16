@@ -1,24 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { promisify } from 'node:util'
-
 import {
   FATAL_SYNC_SIGNALS,
   installFatalSignalGuard,
   setFatalSignalGuardReporter,
   type BlockedFatalSignalRegistration,
 } from '../../src/main/lib/observability/fatal-signal-guard.ts'
-import {
-  buildPiFatalSignalGuardSource,
-  PI_FATAL_SIGNAL_GUARD_STDERR_MARKER,
-} from '../../src/main/lib/pi/pi-fatal-signal-guard-source.ts'
-
-const execFileAsync = promisify(execFile)
-
 function withGuard(run: (reports: BlockedFatalSignalRegistration[]) => void): void {
   const reports: BlockedFatalSignalRegistration[] = []
   const restore = installFatalSignalGuard()
@@ -99,38 +86,4 @@ test('reports recorded before a reporter is attached are flushed to it', () => {
   } finally {
     restore()
   }
-})
-
-test('generated pi guard blocks fatal-signal listeners in a real node child', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'radius-pi-guard-'))
-  const guardPath = path.join(dir, 'pi-fatal-signal-guard.cjs')
-  await writeFile(guardPath, buildPiFatalSignalGuardSource(), 'utf8')
-
-  const probe = [
-    "process.on('SIGTRAP', () => {})",
-    "process.once('SIGABRT', () => {})",
-    "process.on('SIGTERM', () => {})",
-    "console.log(JSON.stringify({ trap: process.listenerCount('SIGTRAP'), abrt: process.listenerCount('SIGABRT'), term: process.listenerCount('SIGTERM') }))",
-  ].join(';')
-
-  const { stdout, stderr } = await execFileAsync(
-    process.execPath,
-    ['--require', guardPath, '-e', probe],
-    { timeout: 30_000 },
-  )
-
-  const counts = JSON.parse(stdout.trim()) as { trap: number; abrt: number; term: number }
-  assert.equal(counts.trap, 0, 'SIGTRAP listener must be blocked in the child')
-  assert.equal(counts.abrt, 0, 'SIGABRT listener must be blocked in the child')
-  assert.equal(counts.term, 1, 'SIGTERM listener must still register in the child')
-
-  const markerLines = stderr
-    .split('\n')
-    .filter((line) => line.startsWith(PI_FATAL_SIGNAL_GUARD_STDERR_MARKER))
-  assert.equal(markerLines.length, 2)
-  const firstReport = JSON.parse(
-    markerLines[0].slice(PI_FATAL_SIGNAL_GUARD_STDERR_MARKER.length).trim(),
-  ) as { signal: string; registrarStack: string }
-  assert.equal(firstReport.signal, 'SIGTRAP')
-  assert.match(firstReport.registrarStack, /blocked process\.on\('SIGTRAP'\)/)
 })

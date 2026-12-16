@@ -39,7 +39,7 @@ import {
 import { isChatPageUrl, withInitialChatComposerFocus } from '@shared/chat/chat-url'
 import { agentPermissionSettingFromPermissionMode } from '@shared/chat/agent-permission-settings'
 import type { BrowserShellPermissionMode } from '@shared/chat/contracts'
-import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import type { WorkspaceTabDescriptor } from '@renderer/features/tabs/lib/workspace-tab-descriptor'
 import { closeWorktreeTabs } from '../lib/close-worktree-tabs'
 import { worktreeOwnsGroupMetadata, worktreeOwnsProject } from '@shared/worktrees/tab-ownership'
@@ -2839,7 +2839,7 @@ export function useContentViewRuntime(options: {
       })
   }, [applyOptimisticNewtabRuntimePatch])
 
-  const setDefaultChatEffort = React.useCallback((effort: PiCodexIntelligenceLevel) => {
+  const setDefaultChatEffort = React.useCallback((effort: RuntimeIntelligenceLevel) => {
     const mutationId = settingsPreferencesStore.optimisticallySetDefaultChatEffort(effort)
     applyOptimisticNewtabRuntimePatch({ intelligenceLevel: effort })
 

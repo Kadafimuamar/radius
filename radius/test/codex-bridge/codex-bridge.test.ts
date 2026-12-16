@@ -68,7 +68,7 @@ import {
   codexModelFromRuntimeModel,
   parseCodexBridgeRuntimeModel,
 } from '../../src/shared/codex/codex-bridge-runtime.ts'
-import type { ToolDefinition } from '../../src/main/lib/pi/runtime-extension/types.ts'
+import type { ToolDefinition } from '../../src/main/lib/browser-use/types.ts'
 import type { BrowserShellChatEndPayload, BrowserShellChatStartRequest } from '../../src/shared/chat/contracts.ts'
 import { buildHarnessFailureReport } from '../../src/main/lib/observability/agent-harness-failure-data.ts'
 

@@ -58,7 +58,6 @@ interface GlobalSnapshotCache {
   enterDuringTurn: SettingsPreferencesSnapshot['enterDuringTurn']
   agentHarnessModelCatalogs: SettingsPreferencesSnapshot['agentHarnessModelCatalogs']
   agentHarnessRuntimeCatalogs: SettingsPreferencesSnapshot['agentHarnessRuntimeCatalogs']
-  piRuntimeModelOverrides: SettingsPreferencesSnapshot['piRuntimeModelOverrides']
   recentProjects: readonly RecentProject[]
   revision: number
   skills: SkillsStoreSnapshot['skills']
@@ -145,7 +144,6 @@ export function buildNewtabGlobalSnapshot(
       ? { permissions: settings.declaredChatDefaults.permissions }
       : {}),
     enterDuringTurn: settings.enterDuringTurn,
-    piRuntimeModelOverrides: settings.piRuntimeModelOverrides,
     agentHarnessRuntimeCatalogs: settings.agentHarnessRuntimeCatalogs,
     agentHarnessModelCatalogs: settings.agentHarnessModelCatalogs,
     ...(input.agentAuthStatuses
@@ -310,7 +308,6 @@ export class RendererNewtabSnapshotService {
       && previous.declaredChatDefaults === settings.declaredChatDefaults
       && previous.chatLastUsedRuntime === settings.chatLastUsedRuntime
       && previous.enterDuringTurn === settings.enterDuringTurn
-      && previous.piRuntimeModelOverrides === settings.piRuntimeModelOverrides
       && previous.agentHarnessRuntimeCatalogs === settings.agentHarnessRuntimeCatalogs
       && previous.agentHarnessModelCatalogs === settings.agentHarnessModelCatalogs
       && previous.agentAuthStatuses === agentAuthStatuses
@@ -325,7 +322,6 @@ export class RendererNewtabSnapshotService {
       enterDuringTurn: settings.enterDuringTurn,
       agentHarnessModelCatalogs: settings.agentHarnessModelCatalogs,
       agentHarnessRuntimeCatalogs: settings.agentHarnessRuntimeCatalogs,
-      piRuntimeModelOverrides: settings.piRuntimeModelOverrides,
       recentProjects,
       revision: (previous?.revision ?? 0) + 1,
       skills,

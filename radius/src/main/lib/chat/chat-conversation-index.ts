@@ -5,7 +5,7 @@ import {
   type StatementLike,
 } from './chat-sqlite.ts'
 
-import { isPiCodexIntelligenceLevel, isPiCodexSpeed } from '@shared/pi/codex-runtime-settings'
+import { isRuntimeIntelligenceLevel, isRuntimeSpeed } from '@shared/agent-runtime/model-controls'
 import type {
   BrowserShellChatConversationIndexEntry,
   BrowserShellChatConversationRuntime,
@@ -71,8 +71,8 @@ function normalizeRuntime(value: unknown): BrowserShellChatConversationRuntime |
       model,
       ...(provider ? { provider } : {}),
       ...(credentialSource ? { credentialSource } : {}),
-      ...(isPiCodexIntelligenceLevel(intelligenceLevel) ? { intelligenceLevel } : {}),
-      ...(isPiCodexSpeed(speed) ? { speed } : {}),
+      ...(isRuntimeIntelligenceLevel(intelligenceLevel) ? { intelligenceLevel } : {}),
+      ...(isRuntimeSpeed(speed) ? { speed } : {}),
     },
   }
 }

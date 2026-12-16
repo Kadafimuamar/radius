@@ -11,7 +11,7 @@ import {
   type TabContextTurn,
 } from '../../../src/main/lib/content-fetch/provided-tab-context.ts'
 import { attachResolvedTabContextToRequest } from '../../../src/main/lib/content-fetch/resolve-tab-attachments.ts'
-import { preparePiPrompt } from '../../../src/main/lib/pi/pi-prompt-builder.ts'
+import { safeBuildTabContextBlock } from '../../../src/main/lib/content-fetch/tab-context-prompt.ts'
 import type { BrowserShellChatStartRequest } from '../../../src/shared/chat/contracts.ts'
 
 const PAGE_URL = 'https://example.test/article'
@@ -166,9 +166,9 @@ function chatRequest(userMessageIds: string[]): BrowserShellChatStartRequest {
 }
 
 async function promptText(request: BrowserShellChatStartRequest): Promise<string> {
-  const prepared = await preparePiPrompt(request, '/tmp/root')
+  const prepared = safeBuildTabContextBlock(request)
   assert.ok(prepared)
-  return prepared.parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n')
+  return prepared
 }
 
 test('the second turn about a page names it instead of repeating its content', async () => {

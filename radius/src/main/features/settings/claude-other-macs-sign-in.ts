@@ -3,7 +3,7 @@ import { app, shell } from 'electron'
 import { getRadiusBrowserBuildMetadata } from '@main/lib/build-metadata'
 import { RemoteClaudeSignIn } from '@main/lib/claude-code/remote-sign-in'
 import { createCredentialCloudSync } from '@main/lib/cloud-agents/credential-sync'
-import { requestClaudeCodeLongLivedToken } from '@main/lib/pi/pi-auth'
+import { requestClaudeCodeLongLivedToken } from '@main/lib/agent-auth/provider-auth'
 import { getWorkOSAuthAccessToken, signInToWorkOSAuth } from '@main/lib/workos-auth'
 
 let signIn: RemoteClaudeSignIn | null = null

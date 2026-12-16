@@ -9,11 +9,11 @@ import type {
 } from '@shared/shortcuts/contracts'
 import type { ProjectGitOpenFileExternalApp } from '@shared/project-git/contracts'
 import type {
-  PiCustomProviderRowId,
-  PiInferenceProviderAuthKind,
-  PiInferenceProviderId,
-  PiInferenceProviderLogo,
-} from '@shared/pi/inference-providers'
+  CustomProviderRowId,
+  InferenceProviderAuthKind,
+  InferenceProviderId,
+  InferenceProviderLogo,
+} from '@shared/agent-auth/inference-providers'
 import type {
   BrowserShellAgentCredentialSource,
   BrowserShellAgentCredentialType,
@@ -99,8 +99,8 @@ export type NativeSettingsFieldSnapshot = {
   actionPayload?: NativeSettingsAction
 }
 
-export type NativeSettingsChatAgentId = PiInferenceProviderId | PiCustomProviderRowId | 'anthropic-api-key' | (string & {})
-export type NativeSettingsChatAgentLogo = PiInferenceProviderLogo
+export type NativeSettingsChatAgentId = InferenceProviderId | CustomProviderRowId | 'anthropic-api-key' | (string & {})
+export type NativeSettingsChatAgentLogo = InferenceProviderLogo
 export type NativeSettingsChatSetupStatus = 'configured' | 'configuring' | 'missing'
 
 export type NativeSettingsChatDetailRowSnapshot = {
@@ -135,7 +135,7 @@ export type NativeSettingsChatSetupLaneSnapshot = {
   apiKeyPlaceholder?: string
   apiKeySaveButtonLabel?: string
   apiKeySaveActionPayload?:
-    | { type: 'save-agent-api-key'; agent: PiInferenceProviderId }
+    | { type: 'save-agent-api-key'; agent: InferenceProviderId }
     | {
         type: 'submit-harness-settings'
         provider: BrowserShellRuntimeProvider
@@ -192,7 +192,7 @@ export type NativeSettingsChatAgentSnapshot = {
   /** Shared default permission policy popup (absent → no control). */
   permissionsControl?: NativeSettingsChatPermissionsControlSnapshot
   setupItems?: string[]
-  authKind?: PiInferenceProviderAuthKind
+  authKind?: InferenceProviderAuthKind
   credentialSource?: BrowserShellAgentCredentialSource
   credentialType?: BrowserShellAgentCredentialType
   setupStatus?: NativeSettingsChatSetupStatus
@@ -509,19 +509,19 @@ export type NativeSettingsAction =
     }
   | {
       type: 'connect-agent'
-      agent: PiInferenceProviderId
+      agent: InferenceProviderId
     }
   | {
       type: 'cancel-agent'
-      agent: PiInferenceProviderId
+      agent: InferenceProviderId
     }
   | {
       type: 'disconnect-agent'
-      agent: PiInferenceProviderId
+      agent: InferenceProviderId
     }
   | {
       type: 'save-agent-api-key'
-      agent: PiInferenceProviderId
+      agent: InferenceProviderId
       apiKey: string
     }
   | {
@@ -554,11 +554,11 @@ export type NativeSettingsAction =
   | {
       type: 'open-provider-config'
       target: 'auth-file' | 'models-file' | 'agent-directory'
-      agent?: PiInferenceProviderId
+      agent?: InferenceProviderId
     }
   | {
       type: 'open-provider-setup'
-      agent: PiInferenceProviderId
+      agent: InferenceProviderId
     }
   | {
       type: 'reset-preference'

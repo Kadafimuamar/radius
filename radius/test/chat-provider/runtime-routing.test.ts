@@ -335,7 +335,7 @@ test('chat turn routing fails unsupported harnesses instead of falling back to P
   assert.match(source, /const extension = getRuntimeManagedAgentExtensionForProvider\(provider\)/)
   assert.match(source, /return extension \? provider : null/)
   assert.match(source, /unsupported-runtime: Harness unavailable/)
-  assert.match(source, /active\.source !== PI_RUNTIME_PROVIDER_ID/)
+  assert.doesNotMatch(source, /PI_RUNTIME_PROVIDER_ID|runPiTurn/)
   assert.doesNotMatch(source, /getRuntimeManagedAgentExtensionForProvider\(provider\) \? provider : 'pi'/)
 })
 

@@ -49,7 +49,6 @@ type NewtabRuntimeGlobalSnapshot = Pick<
   | 'defaultRuntimeSelection'
   | 'permissions'
   | 'enterDuringTurn'
-  | 'piRuntimeModelOverrides'
   | 'agentHarnessRuntimeCatalogs'
   | 'agentHarnessModelCatalogs'
 >
@@ -62,7 +61,6 @@ export function runtimeGlobalSnapshotFromSettings(
       agentExecutionMode: 'project',
     }),
     enterDuringTurn: settingsPreferences.enterDuringTurn,
-    piRuntimeModelOverrides: settingsPreferences.piRuntimeModelOverrides,
     agentHarnessRuntimeCatalogs: settingsPreferences.agentHarnessRuntimeCatalogs,
     agentHarnessModelCatalogs: settingsPreferences.agentHarnessModelCatalogs,
   }
@@ -77,7 +75,6 @@ const EMPTY_GLOBAL: NewtabGlobalSnapshot = {
   recentProjects: [],
   archivedProjects: [],
   defaultRuntimeSelection: resolveInitialRuntimeSelection(null, { agentExecutionMode: 'project' }),
-  piRuntimeModelOverrides: {},
   agentHarnessRuntimeCatalogs: {},
   agentHarnessModelCatalogs: {},
 }
@@ -157,7 +154,6 @@ export function useNewtabSnapshot(
   const applyGlobalSnapshot = React.useCallback((detail: NewtabGlobalSnapshot | null | undefined) => {
     if (!detail) return
     applyRuntimeProviderModelsFromSettingsPreferences({
-      piRuntimeModelOverrides: detail.piRuntimeModelOverrides,
       agentHarnessRuntimeCatalogs: detail.agentHarnessRuntimeCatalogs,
       agentHarnessModelCatalogs: detail.agentHarnessModelCatalogs,
     })

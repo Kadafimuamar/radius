@@ -30,9 +30,6 @@ export function getBrowserShellRuntimeCapabilities(
   if (provider === 'antigravity') {
     return { ...UNSUPPORTED_CAPABILITIES, images: true, attachments: true, pdfs: true, mcp: true }
   }
-  if (provider === 'pi') {
-    return { ...UNSUPPORTED_CAPABILITIES, images: true, attachments: true, pdfs: true, skills: true }
-  }
   if (provider === CODEX_BRIDGE_PROVIDER_ID) {
     return {
       ...UNSUPPORTED_CAPABILITIES,

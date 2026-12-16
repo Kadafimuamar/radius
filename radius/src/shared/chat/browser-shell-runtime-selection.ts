@@ -4,13 +4,11 @@ import type {
   BrowserShellRuntimeSelection,
 } from '@shared/chat/contracts'
 import type { BrowserShellAgentAuthStatuses } from '@shared/agent-auth/contracts'
-import { PI_RUNTIME_PROVIDER_ID } from '@shared/chat/contracts'
 import { permissionModeFromAgentPermissionSetting } from '@shared/chat/agent-permission-settings'
 import {
-  PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  PI_CODEX_DEFAULT_SPEED,
-} from '@shared/pi/codex-runtime-settings'
-import { PI_DEFAULT_INFERENCE_PROVIDER_ID } from '@shared/pi/inference-providers'
+  RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  RUNTIME_DEFAULT_SPEED,
+} from '@shared/agent-runtime/model-controls'
 import { normalizeCodexBridgeRuntimeModelAlias } from '@shared/codex/codex-bridge-runtime'
 import {
   DEFAULT_AGENT_RUNTIME_PROVIDER,
@@ -50,8 +48,8 @@ export const DEFAULT_BROWSER_SHELL_RUNTIME_SELECTION: BrowserShellRuntimeSelecti
     DEFAULT_AGENT_RUNTIME_PROVIDER,
     defaultModelForProvider(DEFAULT_AGENT_RUNTIME_PROVIDER),
   ),
-  intelligenceLevel: PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  speed: PI_CODEX_DEFAULT_SPEED,
+  intelligenceLevel: RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  speed: RUNTIME_DEFAULT_SPEED,
   agentExecutionMode: 'no-project-browsing',
   permissionMode: 'default',
   chatMode: 'agent',
@@ -71,7 +69,6 @@ export function normalizeBrowserShellChatMode(
   provider: BrowserShellRuntimeProvider,
 ): BrowserShellChatMode {
   if (mode !== 'plan') return 'agent'
-  if (provider === PI_RUNTIME_PROVIDER_ID) return 'plan'
   return runtimeCatalogForProvider(provider)?.chatModes?.includes('plan') === true ? 'plan' : 'agent'
 }
 
@@ -175,11 +172,10 @@ export function resolveInitialRuntimeSelection(
   const model = declaredProvider && declared?.model
     ? runtimeModelForProvider(declaredProvider, declared.model)
     : defaultModelForProvider(provider)
-  const credentialSource = provider === PI_RUNTIME_PROVIDER_ID
-    ? undefined
+  const credentialSource =
     // A remembered sign-in is kept only while the catalog still offers the
     // model under it; otherwise the catalog's own source for the model wins.
-    : (runtimeModelOffersCredentialSource(provider, model, declared?.credentialSource)
+    (runtimeModelOffersCredentialSource(provider, model, declared?.credentialSource)
         ? declared?.credentialSource
         : undefined)
       ?? credentialSourceForRuntimeModel(provider, model) ?? declared?.credentialSource
@@ -231,10 +227,8 @@ export function resolveBrowserShellRuntimeSelection({
   const requestedModel = normalizeCodexBridgeRuntimeModelAlias(runtimePatch.model)
   const model = pinnedCredentialSource && requestedModel && providerForRuntimeModel(requestedModel) === provider
     ? requestedModel
-    : runtimeModelForProvider(provider, runtimePatch.model, PI_DEFAULT_INFERENCE_PROVIDER_ID)
-  const credentialSource = provider === PI_RUNTIME_PROVIDER_ID
-    ? undefined
-    : pinnedCredentialSource ?? credentialSourceForRuntimeModel(provider, model)
+    : runtimeModelForProvider(provider, runtimePatch.model)
+  const credentialSource = pinnedCredentialSource ?? credentialSourceForRuntimeModel(provider, model)
 
   return {
     provider,

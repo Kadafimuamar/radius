@@ -76,7 +76,6 @@ jobs:
           pnpm build:internal-pages
           pnpm build:radius-webui-resources
           pnpm build:radius-core-extension
-          pnpm build:pi-runtime-extension
           pnpm lint:release-packaging
 
       - name: Unit & packaging tests

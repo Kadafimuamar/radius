@@ -53,9 +53,9 @@ import type {
 } from '@shared/chat/contracts'
 import type { BrowserShellChatConversationIndexEntry } from '@shared/chat/history-contracts'
 import {
-  parsePiCodexIntelligenceLevel,
-  parsePiCodexSpeed,
-} from '@shared/pi/codex-runtime-settings'
+  parseRuntimeIntelligenceLevel,
+  parseRuntimeSpeed,
+} from '@shared/agent-runtime/model-controls'
 import { buildRadiusCoreChatPageUrl, parseChatPageUrl, parseSubagentPageUrl } from '@shared/chat/chat-url'
 import type { NewtabStartChatResult } from '@shared/internal-pages/newtab-commands'
 
@@ -164,8 +164,8 @@ function normalizeChatTabRuntime(
       provider: BrowserShellRuntimeProvider
       model: string
       credentialSource?: string
-      intelligenceLevel: ReturnType<typeof parsePiCodexIntelligenceLevel>
-      speed: ReturnType<typeof parsePiCodexSpeed>
+      intelligenceLevel: ReturnType<typeof parseRuntimeIntelligenceLevel>
+      speed: ReturnType<typeof parseRuntimeSpeed>
       permissionMode?: BrowserShellPermissionMode
       chatMode?: BrowserShellChatMode
     }
@@ -175,8 +175,8 @@ function normalizeChatTabRuntime(
     provider: request.provider,
     model: request.model,
     ...(request.credentialSource ? { credentialSource: request.credentialSource } : {}),
-    intelligenceLevel: parsePiCodexIntelligenceLevel(request.intelligenceLevel),
-    speed: parsePiCodexSpeed(request.speed),
+    intelligenceLevel: parseRuntimeIntelligenceLevel(request.intelligenceLevel),
+    speed: parseRuntimeSpeed(request.speed),
     ...(request.permissionMode ? { permissionMode: request.permissionMode } : {}),
     ...(request.chatMode ? { chatMode: request.chatMode } : {}),
   }

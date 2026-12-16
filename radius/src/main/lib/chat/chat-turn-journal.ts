@@ -540,7 +540,7 @@ function minimalJournalEvent(event: CanonicalRadiusAgentEvent, reason: string): 
     createdAt: sqliteNumber(event.createdAt, Date.now()),
     kind: 'system.notice',
     status: 'failed',
-    source: sqliteText(event.source, 'pi') as CanonicalRadiusAgentEvent['source'],
+    source: sqliteText(event.source, 'unknown') as CanonicalRadiusAgentEvent['source'],
     runId: sqliteText(event.runId, 'unknown-run'),
     payload: {
       level: 'warn',
@@ -565,7 +565,7 @@ function eventForJournal(event: CanonicalRadiusAgentEvent): CanonicalRadiusAgent
     createdAt: sqliteNumber(event.createdAt, Date.now()),
     kind: typeof event.kind === 'string' ? event.kind : 'system.notice',
     ...(typeof event.status === 'string' ? { status: event.status } : {}),
-    source: sqliteText(event.source, 'pi') as CanonicalRadiusAgentEvent['source'],
+    source: sqliteText(event.source, 'unknown') as CanonicalRadiusAgentEvent['source'],
     runId: sqliteText(event.runId, 'unknown-run'),
     payload: journalPayload(event.payload),
   }

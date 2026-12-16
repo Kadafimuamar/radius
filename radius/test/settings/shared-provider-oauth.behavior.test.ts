@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  getPiInferenceProviderDefinition,
-  parsePiInferenceProviderId,
-  PI_DEFAULT_INFERENCE_PROVIDER_ID,
-} from '../../src/shared/pi/inference-providers'
+  getInferenceProviderDefinition,
+  parseInferenceProviderId,
+  DEFAULT_INFERENCE_PROVIDER_ID,
+} from '../../src/shared/agent-auth/inference-providers'
 import { loadSourceDeclarations } from '../helpers/source-declarations'
 
 // Runs the real agent-auth connect/cancel bookkeeping that Settings and
@@ -26,8 +26,8 @@ function harness() {
     'notifyAgentAuthDeviceCodeSubscriber', 'connectAgentAuthOnce', 'agentAuthSubscriberKey',
     'connectAgentAuth', 'cancelAgentAuth', 'cancelAgentAuthForOwner',
   ], {
-    getPiInferenceProviderDefinition, parsePiInferenceProviderId, PI_DEFAULT_INFERENCE_PROVIDER_ID,
-    loginToPiOAuthProvider: (provider: string, options: LoginOptions) => new Promise<void>((resolve, reject) => {
+    getInferenceProviderDefinition, parseInferenceProviderId, DEFAULT_INFERENCE_PROVIDER_ID,
+    loginToOAuthProvider: (provider: string, options: LoginOptions) => new Promise<void>((resolve, reject) => {
       options.signal.addEventListener('abort', () => reject(Object.assign(new Error('Login cancelled'), { name: 'AbortError' })))
       logins.push({ ...options, provider, finish: resolve })
     }),
@@ -35,7 +35,7 @@ function harness() {
     BrowserWindow: { getFocusedWindow: () => null },
     dialog: { showMessageBox: async () => ({ response: 0 }) },
     getRadiusDialogIcon: () => undefined,
-    resetIdlePiSessions: () => effects.push('reset-idle-pi-sessions'),
+    resetIdleSessions: () => effects.push('reset-idle-pi-sessions'),
     emitAgentAuthChanged: () => effects.push('auth-changed'),
   })
   return { auth, logins, effects }

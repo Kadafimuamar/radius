@@ -12,7 +12,6 @@ import {
   type RendererTabDisplayMetadataDependencies,
 } from '../../src/renderer/features/tabs/runtime/renderer-tab-display-metadata-service.ts'
 
-import { PI_RUNTIME_PROVIDER_ID } from '../../src/shared/chat/contracts'
 import { getChatAppFavicon } from '../../src/shared/tabs/chat-app-favicon'
 import { CLAUDE_CODE_PROVIDER_ID } from '../../src/shared/claude-code/claude-code-runtime'
 import { CURSOR_AGENT_PROVIDER_ID } from '../../src/shared/cursor/cursor-agent-runtime'
@@ -149,8 +148,8 @@ test('tab display metadata service derives chrome and discard protection from wi
     const current = chat.getSnapshot()
     chat.publish({ ...current, runtimeByConversationId: { ...current.runtimeByConversationId, 'chat-2': runtime } })
   }
-  restoreRuntime({ provider: PI_RUNTIME_PROVIDER_ID })
-  assert.equal(metadata.get(2)?.faviconOverride, undefined, 'Pi needs its model to identify the inference provider')
+  restoreRuntime({ provider: 'unknown' })
+  assert.equal(metadata.get(2)?.faviconOverride, undefined, 'unknown provider needs its model to identify the inference provider')
   restoreRuntime({ provider: CURSOR_AGENT_PROVIDER_ID })
   assert.equal(metadata.get(2)?.faviconOverride, getChatAppFavicon('cursor', false))
   assert.equal(metadata.get(1)?.faviconOverride, getChatAppFavicon('claude', false))

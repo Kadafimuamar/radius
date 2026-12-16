@@ -7,7 +7,7 @@ import ts from 'typescript'
 import type { BrowserShellRuntimeSelection } from '../../src/shared/chat/contracts'
 import type { ChatPageCommand } from '../../src/shared/internal-pages/contracts/chat'
 import { sendNewtabSetDefaultChatEffort } from '../../src/shared/internal-pages/newtab-commands'
-import { isPiCodexIntelligenceLevel } from '../../src/shared/pi/codex-runtime-settings'
+import { isRuntimeIntelligenceLevel } from '../../src/shared/agent-runtime/model-controls'
 import { chatHostReducer, type ChatHostAction } from '../../src/renderer/features/chat/host/browser-shell-chat-host-reducer'
 import { CHAT_HOST_REDUCER_DEPS, createInitialBrowserShellChatHostState } from '../../src/renderer/features/chat/host/browser-shell-chat-host-state'
 import { RendererChatRuntimeService } from '../../src/renderer/features/chat/host/renderer-chat-runtime-service'
@@ -69,7 +69,7 @@ function chatPage(f: ReturnType<typeof fixture>, chatId: string | null, isStartS
     runtime,
     resolvedChatId: chatId,
     shouldUpdateSharedRuntimeDefaults: !chatId || isStartSurface,
-    isPiCodexIntelligenceLevel,
+    isRuntimeIntelligenceLevel,
     clampRuntimeIntelligenceLevelForRuntimeModel,
     applyOptimisticRuntimePatch: (patch: Partial<BrowserShellRuntimeSelection>) => { runtime = { ...runtime, ...patch } },
     stageNextTabRuntimeDefaults: (patch: Partial<BrowserShellRuntimeSelection>) => { stagedDefaults.push(patch) },

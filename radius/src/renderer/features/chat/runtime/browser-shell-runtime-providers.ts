@@ -1,4 +1,4 @@
-import { runtimeProviderIconName, piInferenceProviderIconName } from './runtime-model-icon'
+import { runtimeProviderIconName } from './runtime-model-icon'
 import * as glyphs from '@inspector/brand-icons/glyphs'
 import type { BrandIconName } from '@inspector/brand-icons/glyphs'
 import { createElement, useSyncExternalStore, type ReactNode } from 'react'
@@ -14,12 +14,7 @@ import type {
   BrowserShellChatMode,
   BrowserShellRuntimeProvider,
 } from '@shared/chat/contracts'
-import { PI_RUNTIME_PROVIDER_ID } from '@shared/chat/contracts'
-import { parsePiRuntimeModel } from '@shared/pi/codex-models'
-import {
-  getPiInferenceProviderDefinition,
-  type PiInferenceProviderLogo,
-} from '@shared/pi/inference-providers'
+
 
 import {
   getRuntimeProviderCatalogsVersion,
@@ -34,7 +29,6 @@ export {
   applyRuntimeProviderModelsFromSettingsPreferences,
   applyRuntimeProviderPresentationSeed,
   capabilitiesForRuntimeProvider,
-  defaultModelForPiInferenceProvider,
   defaultModelForProvider,
   clampPermissionModeForRuntimeProvider,
   clampRuntimeIntelligenceLevelForRuntimeModel,
@@ -44,9 +38,7 @@ export {
   isEnabledRuntimeProvider,
   isRuntimeProvider,
   isRuntimeModelForProvider,
-  modelForDefaultPiInferenceProvider,
   modelPickerIdForRuntimeModel,
-  modelsForPiInferenceProvider,
   modelsForProvider,
   modelsForRuntimeModel,
   providerForRuntimeModel,
@@ -90,7 +82,6 @@ const brandIcon = (name: BrandIconName | undefined): ReactNode => {
 
 export const providerIcon = (provider: BrowserShellRuntimeProvider): ReactNode => brandIcon(runtimeProviderIconName(provider))
 
-const piInferenceProviderIcon = (logo: PiInferenceProviderLogo): ReactNode => brandIcon(piInferenceProviderIconName(logo))
 
 export function runtimeProviderEntry(provider: BrowserShellRuntimeProvider): RuntimeProviderEntry | undefined {
   const catalog = runtimeCatalogForProvider(provider)
@@ -127,9 +118,7 @@ export function modelGroupsForRuntimeModel(
   provider?: BrowserShellRuntimeProvider | null,
 ): ChatInputModelGroup[] {
   return runtimeModelGroupsForModel(model, provider).map((group) => {
-    const icon = group.provider === PI_RUNTIME_PROVIDER_ID
-      ? piInferenceProviderIcon(getPiInferenceProviderDefinition(parsePiRuntimeModel(model).provider).logo)
-      : providerIcon(group.provider)
+    const icon = providerIcon(group.provider)
     return {
       ...group,
       icon,

@@ -143,10 +143,7 @@ asarUnpack:
   - 'node_modules/@sentry-internal/node-cpu-profiler/**'
   - 'node_modules/@cursor/sdk/**'
   - 'node_modules/@cursor/sdk-*/**'
-  - 'node_modules/@earendil-works/pi-coding-agent/**'
-  - 'node_modules/@earendil-works/pi-agent-core/**'
   - 'node_modules/@earendil-works/pi-ai/**'
-  - 'node_modules/@earendil-works/pi-tui/**'
   - 'node_modules/@silvia-odwyer/photon-node/**'
   - 'node_modules/@mariozechner/clipboard/**'
   - 'node_modules/@img/sharp-darwin-arm64/**'
@@ -159,7 +156,6 @@ asarUnpack:
   # process spawned by the agent host. The child cannot read inside `app.asar`, so the
   # bundled CJS extension has to live in the unpacked tree. Output dir is `out/pi/`
   # rather than `out/main/` so electron-vite's main-build outDir cleanup does not wipe it.
-  - 'out/pi/pi-inspector-runtime-extension.cjs'
   # Chromium loads unpacked extensions from normal filesystem paths. Keep the
   # first-party Radius core extension outside app.asar so session.extensions can
   # load its manifest, radius.json, and page assets in packaged builds.

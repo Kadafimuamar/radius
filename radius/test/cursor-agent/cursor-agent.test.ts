@@ -47,7 +47,7 @@ import {
   shouldShowIntelligenceControlForRuntimeModel,
   speedOptionsForRuntimeModel,
 } from '../../src/renderer/features/chat/runtime/browser-shell-runtime-provider-data.ts'
-import type { ToolDefinition } from '../../src/main/lib/pi/runtime-extension/types.ts'
+import type { ToolDefinition } from '../../src/main/lib/browser-use/types.ts'
 
 const CURSOR_AGENT_HARNESS_MANIFEST_PATH = fileURLToPath(
   new URL('../../src/main/extensions/agent-harnesses/cursor/manifest.yaml', import.meta.url),

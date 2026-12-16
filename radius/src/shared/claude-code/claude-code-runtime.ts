@@ -1,12 +1,12 @@
 import {
-  PI_CODEX_DEFAULT_SPEED,
-  PI_CODEX_SPEED_OPTIONS,
-  parsePiCodexIntelligenceLevel,
-  parsePiCodexSpeed,
-  type PiCodexIntelligenceLevel,
-  type PiCodexSpeed,
-  type PiCodexSpeedOption,
-} from '../pi/codex-runtime-settings.ts'
+  RUNTIME_DEFAULT_SPEED,
+  RUNTIME_SPEED_OPTIONS,
+  parseRuntimeIntelligenceLevel,
+  parseRuntimeSpeed,
+  type RuntimeIntelligenceLevel,
+  type RuntimeSpeed,
+  type RuntimeSpeedOption,
+} from '../agent-runtime/model-controls.ts'
 
 export const CLAUDE_CODE_PROVIDER_ID = 'claude-code' as const
 export const CLAUDE_CODE_DEFAULT_MODEL_ID = 'opus-5-5' as const
@@ -19,7 +19,7 @@ export const CLAUDE_CODE_CONFIGURED_RUNTIME_MODEL_ID =
 export const CLAUDE_CODE_OAUTH_CREDENTIAL_SOURCE = 'claude-oauth' as const
 export const CLAUDE_CODE_API_KEY_CREDENTIAL_SOURCE = 'claude-api-key' as const
 export const CLAUDE_CODE_NATIVE_CONFIG_CREDENTIAL_SOURCE = 'claude-native-config' as const
-export const CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL: PiCodexIntelligenceLevel = 'high'
+export const CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL: RuntimeIntelligenceLevel = 'high'
 
 export type ClaudeCodeCredentialSource =
   | typeof CLAUDE_CODE_OAUTH_CREDENTIAL_SOURCE
@@ -51,7 +51,7 @@ export interface ClaudeCodeModelDefinition {
   /** false ⇒ the 'off' level is not offered; the model rejects explicit thinking-disabled. */
   supportsThinkingOff?: boolean
   /** Model-specific effort ladder; defaults to the pre-Opus-5 Claude ladder. */
-  supportedIntelligenceLevels?: readonly PiCodexIntelligenceLevel[]
+  supportedIntelligenceLevels?: readonly RuntimeIntelligenceLevel[]
   /** SDK `Options.fallbackModel` used when the primary model declines or is unavailable. */
   fallbackSdkModel?: string
 }
@@ -160,7 +160,7 @@ export const CLAUDE_CODE_MODELS: readonly ClaudeCodeModelDefinition[] = [
   },
 ]
 
-const CLAUDE_CODE_REASONING_LEVELS: readonly PiCodexIntelligenceLevel[] = [
+const CLAUDE_CODE_REASONING_LEVELS: readonly RuntimeIntelligenceLevel[] = [
   'off',
   'low',
   'medium',
@@ -282,8 +282,8 @@ export function claudeCodeUsesNativeConfigurationDefaults(model?: string | null)
 
 function claudeCodeIntelligenceLevelFromInput(
   level?: string | null,
-): PiCodexIntelligenceLevel {
-  const parsed = parsePiCodexIntelligenceLevel(level ?? CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL)
+): RuntimeIntelligenceLevel {
+  const parsed = parseRuntimeIntelligenceLevel(level ?? CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL)
   return parsed === 'minimal' ? 'low' : parsed
 }
 
@@ -300,7 +300,7 @@ export function claudeCodeEffortFromIntelligenceLevel(
 
 export function supportedIntelligenceLevelsForClaudeCodeRuntimeModel(
   runtimeModelId?: string | null,
-): readonly PiCodexIntelligenceLevel[] {
+): readonly RuntimeIntelligenceLevel[] {
   if (!isClaudeCodeRuntimeModel(runtimeModelId)) return [CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL]
   const modelId = parseClaudeCodeRuntimeModel(runtimeModelId).modelId ?? CLAUDE_CODE_DEFAULT_MODEL_ID
   const definition = CLAUDE_CODE_MODEL_BY_ID.get(modelId)
@@ -314,8 +314,8 @@ export function supportedIntelligenceLevelsForClaudeCodeRuntimeModel(
 export function clampClaudeCodeIntelligenceLevelForRuntimeModel(
   runtimeModelId: string | null | undefined,
   level?: string | null,
-): PiCodexIntelligenceLevel {
-  if (!isClaudeCodeRuntimeModel(runtimeModelId)) return parsePiCodexIntelligenceLevel(level)
+): RuntimeIntelligenceLevel {
+  if (!isClaudeCodeRuntimeModel(runtimeModelId)) return parseRuntimeIntelligenceLevel(level)
   const requested = claudeCodeIntelligenceLevelFromInput(level)
   const supported = supportedIntelligenceLevelsForClaudeCodeRuntimeModel(runtimeModelId)
   return supported.includes(requested) ? requested : CLAUDE_CODE_DEFAULT_INTELLIGENCE_LEVEL
@@ -330,28 +330,28 @@ export function supportsClaudeCodePrioritySpeedForRuntimeModel(
 
 export function speedOptionsForClaudeCodeRuntimeModel(
   runtimeModelId?: string | null,
-): readonly PiCodexSpeedOption[] {
+): readonly RuntimeSpeedOption[] {
   return supportsClaudeCodePrioritySpeedForRuntimeModel(runtimeModelId)
-    ? PI_CODEX_SPEED_OPTIONS
-    : PI_CODEX_SPEED_OPTIONS.filter((option) => option.id === PI_CODEX_DEFAULT_SPEED)
+    ? RUNTIME_SPEED_OPTIONS
+    : RUNTIME_SPEED_OPTIONS.filter((option) => option.id === RUNTIME_DEFAULT_SPEED)
 }
 
 export function clampClaudeCodeSpeedForRuntimeModel(
   runtimeModelId: string | null | undefined,
   speed?: string | null,
-): PiCodexSpeed {
-  const parsed = parsePiCodexSpeed(speed)
+): RuntimeSpeed {
+  const parsed = parseRuntimeSpeed(speed)
   const modelId = parseClaudeCodeRuntimeModel(runtimeModelId).modelId
   if (modelId && !CLAUDE_CODE_MODEL_BY_ID.has(modelId)) return parsed
   if (parsed === 'fast' && !supportsClaudeCodePrioritySpeedForRuntimeModel(runtimeModelId)) {
-    return PI_CODEX_DEFAULT_SPEED
+    return RUNTIME_DEFAULT_SPEED
   }
   return parsed
 }
 
 /** Whether the Radius speed selection maps to Claude Code fast mode (`Settings.fastMode`). */
 export function claudeCodeFastModeFromSpeed(speed?: string | null): boolean {
-  return parsePiCodexSpeed(speed) === 'fast'
+  return parseRuntimeSpeed(speed) === 'fast'
 }
 
 /** The SDK `Options.fallbackModel` for the given runtime model, if any. */

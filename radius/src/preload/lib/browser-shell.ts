@@ -417,7 +417,6 @@ import {
   CHAT_QUESTION_RESOLVE_CHANNEL,
   CHAT_PICK_FILES_CHANNEL,
   CHAT_PICK_PROJECT_DIRECTORY_CHANNEL,
-  CHAT_PREWARM_CHANNEL,
   CHAT_BLOB_GET_CHANNEL,
   CHAT_TURN_CANCEL_CHANNEL,
   CHAT_CONVERSATION_CANCEL_CHANNEL,
@@ -457,8 +456,6 @@ import {
   type BrowserShellSaveTextFileRequest,
   type BrowserShellSaveTextFileResponse,
   type BrowserShellPickFilesResponse,
-  type BrowserShellChatPrewarmRequest,
-  type BrowserShellChatPrewarmResponse,
   type BrowserShellPickProjectDirectoryResponse,
   type BrowserShellChatConversationCancelRequest,
   type BrowserShellChatTurnCancelRequest,
@@ -493,7 +490,7 @@ import {
   type BrowserShellChatTurnSteerResponse,
   type BrowserShellPermissionMode,
 } from '@shared/chat/contracts'
-import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import type { ChatLastUsedRuntime } from '@shared/chat/last-used-runtime'
 import {
   CHAT_CONVERSATION_OPEN_FROM_HISTORY_EVENT,
@@ -2122,7 +2119,7 @@ export const browserShell = {
   recordChatRuntimeUse: (payload: { projectPath: string | null; selection: ChatLastUsedRuntime }) => {
     return ipcRenderer.invoke(SETTINGS_RECORD_CHAT_RUNTIME_USE_CHANNEL, payload) as Promise<Record<string, unknown>>
   },
-  setDefaultChatEffort: (effort: PiCodexIntelligenceLevel) => {
+  setDefaultChatEffort: (effort: RuntimeIntelligenceLevel) => {
     return ipcRenderer.invoke(SETTINGS_SET_DEFAULT_CHAT_EFFORT_CHANNEL, effort) as Promise<Record<string, unknown>>
   },
   setDefaultChatPermissions: (permissionMode: BrowserShellPermissionMode) => {
@@ -3204,9 +3201,6 @@ export const browserShell = {
   },
   chatTurnSteer: (request: BrowserShellChatTurnSteerRequest) => {
     return ipcRenderer.invoke(CHAT_TURN_STEER_CHANNEL, request) as Promise<BrowserShellChatTurnSteerResponse>
-  },
-  chatPrewarm: (request: BrowserShellChatPrewarmRequest) => {
-    return ipcRenderer.invoke(CHAT_PREWARM_CHANNEL, request) as Promise<BrowserShellChatPrewarmResponse>
   },
   pickAgentProjectDirectory: () => {
     return ipcRenderer.invoke(CHAT_PICK_PROJECT_DIRECTORY_CHANNEL) as Promise<BrowserShellPickProjectDirectoryResponse>

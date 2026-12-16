@@ -184,7 +184,6 @@ type NewtabSnapshotHandlers = {
 
 function readNewtabModelCatalog(
   provider: BrowserShellRuntimeProvider,
-  _overridesIdentity: NewtabGlobalSnapshot['piRuntimeModelOverrides'],
   _agentHarnessRuntimeCatalogIdentity: NewtabGlobalSnapshot['agentHarnessRuntimeCatalogs'],
   _agentHarnessCatalogIdentity: NewtabGlobalSnapshot['agentHarnessModelCatalogs'],
 ) {
@@ -470,11 +469,6 @@ export default function NewTab() {
     React.useState<NewtabArchivedProject | null>(null)
   const [fallbackTerminalId] = React.useState(() => `newtab-terminal-${crypto.randomUUID()}`)
   const attachedFilesRef = React.useRef<NewtabAttachedFile[]>([])
-  // Memoize the provider's model lists so they keep stable identities across
-  // renders (the model menu props and the derived effectiveModelLabel depend on
-  // them). The runtime catalog is mutated in place when settings override a
-  // provider's models; global.piRuntimeModelOverrides changes identity on each
-  // host snapshot, which is exactly when that catalog can change.
   // The provider whose catalog the newtab lists/validates against: the user's
   // pick when it maps to a registered catalog, else the host-declared seed's
   // provider (~/.radius/settings.toml), else the bundled default. Resolving this
@@ -487,7 +481,6 @@ export default function NewTab() {
       defaultRuntimeSelection.model,
       global.agentHarnessRuntimeCatalogs,
       global.agentHarnessModelCatalogs,
-      global.piRuntimeModelOverrides,
       selectedRuntimeModelId,
     ],
   )
@@ -500,7 +493,6 @@ export default function NewTab() {
   } = React.useMemo(
     () => readNewtabModelCatalog(
       newtabProvider,
-      global.piRuntimeModelOverrides,
       global.agentHarnessRuntimeCatalogs,
       global.agentHarnessModelCatalogs,
     ),
@@ -508,7 +500,6 @@ export default function NewTab() {
       newtabProvider,
       global.agentHarnessRuntimeCatalogs,
       global.agentHarnessModelCatalogs,
-      global.piRuntimeModelOverrides,
     ],
   )
   // Store the canonical runtime model id, not the display label. The catalog
@@ -523,7 +514,6 @@ export default function NewTab() {
       defaultRuntimeSelection.model,
       global.agentHarnessRuntimeCatalogs,
       global.agentHarnessModelCatalogs,
-      global.piRuntimeModelOverrides,
       selectedRuntimeModelId,
     ],
   )

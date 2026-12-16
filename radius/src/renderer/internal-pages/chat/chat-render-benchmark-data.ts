@@ -107,7 +107,7 @@ export const CHAT_RENDER_BENCHMARK_PRESETS = {
   },
 } satisfies Record<ChatRenderBenchmarkPresetName, ChatRenderBenchmarkConfig>
 
-const PROVIDERS = ['pi', 'codex', 'claude-code']
+const PROVIDERS = ['codex-bridge', 'claude-code']
 const MODELS = ['gpt-5.5-codex', 'claude-sonnet-4.5', 'gpt-5.5-fast']
 const TOOL_NAMES = ['Read', 'Grep', 'Bash', 'Edit', 'Write', 'WebSearch']
 const STARTED_AT_MS = Date.UTC(2026, 5, 21, 12, 0, 0)

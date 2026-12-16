@@ -6,7 +6,7 @@ import type {
 } from '@inspector/contracts'
 import type { BrowserShellChatMode, BrowserShellPermissionMode } from '../chat/contracts.ts'
 import { isBrowserShellPermissionMode } from '../chat/agent-permission-settings.ts'
-import type { PiCodexIntelligenceLevel } from '../pi/codex-runtime-settings.ts'
+import type { RuntimeIntelligenceLevel } from '../agent-runtime/model-controls.ts'
 import { mayHaveUrlScheme, parseRadiusCoreSurfaceFromUrl } from '../radius-core-surfaces'
 import type {
   BrowserShellWorktreeOrigin,
@@ -138,7 +138,7 @@ type NewtabSetDefaultChatPermissionsPost = (
 ) => void
 type NewtabSetDefaultChatEffortPost = (
   channel: 'newtab:set-default-chat-effort',
-  payload: { effort: PiCodexIntelligenceLevel }
+  payload: { effort: RuntimeIntelligenceLevel }
 ) => void
 type NewtabSelectRecentProjectPost = (
   channel: 'newtab:select-recent-project',
@@ -397,7 +397,7 @@ export function sendNewtabSetDefaultChatPermissions(
 
 export function sendNewtabSetDefaultChatEffort(
   post: NewtabSetDefaultChatEffortPost,
-  effort: PiCodexIntelligenceLevel,
+  effort: RuntimeIntelligenceLevel,
 ): void {
   post('newtab:set-default-chat-effort', { effort })
 }

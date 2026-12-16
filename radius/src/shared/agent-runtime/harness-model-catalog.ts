@@ -5,7 +5,7 @@ import type {
 } from '../chat/contracts.ts'
 import type { BrowserShellChatCapabilities } from '../chat/capabilities.ts'
 import { isBrowserShellPermissionMode } from '../chat/agent-permission-settings.ts'
-import type { PiCodexIntelligenceLevel } from '../pi/codex-runtime-settings.ts'
+import type { RuntimeIntelligenceLevel } from '../agent-runtime/model-controls.ts'
 import {
   normalizeAgentHarnessSlashCommands,
   type AgentHarnessSlashCommand,
@@ -16,7 +16,7 @@ import {
  * explicit `supportedThinkingLevels` list. Shared so the main-process
  * settings pane and the renderer composer always offer the same option set.
  */
-export const DEFAULT_AGENT_HARNESS_INTELLIGENCE_LEVELS: readonly PiCodexIntelligenceLevel[] = [
+export const DEFAULT_AGENT_HARNESS_INTELLIGENCE_LEVELS: readonly RuntimeIntelligenceLevel[] = [
   'off',
   'low',
   'medium',

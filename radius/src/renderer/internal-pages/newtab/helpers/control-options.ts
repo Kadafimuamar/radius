@@ -7,13 +7,13 @@ import modelPickerResolver from '@inspector/chat-core/model-picker'
 import { ANTIGRAVITY_DEFAULT_MODEL } from '@shared/agent-runtime/antigravity-model-id'
 import { permissionModeFromAgentPermissionSetting } from '@shared/chat/agent-permission-settings'
 import {
-  PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-  PI_CODEX_DEFAULT_SPEED,
-  PI_CODEX_INTELLIGENCE_OPTIONS,
-  PI_CODEX_SPEED_OPTIONS,
-  type PiCodexIntelligenceLevel,
-  type PiCodexSpeed,
-} from '@shared/pi/codex-runtime-settings'
+  RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+  RUNTIME_DEFAULT_SPEED,
+  RUNTIME_INTELLIGENCE_OPTIONS,
+  RUNTIME_SPEED_OPTIONS,
+  type RuntimeIntelligenceLevel,
+  type RuntimeSpeed,
+} from '@shared/agent-runtime/model-controls'
 import {
   DEFAULT_AGENT_RUNTIME_PROVIDER,
   clampRuntimeIntelligenceLevelForRuntimeModel,
@@ -136,13 +136,13 @@ export type ModelOption = {
   hidden?: boolean
   disabled?: boolean
 }
-export type IntelligenceOption = PiCodexIntelligenceLevel
-export type SpeedOption = PiCodexSpeed
+export type IntelligenceOption = RuntimeIntelligenceLevel
+export type SpeedOption = RuntimeSpeed
 
-export const INTELLIGENCE_OPTIONS = PI_CODEX_INTELLIGENCE_OPTIONS
-export const SPEED_OPTIONS = PI_CODEX_SPEED_OPTIONS
-export const DEFAULT_INTELLIGENCE_OPTION = PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL
-export const DEFAULT_SPEED_OPTION = PI_CODEX_DEFAULT_SPEED
+export const INTELLIGENCE_OPTIONS = RUNTIME_INTELLIGENCE_OPTIONS
+export const SPEED_OPTIONS = RUNTIME_SPEED_OPTIONS
+export const DEFAULT_INTELLIGENCE_OPTION = RUNTIME_DEFAULT_INTELLIGENCE_LEVEL
+export const DEFAULT_SPEED_OPTION = RUNTIME_DEFAULT_SPEED
 
 function modelIdFromRuntimeModelId(runtimeModelId: string): string {
   return runtimeModelId.split('/').pop() ?? runtimeModelId

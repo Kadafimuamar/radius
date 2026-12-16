@@ -22,7 +22,7 @@ function harness(initial = { section: 'privacy', profileId: 'personal', sourceWi
     createMacNativeSettingsBridge: () => ({ isAvailable: () => true }),
     getMacPresenter: () => macPresenter,
     notifyNoElectronSettingsWindow() {},
-    startPiConfigRefreshWatcher() {},
+    startProviderConfigRefreshWatcher() {},
   }
   vm.createContext(context)
   vm.runInContext(code, context)

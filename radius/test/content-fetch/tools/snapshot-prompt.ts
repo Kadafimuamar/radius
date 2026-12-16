@@ -1,7 +1,7 @@
 /**
  * Chat-fixture snapshot runner — given an authored chat fixture
  * (`mentions.json`, `open-tabs.json`, `user-message.txt`), runs
- * `preparePiPrompt` and writes the resulting prompt blocks to
+ * `safeBuildTabContextBlock` and writes the resulting prompt blocks to
  * `prompt.txt`.
  *
  * The fixture is allowed to omit `resolved-tab-attachments.json`; when
@@ -20,7 +20,7 @@ import type {
   MentionContextDescriptor,
   ResolvedAttachmentContent,
 } from '@inspector/contracts'
-import { preparePiPrompt } from '../../../src/main/lib/pi/pi-prompt-builder.ts'
+import { safeBuildTabContextBlock } from '../../../src/main/lib/content-fetch/tab-context-prompt.ts'
 import type {
   BrowserShellChatStartRequest,
 } from '../../../src/shared/chat/contracts.ts'
@@ -108,15 +108,12 @@ async function main(): Promise<void> {
   }
   const { dir, files } = await readFixture(name)
   const request = buildRequest(name, files)
-  const prepared = await preparePiPrompt(request, '/tmp/snapshot-root')
+  const prepared = safeBuildTabContextBlock(request)
   if (!prepared) {
-    console.error('[tab-context] preparePiPrompt returned null (no user text?)')
+    console.error('[tab-context] safeBuildTabContextBlock returned null (no user text?)')
     process.exit(2)
   }
-  const promptText = prepared.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-    .map((p) => p.text)
-    .join('\n')
+  const promptText = prepared
   const target = path.join(dir, 'prompt.txt')
   await fs.writeFile(target, promptText, 'utf8')
   console.log(`[tab-context] wrote ${target} (${promptText.length} bytes)`)

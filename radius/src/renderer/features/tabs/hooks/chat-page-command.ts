@@ -19,8 +19,8 @@ import type {
 } from '@shared/chat/contracts'
 import { isBrowserShellPermissionMode } from '@shared/chat/agent-permission-settings'
 import {
-  isPiCodexIntelligenceLevel,
-} from '@shared/pi/codex-runtime-settings'
+  isRuntimeIntelligenceLevel,
+} from '@shared/agent-runtime/model-controls'
 import { normalizeRuntimeSelection } from '@shared/internal-pages/newtab-presentation-seed'
 
 type InternalPageMessagePayload = Record<string, unknown>
@@ -325,7 +325,7 @@ export function toChatPageCommand(payload: unknown): ChatPageCommand | null {
     return { type, model }
   }
   if (type === 'set-default-chat-effort') {
-    if (typeof message.effort !== 'string' || !isPiCodexIntelligenceLevel(message.effort)) return null
+    if (typeof message.effort !== 'string' || !isRuntimeIntelligenceLevel(message.effort)) return null
     return { type, effort: message.effort }
   }
   if (type === 'set-default-chat-permissions') {

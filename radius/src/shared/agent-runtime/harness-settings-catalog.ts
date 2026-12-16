@@ -1,9 +1,9 @@
 import type { BrowserShellRuntimeProvider } from '../chat/contracts.ts'
 import type { BrowserShellAgentCredentialType } from '../agent-auth/contracts.ts'
 import type {
-  PiInferenceProviderId,
-  PiInferenceProviderLogo,
-} from '../pi/inference-providers.ts'
+  InferenceProviderId,
+  InferenceProviderLogo,
+} from '../agent-auth/inference-providers.ts'
 
 export type AgentHarnessSettingsConfigTarget = 'auth-file' | 'models-file' | 'agent-directory'
 
@@ -21,8 +21,8 @@ export type AgentHarnessSettingsSetupLane = {
   credentialSource?: string
   label: string
   description?: string
-  logo?: PiInferenceProviderLogo
-  piProvider?: PiInferenceProviderId
+  logo?: InferenceProviderLogo
+  inferenceProvider?: InferenceProviderId
   credentialType?: BrowserShellAgentCredentialType
   configTarget?: AgentHarnessSettingsConfigTarget
   fields?: readonly AgentHarnessSettingsField[]
@@ -43,7 +43,7 @@ export type AgentHarnessSettingsAdvancedSetup = {
   configTarget?: AgentHarnessSettingsConfigTarget
   actionId?: string
   actionLabel?: string
-  piProvider?: PiInferenceProviderId
+  inferenceProvider?: InferenceProviderId
 }
 
 export type AgentHarnessSettingsConfig = {
@@ -51,7 +51,7 @@ export type AgentHarnessSettingsConfig = {
   id: string
   label: string
   shortLabel?: string
-  logo: PiInferenceProviderLogo
+  logo: InferenceProviderLogo
   description?: string
   overview?: string
   runtimeProvider?: BrowserShellRuntimeProvider
@@ -274,8 +274,8 @@ function normalizeSetupLane(
     ...(optionalString(value.credentialSource) ? { credentialSource: optionalString(value.credentialSource) } : {}),
     label: requiredString(value.label, 'setupLanes.label', sourceLabel),
     ...(optionalString(value.description) ? { description: optionalString(value.description) } : {}),
-    ...(optionalString(value.logo) ? { logo: optionalString(value.logo) as PiInferenceProviderLogo } : {}),
-    ...(optionalString(value.piProvider) ? { piProvider: optionalString(value.piProvider) as PiInferenceProviderId } : {}),
+    ...(optionalString(value.logo) ? { logo: optionalString(value.logo) as InferenceProviderLogo } : {}),
+    ...(optionalString(value.inferenceProvider) ? { inferenceProvider: optionalString(value.inferenceProvider) as InferenceProviderId } : {}),
     ...(credentialType ? { credentialType: credentialType as BrowserShellAgentCredentialType } : {}),
     ...(configTarget ? { configTarget } : {}),
     ...(fields ? { fields } : {}),
@@ -300,9 +300,9 @@ function normalizeAdvancedSetup(
   const configTarget = optionalConfigTarget(root.advancedSetupTarget, sourceLabel, 'advancedSetupTarget')
   const actionId = optionalString(root.advancedSetupActionId)
   const actionLabel = optionalString(root.advancedSetupActionLabel)
-  const piProvider = optionalString(root.advancedSetupProvider)
+  const inferenceProvider = optionalString(root.advancedSetupProvider)
 
-  if (!file && !label && !description && !docsUrl && !configTarget && !actionId && !actionLabel && !piProvider) {
+  if (!file && !label && !description && !docsUrl && !configTarget && !actionId && !actionLabel && !inferenceProvider) {
     return undefined
   }
   if (!file) {
@@ -320,7 +320,7 @@ function normalizeAdvancedSetup(
     ...(configTarget ? { configTarget } : {}),
     ...(actionId ? { actionId } : {}),
     ...(actionLabel ? { actionLabel } : {}),
-    ...(piProvider ? { piProvider: piProvider as PiInferenceProviderId } : {}),
+    ...(inferenceProvider ? { inferenceProvider: inferenceProvider as InferenceProviderId } : {}),
   }
 }
 
@@ -345,7 +345,7 @@ export function parseAgentHarnessSettingsConfig(
     id: requiredString(root.id, 'id', sourceLabel),
     label: requiredString(root.label, 'label', sourceLabel),
     ...(optionalString(root.shortLabel) ? { shortLabel: optionalString(root.shortLabel) } : {}),
-    logo: requiredString(root.logo, 'logo', sourceLabel) as PiInferenceProviderLogo,
+    logo: requiredString(root.logo, 'logo', sourceLabel) as InferenceProviderLogo,
     ...(optionalString(root.description) ? { description: optionalString(root.description) } : {}),
     ...(optionalString(root.overview) ? { overview: optionalString(root.overview) } : {}),
     ...(optionalString(root.runtimeProvider)

@@ -64,19 +64,19 @@ import {
   handOffWorkOSAuthPendingEmailVerification,
 } from '@main/lib/workos-auth'
 import {
-  ensurePiAuthFile,
-  ensurePiModelsConfigFile,
-  ensurePiProviderAuthConfig,
-  ensurePiProviderModelsConfig,
-  getPiAuthPath,
-  getPiModelsPath,
-  savePiProviderApiKey,
-} from '@main/lib/pi/pi-auth'
+  ensureAuthFile,
+  ensureModelsConfigFile,
+  ensureProviderAuthConfig,
+  ensureProviderModelsConfig,
+  getAuthPath,
+  getModelsPath,
+  saveProviderApiKey,
+} from '@main/lib/agent-auth/provider-auth'
 import {
-  getPiInferenceProviderDefinition,
-  parsePiInferenceProviderId,
-  type PiInferenceProviderId,
-} from '@shared/pi/inference-providers'
+  getInferenceProviderDefinition,
+  parseInferenceProviderId,
+  type InferenceProviderId,
+} from '@shared/agent-auth/inference-providers'
 import {
   onBrowserShellUpdateStateChanged,
   getBrowserShellUpdateState,
@@ -132,16 +132,16 @@ let macRefreshTimer: NodeJS.Timeout | null = null
 let macRefreshPreserveFocus = false
 let macRefreshHarnessAuthMode: SettingsWindowRefreshBehavior['harnessAuthMode']
 let activeNativeActionPreservesSettingsFocus = false
-let piConfigRefreshTimer: NodeJS.Timeout | null = null
-let piConfigWatcher: chokidar.FSWatcher | null = null
+let providerConfigRefreshTimer: NodeJS.Timeout | null = null
+let providerConfigWatcher: chokidar.FSWatcher | null = null
 let radiusDialogIcon: NativeImage | null | undefined
 let profileSettingsHandlers: ProfileSettingsActions | null = null
 
-const PI_CONFIG_REFRESH_DEBOUNCE_MS = 150
+const PROVIDER_CONFIG_REFRESH_DEBOUNCE_MS = 150
 const SETTINGS_AGENT_AUTH_OWNER = 'settings' satisfies AgentAuthFlowOwner
 
 let settingsWorkOSAuthController: AbortController | null = null
-const settingsAgentAuthFlowVersions = new Map<PiInferenceProviderId, number>()
+const settingsAgentAuthFlowVersions = new Map<InferenceProviderId, number>()
 const settingsHarnessOAuthFlowVersions = new Map<string, number>()
 const settingsHarnessOAuthFlows = new Map<string, {
   controller: AbortController
@@ -150,14 +150,14 @@ const settingsHarnessOAuthFlows = new Map<string, {
   version: number
 }>()
 
-function nextSettingsAgentAuthFlowVersion(providerId: PiInferenceProviderId): number {
+function nextSettingsAgentAuthFlowVersion(providerId: InferenceProviderId): number {
   const version = (settingsAgentAuthFlowVersions.get(providerId) ?? 0) + 1
   settingsAgentAuthFlowVersions.set(providerId, version)
   return version
 }
 
 function isCurrentSettingsAgentAuthFlow(
-  providerId: PiInferenceProviderId,
+  providerId: InferenceProviderId,
   version: number | null,
 ): boolean {
   return version === null || settingsAgentAuthFlowVersions.get(providerId) === version
@@ -262,13 +262,13 @@ function getRadiusDialogIcon(): NativeImage | undefined {
 }
 
 function getProviderSetupDialog(providerId: string): { detail: string; message: string } {
-  const provider = getPiInferenceProviderDefinition(parsePiInferenceProviderId(providerId))
+  const provider = getInferenceProviderDefinition(parseInferenceProviderId(providerId))
 
   if (provider.id === 'amazon-bedrock') {
     return {
       message: 'Set up Amazon Bedrock',
       detail: [
-        'Pi uses the AWS SDK credential chain for Bedrock. Configure one of:',
+        'Radius uses the AWS SDK credential chain for Bedrock. Configure one of:',
         '',
         'AWS_PROFILE=your-profile',
         'AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY',
@@ -285,7 +285,7 @@ function getProviderSetupDialog(providerId: string): { detail: string; message: 
     return {
       message: 'Use Google ADC for Vertex AI',
       detail: [
-        'Google Application Default Credentials do not write Pi auth.json.',
+        'Google Application Default Credentials do not write provider auth.json.',
         '',
         'Run:',
         'gcloud auth application-default login',
@@ -298,7 +298,7 @@ function getProviderSetupDialog(providerId: string): { detail: string; message: 
         'For a service account, set GOOGLE_APPLICATION_CREDENTIALS to the JSON key path.',
         'Service accounts also need GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.',
         '',
-        `For an API key instead, use Configure API key to edit ${getPiAuthPath()}, or set GOOGLE_CLOUD_API_KEY with GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.`,
+        `For an API key instead, use Configure API key to edit ${getAuthPath()}, or set GOOGLE_CLOUD_API_KEY with GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.`,
       ].join('\n'),
     }
   }
@@ -370,7 +370,7 @@ function getMacPresenter(): MacNativeSettingsPresenter {
       unsubscribeUpdates()
       cancelSettingsOAuthSignInFlows()
       macPresenter = null
-      void stopPiConfigRefreshWatcher()
+      void stopProviderConfigRefreshWatcher()
       notifyNoElectronSettingsWindow()
     },
     onAction: (action) => {
@@ -385,7 +385,7 @@ function getMacPresenter(): MacNativeSettingsPresenter {
       cancelSettingsOAuthSignInFlows()
       macPresenter = null
       latestMacOptions = undefined
-      void stopPiConfigRefreshWatcher()
+      void stopProviderConfigRefreshWatcher()
     },
   })
 
@@ -402,35 +402,35 @@ function importEntryReply(action: NativeSettingsAction): NativeSettingsActionRep
   return { panes: { imports: buildSettingsImportPane() } }
 }
 
-function isPiConfigFile(filePath: string): boolean {
+function isProviderConfigFile(filePath: string): boolean {
   const fileName = basename(filePath)
   return fileName === 'auth.json' || fileName === 'models.json' || fileName === 'config.toml'
 }
 
-function schedulePiConfigRefresh(): void {
-  if (piConfigRefreshTimer) {
-    clearTimeout(piConfigRefreshTimer)
+function scheduleProviderConfigRefresh(): void {
+  if (providerConfigRefreshTimer) {
+    clearTimeout(providerConfigRefreshTimer)
   }
 
-  piConfigRefreshTimer = setTimeout(() => {
-    piConfigRefreshTimer = null
+  providerConfigRefreshTimer = setTimeout(() => {
+    providerConfigRefreshTimer = null
     scheduleMacPresenterRefresh()
     broadcastSettingsPreferences()
-  }, PI_CONFIG_REFRESH_DEBOUNCE_MS)
+  }, PROVIDER_CONFIG_REFRESH_DEBOUNCE_MS)
 }
 
-function startPiConfigRefreshWatcher(): void {
-  if (piConfigWatcher) {
+function startProviderConfigRefreshWatcher(): void {
+  if (providerConfigWatcher) {
     return
   }
 
-  piConfigWatcher = chokidar.watch([
-    getPiAuthPath(),
-    getPiModelsPath(),
+  providerConfigWatcher = chokidar.watch([
+    getAuthPath(),
+    getModelsPath(),
   ], {
     awaitWriteFinish: {
       pollInterval: 50,
-      stabilityThreshold: PI_CONFIG_REFRESH_DEBOUNCE_MS,
+      stabilityThreshold: PROVIDER_CONFIG_REFRESH_DEBOUNCE_MS,
     },
     disableGlobbing: true,
     ignoreInitial: true,
@@ -438,33 +438,33 @@ function startPiConfigRefreshWatcher(): void {
   })
 
   const onConfigChange = (filePath: string): void => {
-    if (isPiConfigFile(filePath)) {
-      schedulePiConfigRefresh()
+    if (isProviderConfigFile(filePath)) {
+      scheduleProviderConfigRefresh()
     }
   }
 
-  piConfigWatcher
+  providerConfigWatcher
     .on('add', onConfigChange)
     .on('change', onConfigChange)
     .on('unlink', onConfigChange)
     .on('error', (error) => {
-      console.warn('[settings-router] Pi config watcher failed', error)
+      console.warn('[settings-router] provider config watcher failed', error)
     })
 }
 
-async function stopPiConfigRefreshWatcher(): Promise<void> {
-  if (piConfigRefreshTimer) {
-    clearTimeout(piConfigRefreshTimer)
-    piConfigRefreshTimer = null
+async function stopProviderConfigRefreshWatcher(): Promise<void> {
+  if (providerConfigRefreshTimer) {
+    clearTimeout(providerConfigRefreshTimer)
+    providerConfigRefreshTimer = null
   }
 
-  const watcher = piConfigWatcher
-  piConfigWatcher = null
+  const watcher = providerConfigWatcher
+  providerConfigWatcher = null
   if (!watcher) return
   try {
     await watcher.close()
   } catch (error) {
-    console.warn('[settings-router] failed to close Pi config watcher', error)
+    console.warn('[settings-router] failed to close provider config watcher', error)
   }
 }
 
@@ -605,8 +605,8 @@ export function connectNativeSettingsAgent(
   agent: unknown,
   options: AgentAuthConnectOptions = {},
 ): Promise<NativeSettingsAgentConnectionResult> {
-  const providerId = parsePiInferenceProviderId(agent)
-  const provider = getPiInferenceProviderDefinition(providerId)
+  const providerId = parseInferenceProviderId(agent)
+  const provider = getInferenceProviderDefinition(providerId)
   const owner = options.owner ?? SETTINGS_AGENT_AUTH_OWNER
   const managesSettingsState = owner === SETTINGS_AGENT_AUTH_OWNER
   const flowVersion = managesSettingsState ? nextSettingsAgentAuthFlowVersion(providerId) : null
@@ -882,12 +882,12 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
     case 'open-provider-config': {
       const targetPath = action.target === 'models-file'
         ? action.agent
-          ? await ensurePiProviderModelsConfig(action.agent)
-          : await ensurePiModelsConfigFile()
+          ? await ensureProviderModelsConfig(action.agent)
+          : await ensureModelsConfigFile()
         : action.target === 'auth-file'
           ? action.agent
-            ? await ensurePiProviderAuthConfig(action.agent)
-            : await ensurePiAuthFile()
+            ? await ensureProviderAuthConfig(action.agent)
+            : await ensureAuthFile()
           : ensureAgentHarnessUserExtensionRoot()
       const openError = await shell.openPath(targetPath)
       if (openError) {
@@ -1033,7 +1033,7 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
       return
     }
     case 'cancel-agent': {
-      const providerId = parsePiInferenceProviderId(action.agent)
+      const providerId = parseInferenceProviderId(action.agent)
       nextSettingsAgentAuthFlowVersion(providerId)
       cancelAgentAuth(providerId, SETTINGS_AGENT_AUTH_OWNER)
       setNativeChatAgentConnectState(providerId, 'idle')
@@ -1041,7 +1041,7 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
       return
     }
     case 'disconnect-agent': {
-      void disconnectAgentAuth(parsePiInferenceProviderId(action.agent))
+      void disconnectAgentAuth(parseInferenceProviderId(action.agent))
         .catch(() => {})
         .finally(() => {
           scheduleMacPresenterRefresh()
@@ -1053,7 +1053,7 @@ async function handleMacNativeActionImpl(action: NativeSettingsAction): Promise<
         agent: action.agent,
         hasApiKey: action.apiKey.trim().length > 0,
       })
-      await savePiProviderApiKey(parsePiInferenceProviderId(action.agent), action.apiKey)
+      await saveProviderApiKey(parseInferenceProviderId(action.agent), action.apiKey)
       console.info('[settings-router:api-key] save-agent-api-key complete', {
         agent: action.agent,
       })
@@ -1386,7 +1386,7 @@ export function openSettingsWindow(options?: SettingsWindowShowOptions): unknown
     return undefined
   }
 
-  startPiConfigRefreshWatcher()
+  startProviderConfigRefreshWatcher()
   return getMacPresenter().show(latestMacOptions)
 }
 
@@ -1406,7 +1406,7 @@ export function refreshSettingsWindow(options?: SettingsWindowShowOptions): unkn
     return undefined
   }
 
-  startPiConfigRefreshWatcher()
+  startProviderConfigRefreshWatcher()
   return getMacPresenter().refresh(latestMacOptions)
 }
 
@@ -1435,7 +1435,7 @@ export function closeSettingsWindow(): void {
 
   cancelSettingsOAuthSignInFlows()
   getMacPresenter().close()
-  void stopPiConfigRefreshWatcher()
+  void stopProviderConfigRefreshWatcher()
 }
 
 /** Refresh an open Sync pane without opening settings or probing agent credentials. */
@@ -1461,7 +1461,7 @@ export async function shutdownSettingsRouter(): Promise<void> {
     console.warn('[settings-router] Native settings presenter failed to close', error)
   }
 
-  await stopPiConfigRefreshWatcher()
+  await stopProviderConfigRefreshWatcher()
 }
 
 export function configureProfileSettingsActions(handlers: ProfileSettingsActions): void {

@@ -13,7 +13,6 @@ export interface RadiusDisposable {
 }
 
 export type RadiusExtensionPermission =
-  | 'agent.pi-extension'
   | 'agent.runtime'
   | 'agent.tools'
   | 'agent.context'
@@ -67,16 +66,6 @@ export type RadiusRendererSlot =
   | `tool.protocol.${ToolProtocol}`
   | `tool.name.${string}`
 
-export interface RadiusPiExtensionContribution {
-  entry: RadiusExtensionEntrypoint
-  config?: Record<string, unknown>
-  permissions?: RadiusExtensionPermission[]
-}
-
-export interface RadiusAgentExtensionContribution {
-  pi?: RadiusPiExtensionContribution
-}
-
 export interface RadiusUiRendererContributionManifest {
   slot: RadiusRendererSlot
   entry?: RadiusExtensionEntrypoint
@@ -117,7 +106,6 @@ export interface RadiusExtensionManifest {
   publisher?: string
   trustLevel?: RadiusExtensionTrustLevel
   permissions: RadiusExtensionPermission[]
-  agent?: RadiusAgentExtensionContribution
   ui?: RadiusUiExtensionContribution
   metadata?: Record<string, unknown>
 }
@@ -155,21 +143,10 @@ export function assertRadiusExtensionManifest(manifest: RadiusExtensionManifest)
   }
 }
 
-export function hasRadiusPiExtension(manifest: RadiusExtensionManifest): boolean {
-  return Boolean(manifest.agent?.pi?.entry.path)
-}
-
 export function getRadiusExtensionDeclaredPermissions(
   manifest: RadiusExtensionManifest,
 ): RadiusExtensionPermission[] {
   const permissions = new Set<RadiusExtensionPermission>(manifest.permissions)
-
-  if (manifest.agent?.pi) {
-    permissions.add('agent.pi-extension')
-    for (const permission of manifest.agent.pi.permissions ?? []) {
-      permissions.add(permission)
-    }
-  }
 
   for (const renderer of manifest.ui?.renderers ?? []) {
     permissions.add('ui.renderers')

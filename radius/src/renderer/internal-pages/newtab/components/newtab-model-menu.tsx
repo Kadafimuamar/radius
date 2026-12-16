@@ -7,8 +7,8 @@ import {
   type SpeedOption,
 } from '../helpers/control-options'
 import type {
-  PiCodexSpeedOption,
-} from '@shared/pi/codex-runtime-settings'
+  RuntimeSpeedOption,
+} from '@shared/agent-runtime/model-controls'
 
 interface NewtabModelMenuProps {
   isOpen: boolean
@@ -22,7 +22,7 @@ interface NewtabModelMenuProps {
   intelligenceOptions: readonly { id: string; label: string }[]
   showIntelligence: boolean
   speed: SpeedOption
-  speedOptions: readonly PiCodexSpeedOption[]
+  speedOptions: readonly RuntimeSpeedOption[]
   showSpeed: boolean
   onSelectModel: (value: ModelOption) => void
   onSelectIntelligence: (value: string) => void

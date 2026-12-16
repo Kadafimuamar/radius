@@ -552,7 +552,6 @@ export function buildProviderConnectionStatus(
 ): ProviderConnectionStatus {
   if (!statuses) {
     return {
-      pi: true,
       [CODEX_BRIDGE_PROVIDER_ID]: true,
       [CURSOR_AGENT_PROVIDER_ID]: true,
     }
@@ -946,8 +945,6 @@ export function buildChatSurfaceAccentStyle(accent: string): React.CSSProperties
 export function getProviderLabel(provider: string | undefined): string | null {
   if (!provider) return null
   switch (provider) {
-    case 'pi':
-      return 'Inference provider'
     case 'cerebras':
       return 'Cerebras'
     case 'cursor':

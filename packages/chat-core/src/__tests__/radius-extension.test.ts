@@ -7,7 +7,6 @@ import {
   getRadiusExtensionDeclaredPermissions,
   getRadiusExtensionEffectivePermissions,
   hasRadiusExtensionPermission,
-  hasRadiusPiExtension,
   type RadiusExtensionModule,
 } from '../index'
 
@@ -25,26 +24,6 @@ describe('Radius extension SDK manifest', () => {
       name: 'Test extension',
       permissions: [],
     })
-  })
-
-  it('declares Pi runtime contributions without making Pi the whole extension model', () => {
-    const manifest = defineRadiusExtensionManifest({
-      id: 'radius.test.agent',
-      name: 'Agent extension',
-      agent: {
-        pi: {
-          entry: { path: './pi-extension.ts', exportName: 'activatePi' },
-          permissions: ['agent.tools', 'filesystem.read'],
-        },
-      },
-    })
-
-    expect(hasRadiusPiExtension(manifest)).toBe(true)
-    expect(getRadiusExtensionDeclaredPermissions(manifest)).toEqual([
-      'agent.pi-extension',
-      'agent.tools',
-      'filesystem.read',
-    ])
   })
 
   it('derives explicit UI permissions from renderer, panel, and command contributions', () => {

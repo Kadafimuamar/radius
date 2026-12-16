@@ -14,14 +14,10 @@ test('Advanced settings expose Radius Browser commit attribution toggle', async 
     preferencesStore,
     settingsTypes,
     settingsSnapshot,
-    mainProcess,
-    piRunner,
   ] = await Promise.all([
     readRadius('src/main/features/settings/settings-preferences-store.ts'),
     readRadius('src/shared/settings/types.ts'),
     readRadius('src/main/features/settings/settings-snapshot-builder.ts'),
-    readRadius('src/main/index.ts'),
-    readRadius('src/main/lib/pi/pi-runner.ts'),
   ])
 
   assert.match(preferencesStore, /addCoAuthorTrailer: true/)
@@ -31,6 +27,4 @@ test('Advanced settings expose Radius Browser commit attribution toggle', async 
     settingsSnapshot,
     /case 'advanced':[\s\S]*sectionHeader\('advanced-chat-header', 'Chat'\)[\s\S]*infoRow\('add-co-author-trailer', 'Radius Browser commit attribution'[\s\S]*checkboxValue: preferences\.addCoAuthorTrailer[\s\S]*key: 'addCoAuthorTrailer'/,
   )
-  assert.match(mainProcess, /if \('addCoAuthorTrailer' in updates\) \{\s*resetIdlePiSessions\(\)\s*\}/)
-  assert.match(piRunner, /addCoAuthorTrailer: preferences\.addCoAuthorTrailer/)
 })

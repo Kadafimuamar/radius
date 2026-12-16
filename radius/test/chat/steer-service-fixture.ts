@@ -50,7 +50,7 @@ export function steerServiceFixture(options: {
     chatTurnTelemetryRecorder: { abandonTurn() {} }, chatTurnSentryRecorder: { finish() {} },
     resolveSkillMentionPaths: () => { throw new Error('Disposed turn must not resume startup') },
     prepareSteerFileAttachments: options.prepare ?? prepareSteerFileAttachments,
-    normalizeProviderImagesForPi: async (images: BrowserShellChatTurnSteerRequest['images']) => ({ sourceTextParts: [], images }),
+    normalizeProviderImages: async (images: BrowserShellChatTurnSteerRequest['images']) => ({ sourceTextParts: [], images }),
   })
   const active = { requestId: 'request', turnId: 'turn', cwd: '/test', phase: options.starting ? 'starting' : 'running',
     request: { context: { runtime: { provider: 'codex-bridge', model: 'test' } } },

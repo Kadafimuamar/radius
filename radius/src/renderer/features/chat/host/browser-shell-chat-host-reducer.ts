@@ -13,11 +13,10 @@ import type {
   BrowserShellRuntimeProvider,
   BrowserShellRuntimeSelection,
 } from '@shared/chat/contracts'
-import { PI_RUNTIME_PROVIDER_ID } from '@shared/chat/contracts'
 import type {
-  PiCodexIntelligenceLevel,
-  PiCodexSpeed,
-} from '@shared/pi/codex-runtime-settings'
+  RuntimeIntelligenceLevel,
+  RuntimeSpeed,
+} from '@shared/agent-runtime/model-controls'
 import type { BrowserShellChatConversation } from '../context/chat-conversations-state'
 import type { BrowserShellChatTabExtras } from '../context/chat-conversations-state'
 import {
@@ -38,14 +37,14 @@ export interface ChatHostReducerDeps {
     provider?: BrowserShellRuntimeProvider,
   ) => BrowserShellRuntimeProvider
   defaultModelForProvider: (provider: BrowserShellRuntimeProvider) => string
-  defaultIntelligenceLevel: PiCodexIntelligenceLevel
-  defaultSpeed: PiCodexSpeed
+  defaultIntelligenceLevel: RuntimeIntelligenceLevel
+  defaultSpeed: RuntimeSpeed
   credentialSourceForRuntimeModel: (
     provider: BrowserShellRuntimeProvider,
     model?: string | null,
   ) => string | undefined
-  normalizeIntelligenceLevel: (level?: string | null, model?: string | null) => PiCodexIntelligenceLevel
-  normalizeSpeed: (speed?: string | null, model?: string | null) => PiCodexSpeed
+  normalizeIntelligenceLevel: (level?: string | null, model?: string | null) => RuntimeIntelligenceLevel
+  normalizeSpeed: (speed?: string | null, model?: string | null) => RuntimeSpeed
 }
 
 function dedupeConversations(
@@ -301,9 +300,7 @@ export function chatHostReducer(
       const requestedChatMode = action.patch.chatMode ?? current.chatMode
       const chatMode = normalizeBrowserShellChatMode(requestedChatMode, provider)
       const catalogCredentialSource = deps.credentialSourceForRuntimeModel(provider, modelForNormalization)
-      const credentialSource = provider === PI_RUNTIME_PROVIDER_ID
-        ? undefined
-        : action.patch.credentialSource
+      const credentialSource = action.patch.credentialSource
           ?? (providerChanged ? catalogCredentialSource : current.credentialSource ?? catalogCredentialSource)
       const revision = (typeof current.revision === 'number' ? current.revision : 0) + 1
       const merged: Partial<BrowserShellRuntimeSelection> = {

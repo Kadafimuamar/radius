@@ -388,11 +388,11 @@ export class ExternalAgentHarnessProcessManager {
     let runtime: NodeRuntimeCommand | undefined
     let hostEnv: RadiusHarnessHostEnv = {}
     if (rawCommand === 'radius-agent-harness-worker') {
-      const [{ getPiNodeRuntimeCommand }, { radiusCliEnvironment }] = await Promise.all([
-        import('@main/lib/pi/pi-cli'),
+      const [{ getHarnessNodeRuntimeCommand }, { radiusCliEnvironment }] = await Promise.all([
+        import('@main/lib/agent-runtime/node-runtime'),
         import('@main/features/cli/radius-cli-paths'),
       ])
-      runtime = getPiNodeRuntimeCommand()
+      runtime = getHarnessNodeRuntimeCommand()
       const electron = await import('electron')
       const app = electron.app
       hostEnv = {

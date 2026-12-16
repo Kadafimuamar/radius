@@ -133,7 +133,7 @@ test('a search cut short after its headers arrived is an error, not an empty suc
 })
 
 test('web_search retries transient fetch failed errors with connection: close and surfaces cause on exhaustion', async (t) => {
-  const { executeHostedWebSearch } = await import('../../src/main/lib/pi/runtime-extension/web-search/execute.ts')
+  const { executeHostedWebSearch } = await import('../../src/main/lib/web-search/execute.ts')
   const seenHeaders: Array<Record<string, string>> = []
   let attempts = 0
   t.mock.method(globalThis, 'fetch', async (_url: string, init: { headers: Record<string, string> }) => {

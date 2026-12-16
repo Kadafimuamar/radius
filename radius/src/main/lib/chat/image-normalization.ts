@@ -28,7 +28,7 @@ export interface NormalizedChatAttachmentForProvider {
   sourceTextTruncated?: boolean
 }
 
-export interface NormalizedProviderImagesForPi {
+export interface NormalizedProviderImages {
   images?: ProviderImagePayload[]
   sourceTextParts: string[]
 }
@@ -244,7 +244,7 @@ export async function normalizeChatAttachmentForProvider(
   }
 }
 
-export async function normalizeProviderImageForPi(
+export async function normalizeProviderImage(
   image: ProviderImagePayload,
 ): Promise<NormalizedChatAttachmentForProvider | null> {
   const mimeType = normalizeImageMimeType(image.mimeType)
@@ -255,11 +255,11 @@ export async function normalizeProviderImageForPi(
   })
 }
 
-export async function normalizeProviderImagesForPi(
+export async function normalizeProviderImages(
   images: ProviderImagePayload[] | undefined,
-): Promise<NormalizedProviderImagesForPi> {
+): Promise<NormalizedProviderImages> {
   if (!images?.length) return { sourceTextParts: [] }
-  const normalized = await Promise.all(images.map((image) => normalizeProviderImageForPi(image)))
+  const normalized = await Promise.all(images.map((image) => normalizeProviderImage(image)))
   const providerImages = normalized
     .map((item): ProviderImagePayload | null => {
       if (!item?.image) return null

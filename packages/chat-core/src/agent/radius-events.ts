@@ -36,7 +36,7 @@ export type RadiusAgentEventType =
   | 'context.updated'
   | 'system.notice'
 
-export type RadiusEventSource = 'pi' | (string & {})
+export type RadiusEventSource = string
 export type RadiusItemStatus = 'inProgress' | 'completed' | 'error' | 'cancelled'
 
 export interface RadiusAgentEventBase {

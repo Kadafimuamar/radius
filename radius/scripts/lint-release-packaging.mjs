@@ -29,10 +29,7 @@ const runtimeExportConditions = new Set([
 ])
 
 const requiredAsarUnpackPackages = new Map([
-  ['@earendil-works/pi-coding-agent', 'ships agent runtime files that must be readable outside app.asar'],
-  ['@earendil-works/pi-agent-core', 'ships agent runtime files that must be readable outside app.asar'],
   ['@earendil-works/pi-ai', 'ships agent runtime files that must be readable outside app.asar'],
-  ['@earendil-works/pi-tui', 'ships terminal runtime files that must be readable outside app.asar'],
   ['@silvia-odwyer/photon-node', 'loads native runtime assets from disk'],
   ['@mariozechner/clipboard', 'loads native runtime assets from disk'],
   ['koffi', 'loads native runtime assets from disk'],

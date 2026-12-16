@@ -3,9 +3,9 @@ import { useChatModelFavorites } from '@renderer/features/chat/runtime/use-chat-
 import type { ChatInputModelSelection } from '@inspector/chat-ui'
 import React from 'react'
 import {
-  isPiCodexIntelligenceLevel,
-  isPiCodexSpeed,
-} from '@shared/pi/codex-runtime-settings'
+  isRuntimeIntelligenceLevel,
+  isRuntimeSpeed,
+} from '@shared/agent-runtime/model-controls'
 import { isBrowserShellPermissionMode } from '@shared/chat/agent-permission-settings'
 import { permissionOptionsForRuntimeProvider } from '@renderer/features/chat/runtime/permission-options'
 import { presentationRuntimeForSelection } from '@renderer/features/tabs/runtime/newtab-presentation-seed'
@@ -163,7 +163,7 @@ export function useChatModelControls({ selection, bridge, history, composerState
   }, [postChatCommand])
 
   const handleIntelligenceChange = React.useCallback((nextLevel: string) => {
-    if (!isPiCodexIntelligenceLevel(nextLevel)) return
+    if (!isRuntimeIntelligenceLevel(nextLevel)) return
     const runtimePatch = {
       intelligenceLevel: clampRuntimeIntelligenceLevelForRuntimeModel(runtime.model, nextLevel),
     }
@@ -181,7 +181,7 @@ export function useChatModelControls({ selection, bridge, history, composerState
   }, [applyOptimisticRuntimePatch, postChatCommand, resolvedChatId, runtime.model])
 
   const handleSpeedChange = React.useCallback((nextSpeed: string) => {
-    if (!isPiCodexSpeed(nextSpeed)) return
+    if (!isRuntimeSpeed(nextSpeed)) return
     const runtimePatch = {
       speed: clampRuntimeSpeedForRuntimeModel(runtime.model, nextSpeed),
     }

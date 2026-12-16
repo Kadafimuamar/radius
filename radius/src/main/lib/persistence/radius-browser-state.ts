@@ -52,7 +52,3 @@ export function radiusBrowserStateDir(): string {
 export function radiusBrowserStatePath(fileName: string): string {
   return path.join(radiusBrowserStateDir(), fileName)
 }
-
-export function radiusPiSessionsRoot(): string {
-  return ensureRadiusBrowserDir(path.join(radiusBrowserHome(), 'pi-sessions'))
-}

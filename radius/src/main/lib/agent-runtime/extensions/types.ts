@@ -23,8 +23,8 @@ import type {
   BrowserShellAgentCredentialType,
 } from '@shared/agent-auth/contracts'
 
-export type RuntimeManagedAgentExtensionId = 'pi' | 'codex' | 'claude-code' | (string & {})
-export type RuntimeManagedAgentRawAdapter = 'pi' | 'codex' | 'claude-code' | (string & {})
+export type RuntimeManagedAgentExtensionId = 'codex' | 'claude-code' | (string & {})
+export type RuntimeManagedAgentRawAdapter = 'codex' | 'claude-code' | (string & {})
 export type RuntimeAgentCanonicalEventInput = Omit<
   CanonicalRadiusEventInput,
   'conversationId' | 'turnId' | 'seq' | 'source' | 'runId'

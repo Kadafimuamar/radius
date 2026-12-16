@@ -49,8 +49,6 @@ import { listRemoteHosts } from '@main/lib/remote-macs/host'
 import { getSpaceDownloadSettings } from './space-download-settings'
 import { buildSpaceSettingsSnapshot, spaceSettingsTabCounts } from './space-settings-snapshot'
 import { PROFILE_COLOR_PALETTE, resolveProfileColor } from '@shared/profiles/palette'
-import { getPiRuntimeModelOverrides } from '@main/lib/pi/pi-auth'
-import { PI_RUNTIME_PROVIDER_ID } from '@shared/chat/contracts'
 import { CLAUDE_CODE_PROVIDER_ID } from '@shared/claude-code/claude-code-runtime'
 import {
   DEFAULT_AGENT_HARNESS_INTELLIGENCE_LEVELS,
@@ -75,20 +73,20 @@ import {
   getBrowserShellUpdateState,
 } from '@main/lib/updates/update-controller'
 import {
-  getPiInferenceProviderDefinition,
-  PI_AZURE_OPENAI_PROVIDER_ID,
-  PI_INFERENCE_PROVIDERS,
-  type PiInferenceProviderDefinition,
-  type PiInferenceProviderId,
-} from '@shared/pi/inference-providers'
+  getInferenceProviderDefinition,
+  INFERENCE_AZURE_OPENAI_PROVIDER_ID,
+  INFERENCE_PROVIDERS,
+  type InferenceProviderDefinition,
+  type InferenceProviderId,
+} from '@shared/agent-auth/inference-providers'
 import {
-  parsePiCodexIntelligenceLevel,
-  PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL,
-} from '@shared/pi/codex-runtime-settings'
+  parseRuntimeIntelligenceLevel,
+  RUNTIME_DEFAULT_INTELLIGENCE_LEVEL,
+} from '@shared/agent-runtime/model-controls'
 import {
-  getPiProviderCredentialAuthStatus,
-  type PiProviderAuthStatus,
-} from '@main/lib/pi/pi-auth'
+  getProviderCredentialAuthStatus,
+  type ProviderAuthStatus,
+} from '@main/lib/agent-auth/provider-auth'
 import { removeUnavailableSettingsPanes } from '@shared/settings/availability'
 import type {
   BrowserShellAgentCredentialSource,
@@ -363,7 +361,7 @@ function selectableRuntimeCatalogs(
 ): AgentHarnessRuntimeProviderRuntimeCatalog[] {
   return Object.values(runtimeCatalogs).filter(
     (catalog): catalog is AgentHarnessRuntimeProviderRuntimeCatalog =>
-      catalog != null && catalog.provider !== PI_RUNTIME_PROVIDER_ID && catalog.models.length > 0,
+      catalog != null && catalog.models.length > 0,
   )
 }
 
@@ -407,9 +405,9 @@ function buildDefaultChatEffortMenu(
       : undefined
   if (!levels) return undefined
 
-  const parsed = parsePiCodexIntelligenceLevel(declaredEffort ?? PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL)
+  const parsed = parseRuntimeIntelligenceLevel(declaredEffort ?? RUNTIME_DEFAULT_INTELLIGENCE_LEVEL)
   const requested = parsed === 'minimal' && levels.includes('off') ? 'off' : parsed
-  const effectiveLevel = levels.includes(requested) ? requested : PI_CODEX_DEFAULT_INTELLIGENCE_LEVEL
+  const effectiveLevel = levels.includes(requested) ? requested : RUNTIME_DEFAULT_INTELLIGENCE_LEVEL
   return {
     value: intelligenceLabelForLevel(effectiveLevel),
     menuOptions: levels.map((level) => ({
@@ -485,7 +483,7 @@ function authForCredentialType(
   }
 }
 
-function providerAuthSnapshotFromPiStatus(status: PiProviderAuthStatus): ProviderAuthSnapshot {
+function providerAuthSnapshotFromStatus(status: ProviderAuthStatus): ProviderAuthSnapshot {
   return {
     connected: status.connected,
     credentialSource: status.source,
@@ -494,11 +492,11 @@ function providerAuthSnapshotFromPiStatus(status: PiProviderAuthStatus): Provide
 }
 
 async function getProviderCredentialAuthSnapshot(
-  providerId: PiInferenceProviderId,
+  providerId: InferenceProviderId,
   credentialType: Extract<BrowserShellAgentCredentialType, 'api-key' | 'oauth'>,
 ): Promise<ProviderAuthSnapshot> {
   try {
-    return providerAuthSnapshotFromPiStatus(await getPiProviderCredentialAuthStatus(providerId, credentialType))
+    return providerAuthSnapshotFromStatus(await getProviderCredentialAuthStatus(providerId, credentialType))
   } catch {
     return DISCONNECTED_PROVIDER_AUTH
   }
@@ -512,7 +510,7 @@ let cachedHarnessExtensionAuthSnapshots: HarnessExtensionAuthSnapshots = {}
 
 function credentialTypeForSetupLane(
   lane: AgentHarnessSettingsSetupLane,
-  provider?: PiInferenceProviderDefinition,
+  provider?: InferenceProviderDefinition,
 ): BrowserShellAgentCredentialType {
   if (lane.credentialType) return lane.credentialType
   if (provider?.authKind === 'oauth') return 'oauth'
@@ -522,7 +520,7 @@ function credentialTypeForSetupLane(
 }
 
 function credentialAuthKey(
-  providerId: PiInferenceProviderId,
+  providerId: InferenceProviderId,
   credentialType: BrowserShellAgentCredentialType,
 ): string {
   return `${providerId}:${credentialType}`
@@ -532,17 +530,17 @@ async function getHarnessSetupLaneCredentialSnapshots(
   configs: readonly AgentHarnessSettingsConfig[],
 ): Promise<HarnessLaneCredentialSetupSnapshots> {
   const entries = new Map<string, {
-    providerId: PiInferenceProviderId
+    providerId: InferenceProviderId
     credentialType: Extract<BrowserShellAgentCredentialType, 'api-key' | 'oauth'>
   }>()
   for (const config of configs) {
     for (const lane of config.setupLanes) {
-      if (!lane.piProvider) continue
-      const provider = getPiInferenceProviderDefinition(lane.piProvider)
+      if (!lane.inferenceProvider) continue
+      const provider = getInferenceProviderDefinition(lane.inferenceProvider)
       const credentialType = credentialTypeForSetupLane(lane, provider)
       if (credentialType !== 'api-key' && credentialType !== 'oauth') continue
-      entries.set(credentialAuthKey(lane.piProvider, credentialType), {
-        providerId: lane.piProvider,
+      entries.set(credentialAuthKey(lane.inferenceProvider, credentialType), {
+        providerId: lane.inferenceProvider,
         credentialType,
       })
     }
@@ -566,7 +564,7 @@ function isHarnessSettingsFormLane(
   config: AgentHarnessSettingsConfig,
   lane: AgentHarnessSettingsSetupLane,
 ): config is AgentHarnessSettingsConfig & { runtimeProvider: BrowserShellRuntimeProvider } {
-  return Boolean(config.runtimeProvider && lane.fields?.length && !lane.piProvider)
+  return Boolean(config.runtimeProvider && lane.fields?.length && !lane.inferenceProvider)
 }
 
 function isHarnessExtensionSettingsLane(
@@ -575,7 +573,7 @@ function isHarnessExtensionSettingsLane(
 ): config is AgentHarnessSettingsConfig & { runtimeProvider: BrowserShellRuntimeProvider } {
   return Boolean(
     config.runtimeProvider &&
-    !lane.piProvider &&
+    !lane.inferenceProvider &&
     (
       lane.fields?.length ||
       lane.primaryActionId ||
@@ -634,7 +632,7 @@ async function getHarnessExtensionAuthSnapshots(
 function authForHarnessSetupLane(
   config: AgentHarnessSettingsConfig,
   lane: AgentHarnessSettingsSetupLane,
-  providerAuth: Record<PiInferenceProviderId, ProviderAuthSnapshot>,
+  providerAuth: Record<InferenceProviderId, ProviderAuthSnapshot>,
   credentialAuth: HarnessLaneCredentialSetupSnapshots,
   harnessAuth: HarnessExtensionAuthSnapshots,
 ): ProviderAuthSnapshot {
@@ -646,14 +644,14 @@ function authForHarnessSetupLane(
         ...(lane.description ? { description: lane.description } : {}),
       }
   }
-  if (!lane.piProvider) return DISCONNECTED_PROVIDER_AUTH
-  const provider = getPiInferenceProviderDefinition(lane.piProvider)
+  if (!lane.inferenceProvider) return DISCONNECTED_PROVIDER_AUTH
+  const provider = getInferenceProviderDefinition(lane.inferenceProvider)
   const credentialType = credentialTypeForSetupLane(lane, provider)
   if (credentialType === 'api-key' || credentialType === 'oauth') {
-    return credentialAuth[credentialAuthKey(lane.piProvider, credentialType)]
-      ?? authForCredentialType(providerAuth[lane.piProvider] ?? DISCONNECTED_PROVIDER_AUTH, credentialType)
+    return credentialAuth[credentialAuthKey(lane.inferenceProvider, credentialType)]
+      ?? authForCredentialType(providerAuth[lane.inferenceProvider] ?? DISCONNECTED_PROVIDER_AUTH, credentialType)
   }
-  return providerAuth[lane.piProvider] ?? DISCONNECTED_PROVIDER_AUTH
+  return providerAuth[lane.inferenceProvider] ?? DISCONNECTED_PROVIDER_AUTH
 }
 
 function configLabelForTarget(target: AgentHarnessSettingsSetupLane['configTarget']): string {
@@ -664,7 +662,7 @@ function configLabelForTarget(target: AgentHarnessSettingsSetupLane['configTarge
 
 function configActionForTarget(
   target: NonNullable<AgentHarnessSettingsSetupLane['configTarget']>,
-  agent?: PiInferenceProviderId,
+  agent?: InferenceProviderId,
 ): NativeSettingsAction {
   return {
     type: 'open-provider-config',
@@ -675,14 +673,14 @@ function configActionForTarget(
 
 function configTargetForSetupLane(
   lane: AgentHarnessSettingsSetupLane,
-  provider: PiInferenceProviderDefinition & { id: PiInferenceProviderId },
+  provider: InferenceProviderDefinition & { id: InferenceProviderId },
   auth: ProviderAuthSnapshot,
 ): ProviderConfigTarget {
   if (lane.configTarget) {
     return lane.configTarget
   }
   if (auth.credentialSource === 'models-json') return 'models-file'
-  return provider.id === PI_AZURE_OPENAI_PROVIDER_ID ? 'models-file' : 'auth-file'
+  return provider.id === INFERENCE_AZURE_OPENAI_PROVIDER_ID ? 'models-file' : 'auth-file'
 }
 
 function setupLanePrimaryAction(
@@ -693,7 +691,7 @@ function setupLanePrimaryAction(
   if (isHarnessSettingsFormLane(config, lane)) {
     return { type: 'noop', reason: `${config.label} auth is edited inline.` }
   }
-  if (!lane.piProvider) {
+  if (!lane.inferenceProvider) {
     if (config.runtimeProvider && lane.primaryActionId) {
       return {
         type: 'execute-harness-settings-action',
@@ -708,8 +706,8 @@ function setupLanePrimaryAction(
       target: lane.configTarget ?? 'agent-directory',
     }
   }
-  const provider = getPiInferenceProviderDefinition(lane.piProvider) as PiInferenceProviderDefinition & {
-    id: PiInferenceProviderId
+  const provider = getInferenceProviderDefinition(lane.inferenceProvider) as InferenceProviderDefinition & {
+    id: InferenceProviderId
   }
   const credentialType = credentialTypeForSetupLane(lane, provider)
 
@@ -749,7 +747,7 @@ function setupLanePrimaryButton(
       menuActionLabel: auth.connected ? 'Configured' : 'Configure',
     }
   }
-  if (!lane.piProvider && config.runtimeProvider) {
+  if (!lane.inferenceProvider && config.runtimeProvider) {
     const actionLabel = lane.primaryActionId
       ? lane.primaryActionLabel ?? 'Configure'
       : configLabelForTarget(lane.configTarget ?? 'agent-directory')
@@ -777,8 +775,8 @@ function setupLanePrimaryButton(
     }
   }
 
-  const provider = lane.piProvider
-    ? getPiInferenceProviderDefinition(lane.piProvider) as PiInferenceProviderDefinition & { id: PiInferenceProviderId }
+  const provider = lane.inferenceProvider
+    ? getInferenceProviderDefinition(lane.inferenceProvider) as InferenceProviderDefinition & { id: InferenceProviderId }
     : null
   const credentialType = credentialTypeForSetupLane(lane, provider ?? undefined)
 
@@ -865,7 +863,7 @@ function setupLanePrimaryButton(
 function setupLaneApiKeyEditor(
   config: AgentHarnessSettingsConfig,
   lane: AgentHarnessSettingsSetupLane,
-  provider: (PiInferenceProviderDefinition & { id: PiInferenceProviderId }) | null,
+  provider: (InferenceProviderDefinition & { id: InferenceProviderId }) | null,
   credentialType: BrowserShellAgentCredentialType,
   auth: ProviderAuthSnapshot,
 ): Pick<
@@ -943,15 +941,15 @@ function setupLaneDisconnectAction(
       setupLaneId: lane.id,
     }
   }
-  if (!lane.piProvider) return undefined
-  const provider = getPiInferenceProviderDefinition(lane.piProvider)
+  if (!lane.inferenceProvider) return undefined
+  const provider = getInferenceProviderDefinition(lane.inferenceProvider)
   const credentialType = credentialTypeForSetupLane(lane, provider)
   if (
     (credentialType !== 'oauth' && credentialType !== 'api-key')
     || !auth.connected
     || auth.credentialSource !== 'auth-file'
   ) return undefined
-  return { type: 'disconnect-agent', agent: lane.piProvider }
+  return { type: 'disconnect-agent', agent: lane.inferenceProvider }
 }
 
 function setupLaneStatus(
@@ -974,16 +972,16 @@ function setupConnectionStatus(
 function buildNativeSetupLaneSnapshot(
   config: AgentHarnessSettingsConfig,
   lane: AgentHarnessSettingsSetupLane,
-  providerAuth: Record<PiInferenceProviderId, ProviderAuthSnapshot>,
+  providerAuth: Record<InferenceProviderId, ProviderAuthSnapshot>,
   credentialAuth: HarnessLaneCredentialSetupSnapshots,
   harnessAuth: HarnessExtensionAuthSnapshots,
 ): NativeSettingsChatSetupLaneSnapshot {
-  const provider = lane.piProvider
-    ? getPiInferenceProviderDefinition(lane.piProvider) as PiInferenceProviderDefinition & { id: PiInferenceProviderId }
+  const provider = lane.inferenceProvider
+    ? getInferenceProviderDefinition(lane.inferenceProvider) as InferenceProviderDefinition & { id: InferenceProviderId }
     : null
   const auth = authForHarnessSetupLane(config, lane, providerAuth, credentialAuth, harnessAuth)
-  const connectState = lane.piProvider
-    ? getNativeChatAgentConnectState(lane.piProvider)
+  const connectState = lane.inferenceProvider
+    ? getNativeChatAgentConnectState(lane.inferenceProvider)
     : getNativeHarnessSetupLaneConnectState(config.id, lane.id)
   const credentialType = isHarnessExtensionSettingsLane(config, lane)
     ? lane.credentialType ?? auth.credentialType
@@ -1023,7 +1021,7 @@ function buildNativeAdvancedSetupSnapshot(
       actionId: setup.actionId,
       ...(activeSetupLaneId ? { setupLaneId: activeSetupLaneId } : {}),
     }
-    : configActionForTarget(setup.configTarget ?? 'agent-directory', setup.piProvider)
+    : configActionForTarget(setup.configTarget ?? 'agent-directory', setup.inferenceProvider)
   return {
     label: setup.label,
     ...(setup.description ? { description: setup.description } : {}),
@@ -1069,7 +1067,7 @@ function harnessSetupStatus(
 
 function buildNativeChatPane(options: {
   harnessSettingsConfigs: readonly AgentHarnessSettingsConfig[]
-  providerAuth: Record<PiInferenceProviderId, ProviderAuthSnapshot>
+  providerAuth: Record<InferenceProviderId, ProviderAuthSnapshot>
   credentialAuth: HarnessLaneCredentialSetupSnapshots
   harnessAuth: HarnessExtensionAuthSnapshots
   preferences: Pick<NativeSettingsPreferences, 'agentHarnessActiveSetupLanes'>
@@ -1224,7 +1222,7 @@ export async function buildNativeSettingsSnapshot(
   const appearanceSnapshot = getAppearanceSnapshot()
   const declaredChatDefaults = readRadiusDeclaredChatDefaults()
   const runtimeCatalogs = listRuntimeManagedAgentRuntimeCatalogs({
-    preferences: { ...preferences, piRuntimeModelOverrides: getPiRuntimeModelOverrides() },
+    preferences,
   })
   const defaultChatEffortMenu = buildDefaultChatEffortMenu(
     runtimeCatalogs,
@@ -1243,12 +1241,12 @@ export async function buildNativeSettingsSnapshot(
     ? getWorkOSAuthUserFirstName(workOSAuthSession.user)
     : 'Account'
   const providerAuth = Object.fromEntries(
-    PI_INFERENCE_PROVIDERS.map((provider) => [provider.id, {
+    INFERENCE_PROVIDERS.map((provider) => [provider.id, {
       connected: agentAuthStatuses[provider.id]?.connected ?? false,
       credentialSource: agentAuthStatuses[provider.id]?.credentialSource ?? 'none',
       credentialType: agentAuthStatuses[provider.id]?.credentialType ?? 'none',
     }]),
-  ) as Record<PiInferenceProviderId, ProviderAuthSnapshot>
+  ) as Record<InferenceProviderId, ProviderAuthSnapshot>
   const agentHarnessSettingsConfigs = parseAgentHarnessSettingsConfigSources(
     listAgentHarnessSettingsConfigSources(),
   )

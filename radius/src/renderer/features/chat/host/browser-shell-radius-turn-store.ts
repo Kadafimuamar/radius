@@ -183,7 +183,7 @@ class BrowserShellRadiusTurnStore {
     appendEvents(turn, [createCanonicalRadiusAgentEvent({
       conversationId: turn.conversationId, turnId, seq: Math.max(2, turn.lastSeq + 1),
       eventId: getStoppedChatStatusEventId(turnId), kind: 'system.notice', status: 'cancelled',
-      source: 'pi', runId: turn.events.values().next().value?.runId ?? turnId,
+      source: turn.events.values().next().value?.source ?? 'unknown', runId: turn.events.values().next().value?.runId ?? turnId,
       payload: { ...buildStoppedChatStatusNoticePayload(durationMs) },
     })])
     this.endTurn({ scopeId, sessionId, turnId, end: { ok: false, reason: 'aborted', durationMs } })

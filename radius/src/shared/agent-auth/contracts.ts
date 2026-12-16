@@ -1,7 +1,7 @@
-import type { PiInferenceProviderId } from '@shared/pi/inference-providers'
+import type { InferenceProviderId } from '@shared/agent-auth/inference-providers'
 import type { BrowserShellRuntimeProvider } from '@shared/chat/contracts'
 
-export type BrowserShellAgentAuthId = 'pi' | BrowserShellRuntimeProvider | PiInferenceProviderId
+export type BrowserShellAgentAuthId = BrowserShellRuntimeProvider | InferenceProviderId
 export type BrowserShellAgentCredentialSource =
   | 'auth-file'
   | 'environment'

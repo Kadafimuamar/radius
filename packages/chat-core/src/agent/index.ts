@@ -147,14 +147,12 @@ export {
   getRadiusExtensionDeclaredPermissions,
   getRadiusExtensionEffectivePermissions,
   hasRadiusExtensionPermission,
-  hasRadiusPiExtension,
 } from './radius-extension'
 
 export type {
   RadiusAgentApi,
   RadiusAgentContextItem,
   RadiusAgentContextProvider,
-  RadiusAgentExtensionContribution,
   RadiusAgentToolCall,
   RadiusAgentToolDefinition,
   RadiusBrowserApi,
@@ -183,7 +181,6 @@ export type {
   RadiusNetworkApi,
   RadiusNetworkRequestInput,
   RadiusNetworkResponse,
-  RadiusPiExtensionContribution,
   RadiusRendererSlot,
   RadiusShellApi,
   RadiusShellRunInput,

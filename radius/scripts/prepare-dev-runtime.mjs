@@ -321,7 +321,6 @@ async function preparePages() {
 }
 
 async function prepareAgentRuntimes() {
-  await runNode(path.join(scriptRoot, 'build-pi-runtime-extension.cjs'))
 
   await cachedNodeTask({
     name: 'codex-runtime',

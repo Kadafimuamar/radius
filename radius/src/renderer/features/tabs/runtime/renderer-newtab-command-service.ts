@@ -5,7 +5,7 @@ import {
   WORKOS_AUTH_LOGIN_COMPLETED_EVENT,
   WORKOS_AUTH_LOGIN_COMPLETED_STORAGE_KEY,
 } from '@shared/workos-auth/contracts'
-import type { PiCodexIntelligenceLevel } from '@shared/pi/codex-runtime-settings'
+import type { RuntimeIntelligenceLevel } from '@shared/agent-runtime/model-controls'
 import {
   createNewtabCommandHandlers,
   type NewtabCommandHandlerState,
@@ -66,7 +66,7 @@ export interface RendererNewtabCommandBinding {
   ) => void
   onOpenUrlInSplit: (url: string, anchorTabId: number) => void
   onOpenUrlInTab: (url: string) => void
-  onSetDefaultChatEffort: (effort: PiCodexIntelligenceLevel) => Promise<unknown> | unknown
+  onSetDefaultChatEffort: (effort: RuntimeIntelligenceLevel) => Promise<unknown> | unknown
   onSetDefaultChatPermissions: (
     permissionMode: BrowserShellPermissionMode,
   ) => Promise<unknown> | unknown
