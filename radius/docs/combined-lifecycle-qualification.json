@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-15",
-  "status": "third-attempt-ui-timeout-with-reclaim-progress-full-lifecycle-unqualified",
+  "status": "fourth-attempt-selection-read-timeout-full-lifecycle-unqualified",
+  "latestFollowUp": "long-chat-isolation-qualification.json",
   "releaseReady": false,
   "sourceIdentity": {
     "electronCommit": "295d8cb8b9b48902f11c36df1a886c844aa22f7d",

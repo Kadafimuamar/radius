@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "status": "chat-only-control-reproduced-host-javascript-oom-crash",
+  "releaseReady": false,
+  "package": {
+    "radiusBundleCommit": "f3349e2d35963ae56a5228e453a6d94a8bcaf5cc",
+    "electronSourceCommit": "ea6c29dc2c48bcd4892028a9916790bfad2bec3d",
+    "asarSha256": "9995a7495af4c16a16b23b37a67748e9f0609a2ac6bc45a66bc3a6073e9554ea",
+    "frameworkSha256": "cbb32990ca272fe275c84536ff2a65598e449d6af357e5f2b0b7ea64e8313786",
+    "note": "Locally packaged unsigned Preview; unchanged production bytes for the chat-only control. No new Electron build or release."
+  },
+  "combinedRepeat": {
+    "run": "packaged-space-vm-frFCpw",
+    "resultSha256": "0b01b98f2f27c19067d6a7020e3f8e9c809e9816c51c6a93c1ad1af384e6522e",
+    "startedAt": "2026-12-16T07:42:07.943Z",
+    "finishedAt": "2026-12-16T07:54:52.092Z",
+    "passed": false,
+    "typingInteractions": 194,
+    "scrollInteractions": 194,
+    "spaceChanges": 398,
+    "pendingInteraction": {
+      "iteration": 194,
+      "tabId": 1498650998,
+      "phase": "native-selection-confirmation",
+      "at": "2026-12-16T07:53:26.718Z"
+    },
+    "error": "Timed out: native chat selected: Inspector timeout",
+    "interpretation": "The zero-settle correction did not eliminate the stall. The focus command returned, but subsequent host renderer selection checks timed out; this is not yet proof of an incorrect native selection. The selected chat page itself remained live, active/visible/protected and later answered its diagnostic DOM read.",
+    "passiveFailureObservation": {
+      "at": "2026-12-16T07:54:48.221Z",
+      "elapsedMs": 716829.008334,
+      "activeStreams": 8,
+      "chatHostMessageDeliveryStarted": 348216,
+      "chatHostMessageDeliveryCompleted": 298588,
+      "chatHostMessageDeliveryPending": 49628,
+      "chatHostOtherRequestsPending": 2,
+      "previousPeriodicElapsedMs": 609145.512125,
+      "previousPeriodicMessageDeliveryPending": 64,
+      "coldHosts": "All four had zero pending renderer activity, no retirement blocker, ready phase and zero checkpoint bytes. No discarded tabs were observed in this snapshot.",
+      "budget": {
+        "samples": 18, "evaluations": 15, "reclaimAttempts": 15, "successfulPasses": 3,
+        "metricsFresh": true, "sampleAgeMs": 36778.292,
+        "measuredRendererMemoryMB": 6946.845397949219, "memoryLimitMB": 1024,
+        "status": "reclaim-requested"
+      },
+      "limit": "Counter completion means settlement/disposal, not application ACK. The backlog is observed, not a proven root cause. Budget-reported successful passes do not substitute for observed tab discard and a stable host checkpoint."
+    },
+    "guestSwapUsedMiB": 2547.75,
+    "nearHeapLimitLog": {
+      "file": "tmp/packaged-space-vm-frFCpw/evidence/app.log",
+      "line": 3659,
+      "at": "2026-12-16T07:54:15.526970Z",
+      "pid": 692,
+      "usedMB": 1987.2,
+      "limitMB": 2144.0,
+      "capturedSafePoint": "emitMany (electron/js2c/event_emitter_dispatch:1:65)",
+      "interpretation": "Confirms host JavaScript heap pressure during the stall, not the allocation/retention root cause and not proof of a renderer crash. Do not raise the heap limit or drop output to qualify the test."
+    },
+    "minimumHostFreeBytes": 11850309632,
+    "hostStorageAborted": false,
+    "cleanupVerifiedAt": "2026-12-16T07:54:55.640Z",
+    "vmVerifiedStopped": true,
+    "completeOutputAndRestorationVerified": false
+  },
+  "chatOnlyControl": {
+    "run": "packaged-space-vm-wPwaSz",
+    "fixtureCommit": "166d0a860c24b112c7b46d6193fea5facdac02c9",
+    "heavyFixtureSha256": "3719738045b5d0b488314031926209e75e948cf3ca6ab372c7298aeb32aa928b",
+    "guestFixtureSha256": "f151bc74a31a73588842c79094927273c9a9e0c1e06e25365d209127625eab71",
+    "status": "failed-host-javascript-oom-crash",
+    "passed": false,
+    "resultSha256": "e6d16c58da7609518b4a1160d66eb45c83a4ff0b6b054b299fc6558bc7b4bdcc",
+    "appLogSha256": "4186c06424200474b75bc6d04b0514b0820c92907bd6322ea796101fec685041",
+    "startedAt": "2026-12-16T08:01:08.915Z",
+    "streamsStartedAt": "2026-12-16T08:01:24.307Z",
+    "finishedAt": "2026-12-16T08:14:27.411Z",
+    "cpus": 2, "memoryBytes": 4294967296,
+    "historyTurns": 5000, "streams": 8, "hzPerStream": 60,
+    "durationSeconds": 900, "plannedInteractions": 421,
+    "difference": "No 70-tab/seven-Space load, edited documents, download or synthetic media. The replay, history, native typing/scroll/switch checks, absolute two-second interaction schedule and packaged binaries remain the same.",
+    "observations": "Passive native host active tab, per-source pending deliveries and budget state every eight interactions and on failure. Whole-process OS memory/swap snapshots. One three-second OS host stack sample was triggered during the first long switch stall; timings after sampling are diagnostic.",
+    "completedInteractions": { "typing": 319, "scrolling": 319, "conversationSwitches": 319 },
+    "firstLongStall": {
+      "iteration": 318, "phase": "focus-command", "at": "2026-12-16T08:12:55.709Z",
+      "eventuallyReturnedAfterMs": 43268.79591699992,
+      "note": "The initial stalled operation eventually returned and that iteration finished. The subsequent focus request encountered renderer disposal."
+    },
+    "terminalFailure": {
+      "iteration": 319, "phase": "focus-command", "at": "2026-12-16T08:13:40.188Z",
+      "error": "Render frame was disposed before the request completed",
+      "crashAt": "2026-12-16T08:13:54.515Z",
+      "elapsedSinceStreamsStartedSeconds": 750.208,
+      "pid": 663, "exitCode": 5, "reason": "crashed",
+      "v8Diagnostic": "V8 javascript OOM (Ineffective mark-compacts near heap limit)",
+      "nearHeapLimitUsedMB": 1984.7, "nearHeapLimitMB": 2144.0,
+      "lastTwoMarkCompactDurationsMs": [4969.03, 5141.81],
+      "lastTwoPostCollectionHeapsMB": [1996.3, 2008.8],
+      "activeStreamsAtFailureDiagnostic": 8, "replayTick": 45003,
+      "hostFailureObservation": "Host process ID is zero and native host registration is gone; activeTabId remains the previous tab. All nine tab pages are marked non-crashed/non-discarded. This identifies the shell/chat host as the crashed renderer, not those page processes.",
+      "outputLimit": "Producer activity persisted at failure; complete journal hashes, final UI output, all drafts and restoration were not verified."
+    },
+    "stallStackSample": {
+      "file": "tmp/packaged-space-vm-wPwaSz/evidence/chat-host-stall.sample.txt",
+      "sha256": "34b568cba5ffbd610bff2de99151d6df5ec9b54a07bc3225ddb8f6893fafa529",
+      "pid": 663, "startedAt": "2026-12-16T08:13:08.811Z", "completedAt": "2026-12-16T08:13:16.089Z",
+      "reportedPhysicalFootprint": "2.3G",
+      "limit": "Stripped framework nearest-symbol names with large offsets are not precise stack symbolication. Do not infer unrelated PNG/network operations from those labels. OOM attribution comes from the explicit V8 log."
+    },
+    "safePointSource": {
+      "bundle": "out/renderer/assets/browser-window-frame-presentation-Q_rTLnSt.js",
+      "line": 2809, "column": 66,
+      "sha256": "58460e80a5e1bb250118bba0eb9b523cb4709a6eead535e256afe2536edf7e20",
+      "packagedAsarBytesMatchedLocalBuild": true,
+      "source": "radius/src/renderer/features/radius-core-surfaces/host-api-dispatch.ts:466",
+      "operation": "subscribeChatTurnStream event callback forwarding payload to emit(payload)",
+      "limit": "An allocation safe point is not a heap retaining path. Live-event forwarding, retained turn/session state and cross-context payload ownership need heap attribution before selecting a fix."
+    },
+    "lastMeasuredRendererFootprintMB": 6478.357971191406,
+    "finalGuestSwapUsedMiB": 1592.38,
+    "lastPeriodicPendingMessageDeliveries": 8,
+    "maximumPeriodicPendingMessageDeliveries": 96,
+    "minimumHostFreeBytes": 13659971584,
+    "storageAbort": false,
+    "cleanupVerifiedAt": "2026-12-16T08:14:32.278Z",
+    "vmVerifiedStopped": true,
+    "partialInstrumentedTiming": {
+      "typingRoundTripP95Ms": 196.79416699998546,
+      "switchRoundTripP95Ms": 1317.6725839999272,
+      "switchRoundTripMaxMs": 43268.79591699992,
+      "limit": "Failed partial run, automation-to-DOM timing, with an OS stack sample during the largest stall. Not physical input/presented-frame performance or UX acceptance."
+    },
+    "guard": "Unchanged eight-GiB plus 128-MiB stop threshold; host and guest both honor the abort marker. Fourteen-GiB admission requirement retained.",
+    "limits": "The additional 70-tab/seven-Space/media workload is not necessary to reproduce a sustained-chat memory failure. This does not prove the exact same retention mechanism caused the combined timeout. A single run is not matched-repeat performance or lifecycle acceptance."
+  },
+  "nextInvestigation": "Capture bounded heap allocation/retaining-path evidence from the chat host before saturation, correlating live-event forwarding with turn/session/history ownership. Do not change heap limits, discard protected work, reduce this acceptance workload or drop output to make the failure disappear. After a source-backed fix, repeat both chat-only and primary combined profiles with exact output/state verification.",
+  "verification": {
+    "focusedTestsPassed": 33,
+    "hostStorageGuardTestsPassed": 6,
+    "focusedEslint": "passed",
+    "harnessSyntax": "passed",
+    "diffCheck": "passed"
+  }
+}
