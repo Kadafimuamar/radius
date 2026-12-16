@@ -1,6 +1,21 @@
 {
   "schemaVersion": 1,
   "auditedOn": "2026-12-15",
+  "followUpOn": "2026-12-16",
+  "followUp": {
+    "scope": "New exact-source test evidence and PR-stack recheck only; not a completed re-audit of every historical gate below.",
+    "radiusBundleCommit": "9b382834da0d9926a8192737e59aa2967a8b932d",
+    "qualifiedForkCommit": "abcb84632dffde8b3336de7224b20a1077020983",
+    "newCandidateForkCommit": "a338f373cffb77ff11200a0c06a109f3c90c7b55",
+    "automaticHostRetirement": "reclaim-fairness-runtime-qualification.json: two inactive hosts simultaneously cold, protected active UI and successful draft/document/tab/settings restoration; 2 CPU/4 GiB, 32 MiB test soft budget, ordinary grace. Not whole-app memory savings.",
+    "automaticTabReload": "discard-reload-investigation.json: reproduced on 44c6fb2e; rapid reload defeats sustained discard.",
+    "manualCausalControl": "site-search-discard-attribution.json: rejecting only site-search world-1001 execution prevented manual reload on an unchanged package. Diagnostic intervention, not production acceptance.",
+    "forkCorrection": "discard-load-events-candidate.json: fork-owned discard-placeholder event suppression committed; Preview building and runtime qualification pending.",
+    "primaryCombinedProfile": "chat-message-parts-combined-lifecycle.json: failed interaction/replay overlap after 305/421 cycles. Remains a release gate, not replaced by focused passes.",
+    "longChatOnly": "chat-message-parts-long-control.json: functional subset passed; memory settlement and calibrated UX remain unqualified.",
+    "independentPackagedAxes": "packaged-chat-axis-matrix.json: fixture unit-tested; runtime matrix remains open.",
+    "prStackRechecked": "Electron 282 and 284 remain open drafts. 283 is merged only into the incremental feature branch. Radius 456 remains an open draft against main. No stable publication."
+  },
   "status": "implementation-and-scoped-runtime-verified-full-acceptance-open",
   "releaseReady": false,
   "radiusImplementation": "ad510ad89d5bb5011cd47cb49229b4b4a1497275",
