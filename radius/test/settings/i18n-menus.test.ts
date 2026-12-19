@@ -200,11 +200,13 @@ test('menu catalog covers macOS HIG terminology and source files carry no typeof
   assert.equal(zhCN.contextMenu?.space?.setProfile, '设置配置')
 
   const appMenuSource = readFileSync(new URL('../../src/main/lib/application-menu.ts', import.meta.url), 'utf8')
+  const replayMenuSource = readFileSync(new URL('../../src/main/lib/replay/replay-menu.ts', import.meta.url), 'utf8')
   const bookmarkOverflowSource = readFileSync(
     new URL('../../src/main/features/bookmarks/bookmark-overflow-menu.ts', import.meta.url),
     'utf8',
   )
-  assert.doesNotMatch(appMenuSource, /typeof t === 'function'|function tr\(|localizeUpdateButtonLabel/)
+  assert.doesNotMatch(appMenuSource, /typeof t === 'function'|function tr\(|localizeUpdateButtonLabel|getRadiusLocale\(\)\s*===\s*'zh-CN'/)
+  assert.doesNotMatch(replayMenuSource, /getRadiusLocale\(\)\s*===\s*'zh-CN'/)
   assert.doesNotMatch(bookmarkOverflowSource, /typeof t === 'function'|\bconst tr =/)
 })
 
@@ -237,6 +239,11 @@ test('application menu leaves Electron role labels unset in English and includes
     assert.ok(roleEntry, `expected Electron role ${role} in English Edit submenu`)
     assert.equal(roleEntry.label, undefined, `English role ${role} must omit label`)
   }
+
+  const enWindowSubmenu = (enMenu[7].submenu ?? []) as Array<{ role?: string; label?: string }>
+  const enNestedWindowRole = enWindowSubmenu.find((item) => item.role === 'window')
+  assert.ok(enNestedWindowRole, 'expected nested Electron role window in English Window submenu')
+  assert.equal(enNestedWindowRole.label, undefined, 'English nested role window must omit label')
 
   const enDock = harness.getDockMenu()
   assert.deepEqual(
@@ -307,11 +314,12 @@ test('application menu leaves Electron role labels unset in English and includes
   const replaySubmenu = (zhMenu[6].submenu ?? []) as Array<{ label?: string }>
   assert.equal(replaySubmenu[0]?.label, '回放（已关闭）')
 
-  const windowSubmenu = (zhMenu[7].submenu ?? []) as Array<{ label?: string }>
+  const windowSubmenu = (zhMenu[7].submenu ?? []) as Array<{ role?: string; label?: string }>
   assert.deepEqual(
     windowSubmenu.map((item) => item.label).filter(Boolean),
-    ['最小化', '缩放', '上一个窗格或空间', '下一个窗格或空间', '前置全部窗口'],
+    ['最小化', '缩放', '上一个窗格或空间', '下一个窗格或空间', '前置全部窗口', '窗口'],
   )
+  assert.equal(windowSubmenu.find((item) => item.role === 'window')?.label, '窗口')
 
   const zhDock = harness.getDockMenu()
   assert.deepEqual(
@@ -708,6 +716,34 @@ test('bookmark, extension, navigation-history, and text context menus localize c
     textItems.map((item) => (item.type === 'separator' ? '-' : item.label)),
     ['在新标签页中打开链接', '复制链接', '-', '撤销', '重做', '-', '剪切', '复制', '粘贴', '全选'],
   )
+})
+
+test('replay menu formats scenario provider lists via Intl.ListFormat in English and zh-CN', (context) => {
+  context.after(() => {
+    syncRadiusLanguage('en')
+  })
+
+  const replayApi = loadSourceDeclarations(
+    'src/main/lib/replay/replay-menu.ts',
+    ['buildReplayMenuItems'],
+    {
+      getRadiusLocale: i18n.getRadiusLocale,
+      t,
+      getReplayController: () => ({
+        getStatus: () => ({ mode: 'off', scenario: null, rapid: false }),
+        listScenarios: () => [{ name: 'demo', fixtureCount: 2, providers: ['claude', 'codex'] }],
+        openFixturesFolder: () => {},
+      }),
+    },
+  )
+
+  syncRadiusLanguage('en')
+  const enItems = replayApi.buildReplayMenuItems() as Array<{ label?: string; submenu?: Array<{ label?: string }> }>
+  assert.equal(enItems[2]?.submenu?.[0]?.label, 'demo  (2 fixtures, claude, codex)')
+
+  syncRadiusLanguage('zh-CN')
+  const zhItems = replayApi.buildReplayMenuItems() as Array<{ label?: string; submenu?: Array<{ label?: string }> }>
+  assert.equal(zhItems[2]?.submenu?.[0]?.label, 'demo（2 个样本，claude、codex）')
 })
 
 test('every menu-bearing shortcut stays aligned with English catalog and translates in zh-CN', (context) => {
